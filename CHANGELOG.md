@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+---
+
+## [1.15.0] - 2026-12-02
+
 ### Added
 
 - **`WindThemeData(remoteNavigation: true)` makes a form usable with a TV remote: on a focused single-line `WInput` the arrows move focus to the neighbouring control, and Back (`LogicalKeyboardKey.goBack`, the Siri Remote's Menu) or Escape leaves the field without popping the route under it.** On Apple platforms `DefaultTextEditingShortcuts` binds every arrow to a caret move, and the field's own `DirectionalFocusAction.forTextField` ignores the directional intent by design, so on an Apple TV a focused field kept the remote's arrows for good; and flutter-tvos sends `popRoute` for a `goBack` nobody handles, so Menu on a focused field dropped the whole form. The field's `EditableText` now sits under a `Focus(onKeyEvent:)`, the nearest ancestor handler of the field's node, which hears the key before the app-level shortcuts: an arrow on a single-line field calls `focusInDirection` and is handled when focus moved, and left unhandled at an edge so a page handler above (a side rail opened on Left) still hears it; `goBack` and Escape unfocus and are handled, handing focus back to the control focused before the field (`UnfocusDisposition.previouslyFocusedChild`), since the default disposition left nothing focused and the next arrow jumped to the first control of the scope. A key release is never taken, and with no field focused nothing in `WInput` hears the key, so Menu still pops. A multi-line field keeps its arrows for the caret. A disabled `WInput` now takes no keyboard or remote focus (`ExcludeFocus`, always in the tree so toggling `enabled` does not remount the field): its own node stayed focusable, so Tab or an arrow landed on it. Intercepting through the field's own `FocusNode.onKeyEvent` was rejected because a caller may pass that node with a handler of its own. Off by default, where no `Focus` is added. `lib/src/theme/wind_theme_data.dart`, `lib/src/widgets/w_input.dart`, `test/theme/wind_theme_data_test.dart`, `test/widgets/w_input_test.dart`, `doc/widgets/w-input.md`, `doc/core-concepts/theming.md`, `skills/wind-ui/references/forms.md` (#353)
@@ -647,7 +651,8 @@ Production deps: `flutter` (SDK), `flutter_svg ^2.0.0`, `fluttersdk_wind_diagnos
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.14.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.15.0...HEAD
+[1.15.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.15.0
 [1.14.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.14.0
 [1.13.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.13.1
 [1.13.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.13.0

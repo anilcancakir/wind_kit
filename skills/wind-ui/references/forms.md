@@ -381,6 +381,8 @@ When the order is not a clean run of adjacent fields, do not try to fix it with 
 
 **That toolbar occludes, and `viewInsets` does not know it.** It is drawn in the root overlay at `bottom: viewInsets.bottom`, so it sits on top of the keyboard: the region a focused field has to clear is the keyboard plus the bar. `WKeyboardActions` measures its own bar and publishes the height as `WKeyboardToolbarInset.of(context)`, zero when none is up. `WInput` already adds it to the clearance it asks for, so a field needs nothing; reach for it in a widget of your own that positions something against the keyboard.
 
+**On a TV remote, turn on `WindThemeData.remoteNavigation`.** Without it a focused field on an Apple TV keeps every arrow as a caret move and Menu pops the route under the form. With it, arrows on a single-line field move focus to the neighbouring control, Menu or Escape leaves the field and the form stays, and Select starts editing. Do not wrap fields in your own `Focus(onKeyEvent:)` for this.
+
 ---
 
 ## Anti-patterns

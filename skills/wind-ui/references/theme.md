@@ -91,8 +91,12 @@ WindThemeData({
   Map<String, Curve>? transitionCurves,            // ease-* key → Curve
   Map<String, WindAnimationType>? animations,      // animate-* key → enum value
   Map<String, String>? aliases,                    // bare-token shorthand → className string, expanded before parsing
+  bool remoteNavigation = false,                   // TV: arrows leave a single-line WInput, Back/Escape unfocus it
+  double focusScale = 1.0,                         // TV: a focused focus:-styled WDiv scales by this (1.05 reads from a sofa)
 })
 ```
+
+`remoteNavigation` and `focusScale` are TV switches, set from the app's own TV detection (Wind maps Android TV and Apple TV to `mobile`). With `remoteNavigation` a focused single-line `WInput` hands arrows to `focusInDirection` (unhandled at an edge, so a rail handler above still hears Left) and leaves on `goBack` or Escape without popping the route; a multi-line field keeps caret arrows. `focusScale` lifts only the outermost of nested `focus:` divs, inside the margin and around the box and ring.
 
 ### Default key tables
 

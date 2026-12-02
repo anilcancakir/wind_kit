@@ -8,6 +8,7 @@ A utility-first form input that combines React-style controlled state management
 - [Layout Modes](#layout-modes)
 - [Keyboard Clearance](#keyboard-clearance)
 - [Event Handling](#event-handling)
+- [TV Remote Navigation](#tv-remote-navigation)
 - [State Variants](#state-variants)
 - [Accessibility](#accessibility)
 - [Styling Examples](#styling-examples)
@@ -172,6 +173,26 @@ WInput(
 ```
 
 > **The Return key closes the keyboard by default.** With no `textInputAction`, a single-line field resolves to `TextInputAction.done` and a multiline one to `.newline`. Passing `.next` is a deliberate opt-in, because Flutter implements it as `focusNode.nextFocus()`: the next FOCUSABLE widget, not the next text field. On a form whose traversal order runs through buttons, colour swatches and switches, the same Return key does two different things on one screen, dismissing the keyboard where the next focusable is a button and jumping past several fields where it happens to be editable. Reach for `.next` only where you know the following focusable IS the next input, which is a fact only the form itself has. For a toolbar that advances through a known field order instead, see [WKeyboardActions](./w-keyboard-actions.md).
+
+<a name="tv-remote-navigation"></a>
+## TV Remote Navigation
+
+A TV remote has arrows, Select and Back, and no pointer. On Apple platforms the text-editing shortcuts bind every arrow to a caret move, so a focused field would keep the remote's arrows for good, and an unhandled Back pops the route under the form. Turn on `remoteNavigation` in the theme for a TV build:
+
+```dart
+WindTheme(
+  data: WindThemeData(remoteNavigation: isTelevision),
+  child: app,
+)
+```
+
+With it on, a focused single-line `WInput`:
+
+- moves focus to the neighbouring control on an arrow (`focusInDirection`), and leaves the key unhandled at an edge, so a handler above it (a side rail opened on Left) still hears it;
+- leaves the field on Back (`LogicalKeyboardKey.goBack`, the Siri Remote's Menu) or Escape, and the route stays;
+- starts editing on Select as before.
+
+A multi-line field keeps its arrows for the caret. Key releases are never taken, and with no field focused nothing changes, so Back still pops. Off by default, where no extra `Focus` is added.
 
 <a name="state-variants"></a>
 ## State Variants

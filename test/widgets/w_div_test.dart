@@ -574,13 +574,13 @@ void main() {
       final FocusNode node = FocusNode();
       addTearDown(node.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
+      Widget nested(String outer) {
+        return MaterialApp(
           home: WindTheme(
             data: WindThemeData(focusScale: 1.05),
             child: Center(
               child: WDiv(
-                className: 'focus:ring-2',
+                className: outer,
                 child: WDiv(
                   className: 'focus:ring-1',
                   child: Focus(
@@ -591,13 +591,23 @@ void main() {
               ),
             ),
           ),
-        ),
-      );
+        );
+      }
+
+      await tester.pumpWidget(nested('focus:ring-2'));
 
       node.requestFocus();
       await tester.pumpAndSettle();
 
       final Finder lifts = find.byType(AnimatedScale);
+
+      expect(lifts, findsOneWidget);
+      expect(tester.widget<AnimatedScale>(lifts).scale, 1.05);
+
+      // A parent rebuild hands the outer div a new claim; the nested div
+      // still takes no lift of its own.
+      await tester.pumpWidget(nested('focus:ring-2 p-1'));
+      await tester.pumpAndSettle();
 
       expect(lifts, findsOneWidget);
       expect(tester.widget<AnimatedScale>(lifts).scale, 1.05);

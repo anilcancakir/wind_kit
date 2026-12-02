@@ -1974,6 +1974,35 @@ void main() {
       expect(first.hasPrimaryFocus, isTrue);
     }, variant: apple);
 
+    testWidgets('arrowRight and arrowLeft move between fields side by side', (
+      tester,
+    ) async {
+      final [left, right] = createNodes(2);
+      await tester.pumpWidget(
+        remoteApp(
+          Row(
+            children: [
+              Expanded(child: WInput(focusNode: left)),
+              Expanded(child: WInput(focusNode: right)),
+            ],
+          ),
+        ),
+      );
+
+      left.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+
+      expect(right.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+
+      expect(left.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
     testWidgets('a held arrow keeps moving focus on its repeat events', (
       tester,
     ) async {

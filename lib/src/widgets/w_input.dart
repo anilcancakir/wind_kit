@@ -1039,6 +1039,12 @@ class _WInputState extends State<WInput>
       result = IgnorePointer(child: result);
     }
 
+    // A disabled field takes no keyboard or remote focus either: the field's
+    // own node stays focusable, so Tab or an arrow would land on it. Always in
+    // the tree, so toggling `enabled` does not remount the field.
+    WindPerfCounters.recordWrapperEmission('ExcludeFocus');
+    result = ExcludeFocus(excluding: !widget.enabled, child: result);
+
     // Accessibility: attach the label to EditableText's own isTextField node.
     // A non-container Semantics merges into the descendant node (default
     // explicitChildNodes: false), producing exactly ONE textField node carrying

@@ -1974,6 +1974,30 @@ void main() {
       expect(first.hasPrimaryFocus, isTrue);
     }, variant: apple);
 
+    testWidgets('arrowDown passes over a disabled field', (tester) async {
+      final [first, disabled, third] = createNodes(3);
+      await tester.pumpWidget(
+        remoteApp(
+          Column(
+            children: [
+              WInput(focusNode: first),
+              WInput(focusNode: disabled, enabled: false),
+              WInput(focusNode: third),
+            ],
+          ),
+        ),
+      );
+
+      first.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      expect(disabled.hasFocus, isFalse);
+      expect(third.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
     testWidgets('arrowRight and arrowLeft move between fields side by side', (
       tester,
     ) async {

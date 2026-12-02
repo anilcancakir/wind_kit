@@ -89,7 +89,7 @@ WDiv(className: 'ring-2 ring-offset-2')
 
 ### Ring Inset
 
-Use `ring-inset` to force the ring to render on the inside of the element instead of the outside. This is useful for elements that shouldn't overflow their container.
+Use `ring-inset` to force the ring to render on the inside of the element instead of the outside. This is useful for elements that shouldn't overflow their container, and such an element also takes no `focusScale` lift.
 
 ```dart
 WDiv(className: 'ring-2 ring-inset ring-pink-500')

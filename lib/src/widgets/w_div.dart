@@ -379,9 +379,14 @@ class WDiv extends StatelessWidget {
   /// the wrapper while unfocused, at 1.0: adding and removing it on every
   /// focus change would remount the subtree. The theme is read only for such a
   /// div, so the rest take no new inherited dependency. A div under another
-  /// lifting div takes none: the outermost one carries the lift.
+  /// lifting div takes none: the outermost one carries the lift. A div whose
+  /// ring is inset (`ring-inset`) keeps its paint inside its box, which a lift
+  /// would break, so it takes none either: a full-width row in a clipped card.
   double? _focusLift(BuildContext context, {required bool isFocused}) {
-    if (!(className?.contains('focus:') ?? false)) return null;
+    final String classes = className ?? '';
+    if (!classes.contains('focus:') || classes.contains('ring-inset')) {
+      return null;
+    }
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
       return null;
     }

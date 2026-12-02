@@ -332,7 +332,7 @@ WDiv(className: 'bg-brand/50 p-4')
 | Property | Type | Default | Description |
 |:---------|:-----|:--------|:------------|
 | `remoteNavigation` | `bool` | `false` | A focused single-line `WInput` hands the arrow keys to focus traversal, and Back (`goBack`) or Escape leaves the field without popping the route. Multi-line fields keep their arrows. See [TV Remote Navigation](../widgets/w-input.md#tv-remote-navigation). |
-| `focusScale` | `double` | `1.0` | A focused `WDiv` whose className has a `focus:` class scales by this factor around its centre, inside its margin, following its `duration-*` and `ease-*`. Only the outermost of nested `focus:` divs lifts. `1.05` reads from across a room; at `1.0` nothing is added to the tree. |
+| `focusScale` | `double` | `1.0` | A focused `WDiv` whose className has a `focus:` class scales by this factor around its centre, inside its margin, following its `duration-*` and `ease-*`. Only the outermost of nested `focus:` divs lifts, and a div with `ring-inset` (a row in a card that clips its rows) does not. `1.05` reads from across a room; at `1.0` nothing is added to the tree. |
 
 ```dart
 WindThemeData(

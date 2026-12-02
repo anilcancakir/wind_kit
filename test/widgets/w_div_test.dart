@@ -542,6 +542,19 @@ void main() {
       expect(liftTransform(), findsNothing);
     });
 
+    testWidgets('never lifts a div whose ring is inset', (tester) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'focus:ring-2 focus:ring-inset',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(liftTransform(), findsNothing);
+    });
+
     testWidgets('never lifts a div without a focus: class', (tester) async {
       final FocusNode node = await pumpLiftable(
         tester,

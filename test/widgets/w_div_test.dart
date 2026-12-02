@@ -554,5 +554,40 @@ void main() {
 
       expect(liftTransform(), findsNothing);
     });
+
+    testWidgets('lifts only the outermost focus: div of nested ones', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(focusScale: 1.05),
+            child: Center(
+              child: WDiv(
+                className: 'focus:ring-2',
+                child: WDiv(
+                  className: 'focus:ring-1',
+                  child: Focus(
+                    focusNode: node,
+                    child: const SizedBox(width: 40, height: 40),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      final Finder lifts = find.byType(AnimatedScale);
+
+      expect(lifts, findsOneWidget);
+      expect(tester.widget<AnimatedScale>(lifts).scale, 1.05);
+    });
   });
 }

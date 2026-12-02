@@ -241,11 +241,21 @@ class WDiv extends StatelessWidget {
     // 4. BUILD CONTENT (The View Layer)
     // We construct the core structural widget (Row, Column, Grid) based
     // on the resolved display type.
-    final Widget? coreContent = _buildCoreStructure(
+    final Widget? structure = _buildCoreStructure(
       styles: styles,
       logger: logger,
       context: context,
     );
+    final double? focusLift = _focusLift(
+      context,
+      isFocused: anchorState?.isFocused ?? false,
+    );
+
+    // A lifting div claims the lift for everything under it, so a focused
+    // control styled by nested `focus:` divs lifts once and not compounded.
+    final Widget? coreContent = focusLift != null && structure != null
+        ? _FocusLiftClaim(child: structure)
+        : structure;
 
     // 5. COMPOSE DECORATORS (The Decorator Layer)
     // We wrap the core structure with styling widgets (Padding, Container)
@@ -259,10 +269,7 @@ class WDiv extends StatelessWidget {
       logger: logger,
       context: context,
       skipFlexWrap: skipFlexWrap,
-      focusLift: _focusLift(
-        context,
-        isFocused: anchorState?.isFocused ?? false,
-      ),
+      focusLift: focusLift,
     );
 
     /// 6. TEXT STYLES (If applicable)
@@ -371,9 +378,13 @@ class WDiv extends StatelessWidget {
   /// Only a div that styles its focus (a `focus:` class) lifts, and it keeps
   /// the wrapper while unfocused, at 1.0: adding and removing it on every
   /// focus change would remount the subtree. The theme is read only for such a
-  /// div, so the rest take no new inherited dependency.
+  /// div, so the rest take no new inherited dependency. A div under another
+  /// lifting div takes none: the outermost one carries the lift.
   double? _focusLift(BuildContext context, {required bool isFocused}) {
     if (!(className?.contains('focus:') ?? false)) return null;
+    if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
+      return null;
+    }
 
     final double focusScale = WindTheme.maybeDataOf(context)?.focusScale ?? 1.0;
     if (focusScale == 1.0) return null;
@@ -2471,4 +2482,13 @@ class WDiv extends StatelessWidget {
       _ => WrapCrossAlignment.start,
     };
   }
+}
+
+/// Marks the subtree of a div that carries the focus lift, so a `focus:` div
+/// nested in it does not lift a second time.
+class _FocusLiftClaim extends InheritedWidget {
+  const _FocusLiftClaim({required super.child});
+
+  @override
+  bool updateShouldNotify(_FocusLiftClaim oldWidget) => false;
 }

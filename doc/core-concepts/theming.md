@@ -341,6 +341,8 @@ WindThemeData(
 )
 ```
 
+Set `focusScale` before `runApp`: moving it between `1.0` and another value at runtime adds or removes a wrapper around every `focus:` div, which remounts their subtrees (scroll offsets and field state included). Only `WDiv` lifts; `WButton` and `WInput` keep their size. The lift is paint only, so it takes no layout room: a later sibling can paint over a lifted card, and an ancestor clip or a scroll viewport edge cuts it, so leave padding around a row of liftable cards equal to the overflow (half of `focusScale - 1` times the card's size, plus the ring).
+
 ### Controller methods
 
 `WindTheme.of(context)` returns a `WindThemeController` exposing these mutators:

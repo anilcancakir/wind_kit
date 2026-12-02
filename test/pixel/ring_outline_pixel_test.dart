@@ -132,6 +132,37 @@ void main() {
       expect(await _pixel(tester, key, 9, 30), _ring);
     });
 
+    testWidgets('an overflow-hidden box keeps its ring-offset gap', (
+      tester,
+    ) async {
+      final GlobalKey key = GlobalKey();
+      await tester.pumpWidget(
+        _frame(
+          key,
+          'w-10 h-10 bg-black overflow-hidden ring-2 ring-offset-2 '
+          'ring-blue-500',
+        ),
+      );
+
+      expect(await _pixel(tester, key, 9, 30), _page);
+      expect(await _pixel(tester, key, 7, 30), _ring);
+    });
+
+    testWidgets('an overflow-hidden box draws ring-inset inside its edge', (
+      tester,
+    ) async {
+      final GlobalKey key = GlobalKey();
+      await tester.pumpWidget(
+        _frame(
+          key,
+          'w-10 h-10 bg-black overflow-hidden ring-2 ring-inset ring-blue-500',
+        ),
+      );
+
+      expect(await _pixel(tester, key, 9, 30), _page);
+      expect(await _pixel(tester, key, 10, 30), _ring);
+    });
+
     testWidgets('a rounded overflow-hidden box keeps its ring too', (
       tester,
     ) async {

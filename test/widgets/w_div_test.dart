@@ -602,5 +602,37 @@ void main() {
       expect(lifts, findsOneWidget);
       expect(tester.widget<AnimatedScale>(lifts).scale, 1.05);
     });
+
+    testWidgets('a focus: div inside an inset-ring div does not lift either', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(focusScale: 1.05),
+            child: Center(
+              child: WDiv(
+                className: 'focus:ring-2 focus:ring-inset',
+                child: WDiv(
+                  className: 'text-gray-400 focus:text-white',
+                  child: Focus(
+                    focusNode: node,
+                    child: const SizedBox(width: 40, height: 40),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AnimatedScale), findsNothing);
+    });
   });
 }

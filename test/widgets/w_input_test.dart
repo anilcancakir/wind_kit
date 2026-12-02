@@ -2074,6 +2074,61 @@ void main() {
       expect(field.hasFocus, isFalse);
     }, variant: apple);
 
+    testWidgets('Escape hands focus back to the control focused before the '
+        'field', (tester) async {
+      final [before, field] = createNodes(2);
+      await tester.pumpWidget(
+        remoteApp(
+          Column(
+            children: [
+              Focus(
+                focusNode: before,
+                child: const SizedBox(width: 40, height: 40),
+              ),
+              WInput(focusNode: field),
+            ],
+          ),
+        ),
+      );
+
+      before.requestFocus();
+      await tester.pump();
+      field.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(before.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
+    testWidgets('an arrow with nothing that way is left for an ancestor', (
+      tester,
+    ) async {
+      final [field] = createNodes(1);
+      final List<LogicalKeyboardKey> heard = [];
+      await tester.pumpWidget(
+        remoteApp(
+          Focus(
+            onKeyEvent: (FocusNode _, KeyEvent event) {
+              if (event is KeyDownEvent) heard.add(event.logicalKey);
+              return KeyEventResult.handled;
+            },
+            child: WInput(focusNode: field),
+          ),
+        ),
+      );
+
+      field.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+
+      expect(heard, [LogicalKeyboardKey.arrowLeft]);
+      expect(field.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
     testWidgets('Menu with no field focused still pops the route', (
       tester,
     ) async {

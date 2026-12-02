@@ -694,7 +694,11 @@ class _WInputState extends State<WInput>
 
     final LogicalKeyboardKey key = event.logicalKey;
     if (key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape) {
-      _focusNode.unfocus();
+      // Back to the control focused before the field, so the remote still
+      // has a focus to move from; the default disposition leaves none.
+      _focusNode.unfocus(
+        disposition: UnfocusDisposition.previouslyFocusedChild,
+      );
       return KeyEventResult.handled;
     }
 

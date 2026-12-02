@@ -246,14 +246,15 @@ class WDiv extends StatelessWidget {
       logger: logger,
       context: context,
     );
-    final double? focusLift = _focusLift(
+    final ({bool claims, double? scale}) lift = _focusLift(
       context,
       isFocused: anchorState?.isFocused ?? false,
     );
+    final double? focusLift = lift.scale;
 
-    // A lifting div claims the lift for everything under it, so a focused
+    // A claiming div holds the lift for everything under it, so a focused
     // control styled by nested `focus:` divs lifts once and not compounded.
-    final Widget? coreContent = focusLift != null && structure != null
+    final Widget? coreContent = lift.claims && structure != null
         ? _FocusLiftClaim(child: structure)
         : structure;
 
@@ -372,29 +373,34 @@ class WDiv extends StatelessWidget {
     return finalWidget;
   }
 
-  /// The scale this div is drawn at under `WindThemeData.focusScale`, or null
-  /// when it takes no lift at all.
+  /// What this div does under `WindThemeData.focusScale`: whether it claims
+  /// the lift for the divs under it, and the scale it is drawn at (null when
+  /// it draws no lift itself).
   ///
-  /// Only a div that styles its focus (a `focus:` class) lifts, and it keeps
-  /// the wrapper while unfocused, at 1.0: adding and removing it on every
-  /// focus change would remount the subtree. The theme is read only for such a
-  /// div, so the rest take no new inherited dependency. A div under another
-  /// lifting div takes none: the outermost one carries the lift. A div whose
-  /// ring is inset (`ring-inset`) keeps its paint inside its box, which a lift
-  /// would break, so it takes none either: a full-width row in a clipped card.
-  double? _focusLift(BuildContext context, {required bool isFocused}) {
+  /// Only a div that styles its focus (a `focus:` class) claims, and a lifting
+  /// one keeps the wrapper while unfocused, at 1.0: adding and removing it on
+  /// every focus change would remount the subtree. The theme is read only for
+  /// such a div, so the rest take no new inherited dependency. A div under
+  /// another claiming div takes nothing: the outermost one carries the lift. A
+  /// div whose ring is inset (`ring-inset`) keeps its paint inside its box,
+  /// which a lift would break, so it claims and draws no lift: a full-width
+  /// row in a clipped card, whose nested `focus:` divs must not lift either.
+  ({bool claims, double? scale}) _focusLift(
+    BuildContext context, {
+    required bool isFocused,
+  }) {
+    const ({bool claims, double? scale}) none = (claims: false, scale: null);
     final String classes = className ?? '';
-    if (!classes.contains('focus:') || classes.contains('ring-inset')) {
-      return null;
-    }
+    if (!classes.contains('focus:')) return none;
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
-      return null;
+      return none;
     }
 
     final double focusScale = WindTheme.maybeDataOf(context)?.focusScale ?? 1.0;
-    if (focusScale == 1.0) return null;
+    if (focusScale == 1.0) return none;
+    if (classes.contains('ring-inset')) return (claims: true, scale: null);
 
-    return isFocused ? focusScale : 1.0;
+    return (claims: true, scale: isFocused ? focusScale : 1.0);
   }
 
   /// **Core Structure Builder**

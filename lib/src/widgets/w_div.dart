@@ -1756,6 +1756,10 @@ class WDiv extends StatelessWidget {
     // the outer clip below does not clip the box a second time.
     bool clippedInsideBorder = false;
 
+    // A ring that the outer `overflow-hidden` clip below would cut off: it is
+    // painted outside the box, so it goes around the clip instead.
+    BoxDecoration? ringAroundClip;
+
     if (needsContainer) {
       // Merge decoration with shadows (boxShadow + ringShadow)
       BoxDecoration? finalDecoration = styles.decoration;
@@ -1907,7 +1911,12 @@ class WDiv extends StatelessWidget {
       }
 
       final BoxDecoration? ring = styles.ringOutline;
-      if (ring != null) {
+      if (ring != null &&
+          hasOverflowClip &&
+          !hasOverflowScroll &&
+          !clippedInsideBorder) {
+        ringAroundClip = ring;
+      } else if (ring != null) {
         logger.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
         WindPerfCounters.recordWrapperEmission('DecoratedBox');
         widgetToBuild = DecoratedBox(
@@ -2068,6 +2077,16 @@ class WDiv extends StatelessWidget {
             : Clip.antiAlias,
         child: widgetToBuild,
       );
+
+      if (ringAroundClip != null) {
+        logger.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
+        WindPerfCounters.recordWrapperEmission('DecoratedBox');
+        widgetToBuild = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ringAroundClip,
+          child: widgetToBuild,
+        );
+      }
     }
 
     // Apply outer sizing for overflow cases

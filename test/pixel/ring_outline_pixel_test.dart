@@ -119,5 +119,32 @@ void main() {
       expect(await _pixel(tester, key, 11, 30), _ring);
       expect(await _pixel(tester, key, 30, 30), const Color(0xFF000000));
     });
+
+    testWidgets('overflow-hidden clips the content, never its own ring', (
+      tester,
+    ) async {
+      final GlobalKey key = GlobalKey();
+      await tester.pumpWidget(
+        _frame(key, 'w-10 h-10 bg-black overflow-hidden ring-2 ring-blue-500'),
+      );
+
+      expect(await _pixel(tester, key, 30, 30), const Color(0xFF000000));
+      expect(await _pixel(tester, key, 9, 30), _ring);
+    });
+
+    testWidgets('a rounded overflow-hidden box keeps its ring too', (
+      tester,
+    ) async {
+      final GlobalKey key = GlobalKey();
+      await tester.pumpWidget(
+        _frame(
+          key,
+          'w-10 h-10 rounded-lg bg-black overflow-hidden ring-2 ring-blue-500',
+        ),
+      );
+
+      expect(await _pixel(tester, key, 30, 30), const Color(0xFF000000));
+      expect(await _pixel(tester, key, 9, 30), _ring);
+    });
   });
 }

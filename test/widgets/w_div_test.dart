@@ -555,6 +555,43 @@ void main() {
       expect(liftTransform(), findsNothing);
     });
 
+    testWidgets('an inset ring from an alias keeps the div down too', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(
+          focusScale: 1.05,
+          aliases: const {'inset-ring': 'ring-inset'},
+        ),
+        className: 'focus:ring-2 focus:inset-ring',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(find.byType(AnimatedScale), findsNothing);
+    });
+
+    testWidgets('an inset ring only in dark mode still lifts in light', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(
+          focusScale: 1.05,
+          brightness: Brightness.light,
+          syncWithSystem: false,
+        ),
+        className: 'focus:ring-2 dark:focus:ring-inset',
+      );
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      expect(liftScale(tester), closeTo(1.05, 1e-9));
+    });
+
     testWidgets('never lifts a div without a focus: class', (tester) async {
       final FocusNode node = await pumpLiftable(
         tester,

@@ -249,6 +249,8 @@ class WDiv extends StatelessWidget {
     final ({bool claims, double? scale}) lift = _focusLift(
       context,
       isFocused: anchorState?.isFocused ?? false,
+      styles: styles,
+      activeStates: activeStates,
     );
     final double? focusLift = lift.scale;
 
@@ -388,17 +390,31 @@ class WDiv extends StatelessWidget {
   ({bool claims, double? scale}) _focusLift(
     BuildContext context, {
     required bool isFocused,
+    required WindStyle styles,
+    required Set<String> activeStates,
   }) {
     const ({bool claims, double? scale}) none = (claims: false, scale: null);
-    final String classes = className ?? '';
-    if (!classes.contains('focus:')) return none;
+    final String? classes = className;
+    if (classes == null || !classes.contains('focus:')) return none;
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
       return none;
     }
 
     final double focusScale = WindTheme.maybeDataOf(context)?.focusScale ?? 1.0;
     if (focusScale == 1.0) return none;
-    if (classes.contains('ring-inset')) return (claims: true, scale: null);
+
+    // Whether the ring is inset is read from the style the div takes when
+    // focused, so an alias and the brightness count and the answer does not
+    // flip with focus, which would add or drop the scale and remount.
+    final WindStyle focused = isFocused
+        ? styles
+        : WindParser.parse(
+            classes,
+            context,
+            baseStyle: style,
+            states: {...activeStates, 'focus'},
+          );
+    if (focused.ringInset ?? false) return (claims: true, scale: null);
 
     return (claims: true, scale: isFocused ? focusScale : 1.0);
   }

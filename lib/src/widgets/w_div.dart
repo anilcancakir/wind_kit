@@ -259,6 +259,10 @@ class WDiv extends StatelessWidget {
       logger: logger,
       context: context,
       skipFlexWrap: skipFlexWrap,
+      focusLift: _focusLift(
+        context,
+        isFocused: anchorState?.isFocused ?? false,
+      ),
     );
 
     /// 6. TEXT STYLES (If applicable)
@@ -359,6 +363,22 @@ class WDiv extends StatelessWidget {
     // Final: Print debug log if enabled
     logger.printFinalCode();
     return finalWidget;
+  }
+
+  /// The scale this div is drawn at under `WindThemeData.focusScale`, or null
+  /// when it takes no lift at all.
+  ///
+  /// Only a div that styles its focus (a `focus:` class) lifts, and it keeps
+  /// the wrapper while unfocused, at 1.0: adding and removing it on every
+  /// focus change would remount the subtree. The theme is read only for such a
+  /// div, so the rest take no new inherited dependency.
+  double? _focusLift(BuildContext context, {required bool isFocused}) {
+    if (!(className?.contains('focus:') ?? false)) return null;
+
+    final double focusScale = WindTheme.maybeDataOf(context)?.focusScale ?? 1.0;
+    if (focusScale == 1.0) return null;
+
+    return isFocused ? focusScale : 1.0;
   }
 
   /// **Core Structure Builder**
@@ -1650,6 +1670,7 @@ class WDiv extends StatelessWidget {
     required WindLogger logger,
     required BuildContext context,
     bool skipFlexWrap = false,
+    double? focusLift,
   }) {
     Widget? widgetToBuild = content;
 
@@ -2279,6 +2300,22 @@ class WDiv extends StatelessWidget {
       logger.wrapWith("ExcludeSemantics", "excluding descendants");
       WindPerfCounters.recordWrapperEmission('ExcludeSemantics');
       widgetToBuild = ExcludeSemantics(
+        child: widgetToBuild ?? const SizedBox.shrink(),
+      );
+    }
+
+    // Apply the focus lift (`WindThemeData.focusScale`).
+    // Around the box and its ring but inside the margin, as a CSS transform
+    // scales the border box, and inside the parent-data wrappers below. Always
+    // an AnimatedScale while present, so focus never changes the tree; with no
+    // duration class it snaps, as the opacity does.
+    if (focusLift != null) {
+      logger.wrapWith("AnimatedScale", "scale: $focusLift");
+      WindPerfCounters.recordWrapperEmission('AnimatedScale');
+      widgetToBuild = AnimatedScale(
+        scale: focusLift,
+        duration: styles.transitionDuration ?? Duration.zero,
+        curve: styles.transitionCurve ?? Curves.linear,
         child: widgetToBuild ?? const SizedBox.shrink(),
       );
     }

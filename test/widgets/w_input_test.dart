@@ -1881,4 +1881,238 @@ void main() {
       });
     });
   });
+
+  group('WInput remote navigation', () {
+    // tvOS reports itself as iOS, where DefaultTextEditingShortcuts binds every
+    // arrow to a caret move, so this is the platform the arrows have to win on.
+    final TargetPlatformVariant apple = TargetPlatformVariant.only(
+      TargetPlatform.iOS,
+    );
+
+    Widget remoteApp(
+      Widget child, {
+      bool remoteNavigation = true,
+      GlobalKey<NavigatorState>? navigatorKey,
+    }) {
+      return WindTheme(
+        data: WindThemeData(remoteNavigation: remoteNavigation),
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          home: Scaffold(body: child),
+        ),
+      );
+    }
+
+    Widget twoFields(FocusNode first, FocusNode second, {int? maxLines}) {
+      return Column(
+        children: [
+          WInput(
+            focusNode: first,
+            value: 'first',
+            type: maxLines == null ? InputType.text : InputType.multiline,
+            maxLines: maxLines,
+          ),
+          WInput(focusNode: second, value: 'second'),
+        ],
+      );
+    }
+
+    List<FocusNode> createNodes(int count) {
+      final List<FocusNode> nodes = [
+        for (int i = 0; i < count; i++) FocusNode(),
+      ];
+      for (final FocusNode node in nodes) {
+        addTearDown(node.dispose);
+      }
+      return nodes;
+    }
+
+    /// Presses Menu the way the flutter-tvos engine delivers it: goBack down
+    /// and up, then `popRoute` only when neither half was handled.
+    Future<void> pressMenu(WidgetTester tester) async {
+      // The tvOS plugin reports Menu through Android's key map, the only one
+      // flutter_test encodes goBack in. Its scan-code table has no Back, so a
+      // spare physical key stands in: WInput reads the logical key alone.
+      final bool downHandled = await tester.sendKeyDownEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.f13,
+        platform: 'android',
+      );
+      final bool upHandled = await tester.sendKeyUpEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.f13,
+        platform: 'android',
+      );
+      if (!downHandled && !upHandled) {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          SystemChannels.navigation.name,
+          SystemChannels.navigation.codec.encodeMethodCall(
+            const MethodCall('popRoute'),
+          ),
+          (_) {},
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('arrowDown on a focused single-line field moves focus to the '
+        'next field', (tester) async {
+      final [first, second] = createNodes(2);
+      await tester.pumpWidget(remoteApp(twoFields(first, second)));
+
+      first.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      expect(second.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+
+      expect(first.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
+    testWidgets('a held arrow keeps moving focus on its repeat events', (
+      tester,
+    ) async {
+      final [first, second, third] = createNodes(3);
+      await tester.pumpWidget(
+        remoteApp(
+          Column(
+            children: [
+              WInput(focusNode: first),
+              WInput(focusNode: second),
+              WInput(focusNode: third),
+            ],
+          ),
+        ),
+      );
+
+      first.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+
+      expect(third.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
+    testWidgets('arrows stay in the field when remoteNavigation is off', (
+      tester,
+    ) async {
+      final [first, second] = createNodes(2);
+      await tester.pumpWidget(
+        remoteApp(twoFields(first, second), remoteNavigation: false),
+      );
+
+      first.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      expect(first.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
+    testWidgets('a multi-line field keeps its arrows for the caret', (
+      tester,
+    ) async {
+      final [first, second] = createNodes(2);
+      await tester.pumpWidget(remoteApp(twoFields(first, second, maxLines: 3)));
+
+      first.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      expect(first.hasPrimaryFocus, isTrue);
+    }, variant: apple);
+
+    testWidgets('Menu on a focused field unfocuses it without popping the '
+        'route', (tester) async {
+      final [field] = createNodes(1);
+      final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+      await tester.pumpWidget(
+        remoteApp(const Text('Home'), navigatorKey: navigatorKey),
+      );
+
+      navigatorKey.currentState!.push(
+        PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => WInput(focusNode: field),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      field.requestFocus();
+      await tester.pump();
+
+      await pressMenu(tester);
+
+      expect(field.hasFocus, isFalse);
+      expect(find.byType(WInput), findsOneWidget);
+    }, variant: apple);
+
+    testWidgets('Escape on a focused field unfocuses it and is handled', (
+      tester,
+    ) async {
+      final [field] = createNodes(1);
+      await tester.pumpWidget(remoteApp(WInput(focusNode: field)));
+
+      field.requestFocus();
+      await tester.pump();
+
+      final bool handled = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(handled, isTrue);
+      expect(field.hasFocus, isFalse);
+    }, variant: apple);
+
+    testWidgets('Menu with no field focused still pops the route', (
+      tester,
+    ) async {
+      final [field] = createNodes(1);
+      final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+      await tester.pumpWidget(
+        remoteApp(const Text('Home'), navigatorKey: navigatorKey),
+      );
+
+      navigatorKey.currentState!.push(
+        PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => WInput(focusNode: field),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await pressMenu(tester);
+
+      expect(find.byType(WInput), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+    }, variant: apple);
+
+    testWidgets('remoteNavigation off adds no Focus around the field', (
+      tester,
+    ) async {
+      int focusCount() => find
+          .descendant(of: find.byType(WInput), matching: find.byType(Focus))
+          .evaluate()
+          .length;
+
+      await tester.pumpWidget(
+        remoteApp(const WInput(), remoteNavigation: false),
+      );
+      final int off = focusCount();
+
+      await tester.pumpWidget(remoteApp(const WInput()));
+      final int on = focusCount();
+
+      expect(on, off + 1);
+    });
+  });
 }

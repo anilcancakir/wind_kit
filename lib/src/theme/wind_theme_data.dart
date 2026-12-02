@@ -170,6 +170,26 @@ class WindThemeData {
   /// interpolate untrusted runtime strings.
   final Map<String, String> aliases;
 
+  /// Whether the app is driven by a directional remote (a TV or a D-pad)
+  /// rather than a pointer and a keyboard.
+  ///
+  /// When true, a focused single-line `WInput` gives its arrow keys to focus
+  /// traversal instead of the caret, and Back (`goBack`, the Siri Remote's
+  /// Menu) or Escape unfocuses the field and is reported handled, so the route
+  /// under it is not popped. A multi-line field keeps its arrows for the caret.
+  ///
+  /// Defaults to false.
+  final bool remoteNavigation;
+
+  /// The scale a focused `WDiv` whose className carries a `focus:` class is
+  /// drawn at, around its centre, so focus reads from across a room.
+  ///
+  /// The lift follows the div's `transition`/`duration-*` classes, the way its
+  /// opacity does. At 1.0 nothing is added to the widget tree.
+  ///
+  /// Defaults to 1.0.
+  final double focusScale;
+
   /// Creates a new [WindThemeData] instance.
   ///
   /// If [colors] or [screens] are not provided, they will default
@@ -199,6 +219,8 @@ class WindThemeData {
     Map<String, Curve>? transitionCurves,
     Map<String, WindAnimationType>? animations,
     Map<String, String>? aliases,
+    this.remoteNavigation = false,
+    this.focusScale = 1.0,
   }) : colors = (Map<String, MaterialColor>.from(_initColors())
          ..addAll(colors ?? {})),
        fontSizes = (Map<String, double>.from(default_font_sizes.fontSizes)
@@ -390,6 +412,8 @@ class WindThemeData {
     Map<String, Curve>? transitionCurves,
     Map<String, WindAnimationType>? animations,
     Map<String, String>? aliases,
+    bool? remoteNavigation,
+    double? focusScale,
   }) {
     return WindThemeData(
       brightness: brightness ?? this.brightness,
@@ -455,6 +479,8 @@ class WindThemeData {
       aliases: aliases != null
           ? (Map.from(this.aliases)..addAll(aliases))
           : this.aliases,
+      remoteNavigation: remoteNavigation ?? this.remoteNavigation,
+      focusScale: focusScale ?? this.focusScale,
     );
   }
 
@@ -615,6 +641,8 @@ class WindThemeData {
         other.syncWithSystem == syncWithSystem &&
         other.baseSpacingUnit == baseSpacingUnit &&
         other.ringColor == ringColor &&
+        other.remoteNavigation == remoteNavigation &&
+        other.focusScale == focusScale &&
         mapEquals(other.colors, colors) &&
         mapEquals(other.screens, screens) &&
         mapEquals(other.containers, containers) &&
@@ -649,5 +677,7 @@ class WindThemeData {
     syncWithSystem,
     baseSpacingUnit,
     ringColor,
+    remoteNavigation,
+    focusScale,
   );
 }

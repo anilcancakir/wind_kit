@@ -442,4 +442,117 @@ void main() {
       expect(renderedLetterSpacing(tester, 'Cell'), closeTo(0.5, 1e-9));
     });
   });
+
+  group('WDiv focus lift', () {
+    Future<FocusNode> pumpLiftable(
+      WidgetTester tester, {
+      required WindThemeData theme,
+      required String className,
+    }) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: theme,
+            child: Center(
+              child: WDiv(
+                className: className,
+                child: Focus(
+                  focusNode: node,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return node;
+    }
+
+    Finder liftTransform() {
+      return find.descendant(
+        of: find.byType(WDiv),
+        matching: find.byType(Transform),
+      );
+    }
+
+    double liftScale(WidgetTester tester) {
+      return tester
+          .widget<Transform>(liftTransform())
+          .transform
+          .getMaxScaleOnAxis();
+    }
+
+    testWidgets('scales a focused focus: div by the theme focusScale', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'focus:ring-2',
+      );
+
+      expect(liftScale(tester), closeTo(1.0, 1e-9));
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      expect(liftScale(tester), closeTo(1.05, 1e-9));
+
+      node.unfocus();
+      await tester.pumpAndSettle();
+
+      expect(liftScale(tester), closeTo(1.0, 1e-9));
+    });
+
+    testWidgets('animates the lift over the transition duration', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'focus:ring-2 duration-200',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(liftScale(tester), greaterThan(1.0));
+      expect(liftScale(tester), lessThan(1.05));
+
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(liftScale(tester), closeTo(1.05, 1e-9));
+    });
+
+    testWidgets('adds no transform at the default focusScale', (tester) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(),
+        className: 'focus:ring-2',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(liftTransform(), findsNothing);
+    });
+
+    testWidgets('never lifts a div without a focus: class', (tester) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'hover:bg-gray-100 dark:hover:bg-gray-800',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(liftTransform(), findsNothing);
+    });
+  });
 }

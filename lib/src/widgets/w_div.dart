@@ -241,11 +241,24 @@ class WDiv extends StatelessWidget {
     // 4. BUILD CONTENT (The View Layer)
     // We construct the core structural widget (Row, Column, Grid) based
     // on the resolved display type.
-    final Widget? coreContent = _buildCoreStructure(
+    final Widget? structure = _buildCoreStructure(
       styles: styles,
       logger: logger,
       context: context,
     );
+    final ({bool claims, double? scale}) lift = _focusLift(
+      context,
+      isFocused: anchorState?.isFocused ?? false,
+      styles: styles,
+      activeStates: activeStates,
+    );
+    final double? focusLift = lift.scale;
+
+    // A claiming div holds the lift for everything under it, so a focused
+    // control styled by nested `focus:` divs lifts once and not compounded.
+    final Widget? coreContent = lift.claims && structure != null
+        ? _FocusLiftClaim(child: structure)
+        : structure;
 
     // 5. COMPOSE DECORATORS (The Decorator Layer)
     // We wrap the core structure with styling widgets (Padding, Container)
@@ -259,6 +272,7 @@ class WDiv extends StatelessWidget {
       logger: logger,
       context: context,
       skipFlexWrap: skipFlexWrap,
+      focusLift: focusLift,
     );
 
     /// 6. TEXT STYLES (If applicable)
@@ -359,6 +373,50 @@ class WDiv extends StatelessWidget {
     // Final: Print debug log if enabled
     logger.printFinalCode();
     return finalWidget;
+  }
+
+  /// What this div does under `WindThemeData.focusScale`: whether it claims
+  /// the lift for the divs under it, and the scale it is drawn at (null when
+  /// it draws no lift itself).
+  ///
+  /// Only a div that styles its focus (a `focus:` class) claims, and a lifting
+  /// one keeps the wrapper while unfocused, at 1.0: adding and removing it on
+  /// every focus change would remount the subtree. The theme is read only for
+  /// such a div, so the rest take no new inherited dependency. A div under
+  /// another claiming div takes nothing: the outermost one carries the lift. A
+  /// div whose ring is inset (`ring-inset`) keeps its paint inside its box,
+  /// which a lift would break, so it claims and draws no lift: a full-width
+  /// row in a clipped card, whose nested `focus:` divs must not lift either.
+  ({bool claims, double? scale}) _focusLift(
+    BuildContext context, {
+    required bool isFocused,
+    required WindStyle styles,
+    required Set<String> activeStates,
+  }) {
+    const ({bool claims, double? scale}) none = (claims: false, scale: null);
+    final String? classes = className;
+    if (classes == null || !classes.contains('focus:')) return none;
+    if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
+      return none;
+    }
+
+    final double focusScale = WindTheme.maybeDataOf(context)?.focusScale ?? 1.0;
+    if (focusScale == 1.0) return none;
+
+    // Whether the ring is inset is read from the style the div takes when
+    // focused, so an alias and the brightness count and the answer does not
+    // flip with focus, which would add or drop the scale and remount.
+    final WindStyle focused = isFocused
+        ? styles
+        : WindParser.parse(
+            classes,
+            context,
+            baseStyle: style,
+            states: {...activeStates, 'focus'},
+          );
+    if (focused.ringInset ?? false) return (claims: true, scale: null);
+
+    return (claims: true, scale: isFocused ? focusScale : 1.0);
   }
 
   /// **Core Structure Builder**
@@ -1650,6 +1708,7 @@ class WDiv extends StatelessWidget {
     required WindLogger logger,
     required BuildContext context,
     bool skipFlexWrap = false,
+    double? focusLift,
   }) {
     Widget? widgetToBuild = content;
 
@@ -1723,6 +1782,10 @@ class WDiv extends StatelessWidget {
     // Set when `overflow-hidden` was already applied inside the border, so
     // the outer clip below does not clip the box a second time.
     bool clippedInsideBorder = false;
+
+    // A ring that the outer `overflow-hidden` clip below would cut off: it is
+    // painted outside the box, so it goes around the clip instead.
+    BoxDecoration? ringAroundClip;
 
     if (needsContainer) {
       // Merge decoration with shadows (boxShadow + ringShadow)
@@ -1875,7 +1938,12 @@ class WDiv extends StatelessWidget {
       }
 
       final BoxDecoration? ring = styles.ringOutline;
-      if (ring != null) {
+      if (ring != null &&
+          hasOverflowClip &&
+          !hasOverflowScroll &&
+          !clippedInsideBorder) {
+        ringAroundClip = ring;
+      } else if (ring != null) {
         logger.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
         WindPerfCounters.recordWrapperEmission('DecoratedBox');
         widgetToBuild = DecoratedBox(
@@ -2036,6 +2104,16 @@ class WDiv extends StatelessWidget {
             : Clip.antiAlias,
         child: widgetToBuild,
       );
+
+      if (ringAroundClip != null) {
+        logger.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
+        WindPerfCounters.recordWrapperEmission('DecoratedBox');
+        widgetToBuild = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ringAroundClip,
+          child: widgetToBuild,
+        );
+      }
     }
 
     // Apply outer sizing for overflow cases
@@ -2283,6 +2361,22 @@ class WDiv extends StatelessWidget {
       );
     }
 
+    // Apply the focus lift (`WindThemeData.focusScale`).
+    // Around the box and its ring but inside the margin, as a CSS transform
+    // scales the border box, and inside the parent-data wrappers below. Always
+    // an AnimatedScale while present, so focus never changes the tree; with no
+    // duration class it snaps, as the opacity does.
+    if (focusLift != null) {
+      logger.wrapWith("AnimatedScale", "scale: $focusLift");
+      WindPerfCounters.recordWrapperEmission('AnimatedScale');
+      widgetToBuild = AnimatedScale(
+        scale: focusLift,
+        duration: styles.transitionDuration ?? Duration.zero,
+        curve: styles.transitionCurve ?? Curves.linear,
+        child: widgetToBuild ?? const SizedBox.shrink(),
+      );
+    }
+
     // Apply Margin (m-*)
     // Note: Margin wraps the element, but is inside layout wrappers like Expanded.
     if (styles.margin != null && styles.margin != EdgeInsets.zero) {
@@ -2434,4 +2528,13 @@ class WDiv extends StatelessWidget {
       _ => WrapCrossAlignment.start,
     };
   }
+}
+
+/// Marks the subtree of a div that carries the focus lift, so a `focus:` div
+/// nested in it does not lift a second time.
+class _FocusLiftClaim extends InheritedWidget {
+  const _FocusLiftClaim({required super.child});
+
+  @override
+  bool updateShouldNotify(_FocusLiftClaim oldWidget) => false;
 }

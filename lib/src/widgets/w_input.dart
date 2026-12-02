@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../theme/wind_theme.dart';
+import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -669,6 +670,52 @@ class _WInputState extends State<WInput>
     super.dispose();
   }
 
+  /// Gives a focused field's remote keys to navigation, under
+  /// [WindThemeData.remoteNavigation].
+  ///
+  /// This runs as the field's nearest ancestor handler, so it hears a key
+  /// before `DefaultTextEditingShortcuts`, which binds every arrow to a caret
+  /// move on Apple platforms and sits at the app root. The field's own
+  /// `DirectionalFocusAction.forTextField` cannot help: it ignores the
+  /// directional intent by design.
+  ///
+  /// Back (`goBack`, the Siri Remote's Menu) and Escape unfocus the field and
+  /// are handled, because an unhandled `goBack` makes the engine pop the route
+  /// and the form under the field goes with it. With nothing focused here the
+  /// key never reaches this handler, so Menu pops as usual.
+  ///
+  /// An arrow on a single-line field moves focus that way. Where nothing lies
+  /// that way the arrow is left unhandled, so an ancestor (a page that opens
+  /// its side rail on Left) still hears it. A multi-line field keeps its
+  /// arrows for the caret.
+  KeyEventResult _handleRemoteKey(KeyEvent event, {required bool singleLine}) {
+    // A release changes nothing: the press already moved focus away from here.
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+
+    final LogicalKeyboardKey key = event.logicalKey;
+    if (key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape) {
+      // Back to the control focused before the field, so the remote still
+      // has a focus to move from; the default disposition leaves none.
+      _focusNode.unfocus(
+        disposition: UnfocusDisposition.previouslyFocusedChild,
+      );
+      return KeyEventResult.handled;
+    }
+
+    final TraversalDirection? direction = switch (key) {
+      LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+      LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+      LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+      LogicalKeyboardKey.arrowRight => TraversalDirection.right,
+      _ => null,
+    };
+    if (direction == null || !singleLine) return KeyEventResult.ignored;
+
+    return _focusNode.focusInDirection(direction)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WInput');
@@ -724,8 +771,8 @@ class _WInputState extends State<WInput>
     // Prefer Wind's effective brightness (the source `dark:` classes resolve
     // against) so the default color matches the rendered background; fall back
     // to the platform brightness only when no WindTheme is present.
-    final Brightness? windBrightness = WindTheme.maybeDataOf(context)
-        ?.brightness;
+    final WindThemeData? windTheme = WindTheme.maybeDataOf(context);
+    final Brightness? windBrightness = windTheme?.brightness;
     WindPerfCounters.recordInheritedRead(WindInheritedRead.windTheme);
     Brightness? platformBrightness;
     if (windBrightness == null) {
@@ -782,7 +829,7 @@ class _WInputState extends State<WInput>
       fontFamily: styles.fontFamily,
     );
 
-    final Widget editable = EditableText(
+    final Widget editableText = EditableText(
       key: _editableTextKey,
       controller: _controller,
       focusNode: _focusNode,
@@ -862,6 +909,19 @@ class _WInputState extends State<WInput>
       onEditingComplete: widget.onEditingComplete,
       onTapOutside: widget.onTapOutside,
     );
+
+    // A remote has no pointer to leave a field with, so its keys are taken
+    // here, between the field's own node and the app's text editing shortcuts.
+    final Widget editable = windTheme?.remoteNavigation ?? false
+        ? Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onKeyEvent: (_, KeyEvent event) =>
+                _handleRemoteKey(event, singleLine: maxLines == 1),
+            child: editableText,
+          )
+        : editableText;
 
     // Build the placeholder text style by inheriting typography from the input
     // and applying a softer color when the placeholder className sets none.
@@ -978,6 +1038,12 @@ class _WInputState extends State<WInput>
       WindPerfCounters.recordWrapperEmission('IgnorePointer');
       result = IgnorePointer(child: result);
     }
+
+    // A disabled field takes no keyboard or remote focus either: the field's
+    // own node stays focusable, so Tab or an arrow would land on it. Always in
+    // the tree, so toggling `enabled` does not remount the field.
+    WindPerfCounters.recordWrapperEmission('ExcludeFocus');
+    result = ExcludeFocus(excluding: !widget.enabled, child: result);
 
     // Accessibility: attach the label to EditableText's own isTextField node.
     // A non-container Semantics merges into the descendant node (default

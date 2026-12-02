@@ -327,6 +327,22 @@ WDiv(className: 'bg-brand/50 p-4')
 | `ringWidths` | `Map<String, double>` | `0,1,2,DEFAULT=3,4,8` | Ring width scale (`ring`, `ring-2`, etc.) |
 | `ringOffsets` | `Map<String, double>` | `0,1,2,4,8` | Ring offset scale (`ring-offset-2`, etc.) |
 
+### TV Remote
+
+| Property | Type | Default | Description |
+|:---------|:-----|:--------|:------------|
+| `remoteNavigation` | `bool` | `false` | A focused single-line `WInput` hands the arrow keys to focus traversal, and Back (`goBack`) or Escape leaves the field without popping the route. Multi-line fields keep their arrows. See [TV Remote Navigation](../widgets/w-input.md#tv-remote-navigation). |
+| `focusScale` | `double` | `1.0` | A focused `WDiv` whose className has a `focus:` class scales by this factor around its centre, inside its margin, following its `duration-*` and `ease-*`. Only the outermost of nested `focus:` divs lifts, and a div with `ring-inset` (a row in a card that clips its rows) does not. `1.05` reads from across a room; at `1.0` nothing is added to the tree. |
+
+```dart
+WindThemeData(
+  remoteNavigation: isTelevision,
+  focusScale: isTelevision ? 1.05 : 1.0,
+)
+```
+
+Set `focusScale` before `runApp`: moving it between `1.0` and another value at runtime adds or removes a wrapper around every `focus:` div, which remounts their subtrees (scroll offsets and field state included). Only `WDiv` lifts; `WButton` and `WInput` keep their size. The lift is paint only, so it takes no layout room: a later sibling can paint over a lifted card, and an ancestor clip or a scroll viewport edge cuts it, so leave padding around a row of liftable cards equal to the overflow (half of `focusScale - 1` times the card's size, plus the ring).
+
 ### Controller methods
 
 `WindTheme.of(context)` returns a `WindThemeController` exposing these mutators:

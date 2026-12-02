@@ -223,6 +223,20 @@ void main() {
       expect(a.hashCode, equals(b.hashCode));
     });
 
+    test('instances differing by remoteNavigation are not equal', () {
+      final a = WindThemeData();
+      final b = WindThemeData(remoteNavigation: true);
+
+      expect(a, isNot(equals(b)));
+    });
+
+    test('instances differing by focusScale are not equal', () {
+      final a = WindThemeData();
+      final b = WindThemeData(focusScale: 1.05);
+
+      expect(a, isNot(equals(b)));
+    });
+
     group('default primary token (WIND-3 brand seed)', () {
       test('seeds a default `primary` color aliased to Tailwind blue', () {
         final theme = WindThemeData();
@@ -277,6 +291,31 @@ void main() {
           Colors.purple.shade500.toARGB32(),
         );
       });
+    });
+  });
+
+  group('WindThemeData remote navigation and focus lift', () {
+    test('both are off by default', () {
+      final theme = WindThemeData();
+
+      expect(theme.remoteNavigation, isFalse);
+      expect(theme.focusScale, 1.0);
+    });
+
+    test('copyWith keeps both fields when it does not name them', () {
+      final theme = WindThemeData(remoteNavigation: true, focusScale: 1.05);
+      final copy = theme.copyWith(brightness: Brightness.dark);
+
+      expect(copy.remoteNavigation, isTrue);
+      expect(copy.focusScale, 1.05);
+    });
+
+    test('copyWith replaces both fields when it names them', () {
+      final theme = WindThemeData();
+      final copy = theme.copyWith(remoteNavigation: true, focusScale: 1.1);
+
+      expect(copy.remoteNavigation, isTrue);
+      expect(copy.focusScale, 1.1);
     });
   });
 }

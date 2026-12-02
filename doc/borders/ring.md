@@ -30,7 +30,10 @@ WDiv(className: 'ring-2 ring-offset-2')
 Use `ring-{width}` utilities to draw a solid outline around an element. By default, this adds a 3px blue ring.
 
 > [!NOTE]
-> Tailwind draws a ring as a box-shadow, which a browser clips to the outside of the element. Wind paints the same thing as an outline stroke over the element's box, on its corner radius, so an element with no background stays empty inside its ring. A ring does not take up space in the layout, unlike a border.
+> Tailwind draws a ring as a box-shadow, which a browser clips to the outside of the element. Wind paints the same thing as an outline stroke over the element's box, on its corner radius, so an element with no background stays empty inside its ring. A ring does not take up space in the layout, unlike a border. On an `overflow-hidden` element the clip cuts the content, never the element's own ring, so `rounded-lg overflow-hidden focus:ring-2` on an image card still shows the ring. A scrolling element (`overflow-auto`, `overflow-y-auto`, `overflow-scroll`) is the exception: its ring sits inside the scroll view, which clips it, so ring the element around it or use `ring-inset`.
+
+> [!TIP]
+> On a TV, `WindThemeData(focusScale: 1.05)` also lifts a focused `WDiv` whose className has a `focus:` class, ring and all. Only the outermost of nested `focus:` divs lifts, an inset-ring div does not, and `WButton` and `WInput` do not lift. See [Theme Configuration](../core-concepts/theming.md#tv-remote).
 
 ```dart
 WDiv(
@@ -86,7 +89,7 @@ WDiv(className: 'ring-2 ring-offset-2')
 
 ### Ring Inset
 
-Use `ring-inset` to force the ring to render on the inside of the element instead of the outside. This is useful for elements that shouldn't overflow their container.
+Use `ring-inset` to force the ring to render on the inside of the element instead of the outside. This is useful for elements that shouldn't overflow their container, and such an element also takes no `focusScale` lift.
 
 ```dart
 WDiv(className: 'ring-2 ring-inset ring-pink-500')

@@ -442,4 +442,244 @@ void main() {
       expect(renderedLetterSpacing(tester, 'Cell'), closeTo(0.5, 1e-9));
     });
   });
+
+  group('WDiv focus lift', () {
+    Future<FocusNode> pumpLiftable(
+      WidgetTester tester, {
+      required WindThemeData theme,
+      required String className,
+    }) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: theme,
+            child: Center(
+              child: WDiv(
+                className: className,
+                child: Focus(
+                  focusNode: node,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return node;
+    }
+
+    Finder liftTransform() {
+      return find.descendant(
+        of: find.byType(WDiv),
+        matching: find.byType(Transform),
+      );
+    }
+
+    double liftScale(WidgetTester tester) {
+      return tester
+          .widget<Transform>(liftTransform())
+          .transform
+          .getMaxScaleOnAxis();
+    }
+
+    testWidgets('scales a focused focus: div by the theme focusScale', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'focus:ring-2',
+      );
+
+      expect(liftScale(tester), closeTo(1.0, 1e-9));
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      expect(liftScale(tester), closeTo(1.05, 1e-9));
+
+      node.unfocus();
+      await tester.pumpAndSettle();
+
+      expect(liftScale(tester), closeTo(1.0, 1e-9));
+    });
+
+    testWidgets('animates the lift over the transition duration', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'focus:ring-2 duration-200',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(liftScale(tester), greaterThan(1.0));
+      expect(liftScale(tester), lessThan(1.05));
+
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(liftScale(tester), closeTo(1.05, 1e-9));
+    });
+
+    testWidgets('adds no transform at the default focusScale', (tester) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(),
+        className: 'focus:ring-2',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(liftTransform(), findsNothing);
+    });
+
+    testWidgets('never lifts a div whose ring is inset', (tester) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'focus:ring-2 focus:ring-inset',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(liftTransform(), findsNothing);
+    });
+
+    testWidgets('an inset ring from an alias keeps the div down too', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(
+          focusScale: 1.05,
+          aliases: const {'inset-ring': 'ring-inset'},
+        ),
+        className: 'focus:ring-2 focus:inset-ring',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(find.byType(AnimatedScale), findsNothing);
+    });
+
+    testWidgets('an inset ring only in dark mode still lifts in light', (
+      tester,
+    ) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(
+          focusScale: 1.05,
+          brightness: Brightness.light,
+          syncWithSystem: false,
+        ),
+        className: 'focus:ring-2 dark:focus:ring-inset',
+      );
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      expect(liftScale(tester), closeTo(1.05, 1e-9));
+    });
+
+    testWidgets('never lifts a div without a focus: class', (tester) async {
+      final FocusNode node = await pumpLiftable(
+        tester,
+        theme: WindThemeData(focusScale: 1.05),
+        className: 'hover:bg-gray-100 dark:hover:bg-gray-800',
+      );
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(liftTransform(), findsNothing);
+    });
+
+    testWidgets('lifts only the outermost focus: div of nested ones', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      Widget nested(String outer) {
+        return MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(focusScale: 1.05),
+            child: Center(
+              child: WDiv(
+                className: outer,
+                child: WDiv(
+                  className: 'focus:ring-1',
+                  child: Focus(
+                    focusNode: node,
+                    child: const SizedBox(width: 40, height: 40),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(nested('focus:ring-2'));
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      final Finder lifts = find.byType(AnimatedScale);
+
+      expect(lifts, findsOneWidget);
+      expect(tester.widget<AnimatedScale>(lifts).scale, 1.05);
+
+      // A parent rebuild hands the outer div a new claim; the nested div
+      // still takes no lift of its own.
+      await tester.pumpWidget(nested('focus:ring-2 p-1'));
+      await tester.pumpAndSettle();
+
+      expect(lifts, findsOneWidget);
+      expect(tester.widget<AnimatedScale>(lifts).scale, 1.05);
+    });
+
+    testWidgets('a focus: div inside an inset-ring div does not lift either', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(focusScale: 1.05),
+            child: Center(
+              child: WDiv(
+                className: 'focus:ring-2 focus:ring-inset',
+                child: WDiv(
+                  className: 'text-gray-400 focus:text-white',
+                  child: Focus(
+                    focusNode: node,
+                    child: const SizedBox(width: 40, height: 40),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AnimatedScale), findsNothing);
+    });
+  });
 }

@@ -168,6 +168,35 @@ void main() {
       );
     });
 
+    testWidgets('a translucent shadow color keeps its own alpha', (
+      tester,
+    ) async {
+      // Tailwind's shadow-{color}/{opacity} sets the whole shadow color; an
+      // alpha the class carries (an opacity modifier or an #AARRGGBB value)
+      // must reach the shadow instead of the preset's own 0.1.
+      Future<Color> shadowColorOf(String className) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: WDiv(className: className, children: const [Text('S')]),
+            ),
+          ),
+        );
+        final box = tester.widget<DecoratedBox>(find.byType(DecoratedBox));
+        return (box.decoration as BoxDecoration).boxShadow![0].color;
+      }
+
+      expect(
+        (await shadowColorOf('shadow-lg shadow-red-500/50')).a,
+        closeTo(0.5, 0.01),
+      );
+      expect(
+        await shadowColorOf('shadow-lg shadow-[#57000000]'),
+        const Color(0x57000000),
+      );
+    });
+
     testWidgets('drops a five-digit arbitrary shadow color', (tester) async {
       // `{3,8}` used to take this through to int.parse and paint
       // Color(0x00012345), an invisible shadow rather than a dropped class.

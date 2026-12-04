@@ -134,14 +134,11 @@ void main() {
       final box = tester.widget<DecoratedBox>(find.byType(DecoratedBox));
       final decoration = box.decoration as BoxDecoration;
       expect(decoration.boxShadow, isNotNull);
-      // shadow-lg has 2 shadows. First has alpha ~0.1 (exact value depends on WindBoxShadows)
-      // If code ignores input opacity, it remains ~0.1.
-      // If code was multiplying, it would be differnt.
-      // We just expect it to NOT crash and parse the color component (red) correctly.
-      expect(
-        decoration.boxShadow![0].color.r,
-        closeTo(0.937, 0.01), // Red component of red-500
-      );
+      // The modifier's alpha reaches both layers of shadow-lg, red-500 kept.
+      for (final layer in decoration.boxShadow!) {
+        expect(layer.color.a, closeTo(0.5, 0.01));
+        expect(layer.color.r, closeTo(0.937, 0.01));
+      }
     });
 
     testWidgets('renders arbitrary colored shadow (shadow-[#1da1f2])', (
@@ -165,6 +162,41 @@ void main() {
       expect(
         decoration.boxShadow![0].color,
         const Color(0xff1da1f2).withValues(alpha: 0.1),
+      );
+    });
+
+    testWidgets('a translucent shadow color keeps its own alpha', (
+      tester,
+    ) async {
+      // Tailwind's shadow-{color}/{opacity} sets the whole shadow color; an
+      // alpha the class carries (an opacity modifier or an #AARRGGBB value)
+      // must reach the shadow instead of the preset's own 0.1.
+      Future<Color> shadowColorOf(String className) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: WDiv(className: className, children: const [Text('S')]),
+            ),
+          ),
+        );
+        final box = tester.widget<DecoratedBox>(find.byType(DecoratedBox));
+        return (box.decoration as BoxDecoration).boxShadow![0].color;
+      }
+
+      expect(
+        await shadowColorOf('shadow-lg shadow-[#57000000]'),
+        const Color(0x57000000),
+      );
+      // The four-digit form leads with alpha too: #8f00 is red at 0x88.
+      expect(
+        await shadowColorOf('shadow-lg shadow-[#8f00]'),
+        const Color(0x88ff0000),
+      );
+      // /100 reads as opaque, so the preset's alpha stays.
+      expect(
+        (await shadowColorOf('shadow-lg shadow-black/100')).a,
+        closeTo(0.1, 0.01),
       );
     });
 

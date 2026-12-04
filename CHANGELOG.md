@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A translucent shadow color keeps its own alpha, so `shadow-md shadow-black/40` or a theme alias that expands to `shadow-[#57000000]` paints the shadow its author chose instead of the preset's 0.1.** The parser replaced the alpha of every shadow color with the preset layer's own, so an opacity modifier was parsed and then thrown away, and a host app's box shadows came out three to five times fainter than its design tokens; on a dark page they all but vanished. A color that carries an alpha below 1 (an `/N` modifier below 100, an `#AARRGGBB` or `#ARGB` value) is now used as it stands, as Tailwind's shadow color is; an opaque color still only tints and takes the preset's alpha, so `shadow-red-500` and `shadow-[#1da1f2]` render as before, and so does `/100`, which reads as opaque. `lib/src/parser/parsers/shadow_parser.dart`, `test/parser/parsers/shadow_parser_test.dart`, `doc/styling/shadow.md`, `skills/wind-ui/SKILL.md`, `skills/wind-ui/references/tokens.md`
+
 ---
 
 ## [1.15.0] - 2026-12-02

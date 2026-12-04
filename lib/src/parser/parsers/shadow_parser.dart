@@ -144,7 +144,8 @@ class ShadowParser implements WindParserInterface {
   /// hierarchy survives. A translucent one (`shadow-red-500/50`,
   /// `shadow-[#57000000]`, or a theme alias that expands to either) carries
   /// the alpha its author chose, as Tailwind's shadow color does, and is used
-  /// as it stands.
+  /// as it stands. `/100` is opaque here and keeps the preset's alpha, where
+  /// Tailwind would paint it at full strength.
   Color _tint(Color color, double presetAlpha) {
     return color.a < 1 ? color : color.withValues(alpha: presetAlpha);
   }

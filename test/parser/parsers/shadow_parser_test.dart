@@ -134,14 +134,11 @@ void main() {
       final box = tester.widget<DecoratedBox>(find.byType(DecoratedBox));
       final decoration = box.decoration as BoxDecoration;
       expect(decoration.boxShadow, isNotNull);
-      // shadow-lg has 2 shadows. First has alpha ~0.1 (exact value depends on WindBoxShadows)
-      // If code ignores input opacity, it remains ~0.1.
-      // If code was multiplying, it would be differnt.
-      // We just expect it to NOT crash and parse the color component (red) correctly.
-      expect(
-        decoration.boxShadow![0].color.r,
-        closeTo(0.937, 0.01), // Red component of red-500
-      );
+      // The modifier's alpha reaches both layers of shadow-lg, red-500 kept.
+      for (final layer in decoration.boxShadow!) {
+        expect(layer.color.a, closeTo(0.5, 0.01));
+        expect(layer.color.r, closeTo(0.937, 0.01));
+      }
     });
 
     testWidgets('renders arbitrary colored shadow (shadow-[#1da1f2])', (
@@ -188,12 +185,18 @@ void main() {
       }
 
       expect(
-        (await shadowColorOf('shadow-lg shadow-red-500/50')).a,
-        closeTo(0.5, 0.01),
-      );
-      expect(
         await shadowColorOf('shadow-lg shadow-[#57000000]'),
         const Color(0x57000000),
+      );
+      // The four-digit form leads with alpha too: #8f00 is red at 0x88.
+      expect(
+        await shadowColorOf('shadow-lg shadow-[#8f00]'),
+        const Color(0x88ff0000),
+      );
+      // /100 reads as opaque, so the preset's alpha stays.
+      expect(
+        (await shadowColorOf('shadow-lg shadow-black/100')).a,
+        closeTo(0.1, 0.01),
       );
     });
 

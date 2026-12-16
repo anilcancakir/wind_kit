@@ -829,6 +829,10 @@ class _WInputState extends State<WInput>
       fontFamily: styles.fontFamily,
     );
 
+    // `text-left`, `text-center` and the rest align the typed text and the
+    // placeholder alike; without one the field reads from its start edge.
+    final TextAlign textAlign = styles.textAlign ?? TextAlign.start;
+
     final Widget editableText = EditableText(
       key: _editableTextKey,
       controller: _controller,
@@ -864,6 +868,7 @@ class _WInputState extends State<WInput>
       minLines: minLines,
       style: textStyle,
       strutStyle: strutStyle,
+      textAlign: textAlign,
       cursorColor: cursorColor,
       // The floating-cursor anchor (iOS trackpad drag) uses inactive grey by
       // convention, matching Material/Cupertino TextField; it is not the live
@@ -939,6 +944,7 @@ class _WInputState extends State<WInput>
       hintStyle,
       strutStyle,
       maxLines,
+      textAlign,
     );
 
     // Content padding wraps the text on every side. With a prefix/suffix the
@@ -1210,12 +1216,22 @@ class _WInputState extends State<WInput>
     TextStyle hintStyle,
     StrutStyle strutStyle,
     int? maxLines,
+    TextAlign textAlign,
   ) {
     if (widget.placeholder == null) {
       return editable;
     }
 
     return Stack(
+      // The placeholder hugs its own width, so the Stack, sized by the
+      // full-width EditableText, places it where the typed text would start.
+      alignment: switch (textAlign) {
+        TextAlign.center => AlignmentDirectional.topCenter,
+        TextAlign.end => AlignmentDirectional.topEnd,
+        TextAlign.right => Alignment.topRight,
+        TextAlign.left => Alignment.topLeft,
+        TextAlign.start || TextAlign.justify => AlignmentDirectional.topStart,
+      },
       children: [
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _controller,
@@ -1236,6 +1252,7 @@ class _WInputState extends State<WInput>
                   widget.placeholder!,
                   style: hintStyle,
                   strutStyle: strutStyle,
+                  textAlign: textAlign,
                   maxLines: maxLines,
                   overflow: TextOverflow.ellipsis,
                 ),

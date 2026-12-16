@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`WInput` now honours `text-left`, `text-center`, `text-right`, `text-start` and `text-end` in its className.** The parsed alignment never reached the `EditableText`, so a field styled `text-center` (a stepper's figure, a code box) still read from its start edge, and its placeholder sat at the start as well. The alignment now goes to the `EditableText` and to the placeholder `Text`, and the placeholder `Stack` aligns to match so a short hint sits where the typed text would. Without an alignment class the field reads from its start edge, as before. `lib/src/widgets/w_input.dart`, `test/widgets/w_input_test.dart`
+
 ---
 
 ## [1.15.0] - 2026-12-02

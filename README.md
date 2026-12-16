@@ -139,7 +139,7 @@ That runs as written. No `MouseRegion`, no `setState`, no `_isHovered` boolean, 
 
 ## The className language
 
-wind_kit reads Tailwind's vocabulary (`flex`, `p-4`, `bg-blue-500`, `rounded-lg`, `shadow-md`) through a set of token parsers, and the W-prefix widgets that style themselves accept it: `WDiv`, `WText`, `WButton`, `WInput`, `WSelect`, `WPopover`, `WTooltip`, `WDatePicker`, `WCard`, `WTabs`, `WBadge`, `WSwitch`, `WRadio` and the `WForm*` wrappers that drop straight into a Flutter `Form`.
+wind_kit reads Tailwind's vocabulary (`flex`, `p-4`, `bg-blue-500`, `rounded-lg`, `shadow-md`) through a set of token parsers, and the W-prefix widgets that style themselves accept it: `WDiv`, `WText`, `WButton`, `WInput`, `WSelect`, `WPopover`, `WTooltip`, `WDatePicker`, `WWheelPicker`, `WCard`, `WTabs`, `WBadge`, `WSwitch`, `WRadio` and the `WForm*` wrappers that drop straight into a Flutter `Form`.
 
 | Rule | What it means |
 |:---|:---|
@@ -279,7 +279,7 @@ WFormInput(
 | `validator:` / `onSaved:` / `autovalidateMode:` | The standard `FormField` hooks. |
 | `className:` with `error:` | Styles the field while the validator reports a message. |
 | `label:` / `hint:` / `showError:` | The label, the hint and the error line around the field. |
-| `WInput`, `WSelect`, `WCheckbox`, `WDatePicker` | The raw controls, for forms you manage yourself. |
+| `WInput`, `WSelect`, `WCheckbox`, `WDatePicker`, `WWheelPicker` | The raw controls, for forms you manage yourself. |
 
 A focused field lifts the whole input clear of the keyboard and of the keyboard toolbar above it, and a control with an `onTap` is one traversal stop that activates on Enter, Space, a gamepad A button and a TV remote. Failure modes: a `FormField` validator is synchronous, so server-side errors go through your own state and a second `validate()` call.
 

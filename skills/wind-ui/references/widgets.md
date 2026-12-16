@@ -16,7 +16,7 @@ No sub-barrels.
 2. [Layout: WDiv, WSpacer, WBreakpoint](#2-layout-wdiv-wspacer-wbreakpoint)
 3. [Display: WText, WIcon, WImage, WSvg](#3-display-wtext-wicon-wimage-wsvg)
 4. [Interactive: WAnchor, WButton](#4-interactive-wanchor-wbutton)
-5. [Form (raw): WInput, WCheckbox, WSelect, WDatePicker](#5-form-raw-winput-wcheckbox-wselect-wdatepicker)
+5. [Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker](#5-form-raw-winput-wcheckbox-wselect-wdatepicker-wwheelpicker)
 6. [Form (FormField): WFormInput, WFormSelect, WFormMultiSelect, WFormCheckbox, WFormDatePicker](#6-form-formfield-wforminput-wformselect-wformmultiselect-wformcheckbox-wformdatepicker)
 7. [Keyboard: WKeyboardActions](#7-keyboard-wkeyboardactions)
 8. [Animation: WindAnimationWrapper](#8-animation-windanimationwrapper)
@@ -316,7 +316,7 @@ State injection summary:
 
 ---
 
-## 5. Form (raw): WInput, WCheckbox, WSelect, WDatePicker
+## 5. Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker
 
 Use raw variants when:
 - The field is standalone (no `Form` ancestor).
@@ -505,6 +505,41 @@ Behaviour:
 - The emitted `DateTime` is local and carries no offset (`DateTime` cannot hold an arbitrary one), so a value crossing the wire is the caller's `toUtc()` to make.
 - Calendar grid: 42 cells (6 weeks starting Monday); current month + adjacent days; state styling for selected / today / inactive / hover preview.
 - `displayFormat: (DateTime) => String` overrides the default "Jan 15, 2025" pattern.
+
+### `WWheelPicker<T>`
+
+One iOS-style rotating column (`ListWheelScrollView` with `FixedExtentScrollPhysics`), identical on iOS, Android and the web. Controlled: feed each reported item back through `value`.
+
+```dart
+const WWheelPicker({
+  Key? key,
+  required List<T> items,            // wheel order, never empty
+  required T? value,                 // null or unlisted: the first enabled item
+  required ValueChanged<T> onChanged,
+  String Function(T item)? labelBuilder,  // default item.toString()
+  bool Function(T item)? isEnabled,       // default every item
+  double itemExtent = 44,
+  int visibleItemCount = 5,          // height = itemExtent * visibleItemCount
+  bool looping = false,
+  String? className,                 // container: bg, rounded, padding (padding adds to the height)
+  String? itemClassName,             // default 'text-lg text-gray-500 dark:text-gray-400'
+  String? selectedItemClassName,     // default 'text-lg font-semibold text-gray-900 dark:text-white'
+  String? disabledItemClassName,     // default 'text-lg text-gray-300 dark:text-gray-600'
+  String? selectionClassName,        // default 'bg-gray-100 dark:bg-gray-800 rounded-lg'
+  String? semanticLabel,
+  bool haptics = true,
+})
+```
+
+Behaviour:
+- `onChanged` fires once per settle (after the snap, never per scroll frame), only for an enabled item that differs from `value`.
+- A new `value` from the parent animates the wheel there and does not call `onChanged`.
+- Settling on a disabled item animates to the nearest enabled one (the earlier wins a tie) and reports that: keep a day wheel at 31 items and disable the days past the month's end.
+- When `items` shrinks below the selection (31 days to 28), the wheel jumps to the new last item and reports it.
+- The centred row takes `selectedItemClassName` instead of `itemClassName`; a disabled row takes `disabledItemClassName` even when centred. Off-centre rows are not faded by opacity, so the muted colour comes from `itemClassName`.
+- Input: touch and mouse drag, a tap on a visible row animates to it, one mouse wheel notch moves exactly one item (claimed through `pointerSignalResolver`, so the wheel's own scrollable never jumps several), and a notch at either end is left to an enclosing scroll view.
+- Semantics: one adjustable node per column, `label: semanticLabel`, `value` the centred label, increase and decrease step to the neighbouring enabled item; a disabled centre publishes no value.
+- `haptics`: `HapticFeedback.selectionClick` each time the centred item changes under the user's hand; moves caused by a new `value` or `items` are silent.
 
 ---
 

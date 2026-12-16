@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-16
+
 ### Added
 
 - **`WWheelPicker<T>` is a wheel picker styled entirely through className: one iOS-style rotating column that snaps to an item, looks the same on iOS, Android and the web, and reports the item it settles on once.** `CupertinoPicker` styles the centred row no differently from the rest, lives behind a deprecated import, and skips several items per mouse wheel notch (flutter#125291), so the widget is built on `ListWheelScrollView.useDelegate` with `FixedExtentScrollPhysics` over bouncing physics on every platform. It tracks the centred item from its controller to give that row `selectedItemClassName` (the others take `itemClassName`, a disabled one `disabledItemClassName`) and paints `selectionClassName` behind it, with a `dark:` peer on every default. `onChanged` fires on the scroll end, not per frame, and only for an enabled item that differs from `value`, so a pick the parent refused is reported again the next time the wheel settles on it; a new `value` animates the wheel without echoing it or playing haptics, and waits while the user drags or flings rather than cancelling the gesture. Settling on an item `isEnabled` rejects, or a new `isEnabled` rejecting the item the wheel rests on, animates to the nearest enabled one and reports that, the way the native date picker handles 31 February. When `items` shrinks below the selection the wheel jumps to the new last item after the frame, because the scroll position keeps its old pixels when the extent shrinks. A mouse drags it, a tap on a row animates to it, and scroll events are claimed through `pointerSignalResolver` ahead of the wheel's own scrollable and step one item each time their accumulated delta reaches `itemExtent`, so a mouse wheel notch at least that tall (about 100 px on the web against the default 44) moves exactly one item and a trackpad's many small deltas add up, keeping the remainder. Each column is one adjustable semantics node (`semanticLabel`, the centred label as its value, increase and decrease to the neighbouring enabled item), and `haptics` plays a selection click per item under the user's hand. `lib/src/widgets/w_wheel_picker.dart`, `lib/wind_kit.dart`, `test/widgets/w_wheel_picker_test.dart`, `doc/widgets/w-wheel-picker.md`, `example/lib/pages/widgets/w_wheel_picker_basic.dart`, `example/lib/routes.dart`, `skills/wind-ui/SKILL.md`, `skills/wind-ui/references/widgets.md`, `README.md`, `llms.txt`
@@ -662,7 +664,8 @@ Production deps: `flutter` (SDK), `flutter_svg ^2.0.0`, `fluttersdk_wind_diagnos
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.15.1...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.16.0...HEAD
+[1.16.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.16.0
 [1.15.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.15.1
 [1.15.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.15.0
 [1.14.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.14.0

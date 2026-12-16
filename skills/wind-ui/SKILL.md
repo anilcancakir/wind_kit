@@ -5,7 +5,7 @@ version: 2.37.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.15.x | Skill v2.37.0 (2026-12-16) -->
+<!-- wind_kit 1.16.x | Skill v2.37.0 (2026-12-16) -->
 
 # Wind UI
 
@@ -432,7 +432,7 @@ This skill is written for Flutter apps that already depend on `wind_kit`, so thi
 ```yaml
 # pubspec.yaml
 dependencies:
-  wind_kit: ^1.15.0
+  wind_kit: ^1.16.0
   material_ui: ^1.11.0
 ```
 

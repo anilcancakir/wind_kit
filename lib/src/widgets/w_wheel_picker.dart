@@ -226,12 +226,22 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
       SchedulerBinding.instance.addPostFrameCallback(
         (_) => _clampToItems(previous),
       );
-    } else if (oldWidget.value != widget.value) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => _followValue());
-    } else if (oldWidget.itemExtent != widget.itemExtent) {
-      // The position keeps its pixels, which now name another item.
+    } else if (oldWidget.value != widget.value ||
+        oldWidget.itemExtent != widget.itemExtent) {
+      final bool valueChanged = oldWidget.value != widget.value;
+      final bool extentChanged = oldWidget.itemExtent != widget.itemExtent;
       final int raw = _centredRaw;
-      SchedulerBinding.instance.addPostFrameCallback((_) => _realign(raw));
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        // The position keeps its pixels, which now name another item: put the
+        // wheel back on its item first, then follow the value from there. The
+        // realign's jump cancels a running follow, so that follow restarts.
+        if (extentChanged) {
+          _realign(raw);
+        }
+        if (valueChanged || _followIndex != null) {
+          _followValue();
+        }
+      });
     }
 
     // A new isEnabled can reject the item the wheel rests on. Closures compare
@@ -465,20 +475,21 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     if (!mounted || !_controller.hasClients || _userScrolling) {
       return;
     }
-    _resetSignal();
     final int index = _targetIndex();
     // The rounded centre can equal the target while an earlier move is still
-    // running past it; that move is replaced rather than left to finish.
+    // running past it; that move is replaced rather than left to finish. A
+    // value that only acknowledges the resting item keeps the scroll run.
     if (index == _indexOf(_centredRaw) &&
         !_controller.position.isScrollingNotifier.value) {
       return;
     }
+    _resetSignal();
     _followIndex = index;
     _moveSilentlyTo(_rawFor(index));
   }
 
   /// Moves back onto the centred item after [WWheelPicker.itemExtent]
-  /// changed, silently, since the value has not.
+  /// changed, silently.
   void _realign(int raw) {
     if (!mounted || !_controller.hasClients) {
       return;

@@ -762,6 +762,105 @@ void main() {
       expect(reported, [20]);
     });
 
+    testWidgets('keeps the remainder while the parent acknowledges steps', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = await _pumpControlledDays(tester, initial: 15);
+
+      final TestPointer pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final Offset centre = tester.getCenter(find.byType(WWheelPicker<int>));
+      await tester.sendEventToBinding(pointer.hover(centre));
+      // The same 220 px, but every step settles and is written back to value
+      // before the next event arrives.
+      for (int i = 0; i < 44; i++) {
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, 5)));
+        await tester.pumpAndSettle();
+      }
+
+      expect(reported, [16, 17, 18, 19, 20]);
+    });
+
+    testWidgets('lands on an acknowledged pick that changes itemExtent too', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int value = 15;
+      double extent = _extent;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                itemExtent: extent,
+                onChanged: (int day) {
+                  reported.add(day);
+                  setState(() {
+                    value = day;
+                    extent = 60;
+                  });
+                },
+              );
+            },
+          ),
+        ),
+      );
+
+      await tester.drag(
+        find.text('15'),
+        const Offset(0, -_extent),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      expect(reported, [16]);
+      final double wheelCentre = tester
+          .getCenter(find.byType(WWheelPicker<int>))
+          .dy;
+      expect(tester.getCenter(find.text('16')).dy, closeTo(wheelCentre, 1));
+      expect(_weightOf(tester, '16'), FontWeight.w600);
+    });
+
+    testWidgets('finishes a follow when itemExtent changes during it', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int value = 15;
+      double extent = _extent;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                itemExtent: extent,
+                onChanged: reported.add,
+              );
+            },
+          ),
+        ),
+      );
+
+      setOuter(() => value = 25);
+      // The follow starts after this frame and ticks from the next one.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      setOuter(() => extent = 60);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(reported, isEmpty);
+      final double wheelCentre = tester
+          .getCenter(find.byType(WWheelPicker<int>))
+          .dy;
+      expect(tester.getCenter(find.text('25')).dy, closeTo(wheelCentre, 1));
+    });
+
     testWidgets('keeps the drag when value changes under the finger', (
       WidgetTester tester,
     ) async {

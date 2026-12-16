@@ -528,6 +528,7 @@ void main() {
     testWidgets('steps off the centred item when isEnabled rejects it', (
       WidgetTester tester,
     ) async {
+      final List<String?> haptics = _recordHaptics(tester);
       final List<int> reported = <int>[];
       int lastValid = 31;
       late StateSetter setOuter;
@@ -552,6 +553,213 @@ void main() {
 
       expect(reported, [27]);
       expect(_weightOf(tester, '27'), FontWeight.w600);
+      // The parent moved the wheel, not the user's hand.
+      expect(haptics, isEmpty);
+    });
+
+    testWidgets('steps an initially disabled value to an enabled item', (
+      WidgetTester tester,
+    ) async {
+      final List<String?> haptics = _recordHaptics(tester);
+      final List<int> reported = await _pumpControlledDays(
+        tester,
+        initial: 31,
+        isEnabled: (int day) => day <= 28,
+      );
+      await tester.pumpAndSettle();
+
+      expect(reported, [28]);
+      expect(_weightOf(tester, '28'), FontWeight.w600);
+      expect(haptics, isEmpty);
+    });
+
+    testWidgets('realigns to the value when itemExtent changes', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      double extent = _extent;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: 15,
+                itemExtent: extent,
+                onChanged: reported.add,
+              );
+            },
+          ),
+        ),
+      );
+
+      setOuter(() => extent = 60);
+      await tester.pumpAndSettle();
+
+      final double wheelCentre = tester
+          .getCenter(find.byType(WWheelPicker<int>))
+          .dy;
+      expect(tester.getCenter(find.text('15')).dy, closeTo(wheelCentre, 1));
+      expect(reported, isEmpty);
+    });
+
+    testWidgets('reports a refused pick again after passing other items', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WWheelPicker<int>(items: _days, value: 3, onChanged: reported.add),
+        ),
+      );
+
+      await tester.drag(
+        find.text('3'),
+        const Offset(0, -2 * _extent),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(reported, [5]);
+
+      // One new drag out to 7 and back to 5, with no settle in between.
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(find.text('5')),
+      );
+      await gesture.moveBy(const Offset(0, -_extent));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -_extent));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 2 * _extent));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(reported, [5, 5]);
+    });
+
+    testWidgets('retargets a running follow when value changes again', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int value = 15;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                onChanged: reported.add,
+              );
+            },
+          ),
+        ),
+      );
+
+      setOuter(() => value = 25);
+      // The follow starts after this frame and ticks from the next one.
+      await tester.pump();
+      await tester.pump();
+      // Halfway through the 200 ms ease-in-out: the wheel is passing 20.
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_weightOf(tester, '20'), FontWeight.w600);
+
+      // A frame with no time passing, so the new value lands mid-follow.
+      setOuter(() => value = 20);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(reported, isEmpty);
+      expect(_weightOf(tester, '20'), FontWeight.w600);
+    });
+
+    testWidgets('stays silent when value changes to null', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int? value = 15;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                onChanged: reported.add,
+              );
+            },
+          ),
+        ),
+      );
+
+      setOuter(() => value = null);
+      await tester.pumpAndSettle();
+
+      expect(_weightOf(tester, '1'), FontWeight.w600);
+      expect(reported, isEmpty);
+    });
+
+    testWidgets('drops a queued notch target when a follow takes over', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int value = 15;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                onChanged: reported.add,
+              );
+            },
+          ),
+        ),
+      );
+
+      final TestPointer pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final Offset centre = tester.getCenter(find.byType(WWheelPicker<int>));
+      await tester.sendEventToBinding(pointer.hover(centre));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+      setOuter(() => value = 25);
+      // The follow starts after this frame and ticks from the next one.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // The wheel is near 20 now; the next notch steps on from there.
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+      await tester.pumpAndSettle();
+
+      expect(reported, hasLength(1));
+      expect(reported.single, greaterThanOrEqualTo(20));
+    });
+
+    testWidgets('keeps the remainder of small scroll deltas', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = await _pumpControlledDays(tester, initial: 15);
+
+      final TestPointer pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final Offset centre = tester.getCenter(find.byType(WWheelPicker<int>));
+      await tester.sendEventToBinding(pointer.hover(centre));
+      // 44 events of 5 px: 220 px, exactly five item extents of 44 px.
+      for (int i = 0; i < 44; i++) {
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, 5)));
+      }
+      await tester.pumpAndSettle();
+
+      expect(reported, [20]);
     });
 
     testWidgets('keeps the drag when value changes under the finger', (

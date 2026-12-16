@@ -38,7 +38,8 @@ const String _kDefaultSelectionClassName =
 /// 3D cylinder, the wheel snaps to whole items, and the centred row is the
 /// selection. It behaves the same on iOS, Android and the web, because it is
 /// built from `ListWheelScrollView` rather than a platform picker; a mouse can
-/// drag it and each mouse wheel notch moves exactly one item.
+/// drag it and a mouse wheel notch of at least [itemExtent] moves exactly one
+/// item, while smaller scroll deltas add up.
 ///
 /// This is a controlled widget: [value] is the selection and [onChanged]
 /// reports the item the wheel settles on, once per settle and only when it
@@ -63,15 +64,18 @@ class WWheelPicker<T> extends StatefulWidget {
 
   /// The selected item.
   ///
-  /// Null, or a value missing from [items], selects the first enabled item.
-  /// Changing it from outside moves the wheel without calling [onChanged].
+  /// Null, or a value missing from [items], selects the first enabled item
+  /// (index 0 when none is enabled). Changing it from outside moves the wheel
+  /// without calling [onChanged], except that a value arriving mid-drag waits
+  /// for the drag's settle, and a disabled value is stepped to the nearest
+  /// enabled item, which is reported.
   final T? value;
 
   /// Called with the item the wheel settles on, not on every scroll frame.
   ///
   /// Fires only for an enabled item that differs from [value]. When [items]
-  /// shrinks below the selection, the wheel clamps to the new last item and
-  /// reports it here.
+  /// shrinks below the selection and [value] is gone, the wheel clamps to the
+  /// new last item and reports it here.
   final ValueChanged<T> onChanged;
 
   /// The text shown for an item and published to screen readers. Defaults to
@@ -172,11 +176,15 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
   /// [WWheelPicker.itemExtent] of travel instead of one per event.
   double _signalDelta = 0;
 
-  /// The [WWheelPicker.items] index last passed to `onChanged`, so the two
-  /// scroll ends one interrupted move produces report it once. Cleared once
-  /// the wheel rests on [WWheelPicker.value] again, so a pick the parent
-  /// refused is reported anew.
-  int? _reportedIndex;
+  /// The index a follow of a new [WWheelPicker.value] is heading to. Settling
+  /// there is the parent's choice, not a pick, even when the value was null or
+  /// unlisted and the wheel fell back to the first enabled item. A user move
+  /// clears it.
+  int? _followIndex;
+
+  /// Whether the next step off a disabled item answers the parent (a new
+  /// `isEnabled`, or a disabled value at mount) and so plays no haptics.
+  bool _silentCorrection = false;
 
   /// Whether the wheel is following a new value or items list, which plays no
   /// haptics.
@@ -200,6 +208,7 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     _centredRaw = _targetIndex();
     _controller = FixedExtentScrollController(initialItem: _centredRaw)
       ..addListener(_handleScroll);
+    _correctDisabledCentre();
   }
 
   @override
@@ -207,9 +216,6 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     super.didUpdateWidget(oldWidget);
     assert(widget.items.isNotEmpty, 'WWheelPicker needs at least one item.');
     final bool itemsChanged = !listEquals(oldWidget.items, widget.items);
-    if (itemsChanged || oldWidget.value != widget.value) {
-      _reportedIndex = null;
-    }
 
     // Moving the wheel starts a scroll activity, which dispatches
     // notifications an ancestor may answer with setState: never during build.
@@ -222,14 +228,25 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
       );
     } else if (oldWidget.value != widget.value) {
       SchedulerBinding.instance.addPostFrameCallback((_) => _followValue());
+    } else if (oldWidget.itemExtent != widget.itemExtent) {
+      // The position keeps its pixels, which now name another item.
+      final int raw = _centredRaw;
+      SchedulerBinding.instance.addPostFrameCallback((_) => _realign(raw));
     }
 
-    // A new isEnabled can reject the item the wheel rests on; the settle steps
-    // it to the nearest enabled one. Closures compare unequal on every build,
-    // so the centred item is checked rather than the callback.
-    if (!_isEnabled(widget.items[_indexOf(_centredRaw)])) {
-      _scheduleSettle();
+    // A new isEnabled can reject the item the wheel rests on. Closures compare
+    // unequal on every build, so the centred item is checked, not the callback.
+    _correctDisabledCentre();
+  }
+
+  /// Schedules a silent step off the centred item when the parent's props put
+  /// the wheel on a disabled one.
+  void _correctDisabledCentre() {
+    if (_isEnabled(widget.items[_indexOf(_centredRaw)])) {
+      return;
     }
+    _silentCorrection = true;
+    _scheduleSettle();
   }
 
   @override
@@ -329,6 +346,41 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     );
   }
 
+  /// Animates without haptics, for a move the parent caused. Only the latest
+  /// such animation clears [_syncing]; an earlier one ends as it is replaced.
+  void _moveSilentlyTo(int raw) {
+    final int generation = ++_followGeneration;
+    _syncing = true;
+    _controller
+        .animateToItem(raw, duration: _kMoveDuration, curve: _kMoveCurve)
+        .whenComplete(() {
+          if (generation == _followGeneration) {
+            _syncing = false;
+          }
+        });
+  }
+
+  /// Forgets the queued mouse wheel run, which another move has replaced.
+  void _resetSignal() {
+    _signalTarget = null;
+    _signalDelta = 0;
+  }
+
+  /// A drag, tap, notch or screen reader action takes the wheel over from
+  /// any parent-driven move: its settle is a pick.
+  void _takeOver({bool keepSignal = false}) {
+    _followIndex = null;
+    _silentCorrection = false;
+    if (!keepSignal) {
+      _resetSignal();
+    }
+  }
+
+  void _jumpByAction(int index) {
+    _takeOver();
+    _controller.jumpToItem(_rawFor(index));
+  }
+
   void _handleScroll() {
     final int raw = _controller.selectedItem;
     if (raw == _centredRaw) {
@@ -346,6 +398,9 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     }
     if (notification is ScrollStartNotification) {
       _userScrolling = notification.dragDetails != null;
+      if (_userScrolling) {
+        _takeOver();
+      }
     } else if (notification is ScrollEndNotification) {
       _userScrolling = false;
       _scheduleSettle();
@@ -376,26 +431,31 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     _signalTarget = null;
     final int index = _indexOf(_controller.selectedItem);
     final T item = widget.items[index];
+    final bool followed = index == _followIndex;
+    _followIndex = null;
 
     // 2. A disabled item is never a resting place: step to the nearest
-    //    enabled one, whose own settle reports it.
+    //    enabled one, whose own settle reports it. Silent when the parent put
+    //    the wheel there.
     if (!_isEnabled(item)) {
+      final bool silent = followed || _silentCorrection;
+      _silentCorrection = false;
       final int? nearest = _nearestEnabled(index);
-      if (nearest != null) {
-        _moveTo(_rawFor(nearest));
+      if (nearest == null) {
+        return;
       }
+      _resetSignal();
+      silent ? _moveSilentlyTo(_rawFor(nearest)) : _moveTo(_rawFor(nearest));
       return;
     }
+    _silentCorrection = false;
 
-    // 3. Report a new selection once; resting on the value again re-arms it.
-    if (item == widget.value) {
-      _reportedIndex = null;
+    // 3. Report an enabled item that differs from the value, unless the
+    //    parent's own follow put it there (a null or unlisted value's
+    //    fallback). A refused pick is reported again on its next settle.
+    if (followed || item == widget.value) {
       return;
     }
-    if (index == _reportedIndex) {
-      return;
-    }
-    _reportedIndex = index;
     widget.onChanged(item);
   }
 
@@ -405,23 +465,27 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     if (!mounted || !_controller.hasClients || _userScrolling) {
       return;
     }
+    _resetSignal();
     final int index = _targetIndex();
-    if (index == _indexOf(_centredRaw)) {
+    // The rounded centre can equal the target while an earlier move is still
+    // running past it; that move is replaced rather than left to finish.
+    if (index == _indexOf(_centredRaw) &&
+        !_controller.position.isScrollingNotifier.value) {
       return;
     }
-    final int generation = ++_followGeneration;
+    _followIndex = index;
+    _moveSilentlyTo(_rawFor(index));
+  }
+
+  /// Moves back onto the centred item after [WWheelPicker.itemExtent]
+  /// changed, silently, since the value has not.
+  void _realign(int raw) {
+    if (!mounted || !_controller.hasClients) {
+      return;
+    }
     _syncing = true;
-    _controller
-        .animateToItem(
-          _rawFor(index),
-          duration: _kMoveDuration,
-          curve: _kMoveCurve,
-        )
-        .whenComplete(() {
-          if (generation == _followGeneration) {
-            _syncing = false;
-          }
-        });
+    _controller.jumpToItem(raw);
+    _syncing = false;
   }
 
   /// Puts the wheel back on a real item after [WWheelPicker.items] changed:
@@ -435,6 +499,8 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     final int target = valueIndex >= 0
         ? valueIndex
         : math.min(previous, widget.items.length - 1);
+    _followIndex = null;
+    _resetSignal();
     _syncing = true;
     _controller.jumpToItem(target);
     _syncing = false;
@@ -468,7 +534,12 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
       if (_signalDelta.abs() < widget.itemExtent) {
         return;
       }
-      _signalDelta = 0;
+      // Small deltas keep their remainder toward the next step; a notch of a
+      // whole item or more leaves nothing over.
+      _signalDelta = delta.abs() >= widget.itemExtent
+          ? 0
+          : _signalDelta - widget.itemExtent * delta.sign;
+      _takeOver(keepSignal: true);
       _signalTarget = target;
       _moveTo(target);
     });
@@ -495,7 +566,10 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
-      onTap: () => _moveTo(raw),
+      onTap: () {
+        _takeOver();
+        _moveTo(raw);
+      },
       child: Center(child: WText(_labelOf(item), className: className)),
     );
   }
@@ -560,12 +634,8 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
       decreasedValue: previous != null
           ? _labelOf(widget.items[previous])
           : null,
-      onIncrease: next != null
-          ? () => _controller.jumpToItem(_rawFor(next))
-          : null,
-      onDecrease: previous != null
-          ? () => _controller.jumpToItem(_rawFor(previous))
-          : null,
+      onIncrease: next != null ? () => _jumpByAction(next) : null,
+      onDecrease: previous != null ? () => _jumpByAction(previous) : null,
       child: ExcludeSemantics(child: child),
     );
   }

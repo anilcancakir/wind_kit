@@ -86,7 +86,7 @@ const WWheelPicker({
 | Prop | Type | Default | Description |
 |:-----|:-----|:--------|:------------|
 | `items` | `List<T>` | **Required** | Every value, in wheel order; must not be empty |
-| `value` | `T?` | **Required** | The selected item; `null` or a value missing from `items` selects the first enabled item |
+| `value` | `T?` | **Required** | The selected item; `null` or a value missing from `items` selects the first enabled item (index 0 when no item is enabled) |
 | `onChanged` | `ValueChanged<T>` | **Required** | Called once when the wheel settles on an enabled item that differs from `value` |
 | `labelBuilder` | `String Function(T)?` | `null` | Text for an item; defaults to `item.toString()` |
 | `isEnabled` | `bool Function(T)?` | `null` | Whether an item can be selected; defaults to every item |
@@ -114,12 +114,12 @@ WWheelPicker<int>(
 )
 ```
 
-Setting `value` from outside (a reset button, a value loaded from storage) animates the wheel to it without calling `onChanged`.
+Setting `value` from outside (a reset button, a value loaded from storage) animates the wheel to it without calling `onChanged`, also when the new value is `null` or unlisted and the wheel falls back to the first enabled item. Two exceptions: a `value` that arrives during a drag or fling waits for the gesture (see [Pointer Input](#pointer-input)), and a `value` that `isEnabled` rejects is followed and then stepped to the nearest enabled item, which is reported.
 
 <a name="disabled-items"></a>
 ## Disabled Items
 
-`isEnabled` greys an item with `disabledItemClassName`. The user can scroll past it, but a wheel that settles on a disabled item animates to the nearest enabled one (the earlier one wins a tie) and reports that. This is how a day column handles a short month: keep all 31 days and disable the ones past the end. A new `isEnabled` that rejects the item the wheel rests on moves it the same way, so changing the month is enough.
+`isEnabled` greys an item with `disabledItemClassName`. The user can scroll past it, but a wheel that settles on a disabled item animates to the nearest enabled one (the earlier one wins a tie) and reports that. This is how a day column handles a short month: keep all 31 days and disable the ones past the end. A new `isEnabled` that rejects the item the wheel rests on, or an initial `value` that is disabled, moves it the same way without haptics, so changing the month is enough.
 
 ```dart
 int get _daysInMonth => DateTime(_year, _month + 1, 0).day;
@@ -135,7 +135,7 @@ WWheelPicker<int>(
 <a name="changing-items"></a>
 ## Changing Items
 
-`items` may change between builds. If `value` is still listed the wheel stays on it; if the selection falls past the new end (31 days shrinking to 28 with day 31 selected), the wheel jumps to the new last item and reports it through `onChanged`.
+`items` may change between builds. If `value` is still listed the wheel moves to it, wherever it now sits, without a report; if `value` is gone and the selection falls past the new end (31 days shrinking to 28 with day 31 selected), the wheel jumps to the new last item and reports it through `onChanged`.
 
 <a name="multiple-columns"></a>
 ## Multiple Columns
@@ -158,7 +158,7 @@ WDiv(
 
 - Touch and mouse both drag the wheel; the default scroll behaviour leaves the mouse out, so the widget opts it in.
 - A tap on a visible row animates the wheel to it.
-- One mouse wheel notch moves exactly one item. A trackpad or a smooth-scrolling mouse, which sends many small deltas per gesture, moves one item per `itemExtent` of travel. At either end of a wheel that does not loop the scroll is left to an enclosing scroll view.
+- Scroll events step one item each time their accumulated delta reaches `itemExtent`. A mouse wheel notch at least `itemExtent` tall (about 100 px on the web against the default 44) moves exactly one item; a smaller notch, or a trackpad or smooth-scrolling mouse sending many small deltas, adds up across events and keeps the remainder. At either end of a wheel that does not loop the scroll is left to an enclosing scroll view.
 - A drag or fling in progress is never cancelled by a new `value`; when it settles, the wheel reports its item if that differs from the latest `value`.
 
 <a name="accessibility"></a>

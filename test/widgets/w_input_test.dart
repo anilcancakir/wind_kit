@@ -54,6 +54,63 @@ void main() {
       });
     });
 
+    group('Text alignment', () {
+      testWidgets('starts the text when the className names no alignment', (
+        tester,
+      ) async {
+        await tester.pumpWidget(wrapWithTheme(const WInput(value: '42')));
+
+        final EditableText editable = tester.widget(find.byType(EditableText));
+
+        expect(editable.textAlign, TextAlign.start);
+      });
+
+      testWidgets('centres the typed text with text-center', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const SizedBox(
+              width: 200,
+              child: WInput(value: '42', className: 'w-full text-center'),
+            ),
+          ),
+        );
+
+        final EditableText editable = tester.widget(find.byType(EditableText));
+
+        expect(editable.textAlign, TextAlign.center);
+      });
+
+      testWidgets('aligns the typed text right with text-right', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(const WInput(value: '42', className: 'text-right')),
+        );
+
+        final EditableText editable = tester.widget(find.byType(EditableText));
+
+        expect(editable.textAlign, TextAlign.right);
+      });
+
+      testWidgets('centres the placeholder with text-center', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const Center(
+              child: SizedBox(
+                width: 200,
+                child: WInput(placeholder: 'Age', className: 'text-center'),
+              ),
+            ),
+          ),
+        );
+
+        final Rect field = tester.getRect(find.byType(EditableText));
+        final Rect hint = tester.getRect(find.text('Age'));
+
+        expect(hint.center.dx, moreOrLessEquals(field.center.dx, epsilon: 1));
+      });
+    });
+
     group('Controlled Value', () {
       testWidgets('updates when value prop changes', (tester) async {
         String value = 'initial';

@@ -266,7 +266,7 @@ WInput(
 |:---------|:--------|
 | Layout | `w-{size}`, `h-{size}`, `flex-1`, `w-full` |
 | Spacing | `p-{n}`, `px-{n}`, `py-{n}`, `m-{n}` |
-| Typography | `text-{size}`, `font-{weight}`, `italic` |
+| Typography | `text-{size}`, `font-{weight}`, `italic`, `text-left`, `text-center`, `text-right`, `text-start`, `text-end` (aligns the typed text and the placeholder) |
 | Colours | `bg-{color}`, `text-{color}` |
 | Borders | `border`, `border-{n}`, `rounded-{size}`, `border-{color}` |
 | Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}` |

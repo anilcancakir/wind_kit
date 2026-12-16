@@ -214,7 +214,7 @@ iOS layout values worth memorising: 16pt standard margin on compact (`p-4`), 20p
 | `shadow-xl` | Dialogs, highest-emphasis surfaces |
 | `shadow-none` | Reset |
 
-Coloured shadow for brand emphasis: `shadow-lg shadow-primary-500 dark:shadow-primary-400` (a `/N` modifier is ignored; the preset's alpha decides the strength).
+Coloured shadow for brand emphasis: `shadow-lg shadow-primary-500 dark:shadow-primary-400` (an opaque colour keeps the preset's alpha; `shadow-primary-500/30` sets the strength itself).
 
 Light comes from above. A raised element gets a lighter top edge and a shadow below; an inset element gets a lighter bottom edge and a shadow above. Dragging increases the shadow, pressing decreases it. Depth also works with no shadow at all: lighter than the background reads raised, darker reads inset.
 

@@ -71,11 +71,14 @@ A colour needs a shade (`shadow-red-500`); only `shadow-white` and `shadow-black
 
 ### Shadow Opacity
 
-`shadow-{color}` keeps each preset layer's own alpha; a `/opacity` modifier is currently ignored when a size is present.
+An opaque `shadow-{color}` only tints: each preset layer keeps its own alpha. A translucent one, written with a `/opacity` modifier or as an `#AARRGGBB` (or `#ARGB`) value, carries its alpha to every layer, as Tailwind's shadow colour does. `/100` reads as opaque and so still takes the preset's alpha.
 
 ```dart
 // The xl layers' own alpha decides the strength
 WDiv(className: 'shadow-xl shadow-red-500 dark:shadow-red-400')
+
+// 40 percent black on every layer of the md preset
+WDiv(className: 'shadow-md shadow-black/40')
 ```
 
 ### Removing Shadows

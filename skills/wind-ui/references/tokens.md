@@ -236,7 +236,7 @@ Shadow:
 | `shadow` | Default preset |
 | `shadow-{none|sm|md|lg|xl|2xl}` | Preset elevations |
 | `shadow-inner` | Not supported: the parser drops it silently |
-| `shadow-{family}-{shade}` / `shadow-[#hex]` | Coloured shadow (remaps the preset's BoxShadow colour; keeps blur + spread + offset). The shade and a size preset are required: `shadow-red`, `shadow-primary` and a colour without a preset paint nothing. A `/N` modifier is ignored: the preset's alpha wins |
+| `shadow-{family}-{shade}` / `shadow-[#hex]` | Coloured shadow (remaps the preset's BoxShadow colour; keeps blur + spread + offset). The shade and a size preset are required: `shadow-red`, `shadow-primary` and a colour without a preset paint nothing. An opaque colour keeps the preset's alpha; a translucent one (`/N` below 100, `#AARRGGBB`, `#ARGB`) carries its own alpha to every layer |
 
 Opacity:
 

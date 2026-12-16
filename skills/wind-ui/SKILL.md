@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.36.1
+version: 2.37.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.15.x | Skill v2.36.1 (2026-12-16) -->
+<!-- wind_kit 1.15.x | Skill v2.37.0 (2026-12-16) -->
 
 # Wind UI
 
@@ -98,6 +98,7 @@ The headline 26 (table below) are the ones an agent reaches for daily. Two more 
 | `WCheckbox` | Form (raw) | `value:` | Boolean checkbox; auto-injects `checked:` state when `value: true`. Default className includes `checked:bg-primary` (`primary` is a seeded default token aliased to blue; override it in `WindThemeData.colors` to rebrand). A null `onChanged` renders it display-only, exactly like `disabled: true`: no tap action, reported as not enabled, `disabled:` styles active. `WRadio` and `WSwitch` read a null callback the same way. |
 | `WSelect<T>` | Form (raw) | `options:` | Single or multi-select dropdown with overlay. Supports searchable, async search, async create (tagging), pagination via `onLoadMore` + `hasMore`. Auto-flips upward when bottom space < `maxMenuHeight` and clamps horizontally inside the window. Dark peers on every default colour. Keyboard: a focused trigger opens on Enter / Space / ArrowDown / D-pad centre; in the open menu ArrowUp / ArrowDown / Home / End move the highlight over enabled options, Enter / Space / D-pad centre select, Escape closes (a searchable menu keeps Space and Home / End for the field). |
 | `WDatePicker` | Form (raw) | none | `single` date, `DateRange`, or `dateTime` mode; popover-based calendar; min/max constraints. `dateTime` keeps the time of day (stepped time row, `minuteStep` / `timeLabel` / `doneLabel`) where the other two strike every value to midnight. |
+| `WWheelPicker<T>` | Form (raw) | `items:`, `value:`, `onChanged:` | One iOS-style rotating column that snaps to an item, the same on every platform; compose several in a `Row` (each in `Expanded`) for a date. `onChanged` fires once when the wheel settles, only for an enabled item that differs from `value`; a new `value` moves the wheel without echoing it. `isEnabled` greys an item and the wheel steps off it to the nearest enabled one. Slot classNames: `className` (container), `itemClassName`, `selectedItemClassName` (replaces, not appends), `disabledItemClassName`, `selectionClassName` (band behind the centre row); dark peers on every default. Mouse drag scrolls and one wheel notch moves one item. One adjustable semantics node per column named by `semanticLabel`. |
 | `WFormInput` | Form (FormField) | none | `extends FormField<String>`; auto-injects `error:` when validation fails; renders label / hint / error around `WInput`. |
 | `WFormSelect<T>` | Form (FormField) | `options:` | `extends FormField<T>`; single-select with validation. |
 | `WFormMultiSelect<T>` | Form (FormField) | `options:` | `extends FormField<List<T>>`; multi-select with validation; validator inspects the full list. |

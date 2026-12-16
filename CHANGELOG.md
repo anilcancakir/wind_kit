@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-16
+
 ### Fixed
 
 - **`WInput` now honours `text-left`, `text-center`, `text-right`, `text-start` and `text-end` in its `className`.** The parsed alignment never reached the `EditableText`, so a field styled `text-center` (a stepper's figure, a code box) still read from its start edge, and its placeholder sat at the start as well. The alignment now goes to the `EditableText` and to the placeholder `Text`, and the placeholder `Stack` aligns to match so a short hint sits where the typed text would. Without an alignment class the field reads from its start edge, as before. `lib/src/widgets/w_input.dart`, `test/widgets/w_input_test.dart`, `doc/widgets/w-input.md`, `skills/wind-ui/references/widgets.md` (#358)
@@ -656,7 +658,8 @@ Production deps: `flutter` (SDK), `flutter_svg ^2.0.0`, `fluttersdk_wind_diagnos
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.15.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.15.1...HEAD
+[1.15.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.15.1
 [1.15.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.15.0
 [1.14.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.14.0
 [1.13.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.13.1

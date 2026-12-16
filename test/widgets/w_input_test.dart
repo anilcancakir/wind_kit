@@ -65,7 +65,7 @@ void main() {
         expect(editable.textAlign, TextAlign.start);
       });
 
-      testWidgets('text-center centres the typed text', (tester) async {
+      testWidgets('centres the typed text with text-center', (tester) async {
         await tester.pumpWidget(
           wrapWithTheme(
             const SizedBox(
@@ -80,7 +80,7 @@ void main() {
         expect(editable.textAlign, TextAlign.center);
       });
 
-      testWidgets('text-right aligns the typed text to the right', (
+      testWidgets('aligns the typed text right with text-right', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -92,9 +92,7 @@ void main() {
         expect(editable.textAlign, TextAlign.right);
       });
 
-      testWidgets('text-center centres the placeholder in the field', (
-        tester,
-      ) async {
+      testWidgets('centres the placeholder with text-center', (tester) async {
         await tester.pumpWidget(
           wrapWithTheme(
             const Center(

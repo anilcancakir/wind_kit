@@ -104,7 +104,7 @@ const WWheelPicker({
 <a name="event-handling"></a>
 ## Event Handling
 
-`onChanged` reports the item the wheel comes to rest on, not every item it passes: a fling across ten items calls it once. It fires only for an enabled item that differs from `value`, so feed each report back through `value`:
+`onChanged` reports the item the wheel comes to rest on, not every item it passes: a fling across ten items calls it once. It fires only for an enabled item that differs from `value`, so feed each report back through `value`. A parent that refuses a pick (keeps the old `value`) hears the same pick again the next time the wheel settles on it:
 
 ```dart
 WWheelPicker<int>(
@@ -119,7 +119,7 @@ Setting `value` from outside (a reset button, a value loaded from storage) anima
 <a name="disabled-items"></a>
 ## Disabled Items
 
-`isEnabled` greys an item with `disabledItemClassName`. The user can scroll past it, but a wheel that settles on a disabled item animates to the nearest enabled one (the earlier one wins a tie) and reports that. This is how a day column handles a short month: keep all 31 days and disable the ones past the end.
+`isEnabled` greys an item with `disabledItemClassName`. The user can scroll past it, but a wheel that settles on a disabled item animates to the nearest enabled one (the earlier one wins a tie) and reports that. This is how a day column handles a short month: keep all 31 days and disable the ones past the end. A new `isEnabled` that rejects the item the wheel rests on moves it the same way, so changing the month is enough.
 
 ```dart
 int get _daysInMonth => DateTime(_year, _month + 1, 0).day;
@@ -158,7 +158,8 @@ WDiv(
 
 - Touch and mouse both drag the wheel; the default scroll behaviour leaves the mouse out, so the widget opts it in.
 - A tap on a visible row animates the wheel to it.
-- One mouse wheel notch moves exactly one item. At either end of a wheel that does not loop the notch is left to an enclosing scroll view.
+- One mouse wheel notch moves exactly one item. A trackpad or a smooth-scrolling mouse, which sends many small deltas per gesture, moves one item per `itemExtent` of travel. At either end of a wheel that does not loop the scroll is left to an enclosing scroll view.
+- A drag or fling in progress is never cancelled by a new `value`; when it settles, the wheel reports its item if that differs from the latest `value`.
 
 <a name="accessibility"></a>
 ## Accessibility

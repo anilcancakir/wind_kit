@@ -58,6 +58,28 @@ FontWeight? _weightOf(WidgetTester tester, String text) {
       ?.fontWeight;
 }
 
+/// Records the type of every haptic the platform channel receives until the
+/// test ends.
+List<String?> _recordHaptics(WidgetTester tester) {
+  final List<String?> haptics = <String?>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (MethodCall call) async {
+      if (call.method == 'HapticFeedback.vibrate') {
+        haptics.add(call.arguments as String?);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  return haptics;
+}
+
 /// Pumps a day wheel whose parent stores every reported value, so a test can
 /// assert both the report and the settled position.
 Future<List<int>> _pumpControlledDays(
@@ -439,22 +461,7 @@ void main() {
     testWidgets('clicks a selection haptic as the centred item changes', (
       WidgetTester tester,
     ) async {
-      final List<String?> haptics = <String?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (MethodCall call) async {
-          if (call.method == 'HapticFeedback.vibrate') {
-            haptics.add(call.arguments as String?);
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final List<String?> haptics = _recordHaptics(tester);
 
       await _pumpControlledDays(tester, initial: 15);
       await tester.drag(
@@ -471,20 +478,7 @@ void main() {
     testWidgets('stays silent when haptics is false', (
       WidgetTester tester,
     ) async {
-      final List<MethodCall> calls = <MethodCall>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (MethodCall call) async {
-          calls.add(call);
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final List<String?> haptics = _recordHaptics(tester);
 
       await _pumpControlledDays(tester, initial: 15, haptics: false);
       await tester.drag(
@@ -494,10 +488,159 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        calls.where((MethodCall c) => c.method == 'HapticFeedback.vibrate'),
-        isEmpty,
+      expect(haptics, isEmpty);
+    });
+  });
+
+  group('WWheelPicker parent disagreements', () {
+    testWidgets('reports a pick again after the parent refused it', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WWheelPicker<int>(items: _days, value: 3, onChanged: reported.add),
+        ),
       );
+
+      await tester.drag(
+        find.text('3'),
+        const Offset(0, -2 * _extent),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.text('5'),
+        const Offset(0, 2 * _extent),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.text('3'),
+        const Offset(0, -2 * _extent),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      expect(reported, [5, 5]);
+    });
+
+    testWidgets('steps off the centred item when isEnabled rejects it', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int lastValid = 31;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: 28,
+                isEnabled: (int day) => day <= lastValid,
+                onChanged: reported.add,
+              );
+            },
+          ),
+        ),
+      );
+
+      setOuter(() => lastValid = 27);
+      await tester.pumpAndSettle();
+
+      expect(reported, [27]);
+      expect(_weightOf(tester, '27'), FontWeight.w600);
+    });
+
+    testWidgets('keeps the drag when value changes under the finger', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = <int>[];
+      int value = 15;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                onChanged: (int day) {
+                  reported.add(day);
+                  setState(() => value = day);
+                },
+              );
+            },
+          ),
+        ),
+      );
+
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(find.text('15')),
+      );
+      await gesture.moveBy(const Offset(0, -_extent));
+      await tester.pump();
+      setOuter(() => value = 20);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveBy(const Offset(0, -_extent));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(reported, [17]);
+      expect(_weightOf(tester, '17'), FontWeight.w600);
+    });
+
+    testWidgets('stays silent through overlapping value changes', (
+      WidgetTester tester,
+    ) async {
+      final List<String?> haptics = _recordHaptics(tester);
+      int value = 15;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) {
+              setOuter = setState;
+              return WWheelPicker<int>(
+                items: _days,
+                value: value,
+                onChanged: (_) {},
+              );
+            },
+          ),
+        ),
+      );
+
+      setOuter(() => value = 20);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      setOuter(() => value = 25);
+      await tester.pumpAndSettle();
+
+      expect(_weightOf(tester, '25'), FontWeight.w600);
+      expect(haptics, isEmpty);
+    });
+
+    testWidgets('steps one item per item extent of small scroll deltas', (
+      WidgetTester tester,
+    ) async {
+      final List<int> reported = await _pumpControlledDays(tester, initial: 15);
+
+      final TestPointer pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final Offset centre = tester.getCenter(find.byType(WWheelPicker<int>));
+      await tester.sendEventToBinding(pointer.hover(centre));
+      // 20 events of 5 px: 100 px in all, two item extents of 44 px.
+      for (int i = 0; i < 20; i++) {
+        await tester.sendEventToBinding(pointer.scroll(const Offset(0, 5)));
+      }
+      await tester.pumpAndSettle();
+
+      expect(reported, [17]);
     });
   });
 

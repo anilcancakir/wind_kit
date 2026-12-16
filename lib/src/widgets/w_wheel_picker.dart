@@ -83,6 +83,7 @@ class WWheelPicker<T> extends StatefulWidget {
   /// A disabled item renders with [disabledItemClassName] and carries no
   /// semantics value; a wheel that settles on one animates to the nearest
   /// enabled item and reports that (the 31 February case of a date wheel).
+  /// The same happens when a new `isEnabled` rejects the item it rests on.
   final bool Function(T item)? isEnabled;
 
   /// The height of one row in logical pixels.
@@ -166,13 +167,29 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
   /// notch moves one item past the first instead of from the current frame.
   int? _signalTarget;
 
+  /// Scroll deltas not yet turned into a step, so a trackpad or a smooth
+  /// scrolling mouse (many small events per gesture) moves one item per
+  /// [WWheelPicker.itemExtent] of travel instead of one per event.
+  double _signalDelta = 0;
+
   /// The [WWheelPicker.items] index last passed to `onChanged`, so the two
-  /// scroll ends one interrupted move produces report it once.
+  /// scroll ends one interrupted move produces report it once. Cleared once
+  /// the wheel rests on [WWheelPicker.value] again, so a pick the parent
+  /// refused is reported anew.
   int? _reportedIndex;
 
   /// Whether the wheel is following a new value or items list, which plays no
   /// haptics.
   bool _syncing = false;
+
+  /// Counts the follow animations started, so only the latest one clears
+  /// [_syncing] when it ends; an earlier one ends as the next replaces it.
+  int _followGeneration = 0;
+
+  /// Whether a finger or mouse is dragging the wheel, or its fling is still
+  /// running. A new value waits for the drag's own settle instead of
+  /// cancelling it.
+  bool _userScrolling = false;
 
   bool _settleScheduled = false;
 
@@ -205,6 +222,13 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
       );
     } else if (oldWidget.value != widget.value) {
       SchedulerBinding.instance.addPostFrameCallback((_) => _followValue());
+    }
+
+    // A new isEnabled can reject the item the wheel rests on; the settle steps
+    // it to the nearest enabled one. Closures compare unequal on every build,
+    // so the centred item is checked rather than the callback.
+    if (!_isEnabled(widget.items[_indexOf(_centredRaw)])) {
+      _scheduleSettle();
     }
   }
 
@@ -316,8 +340,14 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     }
   }
 
-  bool _handleScrollEnd(ScrollEndNotification notification) {
-    if (notification.depth == 0) {
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) {
+      return false;
+    }
+    if (notification is ScrollStartNotification) {
+      _userScrolling = notification.dragDetails != null;
+    } else if (notification is ScrollEndNotification) {
+      _userScrolling = false;
       _scheduleSettle();
     }
     return false;
@@ -357,23 +387,29 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
       return;
     }
 
-    // 3. Report a new selection once.
-    if (item == widget.value || index == _reportedIndex) {
+    // 3. Report a new selection once; resting on the value again re-arms it.
+    if (item == widget.value) {
+      _reportedIndex = null;
+      return;
+    }
+    if (index == _reportedIndex) {
       return;
     }
     _reportedIndex = index;
     widget.onChanged(item);
   }
 
-  /// Moves to the new value without reporting it back.
+  /// Moves to the new value without reporting it back. Skipped while the user
+  /// drags or flings: that settle compares against the latest value instead.
   void _followValue() {
-    if (!mounted || !_controller.hasClients) {
+    if (!mounted || !_controller.hasClients || _userScrolling) {
       return;
     }
     final int index = _targetIndex();
     if (index == _indexOf(_centredRaw)) {
       return;
     }
+    final int generation = ++_followGeneration;
     _syncing = true;
     _controller
         .animateToItem(
@@ -381,7 +417,11 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
           duration: _kMoveDuration,
           curve: _kMoveCurve,
         )
-        .whenComplete(() => _syncing = false);
+        .whenComplete(() {
+          if (generation == _followGeneration) {
+            _syncing = false;
+          }
+        });
   }
 
   /// Puts the wheel back on a real item after [WWheelPicker.items] changed:
@@ -405,18 +445,30 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) {
       return;
     }
+    final double delta = event.scrollDelta.dy;
     final int from = _signalTarget ?? _centredRaw;
-    int target = from + (event.scrollDelta.dy > 0 ? 1 : -1);
+    int target = from + (delta > 0 ? 1 : -1);
     if (!widget.looping) {
       target = target.clamp(0, widget.items.length - 1);
     }
-    // At either end the notch is left to an enclosing scrollable.
+    // At either end the event is left to an enclosing scrollable.
     if (target == from) {
+      _signalDelta = 0;
       return;
     }
-    // Registered ahead of the wheel's Scrollable, which would otherwise move
-    // by the notch's pixel delta (several items at once).
+    // Claimed even below one step, ahead of the wheel's Scrollable, which
+    // would otherwise move by the raw pixel delta (several items per notch).
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      // A reversal starts a fresh count; a whole notch (100 px on the web)
+      // passes the threshold in one event and still moves one item.
+      if (_signalDelta != 0 && _signalDelta.sign != delta.sign) {
+        _signalDelta = 0;
+      }
+      _signalDelta += delta;
+      if (_signalDelta.abs() < widget.itemExtent) {
+        return;
+      }
+      _signalDelta = 0;
       _signalTarget = target;
       _moveTo(target);
     });
@@ -449,8 +501,8 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
   }
 
   Widget _buildWheel(BuildContext context) {
-    return NotificationListener<ScrollEndNotification>(
-      onNotification: _handleScrollEnd,
+    return NotificationListener<ScrollNotification>(
+      onNotification: _handleScrollNotification,
       child: ListWheelScrollView.useDelegate(
         controller: _controller,
         itemExtent: widget.itemExtent,

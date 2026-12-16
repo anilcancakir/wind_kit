@@ -125,13 +125,7 @@ class ShadowParser implements WindParserInterface {
       boxShadow = boxShadow
           .map(
             (s) => BoxShadow(
-              color: _applyColorWithOpacity(
-                shadowColor!,
-                s.color.a,
-              ), // Preserve original opacity relative to color? Or override?
-              // Tailwind behavior: shadow-{color} sets the shadow color.
-              // We maintain the original shadow opacity hierarchy by applying
-              // the original alpha to the new color.
+              color: _tint(shadowColor!, s.color.a),
               offset: s.offset,
               blurRadius: s.blurRadius,
               spreadRadius: s.spreadRadius,
@@ -143,11 +137,16 @@ class ShadowParser implements WindParserInterface {
     return style.copyWith(boxShadow: boxShadow, shadowColor: shadowColor);
   }
 
-  /// Applies the given [opacity] to the alpha channel of [color] while
-  /// preserving its RGB components. This is used to tint the existing
-  /// shadow with the configured shadow color, maintaining the original
-  /// shadow intensity hierarchy.
-  Color _applyColorWithOpacity(Color color, double opacity) {
-    return color.withValues(alpha: opacity);
+  /// The preset shadow's color tinted with [color].
+  ///
+  /// An opaque [color] (`shadow-red-500`, `shadow-[#1da1f2]`) only tints: it
+  /// takes the preset layer's [presetAlpha], so the preset's intensity
+  /// hierarchy survives. A translucent one (`shadow-red-500/50`,
+  /// `shadow-[#57000000]`, or a theme alias that expands to either) carries
+  /// the alpha its author chose, as Tailwind's shadow color does, and is used
+  /// as it stands. `/100` is opaque here and keeps the preset's alpha, where
+  /// Tailwind would paint it at full strength.
+  Color _tint(Color color, double presetAlpha) {
+    return color.a < 1 ? color : color.withValues(alpha: presetAlpha);
   }
 }

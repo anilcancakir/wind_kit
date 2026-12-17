@@ -96,6 +96,7 @@ export 'src/widgets/w_card.dart';
 export 'src/widgets/w_checkbox.dart';
 export 'src/widgets/w_date_picker.dart';
 export 'src/widgets/w_div.dart';
+export 'src/widgets/w_focus_region.dart';
 export 'src/widgets/w_form_checkbox.dart';
 export 'src/widgets/w_form_date_picker.dart';
 export 'src/widgets/w_form_input.dart';

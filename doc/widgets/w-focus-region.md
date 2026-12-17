@@ -1,0 +1,129 @@
+# WFocusRegion
+
+A focus group for keyboard and remote navigation that remembers which control was focused last, gives focus back to it when the user returns, and keeps the focused control scrolled into view with room for its focus lift and ring.
+
+- [Basic Usage](#basic-usage)
+- [Constructor](#constructor)
+- [Props](#props)
+- [Focus Memory](#focus-memory)
+- [Keeping Memory Across Rebuilds](#keeping-memory-across-rebuilds)
+- [Reveal](#reveal)
+- [Related Documentation](#related-documentation)
+
+<x-preview path="widgets/w_focus_region_basic" size="lg" source="example/lib/pages/widgets/w_focus_region_basic.dart"></x-preview>
+
+```dart
+WFocusRegion(
+  restoreId: 'home/continue-row',
+  child: SizedBox(
+    height: 180,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      children: [
+        for (final movie in movies)
+          WAnchor(
+            onTap: () => open(movie),
+            child: WDiv(
+              className: 'w-32 rounded-lg focus:ring-2 focus:ring-blue-500',
+              child: WText(movie.title),
+            ),
+          ),
+      ],
+    ),
+  ),
+)
+```
+
+<a name="basic-usage"></a>
+## Basic Usage
+
+Wrap each area of a remote-driven screen in its own `WFocusRegion`: the side menu, every horizontal row of cards, the page body. Nothing inside needs a `FocusNode` of its own; any focusable descendant (`WAnchor`, `WButton`, `WInput`) takes part.
+
+```dart
+WDiv(
+  className: 'flex flex-row',
+  children: [
+    WFocusRegion(child: SideMenu()),
+    Expanded(
+      child: WDiv(
+        className: 'flex flex-col gap-6',
+        children: [
+          WFocusRegion(restoreId: 'home/continue', child: continueRow),
+          WFocusRegion(restoreId: 'home/trending', child: trendingRow),
+        ],
+      ),
+    ),
+  ],
+)
+```
+
+Press Right along the first row to its fourth card, Down to the second row, then Up again: focus returns to the fourth card, not to whichever card sits closest to the one you left.
+
+<a name="constructor"></a>
+## Constructor
+
+```dart
+const WFocusRegion({
+  Key? key,
+  required Widget child,
+  String? restoreId,
+  bool reveal = true,
+})
+```
+
+<a name="props"></a>
+## Props
+
+| Prop | Type | Default | Description |
+|:-----|:-----|:--------|:------------|
+| `child` | `Widget` | **Required** | The subtree whose focusable descendants belong to the region. |
+| `restoreId` | `String?` | `null` | Keeps the remembered position in the nearest `PageStorage` under this id, so a new `State` for the region (a tab switch, a rebuilt list) still knows where focus was. Unique within the route. |
+| `reveal` | `bool` | `true` | Scrolls a descendant that gains focus fully into view in every enclosing scroll view. |
+
+<a name="focus-memory"></a>
+## Focus Memory
+
+The region is a `FocusTraversalGroup` that keeps the traversal policy it inherits, so Tab finishes the region before it moves on. Around the child sits one non-focusable `Focus` that tells the region whether focus is inside.
+
+The region remembers the descendant that held focus last. When focus comes in from outside the region by the keyboard or the remote (an arrow key, Tab, the D-pad), and the remembered control can still take focus, focus moves to it instead of to the control traversal picked.
+
+Two kinds of entry are never redirected:
+
+- **A pointer or a touch.** A tap or a click that focuses a control inside the region leaves focus on that control. A touch switches Flutter to the touch highlight mode, and a mouse click is caught by the region's pointer `Listener`, because a click leaves the mode on `traditional`.
+- **Nothing to restore.** The first visit to a region, or a region whose remembered control is gone with no usable position, lets traversal's choice stand.
+
+When no descendant can take focus the region does nothing.
+
+<a name="keeping-memory-across-rebuilds"></a>
+## Keeping Memory Across Rebuilds
+
+The remembered control is held weakly, so a control that is disposed is never kept alive. Alongside it the region keeps its position: the index of the control among the region's traversal descendants. When the control itself is gone (a lazy list disposed it, or the whole region was rebuilt), focus goes to the control at that index, if one exists.
+
+Without a `restoreId` that index lives as long as the region's `State`. With one it is written to the nearest `PageStorage` (each route has one), so a region rebuilt from scratch under the same id still returns to the same place:
+
+```dart
+// Each tab builds its row anew, and each row keeps its own place.
+WFocusRegion(
+  restoreId: 'library/$tab/row',
+  child: rowFor(tab),
+)
+```
+
+The index counts the descendants built at that moment. A lazy list that has disposed the items before the remembered one shifts the count, so a long row is best restored with the item it still holds built.
+
+<a name="reveal"></a>
+## Reveal
+
+When a descendant gains focus, the region scrolls its box into view in every enclosing scroll view, a horizontal row inside a vertical page included, by the least distance that shows it whole. The box is inflated first by the room a focused control paints outside it:
+
+- **The lift:** `(focusScale - 1) * extent / 2` on each side, per axis, from `WindThemeData.focusScale`.
+- **The ring:** the bare `ring` width plus the `ring-offset-2` offset from the theme (3 and 2 by default).
+
+The scroll takes 200 milliseconds on `Curves.easeOutCubic`. The region scales nothing itself: a `WDiv` with a `focus:` class lifts on its own. Pass `reveal: false` to leave scrolling to the traversal policy.
+
+<a name="related-documentation"></a>
+## Related Documentation
+
+- [WAnchor](./w-anchor.md): the focusable building block; its Keyboard and Remote Control section covers activation and traversal stops.
+- [WButton](./w-button.md): a pressable surface built on `WAnchor`.
+- [WDiv](./w-div.md): draws the focus lift and ring the reveal leaves room for.

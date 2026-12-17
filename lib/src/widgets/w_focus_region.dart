@@ -1,0 +1,260 @@
+import 'package:flutter/widgets.dart';
+
+import '../theme/defaults/ring_widths.dart';
+import '../theme/wind_theme.dart';
+import '../theme/wind_theme_data.dart';
+
+/// **A Focus Region With Memory and Reveal**
+///
+/// `WFocusRegion` groups the focusable controls of one area (a nav menu, a
+/// horizontal card row, a page body) for keyboard and remote navigation:
+///
+/// - **Grouping:** a [FocusTraversalGroup] with the inherited policy, so Tab
+///   finishes the region before it leaves.
+/// - **Memory:** the region remembers which descendant held focus last. When
+///   focus comes back from outside by the keyboard or the remote (an arrow,
+///   Tab, the D-pad), it lands on that descendant instead of the one
+///   traversal picked. A tap or a click that focuses a child is never
+///   redirected.
+/// - **Reveal:** a descendant that gains focus is scrolled fully into view in
+///   every enclosing scroll view, with room for the theme's focus lift
+///   (`WindThemeData.focusScale`) and ring.
+///
+/// ### Example Usage:
+///
+/// ```dart
+/// WFocusRegion(
+///   restoreId: 'home/continue-row',
+///   child: SizedBox(
+///     height: 180,
+///     child: ListView(
+///       scrollDirection: Axis.horizontal,
+///       children: [for (final movie in movies) MovieCard(movie)],
+///     ),
+///   ),
+/// )
+/// ```
+///
+/// A pointer or touch app pays for one traversal group, one pointer
+/// [Listener] and one [FocusManager] listener per region; nothing else runs
+/// until focus moves.
+class WFocusRegion extends StatefulWidget {
+  /// The subtree whose focusable descendants belong to the region.
+  final Widget child;
+
+  /// Keeps the remembered position when the region's State is recreated (a
+  /// tab switch, a route popped and pushed again, a lazy list rebuilding).
+  ///
+  /// The position is stored in the nearest [PageStorage] as the index of the
+  /// focused descendant among the region's traversal descendants, and is used
+  /// only when the remembered node itself is gone. When that index does not
+  /// exist any more, traversal's choice stands. Give each region a key unique
+  /// within its route. When null the memory lives as long as the State.
+  final String? restoreId;
+
+  /// Whether a descendant that gains focus is scrolled fully into view.
+  ///
+  /// Defaults to true.
+  final bool reveal;
+
+  /// Creates a focus region around [child].
+  const WFocusRegion({
+    super.key,
+    required this.child,
+    this.restoreId,
+    this.reveal = true,
+  });
+
+  @override
+  State<WFocusRegion> createState() => _WFocusRegionState();
+}
+
+class _WFocusRegionState extends State<WFocusRegion> {
+  /// How long a reveal scrolls for: short enough to keep up with a held
+  /// arrow key, long enough for the eye to follow the row.
+  static const Duration _revealDuration = Duration(milliseconds: 200);
+
+  /// Decelerates into place, as a remote-driven row settles on its item.
+  static const Curve _revealCurve = Curves.easeOutCubic;
+
+  /// The non-focusable node whose `hasFocus` tells whether focus is inside.
+  final FocusNode _regionNode = FocusNode(debugLabel: 'WFocusRegion');
+
+  /// The descendant that held primary focus last, held weakly so a disposed
+  /// node is never kept alive.
+  WeakReference<FocusNode>? _remembered;
+
+  /// The remembered descendant's index among the traversal descendants.
+  ///
+  /// Null until something inside is focused; the stored index under
+  /// [WFocusRegion.restoreId] is read in its place then.
+  int? _index;
+
+  /// Whether focus was inside the region at the last focus change, so a
+  /// change can be told apart as an entry from outside.
+  bool _hadFocus = false;
+
+  /// Whether a pointer went down inside the region since the last focus
+  /// change.
+  ///
+  /// The highlight mode cannot answer this alone: a mouse click leaves it
+  /// `traditional`, so after one key press every click would read as a key.
+  bool _pointerDown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_handleFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant WFocusRegion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Memory recorded under another identity must not apply to this one.
+    if (widget.restoreId != oldWidget.restoreId) {
+      _remembered = null;
+      _index = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_handleFocusChange);
+    _regionNode.dispose();
+    super.dispose();
+  }
+
+  /// Runs on every primary focus change in the app.
+  ///
+  /// A move inside the region never notifies the region's own node (it stays
+  /// on the focus path), so the manager's listener is the one that sees
+  /// every descendant gain focus.
+  void _handleFocusChange() {
+    // 1. Classify the change before the flags are reset for the next one.
+    final bool hasFocus = _regionNode.hasFocus;
+    final bool entered = hasFocus && !_hadFocus;
+    final bool fromPointer = _pointerDown;
+    _hadFocus = hasFocus;
+    _pointerDown = false;
+
+    final FocusNode? primary = FocusManager.instance.primaryFocus;
+    if (!hasFocus || primary == null) return;
+
+    // 2. Keyboard or remote entry goes back to the remembered descendant;
+    //    the change that request makes runs this method again.
+    final bool byKeys =
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    if (entered && byKeys && !fromPointer && _restore(primary)) return;
+
+    // 3. Remember and reveal where focus landed.
+    _remember(primary);
+    if (widget.reveal) _reveal(primary);
+  }
+
+  /// Moves focus to the remembered descendant; false when there is none or
+  /// it already has focus.
+  bool _restore(FocusNode primary) {
+    final FocusNode? target = _restoreTarget();
+    if (target == null || identical(target, primary)) return false;
+
+    target.requestFocus();
+
+    return true;
+  }
+
+  /// The live remembered node, else the descendant at the remembered index.
+  FocusNode? _restoreTarget() {
+    final FocusNode? live = _remembered?.target;
+    // Walked down from the region, not up from the node: a node a widget let
+    // go of can keep a stale parent link while the region no longer lists it.
+    if (live != null &&
+        live.canRequestFocus &&
+        _regionNode.descendants.contains(live)) {
+      return live;
+    }
+    _remembered = null;
+
+    final int? index = _index ?? _storedIndex();
+    if (index == null) return null;
+
+    return _regionNode.traversalDescendants.elementAtOrNull(index);
+  }
+
+  void _remember(FocusNode primary) {
+    _remembered = WeakReference<FocusNode>(primary);
+
+    // A node that skips traversal has no index; the last one stays.
+    final int index = _regionNode.traversalDescendants.toList().indexOf(
+      primary,
+    );
+    if (index < 0) return;
+
+    _index = index;
+    final String? restoreId = widget.restoreId;
+    if (restoreId != null) {
+      PageStorage.maybeOf(context)
+          ?.writeState(context, index, identifier: _storageKey(restoreId));
+    }
+  }
+
+  int? _storedIndex() {
+    final String? restoreId = widget.restoreId;
+    if (restoreId == null) return null;
+
+    final Object? stored = PageStorage.maybeOf(context)
+        ?.readState(context, identifier: _storageKey(restoreId));
+
+    return stored is int ? stored : null;
+  }
+
+  /// Namespaced, so a region's id cannot collide with another widget's raw
+  /// string identifier in the same bucket.
+  (String, String) _storageKey(String restoreId) => ('WFocusRegion', restoreId);
+
+  /// Scrolls [node]'s box into view in every enclosing scroll view, inflated
+  /// by the room its lift and ring paint into.
+  ///
+  /// The lift grows the box around its centre by `(focusScale - 1) / 2` of
+  /// its extent on each side, per axis, so a wide row is not inflated
+  /// vertically by its width. The ring allowance is the bare `ring` width
+  /// plus the `ring-offset-2` offset, the pair a focus ring is usually drawn
+  /// with.
+  void _reveal(FocusNode node) {
+    // A Focus around a sliver has no box to inflate.
+    final RenderObject? object = node.context?.findRenderObject();
+    if (object is! RenderBox || !object.hasSize) return;
+
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    final double scale = theme?.focusScale ?? 1.0;
+    final double ring =
+        (theme?.ringWidths ?? WindRingWidths.widths)['DEFAULT']! +
+        (theme?.ringOffsets ?? WindRingWidths.offsets)['2']!;
+
+    final Size size = object.size;
+    final double dx = size.width * (scale - 1) / 2 + ring;
+    final double dy = size.height * (scale - 1) / 2 + ring;
+
+    object.showOnScreen(
+      rect: Rect.fromLTRB(-dx, -dy, size.width + dx, size.height + dy),
+      duration: _revealDuration,
+      curve: _revealCurve,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusTraversalGroup(
+      child: Focus(
+        focusNode: _regionNode,
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        child: Listener(
+          onPointerDown: (_) => _pointerDown = true,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}

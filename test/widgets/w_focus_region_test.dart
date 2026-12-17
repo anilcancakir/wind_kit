@@ -1,0 +1,326 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/wind_kit.dart';
+
+/// A top region holding one anchor, and below it a region around a 300 px
+/// wide horizontal row of 100 px anchors keyed `item1`, `item2` and so on.
+///
+/// [nodes] hands the row's anchors caller-owned nodes, and each anchor then
+/// focuses its node on tap, the way a pointer app moves focus.
+Widget harness({
+  List<FocusNode>? nodes,
+  int count = 5,
+  Key? rowKey,
+  String? restoreId,
+  bool reveal = true,
+  double focusScale = 1.0,
+}) {
+  return MaterialApp(
+    home: WindTheme(
+      data: WindThemeData(focusScale: focusScale),
+      child: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WFocusRegion(
+                child: WAnchor(
+                  key: const ValueKey<String>('top'),
+                  onTap: () {},
+                  child: const SizedBox(width: 100, height: 50),
+                ),
+              ),
+              const SizedBox(height: 20),
+              WFocusRegion(
+                key: rowKey,
+                restoreId: restoreId,
+                reveal: reveal,
+                child: SizedBox(
+                  width: 300,
+                  height: 50,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (int i = 1; i <= count; i++)
+                        WAnchor(
+                          key: ValueKey<String>('item$i'),
+                          focusNode: nodes?[i - 1],
+                          onTap: nodes == null
+                              ? () {}
+                              : nodes[i - 1].requestFocus,
+                          child: const SizedBox(width: 100, height: 50),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The key of the anchor holding primary focus, or null when none does.
+String? focusedKey() {
+  final BuildContext? context = FocusManager.instance.primaryFocus?.context;
+  final Key? key = context?.findAncestorWidgetOfExactType<WAnchor>()?.key;
+
+  return key is ValueKey<String> ? key.value : null;
+}
+
+/// Caller-owned nodes for the row, disposed when the test ends.
+List<FocusNode> ownedNodes(int count) {
+  return [for (int i = 1; i <= count; i++) FocusNode(debugLabel: 'item$i')];
+}
+
+Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyEvent(key);
+  await tester.pumpAndSettle();
+}
+
+/// Tab onto the top anchor, Down into the row and Right to `item4`.
+Future<void> focusFourthItem(WidgetTester tester) async {
+  await press(tester, LogicalKeyboardKey.tab);
+  expect(focusedKey(), 'top');
+  await press(tester, LogicalKeyboardKey.arrowDown);
+  expect(focusedKey(), 'item1');
+  for (int i = 0; i < 3; i++) {
+    await press(tester, LogicalKeyboardKey.arrowRight);
+  }
+  expect(focusedKey(), 'item4');
+}
+
+double rowOffset(WidgetTester tester) {
+  return tester
+      .state<ScrollableState>(
+        find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      )
+      .position
+      .pixels;
+}
+
+void main() {
+  setUp(WindParser.clearCache);
+
+  group('WFocusRegion', () {
+    group('Memory', () {
+      testWidgets('returns keyboard re-entry to the remembered item', (
+        tester,
+      ) async {
+        await tester.pumpWidget(harness());
+        await focusFourthItem(tester);
+
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        // Geometrically the item under `top` is item2; memory wins.
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'item4');
+      });
+
+      testWidgets('leaves a mouse click on another item where it lands', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(
+          FocusManager.instance.highlightMode,
+          FocusHighlightMode.traditional,
+        );
+
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        addTearDown(gesture.removePointer);
+        await gesture.down(
+          tester.getCenter(find.byKey(const ValueKey('item2'))),
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('leaves a touch on another item where it lands', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.tap(find.byKey(const ValueKey('item2')));
+        await tester.pumpAndSettle();
+
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('keeps the remembered index for a new State with the same '
+          'restoreId', (tester) async {
+        await tester.pumpWidget(harness(restoreId: 'home/row'));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        // A new key rebuilds the region and its anchors from scratch, so the
+        // remembered node is disposed and only the stored index is left.
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', rowKey: const ValueKey('second')),
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item4');
+      });
+
+      testWidgets('lets traversal choose for a new State with another '
+          'restoreId', (tester) async {
+        await tester.pumpWidget(harness(restoreId: 'home/row'));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(
+          harness(restoreId: 'home/other', rowKey: const ValueKey('second')),
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        // The new row starts unscrolled, so traversal's own pick is item1.
+        expect(focusedKey(), 'item1');
+      });
+
+      testWidgets('drops its memory when the same State takes a new '
+          'restoreId', (tester) async {
+        await tester.pumpWidget(harness(restoreId: 'home/row'));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(harness(restoreId: 'home/other'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('falls back to the index when the remembered node is '
+          'disposed under the same State', (tester) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        // Same region State, but every anchor now owns a fresh node.
+        await tester.pumpWidget(harness());
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item4');
+      });
+    });
+
+    group('Reveal', () {
+      testWidgets('scrolls a focused off-screen item into view with room for '
+          'the lift and the ring', (tester) async {
+        final nodes = ownedNodes(8);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(
+          harness(nodes: nodes, count: 8, focusScale: 1.1),
+        );
+
+        nodes[4].requestFocus();
+        await tester.pumpAndSettle();
+
+        // item5 ends at 500. Lift (1.1 - 1) * 100 / 2 = 5, ring 3 + 2 = 5,
+        // so its padded end sits at the 300 px viewport's edge at 210.
+        expect(rowOffset(tester), closeTo(210, 0.01));
+      });
+
+      testWidgets('leaves the scroll offset alone when reveal is false', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(8);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(
+          harness(nodes: nodes, count: 8, focusScale: 1.1, reveal: false),
+        );
+
+        nodes[4].requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(rowOffset(tester), 0);
+      });
+    });
+
+    group('Lifecycle', () {
+      testWidgets('keeps one node across rebuilds and disposes it on unmount', (
+        tester,
+      ) async {
+        final Finder regionFocus = find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Focus && widget.focusNode?.debugLabel == 'WFocusRegion',
+        );
+
+        await tester.pumpWidget(harness());
+        final FocusNode node = tester
+            .widget<Focus>(regionFocus.last)
+            .focusNode!;
+
+        await tester.pumpWidget(harness());
+        expect(tester.widget<Focus>(regionFocus.last).focusNode, same(node));
+
+        await tester.pumpWidget(const SizedBox());
+        expect(
+          () => ChangeNotifier.debugAssertNotDisposed(node),
+          throwsFlutterError,
+        );
+
+        // The focus listener went with the region.
+        final FocusNode later = FocusNode();
+        addTearDown(later.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Focus(focusNode: later, child: const SizedBox()),
+          ),
+        );
+        later.requestFocus();
+        await tester.pump();
+        expect(later.hasPrimaryFocus, isTrue);
+      });
+
+      testWidgets('does nothing when no descendant can take focus', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WFocusRegion(restoreId: 'empty', child: const Text('Empty')),
+          ),
+        );
+
+        await press(tester, LogicalKeyboardKey.tab);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Empty'), findsOneWidget);
+      });
+    });
+  });
+}

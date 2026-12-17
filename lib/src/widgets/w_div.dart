@@ -7,6 +7,7 @@ import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
 import '../state/wind_min_width_scroll_scope.dart';
 import '../theme/wind_theme.dart';
+import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -170,21 +171,82 @@ class WDiv extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Check if we need to wrap with WAnchor for interactive states
+    final String? live = _liveClassName(context);
     final bool isInteractive =
-        className != null &&
-        (className!.contains('hover:') ||
-            className!.contains('focus:') ||
-            className!.contains('active:'));
+        live != null &&
+        (live.contains('hover:') ||
+            live.contains('focus:') ||
+            live.contains('active:'));
 
     if (isInteractive) {
       return WAnchor(
         isDisabled: false,
-        trackFocus: className!.contains('focus:'),
+        trackFocus: live.contains('focus:'),
+        child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
+      );
+    }
+
+    // A `tv:focus:` live only through an enclosing anchor's `tv` state would
+    // read that anchor's `isFocused`, which is focus-WITHIN: the ring and the
+    // lift would light while a sibling input is typed in. Wrapping the div in
+    // a gestureless anchor that republishes the enclosing custom states makes
+    // it follow the enclosing PRIMARY focus, as any `focus:` div does, and its
+    // own node lights it for an input inside it. Under an enclosing anchor that
+    // node cannot take focus, so the div stays no Tab stop here.
+    //
+    // The wrapper goes on whenever a `tv` state could make the class live, not
+    // only while one does: the enclosing states change at run time, and adding
+    // or removing the wrapper then would rebuild every unkeyed descendant.
+    // Under a `focusScale` other than 1.0 the lift still follows the live
+    // classes, as it does for the div's own `states`, so there a change of the
+    // enclosing `tv` state adds or drops the lift and rebuilds the subtree; on
+    // the television `tv:` is always live and nothing changes.
+    final enclosing = WindAnchorStateProvider.of(context);
+    if (enclosing != null &&
+        (className?.contains('tv:') ?? false) &&
+        className!.contains('focus:')) {
+      return WAnchor(
+        isDisabled: false,
+        trackFocus: true,
+        states: enclosing.customStates,
         child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
       );
     }
 
     return _buildImpl(context);
+  }
+
+  /// The [className] without the classes a `tv:` prefix switches off here.
+  ///
+  /// Whether the div is wrapped in a [WAnchor], and so whether it is a
+  /// traversal stop, is decided from the raw text, which cannot tell a live
+  /// `tv:focus:` from a dead one: off the television it made a div that draws
+  /// nothing a Tab stop. `tv:` is live on a television, under a `tv` state and
+  /// where the theme names a `tv` breakpoint, the things
+  /// [WindParser.resolveClasses] counts; a `tv` breakpoint keeps its classes
+  /// whether or not it is reached, which is what the raw text did before the
+  /// flag existed. [activeStates] is the merged set a [_buildImpl] pass resolves
+  /// with, so a `tv` state inherited from an enclosing anchor counts; it
+  /// defaults to this div's own [states]. The theme is read only for a
+  /// className that names `tv:`, so every other div takes no new inherited
+  /// dependency.
+  String? _liveClassName(BuildContext context, {Set<String>? activeStates}) {
+    final String? classes = className;
+    if (classes == null || !classes.contains('tv:')) return classes;
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    if (((activeStates ?? states)?.contains('tv') ?? false) ||
+        (theme?.television ?? false) ||
+        (theme?.screens.containsKey('tv') ?? false)) {
+      return classes;
+    }
+
+    return classes
+        .split(RegExp(r'\s+'))
+        .where((String token) {
+          final List<String> parts = token.split(':');
+          return !parts.sublist(0, parts.length - 1).contains('tv');
+        })
+        .join(' ');
   }
 
   Widget _buildImpl(BuildContext context) {
@@ -395,7 +457,14 @@ class WDiv extends StatelessWidget {
   }) {
     const ({bool claims, double? scale}) none = (claims: false, scale: null);
     final String? classes = className;
-    if (classes == null || !classes.contains('focus:')) return none;
+    if (classes == null ||
+        !(_liveClassName(
+              context,
+              activeStates: activeStates,
+            )?.contains('focus:') ??
+            false)) {
+      return none;
+    }
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
       return none;
     }

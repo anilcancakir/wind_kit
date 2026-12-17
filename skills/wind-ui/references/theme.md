@@ -92,11 +92,12 @@ WindThemeData({
   Map<String, WindAnimationType>? animations,      // animate-* key → enum value
   Map<String, String>? aliases,                    // bare-token shorthand → className string, expanded before parsing
   bool remoteNavigation = false,                   // TV: arrows leave a single-line WInput, Back/Escape unfocus it
+  bool television = false,                         // TV: the form factor; turns the tv: prefix on (input is remoteNavigation's job)
   double focusScale = 1.0,                         // TV: a focused focus:-styled WDiv scales by this (1.05 reads from a sofa)
 })
 ```
 
-`remoteNavigation` and `focusScale` are TV switches, set from the app's own TV detection (Wind maps Android TV and Apple TV to `mobile`). With `remoteNavigation` a focused single-line `WInput` hands arrows to `focusInDirection` (unhandled at an edge, so a rail handler above still hears Left) and leaves on `goBack` or Escape without popping the route; a multi-line field keeps caret arrows. `focusScale` lifts only the outermost of nested `focus:` divs, inside the margin and around the box and ring; a div with `ring-inset` never lifts, so give a full-width list row in a clipping card `focus:ring-2 focus:ring-inset`.
+`television`, `remoteNavigation` and `focusScale` are TV switches, set from the app's own TV detection (Wind maps Android TV and Apple TV to `mobile` and detects no television itself). `television` is the form factor: it makes `tv:` an active prefix (`p-4 tv:p-10`), stacking with the rest (`tv:focus:ring-4`, `tv:dark:`, `tv:lg:`), and a className without `tv:` resolves exactly as before. With `remoteNavigation` a focused single-line `WInput` hands arrows to `focusInDirection` (unhandled at an edge, so a rail handler above still hears Left) and leaves on `goBack` or Escape without popping the route; a multi-line field keeps caret arrows. `focusScale` lifts only the outermost of nested `focus:` divs, inside the margin and around the box and ring; a div with `ring-inset` never lifts, so give a full-width list row in a clipping card `focus:ring-2 focus:ring-inset`.
 
 ### Default key tables
 
@@ -202,7 +203,7 @@ class WindThemeController extends ChangeNotifier {
 
 `toggleTheme()` is the user-driven dark-mode switch. It deliberately disables `syncWithSystem` so a user choice does not get overridden the next time the OS theme changes. `resetToSystem()` re-enables sync. `updateTheme` takes no `syncWithSystem`: sync is turned off by `toggleTheme()` and turned on by `resetToSystem()`; to set it directly, pass a new `WindThemeData` to `setTheme`.
 
-The parser cache key does not include the theme's maps. After `updateTheme(colors: ...)` a cached `bg-primary` keeps the old colour, and a nested `WindTheme` with different colours renders the outer theme's. Call `WindParser.clearCache()` after `setTheme` / `updateTheme` changes anything but brightness. A nested `WindTheme` may differ from its parent only in brightness.
+The parser cache key does not include the theme's maps. After `updateTheme(colors: ...)` a cached `bg-primary` keeps the old colour, and a nested `WindTheme` with different colours renders the outer theme's. Call `WindParser.clearCache()` after `setTheme` / `updateTheme` changes anything but brightness or `television`. A nested `WindTheme` may differ from its parent only in brightness.
 
 `WindThemeData` implements value `==` / `hashCode`, so passing a fresh default `WindThemeData()` on a rebuild no longer clobbers a `toggleTheme()` choice or forces a spurious rebuild: an equal value is a no-op.
 
@@ -342,6 +343,7 @@ Resolved at runtime via `WindPlatformService` (singleton; checks `kIsWeb` first,
 | `windows:` | Windows native |
 | `linux:` | Linux native |
 | `mobile:` | iOS or Android |
+| `tv:` | `WindThemeData.television` is true (the form factor, set by the app; no platform detection) |
 
 Examples:
 

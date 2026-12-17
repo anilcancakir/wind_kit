@@ -181,6 +181,19 @@ class WindThemeData {
   /// Defaults to false.
   final bool remoteNavigation;
 
+  /// Whether the app runs on a television, drawn for a 10-foot view.
+  ///
+  /// When true, the `tv:` className prefix is active, so one className can
+  /// size and space a screen for the couch and for the phone at once
+  /// (`p-4 tv:p-10`). It stacks with the other prefixes (`tv:focus:`,
+  /// `tv:dark:`, `tv:lg:`).
+  ///
+  /// This is the form factor, distinct from [remoteNavigation], which is about
+  /// input. The app sets both; Wind detects neither.
+  ///
+  /// Defaults to false.
+  final bool television;
+
   /// The scale a focused `WDiv` whose className carries a `focus:` class is
   /// drawn at, around its centre, so focus reads from across a room.
   ///
@@ -220,6 +233,7 @@ class WindThemeData {
     Map<String, WindAnimationType>? animations,
     Map<String, String>? aliases,
     this.remoteNavigation = false,
+    this.television = false,
     this.focusScale = 1.0,
   }) : colors = (Map<String, MaterialColor>.from(_initColors())
          ..addAll(colors ?? {})),
@@ -413,6 +427,7 @@ class WindThemeData {
     Map<String, WindAnimationType>? animations,
     Map<String, String>? aliases,
     bool? remoteNavigation,
+    bool? television,
     double? focusScale,
   }) {
     return WindThemeData(
@@ -480,6 +495,7 @@ class WindThemeData {
           ? (Map.from(this.aliases)..addAll(aliases))
           : this.aliases,
       remoteNavigation: remoteNavigation ?? this.remoteNavigation,
+      television: television ?? this.television,
       focusScale: focusScale ?? this.focusScale,
     );
   }
@@ -642,6 +658,7 @@ class WindThemeData {
         other.baseSpacingUnit == baseSpacingUnit &&
         other.ringColor == ringColor &&
         other.remoteNavigation == remoteNavigation &&
+        other.television == television &&
         other.focusScale == focusScale &&
         mapEquals(other.colors, colors) &&
         mapEquals(other.screens, screens) &&
@@ -678,6 +695,7 @@ class WindThemeData {
     baseSpacingUnit,
     ringColor,
     remoteNavigation,
+    television,
     focusScale,
   );
 }

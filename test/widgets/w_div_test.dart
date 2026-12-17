@@ -1,11 +1,14 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/parser/wind_parser.dart';
 import 'package:wind_kit/src/theme/defaults/colors.dart' as default_colors;
 import 'package:wind_kit/src/theme/wind_theme.dart';
 import 'package:wind_kit/src/theme/wind_theme_data.dart';
+import 'package:wind_kit/src/widgets/w_anchor.dart';
 import 'package:wind_kit/src/widgets/w_div.dart';
+import 'package:wind_kit/src/widgets/w_input.dart';
 
 void main() {
   // File-scope, because the per-group resets below do not cover every
@@ -682,4 +685,431 @@ void main() {
       expect(find.byType(AnimatedScale), findsNothing);
     });
   });
+
+  group('WDiv tv: prefix', () {
+    Future<FocusNode> pumpWith(
+      WidgetTester tester, {
+      required bool television,
+      required String className,
+    }) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(television: television),
+            child: WDiv(
+              className: className,
+              child: Focus(
+                focusNode: node,
+                child: const SizedBox(width: 40, height: 40),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return node;
+    }
+
+    EdgeInsetsGeometry divPadding(WidgetTester tester) {
+      return tester
+          .widget<Padding>(
+            find.descendant(
+              of: find.byType(WDiv),
+              matching: find.byType(Padding),
+            ),
+          )
+          .padding;
+    }
+
+    testWidgets('pads differently on a television, with no stale cache', (
+      tester,
+    ) async {
+      // No clearCache between the two pumps: the key has to tell them apart.
+      await pumpWith(tester, television: false, className: 'p-2 tv:p-8');
+      expect(divPadding(tester), const EdgeInsets.all(8));
+
+      await pumpWith(tester, television: true, className: 'p-2 tv:p-8');
+      expect(divPadding(tester), const EdgeInsets.all(32));
+
+      await pumpWith(tester, television: false, className: 'p-2 tv:p-8');
+      expect(divPadding(tester), const EdgeInsets.all(8));
+    });
+
+    testWidgets('tv:focus: applies only to a focused div on a television', (
+      tester,
+    ) async {
+      FocusNode node = await pumpWith(
+        tester,
+        television: false,
+        className: 'p-2 tv:focus:p-8',
+      );
+      node.requestFocus();
+      await tester.pumpAndSettle();
+      expect(divPadding(tester), const EdgeInsets.all(8));
+
+      // Unmount so the first tree's focus state does not carry over.
+      await tester.pumpWidget(const SizedBox());
+      node = await pumpWith(
+        tester,
+        television: true,
+        className: 'p-2 tv:focus:p-8',
+      );
+      expect(divPadding(tester), const EdgeInsets.all(8));
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+      expect(divPadding(tester), const EdgeInsets.all(32));
+    });
+
+    // The gestureless div under test carries nothing to focus but its own
+    // `focus:` class, so it is a traversal stop only while that class is live.
+    Future<FocusNode> pumpBeforeControl(
+      WidgetTester tester, {
+      required bool television,
+      double focusScale = 1.0,
+      Set<String>? states,
+      Map<String, int>? screens,
+    }) async {
+      final FocusNode next = FocusNode();
+      addTearDown(next.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(
+              television: television,
+              focusScale: focusScale,
+              screens: screens,
+            ),
+            child: Column(
+              children: [
+                WDiv(
+                  className: 'p-4 tv:p-10 ring-0 tv:focus:ring-4',
+                  states: states,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+                Focus(
+                  focusNode: next,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      return next;
+    }
+
+    testWidgets('a tv:focus: div is not a Tab stop off the television', (
+      tester,
+    ) async {
+      final FocusNode next = await pumpBeforeControl(tester, television: false);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a tv:focus: div is a Tab stop on the television', (
+      tester,
+    ) async {
+      final FocusNode next = await pumpBeforeControl(tester, television: true);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasFocus, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a tv state keeps the div a Tab stop off the television', (
+      tester,
+    ) async {
+      final FocusNode next = await pumpBeforeControl(
+        tester,
+        television: false,
+        states: {'tv'},
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasFocus, isFalse);
+    });
+
+    testWidgets(
+      'a tv:focus: div never claims the focus lift off the television',
+      (tester) async {
+        await pumpBeforeControl(tester, television: false, focusScale: 1.05);
+
+        expect(find.byType(AnimatedScale), findsNothing);
+      },
+    );
+
+    testWidgets('a tv:focus: div claims the focus lift on the television', (
+      tester,
+    ) async {
+      await pumpBeforeControl(tester, television: true, focusScale: 1.05);
+
+      expect(find.byType(AnimatedScale), findsOneWidget);
+    });
+
+    testWidgets('a custom tv breakpoint keeps the div a Tab stop', (
+      tester,
+    ) async {
+      // The parser reads `tv:` as the breakpoint when the flag is off.
+      final FocusNode next = await pumpBeforeControl(
+        tester,
+        television: false,
+        screens: {'tv': 700},
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasFocus, isFalse);
+    });
+
+    testWidgets(
+      'a tv state on an enclosing anchor lets the div claim the lift',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(focusScale: 1.05),
+              child: WAnchor(
+                states: const {'tv'},
+                onTap: () {},
+                child: const WDiv(
+                  className: 'ring-0 tv:focus:ring-4',
+                  child: SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(AnimatedScale), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a div reading an enclosing anchor ignores focus that is only within it',
+      (tester) async {
+        final FocusNode anchorNode = FocusNode();
+        final FocusNode inputNode = FocusNode();
+        addTearDown(anchorNode.dispose);
+        addTearDown(inputNode.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(focusScale: 1.05),
+              child: WAnchor(
+                focusNode: anchorNode,
+                states: const {'tv'},
+                onTap: () {},
+                child: Column(
+                  children: [
+                    WInput(focusNode: inputNode),
+                    const WDiv(
+                      className: 'ring-0 tv:focus:ring-4',
+                      child: SizedBox(width: 40, height: 40),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Finder ring = find.descendant(
+          of: find.byType(WDiv),
+          matching: find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.foreground,
+          ),
+        );
+
+        inputNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(anchorNode.hasFocus, isTrue);
+        expect(anchorNode.hasPrimaryFocus, isFalse);
+        expect(ring, findsNothing);
+        expect(
+          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+          1.0,
+        );
+
+        anchorNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(anchorNode.hasPrimaryFocus, isTrue);
+        expect(ring, findsOneWidget);
+        expect(
+          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+          closeTo(1.05, 1e-9),
+        );
+      },
+    );
+
+    testWidgets(
+      'a div following an enclosing anchor lights for an input inside it',
+      (tester) async {
+        final FocusNode inputNode = FocusNode();
+        addTearDown(inputNode.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(focusScale: 1.05),
+              child: WAnchor(
+                states: const {'tv'},
+                onTap: () {},
+                child: WDiv(
+                  className: 'ring-0 tv:focus:ring-4',
+                  child: WInput(focusNode: inputNode),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Finder ring = find.descendant(
+          of: find.byType(WDiv),
+          matching: find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.foreground,
+          ),
+        );
+
+        expect(ring, findsNothing);
+
+        inputNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(ring, findsOneWidget);
+        expect(
+          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+          closeTo(1.05, 1e-9),
+        );
+      },
+    );
+
+    testWidgets(
+      'a div following an enclosing anchor adds no Tab stop of its own',
+      (tester) async {
+        final FocusNode anchorNode = FocusNode();
+        final FocusNode inputNode = FocusNode();
+        final FocusNode next = FocusNode();
+        addTearDown(anchorNode.dispose);
+        addTearDown(inputNode.dispose);
+        addTearDown(next.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: Column(
+                children: [
+                  WAnchor(
+                    focusNode: anchorNode,
+                    states: const {'tv'},
+                    onTap: () {},
+                    child: WDiv(
+                      className: 'ring-0 tv:focus:ring-4',
+                      child: WInput(focusNode: inputNode),
+                    ),
+                  ),
+                  Focus(
+                    focusNode: next,
+                    child: const SizedBox(width: 40, height: 40),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        anchorNode.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        expect(inputNode.hasPrimaryFocus, isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        expect(next.hasPrimaryFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'an enclosing anchor gaining and losing the tv state keeps the subtree',
+      (tester) async {
+        Set<String> anchorStates = const {};
+        late StateSetter setOuter;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: StatefulBuilder(
+                builder: (BuildContext context, StateSetter setState) {
+                  setOuter = setState;
+
+                  return WAnchor(
+                    states: anchorStates,
+                    onTap: () {},
+                    child: const WDiv(
+                      className: 'ring-0 tv:focus:ring-4',
+                      child: _StateProbe(),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        final State<_StateProbe> first = tester.state(find.byType(_StateProbe));
+
+        setOuter(() => anchorStates = const {'tv'});
+        await tester.pump();
+
+        expect(tester.state(find.byType(_StateProbe)), same(first));
+
+        setOuter(() => anchorStates = const {});
+        await tester.pump();
+
+        expect(tester.state(find.byType(_StateProbe)), same(first));
+      },
+    );
+  });
+}
+
+/// A stateful leaf whose [State] identity shows whether its subtree survived.
+class _StateProbe extends StatefulWidget {
+  const _StateProbe();
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 40, height: 40);
 }

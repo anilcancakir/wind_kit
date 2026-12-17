@@ -31,10 +31,10 @@ The parsers run first-match-wins. Order within className matters: last class wit
 `WindParser.parse(className, context)` produces an immutable `WindStyle`. Cache key:
 
 ```
-className + activeBreakpoint + brightness + platform + sorted(activeStates).join(',')
+className + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
 ```
 
-The key leaves out the theme's maps. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in `setUp()`, and after any runtime theme change other than brightness).
+The key leaves out the theme's maps. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in `setUp()`, and after any runtime theme change other than brightness or `television`).
 
 Resolution:
 - Each token is matched against parsers in registration order; the first parser whose `canParse()` returns `true` claims it.
@@ -403,7 +403,7 @@ Custom breakpoints via `WindThemeData.screens`: `{'tablet': 900}` enables `table
 
 **Dark mode:** `dark:` activates when `WindThemeData.brightness == Brightness.dark`.
 
-**Platform:** `ios:` `android:` `macos:` `windows:` `linux:` `web:` (specific platform). `mobile:` (true on iOS or Android).
+**Platform:** `ios:` `android:` `macos:` `windows:` `linux:` `web:` (specific platform). `mobile:` (true on iOS or Android). **Form factor:** `tv:` (true when `WindThemeData.television` is set by the app, or when a widget passes a `tv` state). A theme `screens` entry named `tv` is a breakpoint: with `television` off `tv:` reads as that breakpoint, with it on `tv:` applies at every width and the breakpoint is ignored. The breakpoint also outranks a `tv` state: with `television` off, `states: {'tv'}` does not turn `tv:` on below that width.
 
 **State (built-in):** `hover:` `focus:` `disabled:`, resolved from the anchor and the widget's own `disabled` prop. **State (widget-supplied):** `loading:` (`WButton`), `checked:` (`WCheckbox`, `WSwitch`) and `error:` (`WForm*`) arrive through the widget's `states`, not the context.
 

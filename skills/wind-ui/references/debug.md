@@ -93,7 +93,7 @@ Consumers do not import Wind. They import only the contracts package. When Wind 
 The parser caches every resolved `WindStyle` keyed by:
 
 ```
-expandedClassName + activeBreakpoint + brightness + platform + sorted(activeStates).join(',')
+expandedClassName + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
 ```
 
 `expandedClassName` is the className after `WindThemeData.aliases` expansion. A call that passes a `baseStyle` skips the cache entirely.

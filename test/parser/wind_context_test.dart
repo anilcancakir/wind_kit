@@ -297,6 +297,62 @@ void main() {
 
         expect(context1.cacheKey('p-4'), isNot(context2.cacheKey('p-4')));
       });
+
+      test('should generate different keys for television and not', () {
+        final context1 = WindContext(
+          theme: testTheme,
+          activeBreakpoint: 'md',
+          platform: 'macos',
+          isMobile: false,
+          screenWidth: 800,
+          screenHeight: 600,
+        );
+        final context2 = context1.copyWith(
+          theme: testTheme.copyWith(television: true),
+        );
+
+        expect(
+          context1.cacheKey('p-4 tv:p-8'),
+          isNot(context2.cacheKey('p-4 tv:p-8')),
+        );
+      });
+    });
+
+    group('isTelevision', () {
+      WindContext contextFor(WindThemeData theme) => WindContext(
+        theme: theme,
+        activeBreakpoint: 'base',
+        platform: 'macos',
+        isMobile: false,
+        screenWidth: 800,
+        screenHeight: 600,
+      );
+
+      test('reads the theme flag', () {
+        expect(contextFor(testTheme).isTelevision, isFalse);
+        expect(
+          contextFor(testTheme.copyWith(television: true)).isTelevision,
+          isTrue,
+        );
+      });
+
+      testWidgets('build carries the theme flag', (tester) async {
+        WindContext? context;
+        await tester.pumpWidget(
+          buildTestWidget(
+            screenWidth: 500,
+            theme: testTheme.copyWith(television: true),
+            child: Builder(
+              builder: (ctx) {
+                context = WindContext.build(ctx);
+                return Container();
+              },
+            ),
+          ),
+        );
+
+        expect(context!.isTelevision, isTrue);
+      });
     });
 
     group('MediaQuery dependency', () {

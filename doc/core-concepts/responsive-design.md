@@ -5,6 +5,7 @@ Building interfaces that adapt to any screen size is a core requirement for mode
 - [Mobile-First Approach](#mobile-first-approach)
 - [Breakpoint Reference](#breakpoint-reference)
 - [Platform Prefixes](#platform-prefixes)
+- [Television Prefix](#television-prefix)
 - [Combining Modifiers](#combining-modifiers)
 - [Customizing Breakpoints](#customizing-breakpoints)
 - [Related Documentation](#related-documentation)
@@ -75,6 +76,23 @@ WDiv(
   child: WText('Platform-specific padding'),
 )
 ```
+
+<a name="television-prefix"></a>
+## Television Prefix
+
+A television is a form factor, not a platform: Android TV reports `android` and Apple TV reports `ios`, and Wind detects neither. The app says it runs on one, and `tv:` becomes active:
+
+```dart
+WindTheme(
+  data: WindThemeData(television: isTelevision),
+  child: WDiv(
+    className: 'p-4 tv:p-10 ring-0 tv:focus:ring-4',
+    child: WText('Drawn for the couch'),
+  ),
+)
+```
+
+`tv:` stacks with every other prefix (`tv:dark:`, `tv:focus:`, `tv:lg:`) and is inactive when `television` is `false` unless a widget passes a `tv` state, so the same className serves the phone and the television. A theme whose `screens` names a `tv` breakpoint changes that: with `television` off, `tv:` is read as that breakpoint and applies from its width up, even where a widget passes a `tv` state; with `television` on, the television wins and `tv:` classes apply at every width, ignoring the breakpoint. `television` is the form factor; `remoteNavigation` is about input, and an app that runs on a television usually sets both (see [Theme Configuration](./theming.md#tv-remote)).
 
 <a name="combining-modifiers"></a>
 ## Combining Modifiers

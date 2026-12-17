@@ -445,7 +445,7 @@ class WindParser {
   /// Resolves prefixed classes based on the current [WindContext].
   ///
   /// This method filters classes by evaluating their prefixes against the active
-  /// context (breakpoint, states, theme brightness, platform). Only classes whose
+  /// context (breakpoint, states, theme brightness, platform, television). Only classes whose
   /// prefixes match the current context are returned, with prefixes stripped.
   ///
   /// ### Prefix Types and Resolution:

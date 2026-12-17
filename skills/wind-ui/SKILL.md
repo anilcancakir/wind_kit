@@ -33,7 +33,7 @@ Three quick checks. Each pays off across the whole session.
 
 After these, the agent has the project's colour landscape, breakpoint set, and className voice loaded.
 
-The parser cache is near-100% hit-rate in production. Do not worry about className parse overhead; the same className parses exactly once for its (breakpoint, brightness, platform, states) tuple. Prefer expressive className over inline `BoxDecoration` / `EdgeInsets` for "performance" reasons; the cache handles it. The key leaves out the theme's maps, so after `setTheme` / `updateTheme` changes anything but brightness, call `WindParser.clearCache()` (details in `${CLAUDE_SKILL_DIR}/references/theme.md`).
+The parser cache is near-100% hit-rate in production. Do not worry about className parse overhead; the same className parses exactly once for its (breakpoint, brightness, platform, television, states) tuple. Prefer expressive className over inline `BoxDecoration` / `EdgeInsets` for "performance" reasons; the cache handles it. The key leaves out the theme's maps, so after `setTheme` / `updateTheme` changes anything but brightness or `television`, call `WindParser.clearCache()` (details in `${CLAUDE_SKILL_DIR}/references/theme.md`).
 
 ## 1. Core Laws
 

@@ -83,21 +83,27 @@ const WFocusRegion({
 <a name="focus-memory"></a>
 ## Focus Memory
 
-The region is a `FocusTraversalGroup` that keeps the traversal policy it inherits, so Tab finishes the region before it moves on. Around the child sits one non-focusable `Focus` that tells the region whether focus is inside.
+Tab finishes the controls of a region before it moves on, in the order the surrounding traversal already uses.
 
 The region remembers the descendant that held focus last. When focus comes in from outside the region by the keyboard or the remote (an arrow key, Tab, the D-pad), and the remembered control can still take focus, focus moves to it instead of to the control traversal picked.
 
 Two kinds of entry are never redirected:
 
-- **A pointer or a touch.** A tap or a click that focuses a control inside the region leaves focus on that control. A touch switches Flutter to the touch highlight mode, and a mouse click is caught by the region's pointer `Listener`, because a click leaves the mode on `traditional`.
+- **A tap or a click.** A tap or a click that focuses a control inside the region leaves focus on that control. A click on a part of the region that takes no focus changes nothing, and the next key press restores as usual.
 - **Nothing to restore.** The first visit to a region, or a region whose remembered control is gone with no usable position, lets traversal's choice stand.
 
 When no descendant can take focus the region does nothing.
 
+### Nested regions
+
+Regions nest, and the page in Basic Usage nests three deep: the body holds both rows. When one key press enters several regions at once, the outermost one restores and the regions inside it stand aside. Coming back from the menu, traversal may land in the first row, but the body remembers the card you left in the second row, so focus goes there.
+
+Moving between regions inside one that already has focus restores the inner region: Down from the first row to the second lands on the card the second row remembers, and Up again lands on the first row's card.
+
 <a name="keeping-memory-across-rebuilds"></a>
 ## Keeping Memory Across Rebuilds
 
-The remembered control is held weakly, so a control that is disposed is never kept alive. Alongside it the region keeps its position: the index of the control among the region's traversal descendants. When the control itself is gone (a lazy list disposed it, or the whole region was rebuilt), focus goes to the control at that index, if one exists.
+A remembered control that is disposed is never kept alive. Alongside it the region keeps its position: where the control stood among the region's focusable controls. When the control itself is gone (a lazy list disposed it, or the whole region was rebuilt), focus goes to the control at that index, if one exists.
 
 Without a `restoreId` that index lives as long as the region's `State`. With one it is written to the nearest `PageStorage` (each route has one), so a region rebuilt from scratch under the same id still returns to the same place:
 

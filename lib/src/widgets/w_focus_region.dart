@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/defaults/ring_widths.dart';
@@ -15,7 +16,9 @@ import '../theme/wind_theme_data.dart';
 ///   focus comes back from outside by the keyboard or the remote (an arrow,
 ///   Tab, the D-pad), it lands on that descendant instead of the one
 ///   traversal picked. A tap or a click that focuses a child is never
-///   redirected.
+///   redirected. Regions nest: when one focus change enters several, the
+///   outermost one restores, so a page body returns to its last row and the
+///   row inside it stands aside.
 /// - **Reveal:** a descendant that gains focus is scrolled fully into view in
 ///   every enclosing scroll view, with room for the theme's focus lift
 ///   (`WindThemeData.focusScale`) and ring.
@@ -36,8 +39,9 @@ import '../theme/wind_theme_data.dart';
 /// ```
 ///
 /// A pointer or touch app pays for one traversal group, one pointer
-/// [Listener] and one [FocusManager] listener per region; nothing else runs
-/// until focus moves.
+/// [Listener] and one [FocusManager] listener per region, plus a keyboard
+/// handler from a pointer press inside the region until the next key or
+/// focus change; nothing else runs until focus moves.
 class WFocusRegion extends StatefulWidget {
   /// The subtree whose focusable descendants belong to the region.
   final Widget child;
@@ -94,17 +98,25 @@ class _WFocusRegionState extends State<WFocusRegion> {
   /// change can be told apart as an entry from outside.
   bool _hadFocus = false;
 
+  /// The primary focus as of the last focus change, held weakly, so the
+  /// change being handled can tell whether it also entered an enclosing
+  /// region.
+  WeakReference<FocusNode>? _previousPrimary;
+
   /// Whether a pointer went down inside the region since the last focus
-  /// change.
+  /// change or key event.
   ///
   /// The highlight mode cannot answer this alone: a mouse click leaves it
   /// `traditional`, so after one key press every click would read as a key.
+  /// Clearing it on pointer up would be too early, because a tap's focus
+  /// request lands after the up event has passed this region.
   bool _pointerDown = false;
 
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_handleFocusChange);
+    _previousPrimary = _weakly(FocusManager.instance.primaryFocus);
   }
 
   @override
@@ -121,8 +133,32 @@ class _WFocusRegionState extends State<WFocusRegion> {
   @override
   void dispose() {
     FocusManager.instance.removeListener(_handleFocusChange);
+    _clearPointer();
     _regionNode.dispose();
     super.dispose();
+  }
+
+  /// Marks a pointer entry and waits for the next key to unmark it, so a
+  /// click that focused nothing does not block the next keyboard entry. The
+  /// key handler exists only while the mark is set.
+  void _handlePointerDown(PointerDownEvent event) {
+    if (_pointerDown) return;
+
+    _pointerDown = true;
+    HardwareKeyboard.instance.addHandler(_handleKeyAfterPointer);
+  }
+
+  bool _handleKeyAfterPointer(KeyEvent event) {
+    _clearPointer();
+
+    return false;
+  }
+
+  void _clearPointer() {
+    if (!_pointerDown) return;
+
+    _pointerDown = false;
+    HardwareKeyboard.instance.removeHandler(_handleKeyAfterPointer);
   }
 
   /// Runs on every primary focus change in the app.
@@ -135,21 +171,51 @@ class _WFocusRegionState extends State<WFocusRegion> {
     final bool hasFocus = _regionNode.hasFocus;
     final bool entered = hasFocus && !_hadFocus;
     final bool fromPointer = _pointerDown;
-    _hadFocus = hasFocus;
-    _pointerDown = false;
-
+    final FocusNode? previous = _previousPrimary?.target;
     final FocusNode? primary = FocusManager.instance.primaryFocus;
+    _hadFocus = hasFocus;
+    _previousPrimary = _weakly(primary);
+    _clearPointer();
+
     if (!hasFocus || primary == null) return;
 
     // 2. Keyboard or remote entry goes back to the remembered descendant;
     //    the change that request makes runs this method again.
     final bool byKeys =
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    if (entered && byKeys && !fromPointer && _restore(primary)) return;
+    if (entered &&
+        byKeys &&
+        !fromPointer &&
+        !_enclosingRegionEntered(previous) &&
+        _restore(primary)) {
+      return;
+    }
 
     // 3. Remember and reveal where focus landed.
     _remember(primary);
     if (widget.reveal) _reveal(primary);
+  }
+
+  /// Whether the nearest enclosing region was entered by the same change,
+  /// that is, [previous] focus was outside it too.
+  ///
+  /// The outermost entered region restores and the ones inside it stand
+  /// aside: every region requests focus from its own listener, the last
+  /// request wins, and an inner row's memory would overwrite the page's.
+  /// Only the nearest one is asked, because focus already inside it is
+  /// inside every region around it. Walked down from that region, as in
+  /// [_restoreTarget].
+  bool _enclosingRegionEntered(FocusNode? previous) {
+    final _WFocusRegionState? enclosing = context
+        .findAncestorStateOfType<_WFocusRegionState>();
+    if (enclosing == null) return false;
+
+    return previous == null ||
+        !enclosing._regionNode.descendants.contains(previous);
+  }
+
+  static WeakReference<FocusNode>? _weakly(FocusNode? node) {
+    return node == null ? null : WeakReference<FocusNode>(node);
   }
 
   /// Moves focus to the remembered descendant; false when there is none or
@@ -250,10 +316,7 @@ class _WFocusRegionState extends State<WFocusRegion> {
         canRequestFocus: false,
         skipTraversal: true,
         includeSemantics: false,
-        child: Listener(
-          onPointerDown: (_) => _pointerDown = true,
-          child: widget.child,
-        ),
+        child: Listener(onPointerDown: _handlePointerDown, child: widget.child),
       ),
     );
   }

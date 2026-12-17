@@ -39,23 +39,100 @@ Widget harness({
                 key: rowKey,
                 restoreId: restoreId,
                 reveal: reveal,
-                child: SizedBox(
-                  width: 300,
-                  height: 50,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (int i = 1; i <= count; i++)
-                        WAnchor(
-                          key: ValueKey<String>('item$i'),
-                          focusNode: nodes?[i - 1],
-                          onTap: nodes == null
-                              ? () {}
-                              : nodes[i - 1].requestFocus,
-                          child: const SizedBox(width: 100, height: 50),
-                        ),
-                    ],
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 300,
+                      height: 50,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (int i = 1; i <= count; i++)
+                            WAnchor(
+                              key: ValueKey<String>('item$i'),
+                              focusNode: nodes?[i - 1],
+                              onTap: nodes == null
+                                  ? () {}
+                                  : nodes[i - 1].requestFocus,
+                              child: const SizedBox(width: 100, height: 50),
+                            ),
+                        ],
+                      ),
+                    ),
+                    // A part of the region that takes a click and no focus.
+                    const ColoredBox(
+                      key: ValueKey<String>('blank'),
+                      color: Color(0x00000000),
+                      child: SizedBox(width: 40, height: 50),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A menu region of two 80 px anchors (`menu1` focuses [menuNode] on tap)
+/// beside a body region holding two row regions, `a1` to `a5` above `b1` to
+/// `b5`: the nesting a screen with a side menu builds.
+Widget nestedHarness(FocusNode menuNode) {
+  Widget row(String prefix) {
+    return WFocusRegion(
+      child: SizedBox(
+        width: 300,
+        height: 50,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (int i = 1; i <= 5; i++)
+              WAnchor(
+                key: ValueKey<String>('$prefix$i'),
+                onTap: () {},
+                child: const SizedBox(width: 100, height: 50),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  return MaterialApp(
+    home: WindTheme(
+      data: WindThemeData(),
+      child: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WFocusRegion(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    WAnchor(
+                      key: const ValueKey<String>('menu1'),
+                      focusNode: menuNode,
+                      onTap: menuNode.requestFocus,
+                      child: const SizedBox(width: 80, height: 50),
+                    ),
+                    WAnchor(
+                      key: const ValueKey<String>('menu2'),
+                      onTap: () {},
+                      child: const SizedBox(width: 80, height: 50),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              WFocusRegion(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [row('a'), const SizedBox(height: 20), row('b')],
                 ),
               ),
             ],
@@ -94,6 +171,17 @@ Future<void> focusFourthItem(WidgetTester tester) async {
     await press(tester, LogicalKeyboardKey.arrowRight);
   }
   expect(focusedKey(), 'item4');
+}
+
+/// A mouse click, which leaves the highlight mode as it was.
+Future<void> mouseClick(WidgetTester tester, Finder finder) async {
+  final TestGesture gesture = await tester.createGesture(
+    kind: PointerDeviceKind.mouse,
+  );
+  addTearDown(gesture.removePointer);
+  await gesture.down(tester.getCenter(finder));
+  await gesture.up();
+  await tester.pumpAndSettle();
 }
 
 double rowOffset(WidgetTester tester) {
@@ -142,15 +230,7 @@ void main() {
           FocusHighlightMode.traditional,
         );
 
-        final gesture = await tester.createGesture(
-          kind: PointerDeviceKind.mouse,
-        );
-        addTearDown(gesture.removePointer);
-        await gesture.down(
-          tester.getCenter(find.byKey(const ValueKey('item2'))),
-        );
-        await gesture.up();
-        await tester.pumpAndSettle();
+        await mouseClick(tester, find.byKey(const ValueKey('item2')));
 
         expect(focusedKey(), 'item2');
       });
@@ -170,6 +250,19 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('still restores on the next key after a click that focused '
+          'nothing', (tester) async {
+        await tester.pumpWidget(harness());
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await mouseClick(tester, find.byKey(const ValueKey('blank')));
+        expect(focusedKey(), 'top');
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'item4');
       });
 
       testWidgets('keeps the remembered index for a new State with the same '
@@ -233,6 +326,55 @@ void main() {
       });
     });
 
+    group('Nesting', () {
+      /// Menu, then `a1` and `a2` in row A, then `b2` and `b3` in row B, so
+      /// row A remembers `a2` and row B and the body remember `b3`.
+      Future<void> visitBothRows(WidgetTester tester) async {
+        await press(tester, LogicalKeyboardKey.tab);
+        expect(focusedKey(), 'menu1');
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedKey(), 'a1');
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'b2');
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedKey(), 'b3');
+      }
+
+      testWidgets('lets the outermost entered region restore its card', (
+        tester,
+      ) async {
+        final FocusNode menuNode = FocusNode();
+        addTearDown(menuNode.dispose);
+        await tester.pumpWidget(nestedHarness(menuNode));
+        await visitBothRows(tester);
+
+        await mouseClick(tester, find.byKey(const ValueKey('menu1')));
+        expect(focusedKey(), 'menu1');
+
+        // Traversal lands on a1 in row A, which remembers a2; the body was
+        // entered too and its memory is b3.
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedKey(), 'b3');
+      });
+
+      testWidgets('restores each row moving between rows inside the body', (
+        tester,
+      ) async {
+        final FocusNode menuNode = FocusNode();
+        addTearDown(menuNode.dispose);
+        await tester.pumpWidget(nestedHarness(menuNode));
+        await visitBothRows(tester);
+
+        // Geometrically a3 is above b3; row A remembers a2.
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'a2');
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'b3');
+      });
+    });
+
     group('Reveal', () {
       testWidgets('scrolls a focused off-screen item into view with room for '
           'the lift and the ring', (tester) async {
@@ -271,29 +413,26 @@ void main() {
     });
 
     group('Lifecycle', () {
-      testWidgets('keeps one node across rebuilds and disposes it on unmount', (
+      testWidgets('keeps its memory across a parent rebuild', (tester) async {
+        await tester.pumpWidget(harness());
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(harness());
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item4');
+      });
+
+      testWidgets('leaves nothing behind that reacts to focus after unmount', (
         tester,
       ) async {
-        final Finder regionFocus = find.byWidgetPredicate(
-          (Widget widget) =>
-              widget is Focus && widget.focusNode?.debugLabel == 'WFocusRegion',
-        );
-
         await tester.pumpWidget(harness());
-        final FocusNode node = tester
-            .widget<Focus>(regionFocus.last)
-            .focusNode!;
-
-        await tester.pumpWidget(harness());
-        expect(tester.widget<Focus>(regionFocus.last).focusNode, same(node));
+        await focusFourthItem(tester);
+        await mouseClick(tester, find.byKey(const ValueKey('blank')));
 
         await tester.pumpWidget(const SizedBox());
-        expect(
-          () => ChangeNotifier.debugAssertNotDisposed(node),
-          throwsFlutterError,
-        );
 
-        // The focus listener went with the region.
         final FocusNode later = FocusNode();
         addTearDown(later.dispose);
         await tester.pumpWidget(
@@ -303,6 +442,9 @@ void main() {
         );
         later.requestFocus();
         await tester.pump();
+        await press(tester, LogicalKeyboardKey.tab);
+
+        expect(tester.takeException(), isNull);
         expect(later.hasPrimaryFocus, isTrue);
       });
 

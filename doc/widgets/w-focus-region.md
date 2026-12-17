@@ -87,9 +87,10 @@ Tab finishes the controls of a region before it moves on, in the order the surro
 
 The region remembers the descendant that held focus last. When focus comes in from outside the region by the keyboard or the remote (an arrow key, Tab, the D-pad), and the remembered control can still take focus, focus moves to it instead of to the control traversal picked.
 
-Two kinds of entry are never redirected:
+Three kinds of entry are never redirected:
 
 - **A tap or a click.** A tap or a click that focuses a control inside the region leaves focus on that control. A click on a part of the region that takes no focus changes nothing, and the next key press restores as usual.
+- **Focus requested from code.** Only a focus change that a key press caused counts as a keyboard entry, so a `requestFocus()` call on a control inside the region (focus the active tab, focus the channel now playing) lands on that control, however the user was last navigating.
 - **Nothing to restore.** The first visit to a region, or a region whose remembered control is gone with no usable position, lets traversal's choice stand.
 
 When no descendant can take focus the region does nothing.

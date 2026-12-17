@@ -215,6 +215,60 @@ void main() {
         expect(focusedKey(), 'item4');
       });
 
+      testWidgets('leaves programmatic focus where the code asked', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+        expect(
+          FocusManager.instance.highlightMode,
+          FocusHighlightMode.traditional,
+        );
+
+        nodes[1].requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('restores the remembered item on an arrow key after the '
+          'same exit', (tester) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item4');
+      });
+
+      testWidgets('leaves a mouse click where it lands after a key that moved '
+          'no focus', (tester) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await press(tester, LogicalKeyboardKey.shiftLeft);
+        await mouseClick(tester, find.byKey(const ValueKey('item2')));
+
+        expect(focusedKey(), 'item2');
+      });
+
       testWidgets('leaves a mouse click on another item where it lands', (
         tester,
       ) async {

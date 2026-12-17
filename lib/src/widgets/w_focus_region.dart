@@ -15,8 +15,9 @@ import '../theme/wind_theme_data.dart';
 /// - **Memory:** the region remembers which descendant held focus last. When
 ///   focus comes back from outside by the keyboard or the remote (an arrow,
 ///   Tab, the D-pad), it lands on that descendant instead of the one
-///   traversal picked. A tap or a click that focuses a child is never
-///   redirected. Regions nest: when one focus change enters several, the
+///   traversal picked. A tap, a click, or a `requestFocus()` call from code
+///   that focuses a child is never redirected: only a focus change that a key
+///   press caused is. Regions nest: when one focus change enters several, the
 ///   outermost one restores, so a page body returns to its last row and the
 ///   row inside it stands aside.
 /// - **Reveal:** a descendant that gains focus is scrolled fully into view in
@@ -39,9 +40,9 @@ import '../theme/wind_theme_data.dart';
 /// ```
 ///
 /// A pointer or touch app pays for one traversal group, one pointer
-/// [Listener] and one [FocusManager] listener per region, plus a keyboard
-/// handler from a pointer press inside the region until the next key or
-/// focus change; nothing else runs until focus moves.
+/// [Listener] and one [FocusManager] listener per region, plus one
+/// [HardwareKeyboard] handler shared by every region that counts key presses;
+/// nothing else runs until focus moves.
 class WFocusRegion extends StatefulWidget {
   /// The subtree whose focusable descendants belong to the region.
   final Widget child;
@@ -103,18 +104,33 @@ class _WFocusRegionState extends State<WFocusRegion> {
   /// region.
   WeakReference<FocusNode>? _previousPrimary;
 
-  /// Whether a pointer went down inside the region since the last focus
-  /// change or key event.
+  /// Counts the key presses and repeats the app has seen, across regions.
   ///
-  /// The highlight mode cannot answer this alone: a mouse click leaves it
-  /// `traditional`, so after one key press every click would read as a key.
+  /// A key release does not count: it follows the press that moved focus, so
+  /// it would make the next focus change from code read as a key's.
+  static int _keySequence = 0;
+
+  /// How many regions are mounted, so the shared key handler lives exactly as
+  /// long as one of them does.
+  static int _mounted = 0;
+
+  /// [_keySequence] as of the last focus change; a focus change arrived by a
+  /// key only when the count has moved since.
+  int _seenSequence = _keySequence;
+
+  /// [_keySequence] when a pointer last went down inside the region.
+  ///
+  /// A key that moved no focus (a modifier, a letter typed in a field outside)
+  /// leaves the count moved, so the click after it would read as a key's.
+  /// While the count still equals this value no key has come since the press.
   /// Clearing it on pointer up would be too early, because a tap's focus
   /// request lands after the up event has passed this region.
-  bool _pointerDown = false;
+  int? _pointerSequence;
 
   @override
   void initState() {
     super.initState();
+    if (_mounted++ == 0) HardwareKeyboard.instance.addHandler(_countKey);
     FocusManager.instance.addListener(_handleFocusChange);
     _previousPrimary = _weakly(FocusManager.instance.primaryFocus);
   }
@@ -133,32 +149,21 @@ class _WFocusRegionState extends State<WFocusRegion> {
   @override
   void dispose() {
     FocusManager.instance.removeListener(_handleFocusChange);
-    _clearPointer();
+    if (--_mounted == 0) HardwareKeyboard.instance.removeHandler(_countKey);
     _regionNode.dispose();
     super.dispose();
   }
 
-  /// Marks a pointer entry and waits for the next key to unmark it, so a
-  /// click that focused nothing does not block the next keyboard entry. The
-  /// key handler exists only while the mark is set.
   void _handlePointerDown(PointerDownEvent event) {
-    if (_pointerDown) return;
-
-    _pointerDown = true;
-    HardwareKeyboard.instance.addHandler(_handleKeyAfterPointer);
+    _pointerSequence = _keySequence;
   }
 
-  bool _handleKeyAfterPointer(KeyEvent event) {
-    _clearPointer();
+  /// The one handler every region shares. It only counts: a key is never
+  /// consumed here, so shortcuts and text fields see it as before.
+  static bool _countKey(KeyEvent event) {
+    if (event is! KeyUpEvent) _keySequence++;
 
     return false;
-  }
-
-  void _clearPointer() {
-    if (!_pointerDown) return;
-
-    _pointerDown = false;
-    HardwareKeyboard.instance.removeHandler(_handleKeyAfterPointer);
   }
 
   /// Runs on every primary focus change in the app.
@@ -170,12 +175,13 @@ class _WFocusRegionState extends State<WFocusRegion> {
     // 1. Classify the change before the flags are reset for the next one.
     final bool hasFocus = _regionNode.hasFocus;
     final bool entered = hasFocus && !_hadFocus;
-    final bool fromPointer = _pointerDown;
+    final bool keyed =
+        _keySequence != _seenSequence && _keySequence != _pointerSequence;
     final FocusNode? previous = _previousPrimary?.target;
     final FocusNode? primary = FocusManager.instance.primaryFocus;
     _hadFocus = hasFocus;
     _previousPrimary = _weakly(primary);
-    _clearPointer();
+    _seenSequence = _keySequence;
 
     if (!hasFocus || primary == null) return;
 
@@ -185,7 +191,7 @@ class _WFocusRegionState extends State<WFocusRegion> {
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     if (entered &&
         byKeys &&
-        !fromPointer &&
+        keyed &&
         !_enclosingRegionEntered(previous) &&
         _restore(primary)) {
       return;

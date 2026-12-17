@@ -84,7 +84,8 @@ Wind uses an internal memoisation system to ensure that parsing is extremely fas
 2. The current active breakpoint (`sm`, `md`, etc.).
 3. The current brightness (Light/Dark mode).
 4. The target platform (iOS/Android/Web).
-5. The active interaction states (`hover`, `focus`, etc.).
+5. Whether the theme says the app runs on a television (`WindThemeData.television`).
+6. The active interaction states (`hover`, `focus`, etc.).
 
 > [!NOTE]
 > Because of this caching, calling `wStyle` multiple times with the same parameters in a build method has negligible performance impact.

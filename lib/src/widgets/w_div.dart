@@ -170,21 +170,48 @@ class WDiv extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Check if we need to wrap with WAnchor for interactive states
+    final String? live = _liveClassName(context);
     final bool isInteractive =
-        className != null &&
-        (className!.contains('hover:') ||
-            className!.contains('focus:') ||
-            className!.contains('active:'));
+        live != null &&
+        (live.contains('hover:') ||
+            live.contains('focus:') ||
+            live.contains('active:'));
 
     if (isInteractive) {
       return WAnchor(
         isDisabled: false,
-        trackFocus: className!.contains('focus:'),
+        trackFocus: live.contains('focus:'),
         child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
       );
     }
 
     return _buildImpl(context);
+  }
+
+  /// The [className] without the classes a `tv:` prefix switches off here.
+  ///
+  /// Whether the div is wrapped in a [WAnchor], and so whether it is a
+  /// traversal stop, is decided from the raw text, which cannot tell a live
+  /// `tv:focus:` from a dead one: off the television it made a div that draws
+  /// nothing a Tab stop. `tv:` is live on a television and under a `tv` state,
+  /// the two things [WindParser.resolveClasses] counts. The theme is read only
+  /// for a className that names `tv:`, so every other div takes no new
+  /// inherited dependency.
+  String? _liveClassName(BuildContext context) {
+    final String? classes = className;
+    if (classes == null || !classes.contains('tv:')) return classes;
+    if ((states?.contains('tv') ?? false) ||
+        (WindTheme.maybeDataOf(context)?.television ?? false)) {
+      return classes;
+    }
+
+    return classes
+        .split(RegExp(r'\s+'))
+        .where((String token) {
+          final List<String> parts = token.split(':');
+          return !parts.sublist(0, parts.length - 1).contains('tv');
+        })
+        .join(' ');
   }
 
   Widget _buildImpl(BuildContext context) {
@@ -395,7 +422,10 @@ class WDiv extends StatelessWidget {
   }) {
     const ({bool claims, double? scale}) none = (claims: false, scale: null);
     final String? classes = className;
-    if (classes == null || !classes.contains('focus:')) return none;
+    if (classes == null ||
+        !(_liveClassName(context)?.contains('focus:') ?? false)) {
+      return none;
+    }
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
       return none;
     }

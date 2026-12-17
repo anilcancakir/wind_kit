@@ -31,10 +31,10 @@ The parsers run first-match-wins. Order within className matters: last class wit
 `WindParser.parse(className, context)` produces an immutable `WindStyle`. Cache key:
 
 ```
-className + activeBreakpoint + brightness + platform + sorted(activeStates).join(',')
+className + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
 ```
 
-The key leaves out the theme's maps. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in `setUp()`, and after any runtime theme change other than brightness).
+The key leaves out the theme's maps. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in `setUp()`, and after any runtime theme change other than brightness or `television`).
 
 Resolution:
 - Each token is matched against parsers in registration order; the first parser whose `canParse()` returns `true` claims it.

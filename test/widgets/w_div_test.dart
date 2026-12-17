@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/parser/wind_parser.dart';
@@ -759,6 +760,100 @@ void main() {
       node.requestFocus();
       await tester.pumpAndSettle();
       expect(divPadding(tester), const EdgeInsets.all(32));
+    });
+
+    // The gestureless div under test carries nothing to focus but its own
+    // `focus:` class, so it is a traversal stop only while that class is live.
+    Future<FocusNode> pumpBeforeControl(
+      WidgetTester tester, {
+      required bool television,
+      double focusScale = 1.0,
+      Set<String>? states,
+    }) async {
+      final FocusNode next = FocusNode();
+      addTearDown(next.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(television: television, focusScale: focusScale),
+            child: Column(
+              children: [
+                WDiv(
+                  className: 'p-4 tv:p-10 ring-0 tv:focus:ring-4',
+                  states: states,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+                Focus(
+                  focusNode: next,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      return next;
+    }
+
+    testWidgets('a tv:focus: div is not a Tab stop off the television', (
+      tester,
+    ) async {
+      final FocusNode next = await pumpBeforeControl(tester, television: false);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a tv:focus: div is a Tab stop on the television', (
+      tester,
+    ) async {
+      final FocusNode next = await pumpBeforeControl(tester, television: true);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasFocus, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a tv state keeps the div a Tab stop off the television', (
+      tester,
+    ) async {
+      final FocusNode next = await pumpBeforeControl(
+        tester,
+        television: false,
+        states: {'tv'},
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasFocus, isFalse);
+    });
+
+    testWidgets(
+      'a tv:focus: div never claims the focus lift off the television',
+      (tester) async {
+        await pumpBeforeControl(tester, television: false, focusScale: 1.05);
+
+        expect(find.byType(AnimatedScale), findsNothing);
+      },
+    );
+
+    testWidgets('a tv:focus: div claims the focus lift on the television', (
+      tester,
+    ) async {
+      await pumpBeforeControl(tester, television: true, focusScale: 1.05);
+
+      expect(find.byType(AnimatedScale), findsOneWidget);
     });
   });
 }

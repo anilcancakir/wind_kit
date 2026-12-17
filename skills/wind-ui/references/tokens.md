@@ -403,7 +403,7 @@ Custom breakpoints via `WindThemeData.screens`: `{'tablet': 900}` enables `table
 
 **Dark mode:** `dark:` activates when `WindThemeData.brightness == Brightness.dark`.
 
-**Platform:** `ios:` `android:` `macos:` `windows:` `linux:` `web:` (specific platform). `mobile:` (true on iOS or Android). **Form factor:** `tv:` (true when `WindThemeData.television` is set by the app).
+**Platform:** `ios:` `android:` `macos:` `windows:` `linux:` `web:` (specific platform). `mobile:` (true on iOS or Android). **Form factor:** `tv:` (true when `WindThemeData.television` is set by the app, or when a widget passes a `tv` state). A theme `screens` entry named `tv` is a breakpoint: with `television` off `tv:` reads as that breakpoint, with it on `tv:` applies at every width and the breakpoint is ignored.
 
 **State (built-in):** `hover:` `focus:` `disabled:`, resolved from the anchor and the widget's own `disabled` prop. **State (widget-supplied):** `loading:` (`WButton`), `checked:` (`WCheckbox`, `WSwitch`) and `error:` (`WForm*`) arrive through the widget's `states`, not the context.
 

@@ -92,7 +92,7 @@ WindTheme(
 )
 ```
 
-`tv:` stacks with every other prefix (`tv:dark:`, `tv:focus:`, `tv:lg:`) and is inactive when `television` is `false` unless a widget passes a `tv` state, so the same className serves the phone and the television. `television` is the form factor; `remoteNavigation` is about input, and an app that runs on a television usually sets both (see [Theme Configuration](./theming.md#tv-remote)).
+`tv:` stacks with every other prefix (`tv:dark:`, `tv:focus:`, `tv:lg:`) and is inactive when `television` is `false` unless a widget passes a `tv` state, so the same className serves the phone and the television. A theme whose `screens` names a `tv` breakpoint changes that: with `television` off, `tv:` is read as that breakpoint and applies from its width up; with `television` on, the television wins and `tv:` classes apply at every width, ignoring the breakpoint. `television` is the form factor; `remoteNavigation` is about input, and an app that runs on a television usually sets both (see [Theme Configuration](./theming.md#tv-remote)).
 
 <a name="combining-modifiers"></a>
 ## Combining Modifiers

@@ -8,9 +8,11 @@ import 'package:wind_kit/wind_kit.dart';
 /// wide horizontal row of 100 px anchors keyed `item1`, `item2` and so on.
 ///
 /// [nodes] hands the row's anchors caller-owned nodes, and each anchor then
-/// focuses its node on tap, the way a pointer app moves focus.
+/// focuses its node on tap, the way a pointer app moves focus. [onTop] runs
+/// when the top anchor is activated.
 Widget harness({
   List<FocusNode>? nodes,
+  VoidCallback? onTop,
   int count = 5,
   Key? rowKey,
   String? restoreId,
@@ -30,7 +32,7 @@ Widget harness({
               WFocusRegion(
                 child: WAnchor(
                   key: const ValueKey<String>('top'),
-                  onTap: () {},
+                  onTap: onTop ?? () {},
                   child: const SizedBox(width: 100, height: 50),
                 ),
               ),
@@ -237,6 +239,43 @@ void main() {
         expect(focusedKey(), 'item2');
       });
 
+      testWidgets('leaves focus where the handler of an Enter press sent it', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(
+          harness(nodes: nodes, onTop: () => nodes[1].requestFocus()),
+        );
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        await press(tester, LogicalKeyboardKey.enter);
+
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('leaves programmatic focus alone after an arrow that moved '
+          'nothing', (tester) async {
+        final nodes = ownedNodes(5);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(harness(nodes: nodes));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        nodes[1].requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(focusedKey(), 'item2');
+      });
+
       testWidgets('restores the remembered item on an arrow key after the '
           'same exit', (tester) async {
         final nodes = ownedNodes(5);
@@ -335,6 +374,63 @@ void main() {
         expect(focusedKey(), 'item4');
       });
 
+      testWidgets('counts the position in tree order when an earlier row '
+          'loaded later', (tester) async {
+        Widget page({required bool loaded, required String stateKey}) {
+          Widget row(String prefix) {
+            return Row(
+              key: ValueKey<String>('row-$prefix'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (int i = 1; i <= 3; i++)
+                  WAnchor(
+                    key: ValueKey<String>('$prefix$i'),
+                    onTap: () {},
+                    child: const SizedBox(width: 100, height: 50),
+                  ),
+              ],
+            );
+          }
+
+          return MaterialApp(
+            home: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                WAnchor(
+                  key: const ValueKey<String>('top'),
+                  onTap: () {},
+                  child: const SizedBox(width: 100, height: 50),
+                ),
+                WFocusRegion(
+                  key: ValueKey<String>(stateKey),
+                  restoreId: 'home/body',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [if (loaded) row('cw'), row('tr')],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // The continue row attaches its nodes after the trending row's.
+        await tester.pumpWidget(page(loaded: false, stateKey: 'first'));
+        await tester.pumpWidget(page(loaded: true, stateKey: 'first'));
+        await press(tester, LogicalKeyboardKey.tab);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedKey(), 'cw3');
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        await tester.pumpWidget(page(loaded: true, stateKey: 'second'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'cw3');
+      });
+
       testWidgets('lets traversal choose for a new State with another '
           'restoreId', (tester) async {
         await tester.pumpWidget(harness(restoreId: 'home/row'));
@@ -410,6 +506,11 @@ void main() {
         // entered too and its memory is b3.
         await press(tester, LogicalKeyboardKey.arrowRight);
         expect(focusedKey(), 'b3');
+
+        // Row A stood aside, so the card traversal passed through on the way
+        // did not replace the one it remembers.
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'a2');
       });
 
       testWidgets('restores each row moving between rows inside the body', (
@@ -426,6 +527,43 @@ void main() {
 
         await press(tester, LogicalKeyboardKey.arrowDown);
         expect(focusedKey(), 'b3');
+      });
+    });
+
+    group('Traversal', () {
+      testWidgets('keeps the order of the surrounding traversal policy', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FocusTraversalGroup(
+              policy: OrderedTraversalPolicy(),
+              child: WFocusRegion(
+                child: Row(
+                  children: [
+                    for (final int order in [2, 3, 1])
+                      FocusTraversalOrder(
+                        order: NumericFocusOrder(order.toDouble()),
+                        child: WAnchor(
+                          key: ValueKey<String>('x$order'),
+                          onTap: () {},
+                          child: const SizedBox(width: 100, height: 50),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final List<String?> visited = [];
+        for (int i = 0; i < 3; i++) {
+          await press(tester, LogicalKeyboardKey.tab);
+          visited.add(focusedKey());
+        }
+
+        expect(visited, ['x1', 'x2', 'x3']);
       });
     });
 
@@ -464,6 +602,23 @@ void main() {
 
         expect(rowOffset(tester), 0);
       });
+
+      testWidgets('leaves the scroll offset to the region nearest the focus', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(8);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(
+          WFocusRegion(child: harness(nodes: nodes, count: 8, reveal: false)),
+        );
+
+        nodes[4].requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(rowOffset(tester), 0);
+      });
     });
 
     group('Lifecycle', () {
@@ -478,9 +633,7 @@ void main() {
         expect(focusedKey(), 'item4');
       });
 
-      testWidgets('leaves nothing behind that reacts to focus after unmount', (
-        tester,
-      ) async {
+      testWidgets('lets focus move elsewhere after unmount', (tester) async {
         await tester.pumpWidget(harness());
         await focusFourthItem(tester);
         await mouseClick(tester, find.byKey(const ValueKey('blank')));

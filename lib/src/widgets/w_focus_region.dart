@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,16 +15,17 @@ import '../theme/wind_theme_data.dart';
 /// - **Grouping:** a [FocusTraversalGroup] with the inherited policy, so Tab
 ///   finishes the region before it leaves.
 /// - **Memory:** the region remembers which descendant held focus last. When
-///   focus comes back from outside by the keyboard or the remote (an arrow,
-///   Tab, the D-pad), it lands on that descendant instead of the one
-///   traversal picked. A tap, a click, or a `requestFocus()` call from code
-///   that focuses a child is never redirected: only a focus change that a key
-///   press caused is. Regions nest: when one focus change enters several, the
-///   outermost one restores, so a page body returns to its last row and the
-///   row inside it stands aside.
+///   an arrow (the D-pad included) or Tab brings focus back from outside, it
+///   lands on that descendant instead of the one traversal picked. A tap, a
+///   click, or a `requestFocus()` call from code is never redirected, with one
+///   exception: a call made while an arrow or Tab press is being handled reads
+///   as that key's move. Regions nest: when one focus change enters several,
+///   the outermost one restores, so a page body returns to its last row and
+///   the row inside it stands aside.
 /// - **Reveal:** a descendant that gains focus is scrolled fully into view in
 ///   every enclosing scroll view, with room for the theme's focus lift
-///   (`WindThemeData.focusScale`) and ring.
+///   (`WindThemeData.focusScale`) and ring. The region nearest the descendant
+///   decides.
 ///
 /// ### Example Usage:
 ///
@@ -39,27 +42,32 @@ import '../theme/wind_theme_data.dart';
 /// )
 /// ```
 ///
-/// A pointer or touch app pays for one traversal group, one pointer
-/// [Listener] and one [FocusManager] listener per region, plus one
-/// [HardwareKeyboard] handler shared by every region that counts key presses;
-/// nothing else runs until focus moves.
+/// A pointer or touch app pays for one traversal group and one [FocusManager]
+/// listener per region, plus one [HardwareKeyboard] handler shared by every
+/// region. Each focus move inside a region walks its element subtree once to
+/// find the control's position.
 class WFocusRegion extends StatefulWidget {
   /// The subtree whose focusable descendants belong to the region.
   final Widget child;
 
   /// Keeps the remembered position when the region's State is recreated (a
-  /// tab switch, a route popped and pushed again, a lazy list rebuilding).
+  /// tab switch, a lazy list rebuilding).
   ///
   /// The position is stored in the nearest [PageStorage] as the index of the
-  /// focused descendant among the region's traversal descendants, and is used
-  /// only when the remembered node itself is gone. When that index does not
-  /// exist any more, traversal's choice stands. Give each region a key unique
-  /// within its route. When null the memory lives as long as the State.
+  /// focused descendant among the region's traversal descendants, in tree
+  /// order, and is used only when the remembered node itself is gone. When
+  /// that index does not exist any more, traversal's choice stands. Give each
+  /// region an id unique within its route. Every route owns its storage, so a
+  /// page popped and pushed again starts empty unless a [PageStorage] inside
+  /// the page names a bucket that outlives it. When null the memory lives as
+  /// long as the State. Changing the id empties the memory until focus moves
+  /// again.
   final String? restoreId;
 
   /// Whether a descendant that gains focus is scrolled fully into view.
   ///
-  /// Defaults to true.
+  /// Covers the descendants no nested region holds; those follow their own
+  /// region. Defaults to true.
   final bool reveal;
 
   /// Creates a focus region around [child].
@@ -104,33 +112,29 @@ class _WFocusRegionState extends State<WFocusRegion> {
   /// region.
   WeakReference<FocusNode>? _previousPrimary;
 
-  /// Counts the key presses and repeats the app has seen, across regions.
-  ///
-  /// A key release does not count: it follows the press that moved focus, so
-  /// it would make the next focus change from code read as a key's.
-  static int _keySequence = 0;
+  /// The keys Flutter's default shortcuts move focus with; the D-pad and the
+  /// remote arrive as the arrows. Enter or a letter that moves focus does so
+  /// through the app's own code, whose choice stands.
+  static final Set<LogicalKeyboardKey> _traversalKeys = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.tab,
+  };
+
+  /// Whether the focus change being applied was requested while a traversal
+  /// key was being dispatched; shared by every region.
+  static bool _keyed = false;
 
   /// How many regions are mounted, so the shared key handler lives exactly as
   /// long as one of them does.
   static int _mounted = 0;
 
-  /// [_keySequence] as of the last focus change; a focus change arrived by a
-  /// key only when the count has moved since.
-  int _seenSequence = _keySequence;
-
-  /// [_keySequence] when a pointer last went down inside the region.
-  ///
-  /// A key that moved no focus (a modifier, a letter typed in a field outside)
-  /// leaves the count moved, so the click after it would read as a key's.
-  /// While the count still equals this value no key has come since the press.
-  /// Clearing it on pointer up would be too early, because a tap's focus
-  /// request lands after the up event has passed this region.
-  int? _pointerSequence;
-
   @override
   void initState() {
     super.initState();
-    if (_mounted++ == 0) HardwareKeyboard.instance.addHandler(_countKey);
+    if (_mounted++ == 0) HardwareKeyboard.instance.addHandler(_markKeyed);
     FocusManager.instance.addListener(_handleFocusChange);
     _previousPrimary = _weakly(FocusManager.instance.primaryFocus);
   }
@@ -149,19 +153,23 @@ class _WFocusRegionState extends State<WFocusRegion> {
   @override
   void dispose() {
     FocusManager.instance.removeListener(_handleFocusChange);
-    if (--_mounted == 0) HardwareKeyboard.instance.removeHandler(_countKey);
+    if (--_mounted == 0) HardwareKeyboard.instance.removeHandler(_markKeyed);
     _regionNode.dispose();
     super.dispose();
   }
 
-  void _handlePointerDown(PointerDownEvent event) {
-    _pointerSequence = _keySequence;
-  }
-
-  /// The one handler every region shares. It only counts: a key is never
+  /// The one handler every region shares. It only marks: a key is never
   /// consumed here, so shortcuts and text fields see it as before.
-  static bool _countKey(KeyEvent event) {
-    if (event is! KeyUpEvent) _keySequence++;
+  ///
+  /// This runs before the key reaches the shortcuts, and the focus manager
+  /// applies what they request in a microtask queued after the outer one here.
+  /// The inner one therefore clears the mark right after that change, so a
+  /// key that moved nothing cannot claim a later click or `requestFocus()`.
+  static bool _markKeyed(KeyEvent event) {
+    if (event is! KeyUpEvent && _traversalKeys.contains(event.logicalKey)) {
+      _keyed = true;
+      scheduleMicrotask(() => scheduleMicrotask(() => _keyed = false));
+    }
 
     return false;
   }
@@ -175,64 +183,61 @@ class _WFocusRegionState extends State<WFocusRegion> {
     // 1. Classify the change before the flags are reset for the next one.
     final bool hasFocus = _regionNode.hasFocus;
     final bool entered = hasFocus && !_hadFocus;
-    final bool keyed =
-        _keySequence != _seenSequence && _keySequence != _pointerSequence;
     final FocusNode? previous = _previousPrimary?.target;
     final FocusNode? primary = FocusManager.instance.primaryFocus;
     _hadFocus = hasFocus;
     _previousPrimary = _weakly(primary);
-    _seenSequence = _keySequence;
 
     if (!hasFocus || primary == null) return;
 
     // 2. Keyboard or remote entry goes back to the remembered descendant;
-    //    the change that request makes runs this method again.
-    final bool byKeys =
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    if (entered &&
-        byKeys &&
-        keyed &&
-        !_enclosingRegionEntered(previous) &&
-        _restore(primary)) {
-      return;
+    //    the change that request makes runs this method again. A region inside
+    //    the restoring one stops here too: [primary] is only traversal's pick
+    //    on the way, and remembering it would replace the card the user left.
+    if (entered && _keyed) {
+      final _WFocusRegionState outermost = _outermostEntered(previous);
+      final FocusNode? target = outermost._restoreTarget();
+      if (target != null && !identical(target, primary)) {
+        if (identical(outermost, this)) target.requestFocus();
+
+        return;
+      }
     }
 
-    // 3. Remember and reveal where focus landed.
+    // 3. Remember and reveal where focus landed. The region nearest the
+    //    control decides about the reveal, so a row can opt out of a page's.
     _remember(primary);
-    if (widget.reveal) _reveal(primary);
+    final bool nearest = identical(
+      primary.context?.findAncestorStateOfType<_WFocusRegionState>(),
+      this,
+    );
+    if (widget.reveal && nearest) _reveal(primary);
   }
 
-  /// Whether the nearest enclosing region was entered by the same change,
-  /// that is, [previous] focus was outside it too.
+  /// The outermost region the change from [previous] entered, this one
+  /// included; it restores and the ones inside it stand aside.
   ///
-  /// The outermost entered region restores and the ones inside it stand
-  /// aside: every region requests focus from its own listener, the last
-  /// request wins, and an inner row's memory would overwrite the page's.
-  /// Only the nearest one is asked, because focus already inside it is
-  /// inside every region around it. Walked down from that region, as in
+  /// Every region requests focus from its own listener and the last request
+  /// wins, so an inner row's memory would overwrite the page's. The walk up
+  /// ends at the first region that already held [previous], because every
+  /// region around that one held it too. Each is searched downwards, as in
   /// [_restoreTarget].
-  bool _enclosingRegionEntered(FocusNode? previous) {
-    final _WFocusRegionState? enclosing = context
-        .findAncestorStateOfType<_WFocusRegionState>();
-    if (enclosing == null) return false;
-
-    return previous == null ||
-        !enclosing._regionNode.descendants.contains(previous);
+  _WFocusRegionState _outermostEntered(FocusNode? previous) {
+    _WFocusRegionState region = this;
+    while (true) {
+      final _WFocusRegionState? enclosing = region.context
+          .findAncestorStateOfType<_WFocusRegionState>();
+      if (enclosing == null ||
+          (previous != null &&
+              enclosing._regionNode.descendants.contains(previous))) {
+        return region;
+      }
+      region = enclosing;
+    }
   }
 
   static WeakReference<FocusNode>? _weakly(FocusNode? node) {
     return node == null ? null : WeakReference<FocusNode>(node);
-  }
-
-  /// Moves focus to the remembered descendant; false when there is none or
-  /// it already has focus.
-  bool _restore(FocusNode primary) {
-    final FocusNode? target = _restoreTarget();
-    if (target == null || identical(target, primary)) return false;
-
-    target.requestFocus();
-
-    return true;
   }
 
   /// The live remembered node, else the descendant at the remembered index.
@@ -250,16 +255,38 @@ class _WFocusRegionState extends State<WFocusRegion> {
     final int? index = _index ?? _storedIndex();
     if (index == null) return null;
 
-    return _regionNode.traversalDescendants.elementAtOrNull(index);
+    return _stopsInTreeOrder().elementAtOrNull(index);
+  }
+
+  /// The region's traversal descendants in the order the widget tree lists
+  /// them.
+  ///
+  /// The focus tree lists them in the order they attached, which a row that
+  /// loads late or a lazy list scrolled back changes, so an index into it
+  /// names another control once the region is built anew. Positions on screen
+  /// would not do either: they move with every scroll offset.
+  List<FocusNode> _stopsInTreeOrder() {
+    final Map<BuildContext?, List<FocusNode>> byContext = {};
+    for (final FocusNode node in _regionNode.traversalDescendants) {
+      byContext.putIfAbsent(node.context, () => []).add(node);
+    }
+
+    final List<FocusNode> ordered = [];
+    void visit(Element element) {
+      ordered.addAll(byContext[element] ?? const []);
+      element.visitChildren(visit);
+    }
+
+    (context as Element).visitChildren(visit);
+
+    return ordered;
   }
 
   void _remember(FocusNode primary) {
     _remembered = WeakReference<FocusNode>(primary);
 
     // A node that skips traversal has no index; the last one stays.
-    final int index = _regionNode.traversalDescendants.toList().indexOf(
-      primary,
-    );
+    final int index = _stopsInTreeOrder().indexOf(primary);
     if (index < 0) return;
 
     _index = index;
@@ -317,12 +344,14 @@ class _WFocusRegionState extends State<WFocusRegion> {
   @override
   Widget build(BuildContext context) {
     return FocusTraversalGroup(
+      // Left null, the group would fall back to reading order.
+      policy: FocusTraversalGroup.maybeOf(context),
       child: Focus(
         focusNode: _regionNode,
         canRequestFocus: false,
         skipTraversal: true,
         includeSemantics: false,
-        child: Listener(onPointerDown: _handlePointerDown, child: widget.child),
+        child: widget.child,
       ),
     );
   }

@@ -15,7 +15,7 @@ No sub-barrels.
 1. [Conventions shared across W-widgets](#1-conventions-shared-across-w-widgets)
 2. [Layout: WDiv, WSpacer, WBreakpoint](#2-layout-wdiv-wspacer-wbreakpoint)
 3. [Display: WText, WIcon, WImage, WSvg](#3-display-wtext-wicon-wimage-wsvg)
-4. [Interactive: WAnchor, WButton](#4-interactive-wanchor-wbutton)
+4. [Interactive: WAnchor, WButton, WFocusRegion](#4-interactive-wanchor-wbutton-wfocusregion)
 5. [Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker](#5-form-raw-winput-wcheckbox-wselect-wdatepicker-wwheelpicker)
 6. [Form (FormField): WFormInput, WFormSelect, WFormMultiSelect, WFormCheckbox, WFormDatePicker](#6-form-formfield-wforminput-wformselect-wformmultiselect-wformcheckbox-wformdatepicker)
 7. [Keyboard: WKeyboardActions](#7-keyboard-wkeyboardactions)
@@ -230,7 +230,7 @@ Apply via `ColorFilter.mode(color, BlendMode.srcIn)`. The `preserve-colors` toke
 
 ---
 
-## 4. Interactive: WAnchor, WButton
+## 4. Interactive: WAnchor, WButton, WFocusRegion
 
 ### `WAnchor`
 
@@ -313,6 +313,32 @@ State injection summary:
 - `loading`: from `isLoading: true`
 - `disabled`: from `disabled: true` on the button's own `className`; a loading button also disables its anchor, so a `WText` or `WIcon` inside it resolves `disabled:` too, while the button itself only gets `loading:`
 - `hover` / `focus`: from `WAnchor` automatically
+
+### `WFocusRegion`
+
+Focus group for keyboard and remote navigation over one area (a nav menu, a horizontal card row, a page body). Any focusable descendant takes part; no node of yours is needed.
+
+```dart
+const WFocusRegion({
+  Key? key,
+  required Widget child,
+  String? restoreId,                  // keeps the remembered index in the nearest PageStorage across a new State
+  bool reveal = true,                 // scrolls a newly focused descendant fully into view
+})
+```
+
+Tree: `FocusTraversalGroup` (inherited policy, so Tab finishes the region first) → `Focus(canRequestFocus: false, skipTraversal: true, includeSemantics: false)` with one node the region owns and disposes → `child`. One `FocusManager` listener per region sees every primary focus change; a move inside the region never notifies the region's own node.
+
+Memory:
+- Every descendant that gains primary focus is remembered: weakly as the node, and as its index among the region's `traversalDescendants` in widget-tree order (written to `PageStorage` under `restoreId`, namespaced, when the id is set).
+- Focus that an arrow (the D-pad included) or Tab brings in from outside is moved to the remembered node when it is still a descendant and can take focus; otherwise to the descendant at the remembered index when that index exists; otherwise traversal's choice stands.
+- A touch, a click or a programmatic `requestFocus()` is never redirected, an Enter handler's or a closing dialog's included. One `HardwareKeyboard` handler shared by every mounted region (it consumes nothing) marks an arrow or Tab press, and the mark is cleared right after the focus change that press requested. Exception: a `requestFocus()` your own arrow or Tab handler makes reads as that key's move.
+- Nesting: an entered region does not restore when its nearest enclosing `WFocusRegion` was entered by the same change (the previous primary focus is not among that region's descendants). The outermost entered region wins, because every region requests from its own listener and the last request would otherwise be an inner row's. A region that stands aside keeps its own memory. Inside an already-focused outer region, an inner region restores normally (row to row inside a body).
+- A changed `restoreId` drops the memory until focus moves again, so a position recorded under one id never applies to another.
+- Each route owns its `PageStorage`: a page popped and pushed again starts empty unless a `PageStorage` in it names a bucket the app keeps.
+- The index counts descendants built at that moment: a lazy list that disposed items before the remembered one shifts it.
+
+Reveal: `RenderObject.showOnScreen` on the focused node's box, which walks every enclosing viewport, with the box inflated per axis by `(focusScale - 1) * extent / 2` plus the theme's bare `ring` width and `ring-offset-2` offset (3 + 2 by default); 200 ms, `Curves.easeOutCubic` (after an arrow or Tab the traversal policy has already jumped to the edge, so only that room animates). The region nearest the focused control decides, so an outer region never overrides an inner `reveal: false`. It scales nothing: `WDiv` lifts its own `focus:` box.
 
 ---
 

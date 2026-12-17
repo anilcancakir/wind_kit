@@ -186,6 +186,31 @@ class WDiv extends StatelessWidget {
       );
     }
 
+    // A `tv:focus:` live only through an enclosing anchor's `tv` state would
+    // read that anchor's `isFocused`, which is focus-WITHIN: the ring and the
+    // lift would light while a sibling input is typed in. Wrapping the div in
+    // a gestureless anchor that republishes the enclosing custom states makes
+    // it follow the enclosing PRIMARY focus, as any `focus:` div does. It takes
+    // no focus node, so the div stays no Tab stop here.
+    if (className?.contains('tv:') ?? false) {
+      final enclosing = WindAnchorStateProvider.of(context);
+      final bool followsEnclosingFocus =
+          enclosing != null &&
+          (_liveClassName(
+                context,
+                activeStates: {...?states, ...?enclosing.customStates},
+              )?.contains('focus:') ??
+              false);
+      if (followsEnclosingFocus) {
+        return WAnchor(
+          isDisabled: false,
+          trackFocus: false,
+          states: enclosing.customStates,
+          child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
+        );
+      }
+    }
+
     return _buildImpl(context);
   }
 

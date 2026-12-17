@@ -8,6 +8,7 @@ import 'package:wind_kit/src/theme/wind_theme.dart';
 import 'package:wind_kit/src/theme/wind_theme_data.dart';
 import 'package:wind_kit/src/widgets/w_anchor.dart';
 import 'package:wind_kit/src/widgets/w_div.dart';
+import 'package:wind_kit/src/widgets/w_input.dart';
 
 void main() {
   // File-scope, because the per-group resets below do not cover every
@@ -898,6 +899,68 @@ void main() {
         );
 
         expect(find.byType(AnimatedScale), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a div reading an enclosing anchor ignores focus that is only within it',
+      (tester) async {
+        final FocusNode anchorNode = FocusNode();
+        final FocusNode inputNode = FocusNode();
+        addTearDown(anchorNode.dispose);
+        addTearDown(inputNode.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(focusScale: 1.05),
+              child: WAnchor(
+                focusNode: anchorNode,
+                states: const {'tv'},
+                onTap: () {},
+                child: Column(
+                  children: [
+                    WInput(focusNode: inputNode),
+                    const WDiv(
+                      className: 'ring-0 tv:focus:ring-4',
+                      child: SizedBox(width: 40, height: 40),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Finder ring = find.descendant(
+          of: find.byType(WDiv),
+          matching: find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.foreground,
+          ),
+        );
+
+        inputNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(anchorNode.hasFocus, isTrue);
+        expect(anchorNode.hasPrimaryFocus, isFalse);
+        expect(ring, findsNothing);
+        expect(
+          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+          1.0,
+        );
+
+        anchorNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(anchorNode.hasPrimaryFocus, isTrue);
+        expect(ring, findsOneWidget);
+        expect(
+          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+          closeTo(1.05, 1e-9),
+        );
       },
     );
   });

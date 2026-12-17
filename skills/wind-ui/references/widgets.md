@@ -327,18 +327,18 @@ const WFocusRegion({
 })
 ```
 
-Tree: `FocusTraversalGroup` (inherited policy, so Tab finishes the region first) → `Focus(canRequestFocus: false, skipTraversal: true, includeSemantics: false)` with one node the region owns and disposes → `Listener(onPointerDown)` → `child`. One `FocusManager` listener per region sees every primary focus change; a move inside the region never notifies the region's own node.
+Tree: `FocusTraversalGroup` (inherited policy, so Tab finishes the region first) → `Focus(canRequestFocus: false, skipTraversal: true, includeSemantics: false)` with one node the region owns and disposes → `child`. One `FocusManager` listener per region sees every primary focus change; a move inside the region never notifies the region's own node.
 
 Memory:
-- Every descendant that gains primary focus is remembered: weakly as the node, and as its index among the region's `traversalDescendants` (written to `PageStorage` under `restoreId`, namespaced, when the id is set).
-- Focus entering from outside while `FocusManager.instance.highlightMode` is `traditional` and a key press arrived since the last focus change (and no pointer went down inside the region after that key) is moved to the remembered node when it is still a descendant and can take focus; otherwise to the descendant at the remembered index when that index exists; otherwise traversal's choice stands.
-- A programmatic `requestFocus()` into the region is never redirected: key presses are counted by one `HardwareKeyboard` handler shared by every mounted region (registered with the first, removed with the last; it returns false and consumes nothing), and a region restores only when that count moved since its last focus change. A key release does not count.
-- A touch (highlight mode `touch`) or a mouse click is never redirected. A click leaves the mode `traditional`, so the pointer `Listener` stores the key count at the press; a focus change while the count still equals it has no key behind it, even when an earlier key moved no focus. Clearing on pointer up would run before the tap's own focus request lands.
-- Nesting: an entered region does not restore when its nearest enclosing `WFocusRegion` was entered by the same change (the previous primary focus is not among that region's descendants). The outermost entered region wins, because every region requests from its own listener and the last request would otherwise be an inner row's. Inside an already-focused outer region, an inner region restores normally (row to row inside a body).
-- A changed `restoreId` drops the memory, so a position recorded under one id never applies to another.
+- Every descendant that gains primary focus is remembered: weakly as the node, and as its index among the region's `traversalDescendants` in widget-tree order (written to `PageStorage` under `restoreId`, namespaced, when the id is set).
+- Focus that an arrow (the D-pad included) or Tab brings in from outside is moved to the remembered node when it is still a descendant and can take focus; otherwise to the descendant at the remembered index when that index exists; otherwise traversal's choice stands.
+- A touch, a click or a programmatic `requestFocus()` is never redirected, an Enter handler's or a closing dialog's included. One `HardwareKeyboard` handler shared by every mounted region (it consumes nothing) marks an arrow or Tab press, and the mark is cleared right after the focus change that press requested. Exception: a `requestFocus()` your own arrow or Tab handler makes reads as that key's move.
+- Nesting: an entered region does not restore when its nearest enclosing `WFocusRegion` was entered by the same change (the previous primary focus is not among that region's descendants). The outermost entered region wins, because every region requests from its own listener and the last request would otherwise be an inner row's. A region that stands aside keeps its own memory. Inside an already-focused outer region, an inner region restores normally (row to row inside a body).
+- A changed `restoreId` drops the memory until focus moves again, so a position recorded under one id never applies to another.
+- Each route owns its `PageStorage`: a page popped and pushed again starts empty unless a `PageStorage` in it names a bucket the app keeps.
 - The index counts descendants built at that moment: a lazy list that disposed items before the remembered one shifts it.
 
-Reveal: `RenderObject.showOnScreen` on the focused node's box, which walks every enclosing viewport, with the box inflated per axis by `(focusScale - 1) * extent / 2` plus the theme's bare `ring` width and `ring-offset-2` offset (3 + 2 by default); 200 ms, `Curves.easeOutCubic`. It scales nothing: `WDiv` lifts its own `focus:` box.
+Reveal: `RenderObject.showOnScreen` on the focused node's box, which walks every enclosing viewport, with the box inflated per axis by `(focusScale - 1) * extent / 2` plus the theme's bare `ring` width and `ring-offset-2` offset (3 + 2 by default); 200 ms, `Curves.easeOutCubic` (after an arrow or Tab the traversal policy has already jumped to the edge, so only that room animates). The region nearest the focused control decides, so an outer region never overrides an inner `reveal: false`. It scales nothing: `WDiv` lifts its own `focus:` box.
 
 ---
 

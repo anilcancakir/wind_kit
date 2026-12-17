@@ -45,12 +45,14 @@ WDiv(
   children: [
     WFocusRegion(child: SideMenu()),
     Expanded(
-      child: WDiv(
-        className: 'flex flex-col gap-6',
-        children: [
-          WFocusRegion(restoreId: 'home/continue', child: continueRow),
-          WFocusRegion(restoreId: 'home/trending', child: trendingRow),
-        ],
+      child: WFocusRegion(
+        child: WDiv(
+          className: 'flex flex-col gap-6',
+          children: [
+            WFocusRegion(restoreId: 'home/continue', child: continueRow),
+            WFocusRegion(restoreId: 'home/trending', child: trendingRow),
+          ],
+        ),
       ),
     ),
   ],
@@ -78,33 +80,33 @@ const WFocusRegion({
 |:-----|:-----|:--------|:------------|
 | `child` | `Widget` | **Required** | The subtree whose focusable descendants belong to the region. |
 | `restoreId` | `String?` | `null` | Keeps the remembered position in the nearest `PageStorage` under this id, so a new `State` for the region (a tab switch, a rebuilt list) still knows where focus was. Unique within the route. |
-| `reveal` | `bool` | `true` | Scrolls a descendant that gains focus fully into view in every enclosing scroll view. |
+| `reveal` | `bool` | `true` | Scrolls a descendant that gains focus fully into view in every enclosing scroll view. The region nearest the descendant decides. |
 
 <a name="focus-memory"></a>
 ## Focus Memory
 
 Tab finishes the controls of a region before it moves on, in the order the surrounding traversal already uses.
 
-The region remembers the descendant that held focus last. When focus comes in from outside the region by the keyboard or the remote (an arrow key, Tab, the D-pad), and the remembered control can still take focus, focus moves to it instead of to the control traversal picked.
+The region remembers the descendant that held focus last. When an arrow key (the D-pad included) or Tab brings focus in from outside the region, and the remembered control can still take focus, focus moves to it instead of to the control traversal picked.
 
 Three kinds of entry are never redirected:
 
 - **A tap or a click.** A tap or a click that focuses a control inside the region leaves focus on that control. A click on a part of the region that takes no focus changes nothing, and the next key press restores as usual.
-- **Focus requested from code.** Only a focus change that a key press caused counts as a keyboard entry, so a `requestFocus()` call on a control inside the region (focus the active tab, focus the channel now playing) lands on that control, however the user was last navigating.
+- **Focus requested from code.** A `requestFocus()` call on a control inside the region (focus the active tab, focus the channel now playing) lands on that control, also when an Enter press or a closing dialog runs it. The one exception is a call your code makes while it handles an arrow or Tab press itself: it reads as that key's move and is redirected.
 - **Nothing to restore.** The first visit to a region, or a region whose remembered control is gone with no usable position, lets traversal's choice stand.
 
 When no descendant can take focus the region does nothing.
 
 ### Nested regions
 
-Regions nest, and the page in Basic Usage nests three deep: the body holds both rows. When one key press enters several regions at once, the outermost one restores and the regions inside it stand aside. Coming back from the menu, traversal may land in the first row, but the body remembers the card you left in the second row, so focus goes there.
+Regions nest, and the page in Basic Usage does: the body region holds both rows. When one key press enters several regions at once, the outermost one restores and the regions inside it stand aside. Coming back from the menu, traversal may land in the first row, but the body remembers the card you left in the second row, so focus goes there.
 
 Moving between regions inside one that already has focus restores the inner region: Down from the first row to the second lands on the card the second row remembers, and Up again lands on the first row's card.
 
 <a name="keeping-memory-across-rebuilds"></a>
 ## Keeping Memory Across Rebuilds
 
-A remembered control that is disposed is never kept alive. Alongside it the region keeps its position: where the control stood among the region's focusable controls. When the control itself is gone (a lazy list disposed it, or the whole region was rebuilt), focus goes to the control at that index, if one exists.
+A remembered control that is disposed is never kept alive. Alongside it the region keeps its position: where the control stood among the region's focusable controls, in the order the widget tree lists them. When the control itself is gone (a lazy list disposed it, or the whole region was rebuilt), focus goes to the control at that index, if one exists.
 
 Without a `restoreId` that index lives as long as the region's `State`. With one it is written to the nearest `PageStorage` (each route has one), so a region rebuilt from scratch under the same id still returns to the same place:
 
@@ -116,6 +118,8 @@ WFocusRegion(
 )
 ```
 
+Each route owns its storage, so a page popped and pushed again starts empty. To keep the place across that, wrap the region in a `PageStorage` whose bucket your app holds on to. A `restoreId` that changes on a mounted region empties its memory until focus moves again.
+
 The index counts the descendants built at that moment. A lazy list that has disposed the items before the remembered one shifts the count, so a long row is best restored with the item it still holds built.
 
 <a name="reveal"></a>
@@ -126,7 +130,7 @@ When a descendant gains focus, the region scrolls its box into view in every enc
 - **The lift:** `(focusScale - 1) * extent / 2` on each side, per axis, from `WindThemeData.focusScale`.
 - **The ring:** the bare `ring` width plus the `ring-offset-2` offset from the theme (3 and 2 by default).
 
-The scroll takes 200 milliseconds on `Curves.easeOutCubic`. The region scales nothing itself: a `WDiv` with a `focus:` class lifts on its own. Pass `reveal: false` to leave scrolling to the traversal policy.
+The scroll takes 200 milliseconds on `Curves.easeOutCubic`. After an arrow or Tab, Flutter's traversal policy has already jumped the control to the edge of the view, so the region animates only the room around it. The region scales nothing itself: a `WDiv` with a `focus:` class lifts on its own. Pass `reveal: false` to leave scrolling to the traversal policy; a region around this one does not override it.
 
 <a name="related-documentation"></a>
 ## Related Documentation

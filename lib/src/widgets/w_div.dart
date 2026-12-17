@@ -190,25 +190,23 @@ class WDiv extends StatelessWidget {
     // read that anchor's `isFocused`, which is focus-WITHIN: the ring and the
     // lift would light while a sibling input is typed in. Wrapping the div in
     // a gestureless anchor that republishes the enclosing custom states makes
-    // it follow the enclosing PRIMARY focus, as any `focus:` div does. It takes
-    // no focus node, so the div stays no Tab stop here.
-    if (className?.contains('tv:') ?? false) {
-      final enclosing = WindAnchorStateProvider.of(context);
-      final bool followsEnclosingFocus =
-          enclosing != null &&
-          (_liveClassName(
-                context,
-                activeStates: {...?states, ...?enclosing.customStates},
-              )?.contains('focus:') ??
-              false);
-      if (followsEnclosingFocus) {
-        return WAnchor(
-          isDisabled: false,
-          trackFocus: false,
-          states: enclosing.customStates,
-          child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
-        );
-      }
+    // it follow the enclosing PRIMARY focus, as any `focus:` div does, and its
+    // own node lights it for an input inside it. Under an enclosing anchor that
+    // node cannot take focus, so the div stays no Tab stop here.
+    //
+    // The wrapper goes on whenever a `tv` state could make the class live, not
+    // only while one does: the enclosing states change at run time, and adding
+    // or removing the wrapper then would rebuild every unkeyed descendant.
+    final enclosing = WindAnchorStateProvider.of(context);
+    if (enclosing != null &&
+        (className?.contains('tv:') ?? false) &&
+        className!.contains('focus:')) {
+      return WAnchor(
+        isDisabled: false,
+        trackFocus: true,
+        states: enclosing.customStates,
+        child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
+      );
     }
 
     return _buildImpl(context);

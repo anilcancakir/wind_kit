@@ -963,5 +963,153 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'a div following an enclosing anchor lights for an input inside it',
+      (tester) async {
+        final FocusNode inputNode = FocusNode();
+        addTearDown(inputNode.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(focusScale: 1.05),
+              child: WAnchor(
+                states: const {'tv'},
+                onTap: () {},
+                child: WDiv(
+                  className: 'ring-0 tv:focus:ring-4',
+                  child: WInput(focusNode: inputNode),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Finder ring = find.descendant(
+          of: find.byType(WDiv),
+          matching: find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is DecoratedBox &&
+                widget.position == DecorationPosition.foreground,
+          ),
+        );
+
+        expect(ring, findsNothing);
+
+        inputNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(ring, findsOneWidget);
+        expect(
+          tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+          closeTo(1.05, 1e-9),
+        );
+      },
+    );
+
+    testWidgets(
+      'a div following an enclosing anchor adds no Tab stop of its own',
+      (tester) async {
+        final FocusNode anchorNode = FocusNode();
+        final FocusNode inputNode = FocusNode();
+        final FocusNode next = FocusNode();
+        addTearDown(anchorNode.dispose);
+        addTearDown(inputNode.dispose);
+        addTearDown(next.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: Column(
+                children: [
+                  WAnchor(
+                    focusNode: anchorNode,
+                    states: const {'tv'},
+                    onTap: () {},
+                    child: WDiv(
+                      className: 'ring-0 tv:focus:ring-4',
+                      child: WInput(focusNode: inputNode),
+                    ),
+                  ),
+                  Focus(
+                    focusNode: next,
+                    child: const SizedBox(width: 40, height: 40),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        anchorNode.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        expect(inputNode.hasPrimaryFocus, isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        expect(next.hasPrimaryFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'an enclosing anchor gaining and losing the tv state keeps the subtree',
+      (tester) async {
+        Set<String> anchorStates = const {};
+        late StateSetter setOuter;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: StatefulBuilder(
+                builder: (BuildContext context, StateSetter setState) {
+                  setOuter = setState;
+
+                  return WAnchor(
+                    states: anchorStates,
+                    onTap: () {},
+                    child: const WDiv(
+                      className: 'ring-0 tv:focus:ring-4',
+                      child: _StateProbe(),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        final State<_StateProbe> first = tester.state(find.byType(_StateProbe));
+
+        setOuter(() => anchorStates = const {'tv'});
+        await tester.pump();
+
+        expect(tester.state(find.byType(_StateProbe)), same(first));
+
+        setOuter(() => anchorStates = const {});
+        await tester.pump();
+
+        expect(tester.state(find.byType(_StateProbe)), same(first));
+      },
+    );
   });
+}
+
+/// A stateful leaf whose [State] identity shows whether its subtree survived.
+class _StateProbe extends StatefulWidget {
+  const _StateProbe();
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 40, height: 40);
 }

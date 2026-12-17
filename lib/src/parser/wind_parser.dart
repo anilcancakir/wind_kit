@@ -45,6 +45,7 @@ import 'wind_style.dart';
 /// - `activeBreakpoint` - Current responsive breakpoint ('base', 'sm', 'md', etc.)
 /// - `brightness` - Theme brightness (light/dark mode)
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
+/// - `television` - Whether the theme says the app runs on a television
 /// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
 ///
 /// ### Prefix Resolution
@@ -54,6 +55,7 @@ import 'wind_style.dart';
 /// - **State:** `hover:text-white` applies only when hovering
 /// - **Dark mode:** `dark:bg-gray-900` applies only in dark theme
 /// - **Platform:** `ios:rounded-lg` applies only on iOS
+/// - **Television:** `tv:p-10` applies only when `WindThemeData.television` is set
 /// - **Custom:** `loading:opacity-50` applies when 'loading' state is active
 ///
 /// ### Parser Registration
@@ -443,7 +445,7 @@ class WindParser {
   /// Resolves prefixed classes based on the current [WindContext].
   ///
   /// This method filters classes by evaluating their prefixes against the active
-  /// context (breakpoint, states, theme brightness, platform). Only classes whose
+  /// context (breakpoint, states, theme brightness, platform, television). Only classes whose
   /// prefixes match the current context are returned, with prefixes stripped.
   ///
   /// ### Prefix Types and Resolution:
@@ -462,6 +464,10 @@ class WindParser {
   ///
   /// **Platform prefixes** (`ios:`, `android:`, `web:`, `mobile:`):
   /// - Applied when [WindContext.platform] or [WindContext.isMobile] matches
+  ///
+  /// **Television prefix** (`tv:`):
+  /// - Applied when [WindContext.isTelevision] is true; stacks with the others
+  ///   (`tv:focus:`, `tv:dark:`, `tv:lg:`)
   ///
   /// ### Examples:
   ///
@@ -517,6 +523,8 @@ class WindParser {
           // platform matches, do nothing
         } else if (prefix == 'mobile' && context.isMobile) {
           // mobile matches, do nothing
+        } else if (prefix == 'tv' && context.isTelevision) {
+          // television matches, do nothing
         } else if (prefix == 'dark') {
           if (context.theme.brightness != Brightness.dark) isActive = false;
         } else if (context.theme.screens.containsKey(prefix)) {

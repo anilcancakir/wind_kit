@@ -21,10 +21,11 @@ WindContext createTestContext({
   Brightness brightness = Brightness.light,
   String platform = 'unknown',
   bool isMobile = false,
+  bool television = false,
   Set<String>? customStates,
 }) {
   return WindContext(
-    theme: testTheme.copyWith(brightness: brightness),
+    theme: testTheme.copyWith(brightness: brightness, television: television),
     activeBreakpoint: activeBreakpoint,
     platform: platform,
     isMobile: isMobile,
@@ -392,6 +393,60 @@ void main() {
         final classes = ['text-base', 'mobile:text-sm'];
         final result = WindParser.resolveClasses(classes, context);
         expect(result, containsAll(['text-base', 'text-sm']));
+      });
+    });
+
+    group('Television Filtering', () {
+      test('should apply "tv" class on a television', () {
+        final context = createTestContext(television: true);
+        final classes = ['p-2', 'tv:p-8'];
+        final result = WindParser.resolveClasses(classes, context);
+        expect(result, equals(['p-2', 'p-8']));
+      });
+
+      test('should not apply "tv" class off a television', () {
+        final context = createTestContext();
+        final classes = ['p-2', 'tv:p-8'];
+        final result = WindParser.resolveClasses(classes, context);
+        expect(result, equals(['p-2']));
+      });
+
+      test('should stack "tv" with dark, focus and breakpoint prefixes', () {
+        final classes = ['tv:dark:bg-black', 'tv:focus:ring-2', 'tv:lg:p-12'];
+
+        final all = createTestContext(
+          television: true,
+          brightness: Brightness.dark,
+          isFocused: true,
+          activeBreakpoint: 'lg',
+        );
+        expect(
+          WindParser.resolveClasses(classes, all),
+          equals(['bg-black', 'ring-2', 'p-12']),
+        );
+
+        final light = createTestContext(
+          television: true,
+          isFocused: true,
+          activeBreakpoint: 'lg',
+        );
+        expect(
+          WindParser.resolveClasses(classes, light),
+          equals(['ring-2', 'p-12']),
+        );
+
+        final notTv = createTestContext(
+          brightness: Brightness.dark,
+          isFocused: true,
+          activeBreakpoint: 'lg',
+        );
+        expect(WindParser.resolveClasses(classes, notTv), isEmpty);
+      });
+
+      test('should keep "tv" a custom state when it is passed as one', () {
+        final context = createTestContext(customStates: {'tv'});
+        final result = WindParser.resolveClasses(['tv:p-8'], context);
+        expect(result, equals(['p-8']));
       });
     });
 

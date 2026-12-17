@@ -64,6 +64,11 @@ class WindContext {
   /// Whether the element is disabled.
   bool get isDisabled => activeStates.contains('disabled');
 
+  /// Whether the app runs on a television, which turns the `tv:` prefix on.
+  ///
+  /// Read from [WindThemeData.television]; Wind does not detect the device.
+  bool get isTelevision => theme.television;
+
   /// Checks if a custom state is active.
   bool hasState(String state) => activeStates.contains(state);
 
@@ -126,6 +131,6 @@ class WindContext {
   String cacheKey(String? className) {
     final sortedStates = activeStates.toList()..sort();
     final statesKey = sortedStates.isEmpty ? '' : ':${sortedStates.join(',')}';
-    return "$className:$activeBreakpoint:${theme.brightness}:$platform$statesKey";
+    return "$className:$activeBreakpoint:${theme.brightness}:$platform:$isTelevision$statesKey";
   }
 }

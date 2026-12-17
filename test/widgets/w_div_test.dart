@@ -6,6 +6,7 @@ import 'package:wind_kit/src/parser/wind_parser.dart';
 import 'package:wind_kit/src/theme/defaults/colors.dart' as default_colors;
 import 'package:wind_kit/src/theme/wind_theme.dart';
 import 'package:wind_kit/src/theme/wind_theme_data.dart';
+import 'package:wind_kit/src/widgets/w_anchor.dart';
 import 'package:wind_kit/src/widgets/w_div.dart';
 
 void main() {
@@ -769,6 +770,7 @@ void main() {
       required bool television,
       double focusScale = 1.0,
       Set<String>? states,
+      Map<String, int>? screens,
     }) async {
       final FocusNode next = FocusNode();
       addTearDown(next.dispose);
@@ -776,7 +778,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: WindTheme(
-            data: WindThemeData(television: television, focusScale: focusScale),
+            data: WindThemeData(
+              television: television,
+              focusScale: focusScale,
+              screens: screens,
+            ),
             child: Column(
               children: [
                 WDiv(
@@ -855,5 +861,44 @@ void main() {
 
       expect(find.byType(AnimatedScale), findsOneWidget);
     });
+
+    testWidgets('a custom tv breakpoint keeps the div a Tab stop', (
+      tester,
+    ) async {
+      // The parser reads `tv:` as the breakpoint when the flag is off.
+      final FocusNode next = await pumpBeforeControl(
+        tester,
+        television: false,
+        screens: {'tv': 700},
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      expect(next.hasFocus, isFalse);
+    });
+
+    testWidgets(
+      'a tv state on an enclosing anchor lets the div claim the lift',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(focusScale: 1.05),
+              child: WAnchor(
+                states: const {'tv'},
+                onTap: () {},
+                child: const WDiv(
+                  className: 'ring-0 tv:focus:ring-4',
+                  child: SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(AnimatedScale), findsOneWidget);
+      },
+    );
   });
 }

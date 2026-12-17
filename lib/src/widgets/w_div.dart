@@ -7,6 +7,7 @@ import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
 import '../state/wind_min_width_scroll_scope.dart';
 import '../theme/wind_theme.dart';
+import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -193,15 +194,22 @@ class WDiv extends StatelessWidget {
   /// Whether the div is wrapped in a [WAnchor], and so whether it is a
   /// traversal stop, is decided from the raw text, which cannot tell a live
   /// `tv:focus:` from a dead one: off the television it made a div that draws
-  /// nothing a Tab stop. `tv:` is live on a television and under a `tv` state,
-  /// the two things [WindParser.resolveClasses] counts. The theme is read only
-  /// for a className that names `tv:`, so every other div takes no new
-  /// inherited dependency.
-  String? _liveClassName(BuildContext context) {
+  /// nothing a Tab stop. `tv:` is live on a television, under a `tv` state and
+  /// where the theme names a `tv` breakpoint, the things
+  /// [WindParser.resolveClasses] counts; a `tv` breakpoint keeps its classes
+  /// whether or not it is reached, which is what the raw text did before the
+  /// flag existed. [activeStates] is the merged set a [_buildImpl] pass resolves
+  /// with, so a `tv` state inherited from an enclosing anchor counts; it
+  /// defaults to this div's own [states]. The theme is read only for a
+  /// className that names `tv:`, so every other div takes no new inherited
+  /// dependency.
+  String? _liveClassName(BuildContext context, {Set<String>? activeStates}) {
     final String? classes = className;
     if (classes == null || !classes.contains('tv:')) return classes;
-    if ((states?.contains('tv') ?? false) ||
-        (WindTheme.maybeDataOf(context)?.television ?? false)) {
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    if (((activeStates ?? states)?.contains('tv') ?? false) ||
+        (theme?.television ?? false) ||
+        (theme?.screens.containsKey('tv') ?? false)) {
       return classes;
     }
 
@@ -423,7 +431,11 @@ class WDiv extends StatelessWidget {
     const ({bool claims, double? scale}) none = (claims: false, scale: null);
     final String? classes = className;
     if (classes == null ||
-        !(_liveClassName(context)?.contains('focus:') ?? false)) {
+        !(_liveClassName(
+              context,
+              activeStates: activeStates,
+            )?.contains('focus:') ??
+            false)) {
       return none;
     }
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {

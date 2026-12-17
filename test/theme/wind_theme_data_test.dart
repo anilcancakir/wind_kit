@@ -237,6 +237,14 @@ void main() {
       expect(a, isNot(equals(b)));
     });
 
+    test('instances differing by television are not equal', () {
+      final a = WindThemeData();
+      final b = WindThemeData(television: true);
+
+      expect(a, isNot(equals(b)));
+      expect(a.hashCode, isNot(equals(b.hashCode)));
+    });
+
     group('default primary token (WIND-3 brand seed)', () {
       test('seeds a default `primary` color aliased to Tailwind blue', () {
         final theme = WindThemeData();
@@ -316,6 +324,27 @@ void main() {
 
       expect(copy.remoteNavigation, isTrue);
       expect(copy.focusScale, 1.1);
+    });
+  });
+
+  group('WindThemeData television', () {
+    test('is off by default and independent of remoteNavigation', () {
+      expect(WindThemeData().television, isFalse);
+      expect(WindThemeData(remoteNavigation: true).television, isFalse);
+      expect(WindThemeData(television: true).remoteNavigation, isFalse);
+    });
+
+    test('copyWith keeps it when it does not name it', () {
+      final copy = WindThemeData(television: true)
+          .copyWith(brightness: Brightness.dark);
+
+      expect(copy.television, isTrue);
+    });
+
+    test('copyWith replaces it when it names it', () {
+      final copy = WindThemeData().copyWith(television: true);
+
+      expect(copy.television, isTrue);
     });
   });
 }

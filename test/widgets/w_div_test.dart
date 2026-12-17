@@ -682,4 +682,83 @@ void main() {
       expect(find.byType(AnimatedScale), findsNothing);
     });
   });
+
+  group('WDiv tv: prefix', () {
+    Future<FocusNode> pumpWith(
+      WidgetTester tester, {
+      required bool television,
+      required String className,
+    }) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(television: television),
+            child: WDiv(
+              className: className,
+              child: Focus(
+                focusNode: node,
+                child: const SizedBox(width: 40, height: 40),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return node;
+    }
+
+    EdgeInsetsGeometry divPadding(WidgetTester tester) {
+      return tester
+          .widget<Padding>(
+            find.descendant(
+              of: find.byType(WDiv),
+              matching: find.byType(Padding),
+            ),
+          )
+          .padding;
+    }
+
+    testWidgets('pads differently on a television, with no stale cache', (
+      tester,
+    ) async {
+      // No clearCache between the two pumps: the key has to tell them apart.
+      await pumpWith(tester, television: false, className: 'p-2 tv:p-8');
+      expect(divPadding(tester), const EdgeInsets.all(8));
+
+      await pumpWith(tester, television: true, className: 'p-2 tv:p-8');
+      expect(divPadding(tester), const EdgeInsets.all(32));
+
+      await pumpWith(tester, television: false, className: 'p-2 tv:p-8');
+      expect(divPadding(tester), const EdgeInsets.all(8));
+    });
+
+    testWidgets('tv:focus: applies only to a focused div on a television', (
+      tester,
+    ) async {
+      FocusNode node = await pumpWith(
+        tester,
+        television: false,
+        className: 'p-2 tv:focus:p-8',
+      );
+      node.requestFocus();
+      await tester.pumpAndSettle();
+      expect(divPadding(tester), const EdgeInsets.all(8));
+
+      // Unmount so the first tree's focus state does not carry over.
+      await tester.pumpWidget(const SizedBox());
+      node = await pumpWith(
+        tester,
+        television: true,
+        className: 'p-2 tv:focus:p-8',
+      );
+      expect(divPadding(tester), const EdgeInsets.all(8));
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+      expect(divPadding(tester), const EdgeInsets.all(32));
+    });
+  });
 }

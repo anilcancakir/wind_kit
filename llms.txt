@@ -52,7 +52,7 @@ void main() {
 
 ## Platforms
 
-Android, iOS, web, macOS, Windows and Linux; the web build is WebAssembly-ready. `ios:` / `android:` / `web:` / `mobile:` / `macos:` / `windows:` / `linux:` prefixes target one platform. Spacing is 4 logical pixels per step and font sizes are pixels, not rem.
+Android, iOS, web, macOS, Windows and Linux; the web build is WebAssembly-ready. `ios:` / `android:` / `web:` / `mobile:` / `macos:` / `windows:` / `linux:` prefixes target one platform, and `tv:` is active when the app sets `WindThemeData(television: true)`. Spacing is 4 logical pixels per step and font sizes are pixels, not rem.
 
 ## Rules for agents
 

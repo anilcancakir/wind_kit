@@ -143,7 +143,7 @@ wind_kit reads Tailwind's vocabulary (`flex`, `p-4`, `bg-blue-500`, `rounded-lg`
 
 | Rule | What it means |
 |:---|:---|
-| Prefixes | `dark:`, `sm:` to `2xl:`, `hover:` / `focus:` / `disabled:` / `loading:` / `selected:` and `ios:` / `android:` / `web:` / `mobile:` / `macos:` / `windows:` / `linux:` stack freely. By convention `<state>:<breakpoint>:<dark>:<platform>:<utility>` reads best, but order does not matter. |
+| Prefixes | `dark:`, `sm:` to `2xl:`, `hover:` / `focus:` / `disabled:` / `loading:` / `selected:` and `ios:` / `android:` / `web:` / `mobile:` / `macos:` / `windows:` / `linux:` / `tv:` stack freely. By convention `<state>:<breakpoint>:<dark>:<platform>:<utility>` reads best, but order does not matter. |
 | Conflicts | The last class in a family wins. `p-2 p-6` is padding 6. |
 | Dark mode | Every colour token carries its `dark:` pair in the SAME className. Nothing checks it for you, so review it: `bg-white` alone stays white in dark mode. |
 | Unknown tokens | An unknown family (`ps-4`) is dropped with a one-time `kDebugMode` hint. A known family with a bad value (`text-7xl`, `bg-blu-500`) or a mistyped prefix (`hovr:`) drops silently. A typo never throws and never renders a red screen. |
@@ -200,6 +200,7 @@ WDiv(
 | `sm:` `md:` `lg:` `xl:` `2xl:` | The window is at least 640, 768, 1024, 1280 or 1536 px wide (the theme's `screens`, mobile first). |
 | `dark:` | The theme brightness is dark, from the OS or from `toggleTheme()`. |
 | `ios:` `android:` `web:` `mobile:` `macos:` `windows:` `linux:` | The app runs on that platform. |
+| `tv:` | `WindThemeData(television: true)`, which the app sets; Wind does not detect a television. |
 
 Failure modes: inside a `Row` a child needs `flex-1` to fill the row, and `h-full` fills any bounded parent, and below a `WDiv` vertical scroll it reports in debug whenever its incoming height is unbounded, whichever parent passes that height on (a direct child of the scroll, a padding-only `WDiv`, a `flex flex-col`), and under a plain `SingleChildScrollView` an unbounded height silently takes the screen height; give the scrolling child `flex-1 overflow-y-auto` inside a bounded column.
 

@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.37.0
+version: 2.38.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.16.x | Skill v2.37.0 (2026-12-16) -->
+<!-- wind_kit 1.16.x | Skill v2.38.0 (2026-12-17) -->
 
 # Wind UI
 
@@ -73,7 +73,7 @@ These hold for every line of Wind code. Apply each as a hard constraint, not a s
 
 10. **No widget tracks press, so `active:` applies only through `states: {'active'}`.** `WAnchor` tracks hover and focus only; there is no onTapDown/onTapUp tracking. Don't rely on `active:bg-blue-700` for press feedback from a tap. If you need it, keep a transient press flag in the consumer's state and pass `states: {'active'}`.
 
-11. **An `onTap` on `WAnchor` is reachable by keyboard and remote, and the styling wrapper inside another anchor is not a stop.** `onTap` runs on `ActivateIntent`, which covers `Enter`, `Space`, the gamepad A button and `select` (the D-pad centre on Android TV, the click on the Apple TV remote). An anchor that carries a gesture is always a traversal stop. A gestureless one is a stop too when you give it a `focusNode` or `autofocus`, or when no anchor encloses it and `trackFocus` is on (the default; `WDiv` turns it off when its className has no `focus:` class). The gestureless `WAnchor` that `WDiv` wraps itself in for `hover:` / `focus:` inside another anchor, with no `focusNode` or `autofocus`, is not a stop: it inherits the nearest anchor's primary focus and `disabled` instead of claiming a second stop, so `WAnchor(onTap:) > WDiv('focus:ring-2')` is one control the user tabs to once and the ring lands on the thing they activate. An anchor with only `onLongPress` binds no activation key. Do not add `Focus` or `Shortcuts` wrappers: to drive focus from code pass `focusNode` (yours, never disposed by the anchor) or `autofocus`; the detail is in `${CLAUDE_SKILL_DIR}/references/widgets.md`. On a TV build set `WindThemeData(remoteNavigation: true, focusScale: 1.05)`: text fields hand the remote's arrows to traversal and Back leaves a field, and a focused `WDiv` with a `focus:` class lifts (`WButton` and `WInput` do not; `references/theme.md` §2).
+11. **An `onTap` on `WAnchor` is reachable by keyboard and remote, and the styling wrapper inside another anchor is not a stop.** `onTap` runs on `ActivateIntent`, which covers `Enter`, `Space`, the gamepad A button and `select` (the D-pad centre on Android TV, the click on the Apple TV remote). An anchor that carries a gesture is always a traversal stop. A gestureless one is a stop too when you give it a `focusNode` or `autofocus`, or when no anchor encloses it and `trackFocus` is on (the default; `WDiv` turns it off when its className has no `focus:` class). The gestureless `WAnchor` that `WDiv` wraps itself in for `hover:` / `focus:` inside another anchor, with no `focusNode` or `autofocus`, is not a stop: it inherits the nearest anchor's primary focus and `disabled` instead of claiming a second stop, so `WAnchor(onTap:) > WDiv('focus:ring-2')` is one control the user tabs to once and the ring lands on the thing they activate. An anchor with only `onLongPress` binds no activation key. Do not add `Focus` or `Shortcuts` wrappers: to drive focus from code pass `focusNode` (yours, never disposed by the anchor) or `autofocus`; the detail is in `${CLAUDE_SKILL_DIR}/references/widgets.md`. On a TV build set `WindThemeData(television: true, remoteNavigation: true, focusScale: 1.05)`: `television` turns the `tv:` prefix on (`p-4 tv:p-10`, `tv:focus:ring-4`), text fields hand the remote's arrows to traversal and Back leaves a field, and a focused `WDiv` with a `focus:` class lifts (`WButton` and `WInput` do not; `references/theme.md` §2).
 
 ## 2. The 28 public widgets (+ WindRecipe) at a glance
 
@@ -199,7 +199,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Transitions / animations**: `duration-{75|100|150|200|300|500|700|1000}` plus arbitrary `duration-[500ms]`. `ease-linear` `ease-in` `ease-out` `ease-in-out`. `animate-spin` `animate-pulse` `animate-ping` `animate-bounce` `animate-none`. The bare `transition` / `transition-all` / `transition-colors` tokens are recognised in docs but not wired in the parser; pair `duration-*` + `ease-*` to enable transitions on `opacity` and colour changes.
 
-**Prefixes**: Responsive `sm:` `md:` `lg:` `xl:` `2xl:` (default 640 / 768 / 1024 / 1280 / 1536 px, customisable via `WindThemeData.screens`). Dark `dark:`. Platform `ios:` `android:` `macos:` `web:` `mobile:` `windows:` `linux:`. State (Core Laws §3). Stackable freely.
+**Prefixes**: Responsive `sm:` `md:` `lg:` `xl:` `2xl:` (default 640 / 768 / 1024 / 1280 / 1536 px, customisable via `WindThemeData.screens`). Dark `dark:`. Platform `ios:` `android:` `macos:` `web:` `mobile:` `windows:` `linux:`. Form factor `tv:` (active when `WindThemeData.television` is true). State (Core Laws §3). Stackable freely.
 
 ## 5. Wind ≠ Tailwind (the cheat sheet a web developer needs first)
 
@@ -226,7 +226,7 @@ A developer fluent in Tailwind v3 or v4 will default to assumptions Wind partial
 | `w-auto` / `h-auto` | Silently skipped. Omit the token (Flutter defaults to intrinsic sizing). |
 | `shadow-sm` / `shadow` / `rounded-sm` / `rounded` semantics | Match Tailwind v3 (Wind has not rolled the v4 rename one step down). |
 
-**Wind-only additions Tailwind lacks**: `ios:` `android:` `macos:` `windows:` `linux:` `web:` `mobile:` platform prefixes. `axis-min` / `axis-max` for Flutter `MainAxisSize`. Inline colour props (`WDiv.backgroundColor`, `WText.foregroundColor`) that bypass the cache key. `WBreakpoint` for per-breakpoint widget builders. `WDynamic` for JSON-driven trees. `preserve-colors` token for `WSvg`.
+**Wind-only additions Tailwind lacks**: `ios:` `android:` `macos:` `windows:` `linux:` `web:` `mobile:` platform prefixes and the `tv:` form-factor prefix. `axis-min` / `axis-max` for Flutter `MainAxisSize`. Inline colour props (`WDiv.backgroundColor`, `WText.foregroundColor`) that bypass the cache key. `WBreakpoint` for per-breakpoint widget builders. `WDynamic` for JSON-driven trees. `preserve-colors` token for `WSvg`.
 
 ## 6. Flutter constraint reality (the six layout rules CSS does not have)
 

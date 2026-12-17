@@ -197,6 +197,10 @@ class WDiv extends StatelessWidget {
     // The wrapper goes on whenever a `tv` state could make the class live, not
     // only while one does: the enclosing states change at run time, and adding
     // or removing the wrapper then would rebuild every unkeyed descendant.
+    // Under a `focusScale` other than 1.0 the lift still follows the live
+    // classes, as it does for the div's own `states`, so there a change of the
+    // enclosing `tv` state adds or drops the lift and rebuilds the subtree; on
+    // the television `tv:` is always live and nothing changes.
     final enclosing = WindAnchorStateProvider.of(context);
     if (enclosing != null &&
         (className?.contains('tv:') ?? false) &&

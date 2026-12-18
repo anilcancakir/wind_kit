@@ -1378,6 +1378,44 @@ void main() {
         ),
       );
 
+      testWidgets('a field inside the trigger leaves its sibling unlit', (
+        tester,
+      ) async {
+        final FocusNode field = FocusNode(debugLabel: 'field');
+        addTearDown(field.dispose);
+
+        await pumpBetween(
+          tester,
+          WSelect<String>(
+            options: testOptions,
+            onChange: (_) {},
+            triggerBuilder: (context, selected, isOpen) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WDiv(
+                  className: customClassName,
+                  child: const Text('Custom trigger'),
+                ),
+                Focus(focusNode: field, child: const SizedBox(width: 10)),
+              ],
+            ),
+          ),
+        );
+        final Color? resting = customColor(tester, 'Custom trigger');
+
+        // A key first, so the focus that follows reads as keyboard focus.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(customColor(tester, 'Custom trigger'), isNot(resting));
+
+        // The focus change notifies after the frame it lands in.
+        field.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(field.hasPrimaryFocus, isTrue);
+        expect(customColor(tester, 'Custom trigger'), resting);
+      });
+
       testWidgets('is exactly one Tab stop', (tester) async {
         final (FocusNode before, FocusNode after) = await pumpBetween(
           tester,

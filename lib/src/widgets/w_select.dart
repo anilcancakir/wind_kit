@@ -315,6 +315,10 @@ class _WSelectState<T> extends State<WSelect<T>> {
   /// the trigger loses focus.
   bool _hasPointerFocus = false;
 
+  /// Whether the select's own node, not a field inside a custom trigger,
+  /// holds the primary focus; the trigger publishes it as primary focus.
+  bool _ownsPrimaryFocus = false;
+
   /// The theme's `primary` swatch, used for the raw [Icon] colors that cannot
   /// take a className. `primary` is always present in the resolved color map
   /// (Wind seeds it into the default theme), so the brand color drives these
@@ -489,8 +493,14 @@ class _WSelectState<T> extends State<WSelect<T>> {
         !_hasPointerFocus &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
-    if (hasKeyboardFocus != _hasKeyboardFocus) {
-      setState(() => _hasKeyboardFocus = hasKeyboardFocus);
+    final bool ownsPrimaryFocus = _focusNode.hasPrimaryFocus;
+
+    if (hasKeyboardFocus != _hasKeyboardFocus ||
+        ownsPrimaryFocus != _ownsPrimaryFocus) {
+      setState(() {
+        _hasKeyboardFocus = hasKeyboardFocus;
+        _ownsPrimaryFocus = ownsPrimaryFocus;
+      });
     }
   }
 
@@ -1163,7 +1173,9 @@ class _WSelectState<T> extends State<WSelect<T>> {
       state: WindAnchorState(
         isHovering: _isHovering,
         isFocused: isFocused,
-        hasPrimaryFocus: isFocused,
+        // Only the select's own node, so a field inside a custom trigger does
+        // not light its sibling's `focus:` ring while the viewer types in it.
+        hasPrimaryFocus: isFocused && (_isOpen || _ownsPrimaryFocus),
         isDisabled: widget.disabled,
       ),
       child: trigger,

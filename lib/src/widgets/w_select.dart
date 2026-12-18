@@ -1143,6 +1143,33 @@ class _WSelectState<T> extends State<WSelect<T>> {
     );
   }
 
+  /// Whether the trigger draws as focused: open, or holding keyboard focus.
+  bool get _isTriggerFocused =>
+      !widget.disabled && (_isOpen || _hasKeyboardFocus);
+
+  /// Publishes the select's interaction state to whatever trigger it draws.
+  ///
+  /// A `focus:` or `hover:` class makes a trigger div wrap itself in a
+  /// gestureless `WAnchor`, and with no provider above it that anchor became a
+  /// second Tab stop: it drew the ring, but the select ignores keys on a node
+  /// other than its own, so Enter there did nothing. A disabled select kept
+  /// it too. Under this provider the anchor inherits instead of competing for
+  /// focus, so the control costs one press of the key or the remote, whether
+  /// the trigger is the default one or a custom builder's.
+  Widget _withAnchorState(Widget trigger) {
+    final bool isFocused = _isTriggerFocused;
+
+    return WindAnchorStateProvider(
+      state: WindAnchorState(
+        isHovering: _isHovering,
+        isFocused: isFocused,
+        hasPrimaryFocus: isFocused,
+        isDisabled: widget.disabled,
+      ),
+      child: trigger,
+    );
+  }
+
   Widget _buildTrigger(BuildContext context) {
     // Custom trigger builders. Tag them with the shared tap group too, so the
     // open menu's onTapOutside ignores the tap that lands on a custom trigger
@@ -1158,10 +1185,8 @@ class _WSelectState<T> extends State<WSelect<T>> {
             cursor: widget.disabled
                 ? SystemMouseCursors.forbidden
                 : SystemMouseCursors.click,
-            child: widget.multiTriggerBuilder!(
-              context,
-              _selectedOptions,
-              _isOpen,
+            child: _withAnchorState(
+              widget.multiTriggerBuilder!(context, _selectedOptions, _isOpen),
             ),
           ),
         ),
@@ -1179,7 +1204,9 @@ class _WSelectState<T> extends State<WSelect<T>> {
             cursor: widget.disabled
                 ? SystemMouseCursors.forbidden
                 : SystemMouseCursors.click,
-            child: widget.triggerBuilder!(context, _selectedOption, _isOpen),
+            child: _withAnchorState(
+              widget.triggerBuilder!(context, _selectedOption, _isOpen),
+            ),
           ),
         ),
       );
@@ -1190,13 +1217,11 @@ class _WSelectState<T> extends State<WSelect<T>> {
         ? (widget.values?.isNotEmpty ?? false)
         : widget.value != null;
 
-    final bool isFocused = !widget.disabled && (_isOpen || _hasKeyboardFocus);
-
     final Set<String> activeStates = {
       ...?widget.states,
       if (widget.disabled) 'disabled',
       if (_isHovering) 'hover',
-      if (isFocused) 'focus',
+      if (_isTriggerFocused) 'focus',
       if (_isOpen) 'open',
       if (hasSelection) 'selected',
     };
@@ -1238,18 +1263,8 @@ class _WSelectState<T> extends State<WSelect<T>> {
           cursor: widget.disabled
               ? SystemMouseCursors.forbidden
               : SystemMouseCursors.click,
-          // A `focus:` class makes the trigger div wrap itself in a WAnchor,
-          // and with no provider above it that anchor became a second Tab
-          // stop, one that a disabled select kept. Publishing this trigger's
-          // state makes it inherit instead of competing for focus.
-          child: WindAnchorStateProvider(
-            state: WindAnchorState(
-              isHovering: _isHovering,
-              isFocused: isFocused,
-              hasPrimaryFocus: isFocused,
-              isDisabled: widget.disabled,
-            ),
-            child: WDiv(
+          child: _withAnchorState(
+            WDiv(
               className: triggerClassName,
               states: activeStates,
               children: [

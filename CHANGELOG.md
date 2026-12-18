@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `WSelect` whose `triggerBuilder` or `multiTriggerBuilder` returns a `WDiv` with `focus:` or `hover:` classes is one Tab or D-pad stop again: its `focus:` ring lights while the select is focused, and Enter, Space or the remote's centre key opens the menu.** Such a div wraps itself in a gestureless `WAnchor`, and only the default trigger had a `WindAnchorStateProvider` above it, so under a custom builder that anchor found no state to inherit and took focus of its own: a second stop that drew the ring while the select itself drew none, and whose Enter the select ignored because it acts only on keys sent to its own node. Both custom branches now sit under the same provider as the default trigger (one `_withAnchorState` helper over a shared `_isTriggerFocused`), the approach `WPopover` already takes for its trigger. A custom trigger that carries its own `FocusNode` or a tappable `WAnchor` keeps its focus, as before. `WFormSelect` and `WFormMultiSelect` pass their builders through and are fixed with it. `lib/src/widgets/w_select.dart`, `test/widgets/w_select_test.dart`, `doc/widgets/w-select.md`, `skills/wind-ui/references/widgets.md`
+
 ## [1.17.0] - 2026-12-18
 
 ### Added

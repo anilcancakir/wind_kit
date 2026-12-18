@@ -1321,6 +1321,142 @@ void main() {
       expect(after.hasPrimaryFocus, isTrue);
     });
 
+    // A custom trigger styled with `focus:` classes wraps itself in a
+    // `WAnchor`, which with no anchor state above it took focus of its own: a
+    // second Tab stop whose ring showed but whose Enter the select ignored.
+    group('custom trigger with focus: classes', () {
+      const String customClassName =
+          'p-3 bg-white focus:bg-red-500 focus:ring-2';
+
+      Color? customColor(WidgetTester tester, String label) {
+        final Iterable<DecoratedBox> boxes = tester.widgetList<DecoratedBox>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+
+        return boxes
+            .map((DecoratedBox box) => (box.decoration as BoxDecoration).color)
+            .whereType<Color>()
+            .firstOrNull;
+      }
+
+      Future<(FocusNode, FocusNode)> pumpBetween(
+        WidgetTester tester,
+        Widget select,
+      ) async {
+        final FocusNode before = FocusNode(debugLabel: 'before');
+        final FocusNode after = FocusNode(debugLabel: 'after');
+        addTearDown(before.dispose);
+        addTearDown(after.dispose);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Focus(focusNode: before, child: const SizedBox(height: 10)),
+                select,
+                Focus(focusNode: after, child: const SizedBox(height: 10)),
+              ],
+            ),
+          ),
+        );
+        before.requestFocus();
+        await tester.pump();
+
+        return (before, after);
+      }
+
+      WSelect<String> single() => WSelect<String>(
+        options: testOptions,
+        onChange: (_) {},
+        triggerBuilder: (context, selected, isOpen) => WDiv(
+          className: customClassName,
+          child: const Text('Custom trigger'),
+        ),
+      );
+
+      testWidgets('is exactly one Tab stop', (tester) async {
+        final (FocusNode before, FocusNode after) = await pumpBetween(
+          tester,
+          single(),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(before.hasFocus, isFalse);
+        expect(after.hasFocus, isFalse);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(after.hasPrimaryFocus, isTrue);
+      });
+
+      testWidgets('paints its focus: classes while the select is focused', (
+        tester,
+      ) async {
+        await pumpBetween(tester, single());
+        final Color? resting = customColor(tester, 'Custom trigger');
+        expect(resting, isNotNull);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        expect(customColor(tester, 'Custom trigger'), isNot(resting));
+        expect(find.text('Apple'), findsNothing);
+      });
+
+      testWidgets('Enter opens the menu on every stop the select offers', (
+        tester,
+      ) async {
+        final (_, FocusNode after) = await pumpBetween(tester, single());
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        for (int stop = 0; stop < 3 && !after.hasFocus; stop++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(find.text('Apple'), findsOneWidget, reason: 'stop $stop');
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+
+        expect(after.hasPrimaryFocus, isTrue);
+      });
+
+      testWidgets('a multi trigger is one Tab stop and paints focus:', (
+        tester,
+      ) async {
+        final (_, FocusNode after) = await pumpBetween(
+          tester,
+          WSelect<String>(
+            options: testOptions,
+            isMulti: true,
+            values: const [],
+            onMultiChange: (_) {},
+            multiTriggerBuilder: (context, selected, isOpen) => WDiv(
+              className: customClassName,
+              child: const Text('Custom multi'),
+            ),
+          ),
+        );
+        final Color? resting = customColor(tester, 'Custom multi');
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(customColor(tester, 'Custom multi'), isNot(resting));
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(after.hasPrimaryFocus, isTrue);
+      });
+    });
+
     // A mouse never moves the highlight mode off traditional, so the focus a
     // pointer open hands the trigger read as keyboard focus and kept the ring
     // painted after the menu closed.

@@ -232,6 +232,8 @@ A select is fully operable from the keyboard, so keyboard and TV (D-pad) users c
 - `disabled:` - When the widget is disabled.
 - `selected:` - When a value is selected.
 
+A custom `triggerBuilder` or `multiTriggerBuilder` receives the same hover, focus and disabled state: a `WDiv` it returns with `hover:` or `focus:` classes lights with the select, and stays part of the select's one Tab stop instead of becoming a second one.
+
 ```dart
 WSelect<String>(
   options: _options,

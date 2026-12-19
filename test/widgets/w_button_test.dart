@@ -1615,6 +1615,123 @@ void main() {
       });
     });
 
+    group('Label alignment', () {
+      setUp(WindParser.clearCache);
+
+      /// The painted glyph rect of [text], in global coordinates.
+      Rect glyphRect(WidgetTester tester, String text) {
+        final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        );
+        final List<TextBox> boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: text.length),
+        );
+        final Rect local = boxes
+            .map((box) => box.toRect())
+            .reduce((a, b) => a.expandToInclude(b));
+
+        return local.shift(paragraph.localToGlobal(Offset.zero));
+      }
+
+      Future<void> pumpButton(WidgetTester tester, String className) {
+        return tester.pumpWidget(
+          wrapWithTheme(
+            Center(
+              child: SizedBox(
+                width: 300,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: WButton(
+                    onTap: () {},
+                    className: className,
+                    child: const WText('Save'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      for (final String className in [
+        'inline-flex items-center px-4 h-14',
+        'flex flex-row items-center px-4 h-14',
+      ]) {
+        testWidgets('"$className" centres the label vertically', (
+          tester,
+        ) async {
+          await pumpButton(tester, className);
+
+          final Rect button = tester.getRect(find.byType(WButton));
+          final Rect glyphs = glyphRect(tester, 'Save');
+
+          expect(button.height, 56);
+          expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+          // The cross axis is the only one `items-center` moves: the label
+          // keeps the start and the button keeps its content width.
+          expect(glyphs.left - button.left, closeTo(16, 1));
+          expect(button.width, lessThan(300));
+        });
+      }
+
+      testWidgets('flex-col items-center centres the label horizontally', (
+        tester,
+      ) async {
+        await pumpButton(tester, 'flex flex-col items-center w-48 h-14');
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+
+        final Rect paragraph = tester.getRect(find.byType(RichText));
+
+        expect((glyphs.center.dx - button.center.dx).abs(), lessThan(1));
+        expect(paragraph.top, closeTo(button.top, 0.01));
+      });
+
+      testWidgets('justify-center alone still centres on both axes', (
+        tester,
+      ) async {
+        await pumpButton(tester, 'justify-center w-48 h-14');
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+
+        expect((glyphs.center.dx - button.center.dx).abs(), lessThan(1));
+        expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+      });
+
+      for (final String className in [
+        'px-4 w-48 h-14',
+        'flex justify-start items-start px-4 w-48 h-14',
+      ]) {
+        testWidgets('"$className" keeps the label at the top start', (
+          tester,
+        ) async {
+          await pumpButton(tester, className);
+
+          final Rect button = tester.getRect(find.byType(WButton));
+          final Rect glyphs = glyphRect(tester, 'Save');
+
+          final Rect paragraph = tester.getRect(find.byType(RichText));
+
+          expect(glyphs.left - button.left, closeTo(16, 1));
+          expect(paragraph.top, closeTo(button.top, 0.01));
+        });
+      }
+
+      testWidgets('items-center without a height keeps the content size', (
+        tester,
+      ) async {
+        await pumpButton(tester, 'inline-flex items-center px-4 py-2');
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = tester.getRect(find.byType(RichText));
+
+        expect(button.height, closeTo(glyphs.height + 16, 0.01));
+        expect(button.width, closeTo(glyphs.width + 32, 0.01));
+      });
+    });
+
     group('Focus node', () {
       setUp(WindParser.clearCache);
 

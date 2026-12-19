@@ -202,11 +202,13 @@ WButton(
 <a name="all-supported-classes"></a>
 ## All Supported Classes
 
-`WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity and `justify-center` / alignment. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`.
+`WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, `justify-center` / alignment and `items-center` / `items-end`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`.
+
+`justify-center` centres the child on both axes. Without it, `items-center` and `items-end` place the child on the cross axis, as a flex row places its child (a column under `flex-col`), so `inline-flex items-center h-14` paints the label vertically centred at the start; the button still sizes to its content unless a width or height is set.
 
 | Category | Classes |
 |:---------|:--------|
-| Layout | `justify-center` |
+| Layout | `justify-center`, `items-center`, `items-end`, `flex-col` |
 | Spacing | `p-{n}`, `px-{n}`, `py-{n}` |
 | Sizing | `w-{size}`, `h-{size}`, `min-w-{size}`, `max-w-{size}` |
 | Typography | `text-{size}`, `font-{weight}`, `text-{color}` |

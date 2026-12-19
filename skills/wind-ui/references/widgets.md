@@ -305,6 +305,11 @@ Loading state mechanics:
 - All taps are absorbed via `AbsorbPointer` when loading.
 - Spinner colour resolution chain: explicit `loadingColor` → `styles.color` (from `text-*`, skipped when fully transparent, because `text-transparent` hides the label, not the spinner) → contrast colour (W3C relative-luminance against background) → white fallback.
 
+Label alignment:
+- `justify-center` centres the child on both axes.
+- Without `justify-center`, `items-center` / `items-end` align it on the cross axis only (vertical for a row, horizontal under `flex-col`) and keep it at the start of the main axis, so `inline-flex items-center px-4 h-14` paints its label vertically centred. The button keeps its content size unless a width or height is set.
+- No `items-*`, `items-start`, `items-stretch` or `items-baseline` leave the label at the top start.
+
 Disabled state:
 - `disabled: true` blocks all taps and sets the cursor to `SystemMouseCursors.forbidden`.
 - The `disabled:` state prefix activates className branches.

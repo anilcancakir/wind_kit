@@ -242,6 +242,8 @@ class WButton extends StatelessWidget {
             containerAlignment = Alignment.center;
           } else if (styles.alignment != null) {
             containerAlignment = styles.alignment;
+          } else {
+            content = _alignOnCrossAxis(content, styles);
           }
 
           // The box shadow travels beside the decoration in WindStyle, so it
@@ -346,6 +348,38 @@ class WButton extends StatelessWidget {
   /// A blank one would be a gap beside the spinner that names nothing, so it
   /// is not rendered and the child names the button instead.
   bool get _hasLoadingCaption => loadingText?.trim().isNotEmpty ?? false;
+
+  /// Places [content] on the cross axis named by `items-*`, as a flex row
+  /// (a column under `flex-col`) places its child, the way `WDiv` reads
+  /// [WindStyle.crossAxisAlignment] for a single flex child.
+  ///
+  /// The label stays at the start of the main axis, and both factors are 1 so
+  /// the button keeps its content size unless a width or height constrains
+  /// it: `items-center` on an `h-14` button centres the label in the taller
+  /// box, and grows no button. `items-start`, `items-stretch` and
+  /// `items-baseline` leave the label where an unaligned button puts it.
+  Widget _alignOnCrossAxis(Widget content, WindStyle styles) {
+    final double? cross = switch (styles.crossAxisAlignment) {
+      CrossAxisAlignment.center => 0,
+      CrossAxisAlignment.end => 1,
+      _ => null,
+    };
+    if (cross == null) {
+      return content;
+    }
+
+    final bool isColumn = styles.flexDirection == Axis.vertical;
+
+    WindPerfCounters.recordWrapperEmission('Align');
+    return Align(
+      alignment: isColumn
+          ? AlignmentDirectional(cross, -1)
+          : AlignmentDirectional(-1, cross),
+      widthFactor: 1,
+      heightFactor: 1,
+      child: content,
+    );
+  }
 
   /// Builds the loading content with spinner and optional text.
   Widget _buildLoadingContent(WindStyle styles) {

@@ -1719,6 +1719,30 @@ void main() {
         });
       }
 
+      testWidgets('flex-row items-end puts the label on the bottom edge', (
+        tester,
+      ) async {
+        await pumpButton(tester, 'flex flex-row items-end px-4 h-14');
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect paragraph = tester.getRect(find.byType(RichText));
+
+        expect(paragraph.bottom, closeTo(button.bottom, 0.01));
+        expect(paragraph.left - button.left, closeTo(16, 0.01));
+      });
+
+      testWidgets('flex-col items-end puts the label on the end edge', (
+        tester,
+      ) async {
+        await pumpButton(tester, 'flex flex-col items-end px-4 w-48 h-14');
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect paragraph = tester.getRect(find.byType(RichText));
+
+        expect(paragraph.right, closeTo(button.right - 16, 0.01));
+        expect(paragraph.top, closeTo(button.top, 0.01));
+      });
+
       testWidgets('items-center without a height keeps the content size', (
         tester,
       ) async {

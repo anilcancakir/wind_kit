@@ -17,6 +17,7 @@ Widget harness({
   Key? rowKey,
   String? restoreId,
   bool reveal = true,
+  bool remember = true,
   double focusScale = 1.0,
 }) {
   return MaterialApp(
@@ -41,6 +42,7 @@ Widget harness({
                 key: rowKey,
                 restoreId: restoreId,
                 reveal: reveal,
+                remember: remember,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -81,8 +83,9 @@ Widget harness({
 
 /// A menu region of two 80 px anchors (`menu1` focuses [menuNode] on tap)
 /// beside a body region holding two row regions, `a1` to `a5` above `b1` to
-/// `b5`: the nesting a screen with a side menu builds.
-Widget nestedHarness(FocusNode menuNode) {
+/// `b5`: the nesting a screen with a side menu builds. [bodyRemember] is the
+/// body region's `remember`; the rows always remember.
+Widget nestedHarness(FocusNode menuNode, {bool bodyRemember = true}) {
   Widget row(String prefix) {
     return WFocusRegion(
       child: SizedBox(
@@ -132,6 +135,7 @@ Widget nestedHarness(FocusNode menuNode) {
               ),
               const SizedBox(width: 20),
               WFocusRegion(
+                remember: bodyRemember,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [row('a'), const SizedBox(height: 20), row('b')],
@@ -473,6 +477,107 @@ void main() {
         await press(tester, LogicalKeyboardKey.arrowDown);
 
         expect(focusedKey(), 'item4');
+      });
+    });
+
+    group('Without memory', () {
+      testWidgets('lets traversal choose on keyboard re-entry', (tester) async {
+        await tester.pumpWidget(harness(remember: false));
+        await focusFourthItem(tester);
+
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        // The item under `top` once the row scrolled to item4.
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('stores no index under its restoreId', (tester) async {
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', remember: false),
+        );
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', rowKey: const ValueKey('second')),
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        // The new row starts unscrolled, so traversal's own pick is item1.
+        expect(focusedKey(), 'item1');
+      });
+
+      testWidgets('drops what it remembered when memory is turned off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(harness(restoreId: 'home/row'));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', remember: false),
+        );
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', rowKey: const ValueKey('second')),
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item1');
+      });
+
+      testWidgets('drops the index stored under the id it had when memory is '
+          'turned off with the id', (tester) async {
+        await tester.pumpWidget(harness(restoreId: 'home/row'));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(harness(remember: false));
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', rowKey: const ValueKey('second')),
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item1');
+      });
+
+      testWidgets('lets a row inside restore when the body does not remember', (
+        tester,
+      ) async {
+        final FocusNode menuNode = FocusNode();
+        addTearDown(menuNode.dispose);
+        await tester.pumpWidget(nestedHarness(menuNode, bodyRemember: false));
+        await press(tester, LogicalKeyboardKey.tab);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedKey(), 'b3');
+
+        await mouseClick(tester, find.byKey(const ValueKey('menu1')));
+        await press(tester, LogicalKeyboardKey.arrowRight);
+
+        // Traversal lands in row A, which remembers a2; the body would have
+        // sent focus back to b3.
+        expect(focusedKey(), 'a2');
+      });
+
+      testWidgets('still reveals with room for the lift and the ring', (
+        tester,
+      ) async {
+        final nodes = ownedNodes(8);
+        for (final node in nodes) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(
+          harness(nodes: nodes, count: 8, focusScale: 1.1, remember: false),
+        );
+
+        nodes[4].requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(rowOffset(tester), closeTo(210, 0.01));
       });
     });
 

@@ -21,7 +21,8 @@ import '../theme/wind_theme_data.dart';
 ///   exception: a call made while an arrow or Tab press is being handled reads
 ///   as that key's move. Regions nest: when one focus change enters several,
 ///   the outermost one restores, so a page body returns to its last row and
-///   the row inside it stands aside.
+///   the row inside it stands aside. `remember: false` turns memory off and
+///   keeps the grouping and the reveal.
 /// - **Reveal:** a descendant that gains focus is scrolled fully into view in
 ///   every enclosing scroll view, with room for the theme's focus lift
 ///   (`WindThemeData.focusScale`) and ring. The region nearest the descendant
@@ -70,12 +71,23 @@ class WFocusRegion extends StatefulWidget {
   /// region. Defaults to true.
   final bool reveal;
 
+  /// Whether the region remembers its last focused descendant and returns
+  /// keyboard and remote entry to it.
+  ///
+  /// When false the region stores nothing, [restoreId] included, and entry
+  /// lands where traversal picks, as it would without the region; grouping and
+  /// [reveal] are unchanged. A nested region that remembers still restores on
+  /// entry, because one that does not stands aside. Turning memory off drops
+  /// what was remembered. Defaults to true.
+  final bool remember;
+
   /// Creates a focus region around [child].
   const WFocusRegion({
     super.key,
     required this.child,
     this.restoreId,
     this.reveal = true,
+    this.remember = true,
   });
 
   @override
@@ -148,6 +160,12 @@ class _WFocusRegionState extends State<WFocusRegion> {
       _remembered = null;
       _index = null;
     }
+
+    // A region told to forget keeps nothing that could outlive the switch,
+    // the stored index included, which a later State would otherwise read.
+    // The index sits under the id it was written with, which the same rebuild
+    // may have changed.
+    if (!widget.remember && oldWidget.remember) _forget(oldWidget.restoreId);
   }
 
   @override
@@ -195,8 +213,8 @@ class _WFocusRegionState extends State<WFocusRegion> {
     //    the restoring one stops here too: [primary] is only traversal's pick
     //    on the way, and remembering it would replace the card the user left.
     if (entered && _keyed) {
-      final _WFocusRegionState outermost = _outermostEntered(previous);
-      final FocusNode? target = outermost._restoreTarget();
+      final _WFocusRegionState? outermost = _outermostEntered(previous);
+      final FocusNode? target = outermost?._restoreTarget();
       if (target != null && !identical(target, primary)) {
         if (identical(outermost, this)) target.requestFocus();
 
@@ -206,7 +224,7 @@ class _WFocusRegionState extends State<WFocusRegion> {
 
     // 3. Remember and reveal where focus landed. The region nearest the
     //    control decides about the reveal, so a row can opt out of a page's.
-    _remember(primary);
+    if (widget.remember) _remember(primary);
     final bool nearest = identical(
       primary.context?.findAncestorStateOfType<_WFocusRegionState>(),
       this,
@@ -214,23 +232,27 @@ class _WFocusRegionState extends State<WFocusRegion> {
     if (widget.reveal && nearest) _reveal(primary);
   }
 
-  /// The outermost region the change from [previous] entered, this one
-  /// included; it restores and the ones inside it stand aside.
+  /// The outermost remembering region the change from [previous] entered,
+  /// this one included; it restores and the ones inside it stand aside. Null
+  /// when none of the entered regions remembers.
   ///
   /// Every region requests focus from its own listener and the last request
   /// wins, so an inner row's memory would overwrite the page's. The walk up
   /// ends at the first region that already held [previous], because every
-  /// region around that one held it too. Each is searched downwards, as in
+  /// region around that one held it too. A region with `remember` off is
+  /// walked through, never picked. Each is searched downwards, as in
   /// [_restoreTarget].
-  _WFocusRegionState _outermostEntered(FocusNode? previous) {
+  _WFocusRegionState? _outermostEntered(FocusNode? previous) {
+    _WFocusRegionState? remembering;
     _WFocusRegionState region = this;
     while (true) {
+      if (region.widget.remember) remembering = region;
       final _WFocusRegionState? enclosing = region.context
           .findAncestorStateOfType<_WFocusRegionState>();
       if (enclosing == null ||
           (previous != null &&
               enclosing._regionNode.descendants.contains(previous))) {
-        return region;
+        return remembering;
       }
       region = enclosing;
     }
@@ -294,6 +316,16 @@ class _WFocusRegionState extends State<WFocusRegion> {
     if (restoreId != null) {
       PageStorage.maybeOf(context)
           ?.writeState(context, index, identifier: _storageKey(restoreId));
+    }
+  }
+
+  /// Empties the memory and the index stored under [restoreId].
+  void _forget(String? restoreId) {
+    _remembered = null;
+    _index = null;
+    if (restoreId != null) {
+      PageStorage.maybeOf(context)
+          ?.writeState(context, null, identifier: _storageKey(restoreId));
     }
   }
 

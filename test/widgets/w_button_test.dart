@@ -1754,6 +1754,271 @@ void main() {
         expect(button.height, closeTo(glyphs.height + 16, 0.01));
         expect(button.width, closeTo(glyphs.width + 32, 0.01));
       });
+
+      /// Pumps a button labelled by [child] under [parent], which receives
+      /// the button and returns the tree around it.
+      Future<void> pumpUnder(
+        WidgetTester tester, {
+        required String className,
+        required Widget Function(Widget button) parent,
+        Widget child = const WText('Save', className: 'text-center'),
+      }) {
+        return tester.pumpWidget(
+          wrapWithTheme(
+            Align(
+              alignment: Alignment.topLeft,
+              child: parent(
+                WButton(onTap: () {}, className: className, child: child),
+              ),
+            ),
+          ),
+        );
+      }
+
+      testWidgets(
+        'w-full items-center keeps text-center centred on both axes',
+        (tester) async {
+          await pumpUnder(
+            tester,
+            className: 'w-full inline-flex items-center h-14',
+            parent: (button) => SizedBox(width: 400, child: button),
+          );
+
+          final Rect button = tester.getRect(find.byType(WButton));
+          final Rect glyphs = glyphRect(tester, 'Save');
+
+          expect(button.width, 400);
+          expect((glyphs.center.dx - button.center.dx).abs(), lessThan(1));
+          expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+        },
+      );
+
+      testWidgets('a tight parent width keeps text-center centred', (
+        tester,
+      ) async {
+        await pumpUnder(
+          tester,
+          className: 'inline-flex items-center px-4 h-14',
+          parent: (button) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [SizedBox(width: 400, child: button)],
+          ),
+        );
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+
+        expect(button.width, 400);
+        expect((glyphs.center.dx - button.center.dx).abs(), lessThan(1));
+        expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+      });
+
+      testWidgets('a content-width items-center button still shrink-wraps', (
+        tester,
+      ) async {
+        await pumpUnder(
+          tester,
+          className: 'inline-flex items-center px-4 h-14',
+          parent: (button) => SizedBox(
+            width: 400,
+            child: Align(alignment: Alignment.topLeft, child: button),
+          ),
+        );
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+
+        expect(button.width, closeTo(glyphs.width + 32, 1));
+        expect(glyphs.left - button.left, closeTo(16, 1));
+        expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+      });
+
+      for (final (String className, BoxConstraints expected) in [
+        (
+          'w-full inline-flex items-center h-14',
+          const BoxConstraints(minWidth: 400, maxWidth: 400, maxHeight: 56),
+        ),
+        (
+          'flex flex-col items-center w-48 h-14',
+          const BoxConstraints(maxWidth: 192, minHeight: 56, maxHeight: 56),
+        ),
+      ]) {
+        testWidgets(
+          '"$className" loosens only the cross axis of the child constraints',
+          (tester) async {
+            BoxConstraints? received;
+            await pumpUnder(
+              tester,
+              className: className,
+              parent: (button) => SizedBox(
+                width: 400,
+                child: Align(alignment: Alignment.topLeft, child: button),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  received = constraints;
+
+                  return const SizedBox(width: 20, height: 10);
+                },
+              ),
+            );
+
+            expect(received, expected);
+          },
+        );
+      }
+
+      testWidgets('flex-col w-full items-center centres a text-center label', (
+        tester,
+      ) async {
+        await pumpUnder(
+          tester,
+          className: 'w-full flex flex-col items-center h-14',
+          parent: (button) => SizedBox(width: 400, child: button),
+        );
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+        final Rect paragraph = tester.getRect(find.byType(RichText));
+
+        expect((glyphs.center.dx - button.center.dx).abs(), lessThan(1));
+        expect(paragraph.top, closeTo(button.top, 0.01));
+      });
+
+      testWidgets('an IntrinsicWidth parent sizes the button to its label', (
+        tester,
+      ) async {
+        await pumpUnder(
+          tester,
+          className: 'inline-flex items-center px-4 h-14',
+          parent: (button) => IntrinsicWidth(child: button),
+        );
+
+        expect(tester.takeException(), isNull);
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+
+        expect(button.width, closeTo(glyphs.width + 32, 1));
+        expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+      });
+
+      testWidgets('an IntrinsicHeight parent keeps the label centred', (
+        tester,
+      ) async {
+        await pumpUnder(
+          tester,
+          className: 'w-full inline-flex items-center h-14',
+          parent: (button) =>
+              SizedBox(width: 400, child: IntrinsicHeight(child: button)),
+        );
+
+        expect(tester.takeException(), isNull);
+
+        final Rect button = tester.getRect(find.byType(WButton));
+        final Rect glyphs = glyphRect(tester, 'Save');
+
+        expect(button.height, 56);
+        expect((glyphs.center.dx - button.center.dx).abs(), lessThan(1));
+        expect((glyphs.center.dy - button.center.dy).abs(), lessThan(1));
+      });
+
+      for (final String className in [
+        'w-full inline-flex items-center h-14',
+        'w-full flex flex-col items-end h-14',
+      ]) {
+        testWidgets('"$className" dry layout matches its laid-out size', (
+          tester,
+        ) async {
+          await pumpUnder(
+            tester,
+            className: className,
+            parent: (button) => SizedBox(width: 400, child: button),
+          );
+
+          final RenderBox box = tester.renderObject<RenderBox>(
+            find.byType(WButton),
+          );
+          final BoxConstraints constraints = box.constraints;
+          final RenderParagraph label = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text('Save'),
+              matching: find.byType(RichText),
+            ),
+          );
+          final double labelBaseline =
+              label.localToGlobal(Offset.zero).dy -
+              box.localToGlobal(Offset.zero).dy +
+              label.getDryBaseline(label.constraints, TextBaseline.alphabetic)!;
+
+          expect(box.getDryLayout(constraints), box.size);
+          expect(
+            box.getDryBaseline(constraints, TextBaseline.alphabetic),
+            closeTo(labelBaseline, 0.01),
+          );
+        });
+      }
+
+      testWidgets('a baseline row lines the centred label up with its peer', (
+        tester,
+      ) async {
+        await pumpUnder(
+          tester,
+          className: 'inline-flex items-center px-4 h-14',
+          parent: (button) => Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [const Text('Peer'), button],
+          ),
+        );
+
+        final RenderParagraph peer = tester.renderObject<RenderParagraph>(
+          find.text('Peer'),
+        );
+        final RenderParagraph label = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('Save'),
+            matching: find.byType(RichText),
+          ),
+        );
+        double baselineOf(RenderParagraph paragraph) {
+          return paragraph.localToGlobal(Offset.zero).dy +
+              paragraph.getDryBaseline(
+                paragraph.constraints,
+                TextBaseline.alphabetic,
+              )!;
+        }
+
+        expect(baselineOf(label), closeTo(baselineOf(peer), 0.01));
+      });
+
+      testWidgets('switching to flex-col moves the label to the cross axis', (
+        tester,
+      ) async {
+        Future<void> pumpWith(String className) {
+          return pumpUnder(
+            tester,
+            className: className,
+            parent: (button) => SizedBox(width: 400, child: button),
+            child: const WText('Save'),
+          );
+        }
+
+        await pumpWith('w-full flex flex-row items-end h-14');
+        final Rect rowButton = tester.getRect(find.byType(WButton));
+        final Rect rowLabel = tester.getRect(find.byType(RichText));
+
+        expect(rowLabel.bottom, closeTo(rowButton.bottom, 0.01));
+        expect(rowLabel.left, closeTo(rowButton.left, 0.01));
+
+        await pumpWith('w-full flex flex-col items-end h-14');
+        final Rect colButton = tester.getRect(find.byType(WButton));
+        final Rect colLabel = tester.getRect(find.byType(RichText));
+
+        expect(colLabel.right, closeTo(colButton.right, 0.01));
+        expect(colLabel.top, closeTo(colButton.top, 0.01));
+      });
     });
 
     group('Focus node', () {

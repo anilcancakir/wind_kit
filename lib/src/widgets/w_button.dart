@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../parser/wind_parser.dart';
@@ -353,10 +354,11 @@ class WButton extends StatelessWidget {
   /// (a column under `flex-col`) places its child, the way `WDiv` reads
   /// [WindStyle.crossAxisAlignment] for a single flex child.
   ///
-  /// The label stays at the start of the main axis, and both factors are 1 so
-  /// the button keeps its content size unless a width or height constrains
-  /// it: `items-center` on an `h-14` button centres the label in the taller
-  /// box, and grows no button. `items-start`, `items-stretch` and
+  /// Only the cross axis moves: `items-center` on an `h-14` button centres
+  /// the label in the taller box, while the main axis hands the label the
+  /// constraints it had without `items-*`, so a `w-full` button still gives a
+  /// `text-center` label its full width and a content-width button grows no
+  /// wider than its label. `items-start`, `items-stretch` and
   /// `items-baseline` leave the label where an unaligned button puts it.
   Widget _alignOnCrossAxis(Widget content, WindStyle styles) {
     final double? cross = switch (styles.crossAxisAlignment) {
@@ -368,15 +370,14 @@ class WButton extends StatelessWidget {
       return content;
     }
 
-    final bool isColumn = styles.flexDirection == Axis.vertical;
+    final Axis direction = styles.flexDirection ?? Axis.horizontal;
 
-    WindPerfCounters.recordWrapperEmission('Align');
-    return Align(
-      alignment: isColumn
+    WindPerfCounters.recordWrapperEmission('_CrossAxisAlign');
+    return _CrossAxisAlign(
+      direction: direction,
+      alignment: direction == Axis.vertical
           ? AlignmentDirectional(cross, -1)
           : AlignmentDirectional(-1, cross),
-      widthFactor: 1,
-      heightFactor: 1,
       child: content,
     );
   }
@@ -447,5 +448,124 @@ class WButton extends StatelessWidget {
     return bgColor.computeLuminance() > 0.5
         ? const Color(0xFF1E293B) // slate-800, readable on light bg
         : Colors.white;
+  }
+}
+
+/// Aligns its child on the cross axis of [direction] and leaves the main axis
+/// alone.
+///
+/// An [Align] loosens both axes, so under it a label in a `w-full` button
+/// lost the full width a `text-center` needs to centre; and an [Align]
+/// without factors fills every bounded axis, which would widen a
+/// content-width button to its parent. This box passes the main-axis
+/// constraints through untouched, loosens only the cross axis, sizes itself
+/// to the child within its constraints and offsets the child by [alignment].
+/// Intrinsic sizes are the child's, so an [IntrinsicWidth] above the button
+/// still measures its label.
+class _CrossAxisAlign extends SingleChildRenderObjectWidget {
+  const _CrossAxisAlign({
+    required this.direction,
+    required this.alignment,
+    required Widget super.child,
+  });
+
+  /// The main axis: [Axis.horizontal] for a row button, [Axis.vertical]
+  /// under `flex-col`.
+  final Axis direction;
+
+  /// Where the child sits; only its cross-axis component moves the child,
+  /// since the box is as long as the child on the main axis.
+  final AlignmentGeometry alignment;
+
+  @override
+  _RenderCrossAxisAlign createRenderObject(BuildContext context) {
+    return _RenderCrossAxisAlign(
+      direction: direction,
+      alignment: alignment,
+      textDirection: Directionality.maybeOf(context),
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderCrossAxisAlign renderObject,
+  ) {
+    renderObject
+      ..direction = direction
+      ..alignment = alignment
+      ..textDirection = Directionality.maybeOf(context);
+  }
+}
+
+/// The render box behind [_CrossAxisAlign].
+class _RenderCrossAxisAlign extends RenderAligningShiftedBox {
+  _RenderCrossAxisAlign({
+    required this._direction,
+    super.alignment,
+    super.textDirection,
+  });
+
+  /// The main axis, whose constraints reach the child unchanged.
+  Axis get direction => _direction;
+  Axis _direction;
+  set direction(Axis value) {
+    if (_direction == value) {
+      return;
+    }
+    _direction = value;
+    markNeedsLayout();
+  }
+
+  /// [constraints] with the cross axis loosened and the main axis as given.
+  BoxConstraints _childConstraints(BoxConstraints constraints) {
+    return switch (_direction) {
+      Axis.horizontal => constraints.copyWith(minHeight: 0),
+      Axis.vertical => constraints.copyWith(minWidth: 0),
+    };
+  }
+
+  @override
+  @protected
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    return constraints.constrain(
+      child!.getDryLayout(_childConstraints(constraints)),
+    );
+  }
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) {
+    final RenderBox child = this.child!;
+    final BoxConstraints childConstraints = _childConstraints(constraints);
+    final double? childBaseline = child.getDryBaseline(
+      childConstraints,
+      baseline,
+    );
+    if (childBaseline == null) {
+      return null;
+    }
+
+    final Size childSize = child.getDryLayout(childConstraints);
+    final Size size = constraints.constrain(childSize);
+
+    return childBaseline +
+        resolvedAlignment.alongOffset(size - childSize as Offset).dy;
+  }
+
+  @override
+  void performLayout() {
+    final RenderBox child = this.child!;
+    child.layout(_childConstraints(constraints), parentUsesSize: true);
+    size = constraints.constrain(child.size);
+    alignChild();
+  }
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(EnumProperty<Axis>('direction', direction));
   }
 }

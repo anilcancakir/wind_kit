@@ -763,6 +763,8 @@ WFormCheckbox({                      // not const
 
 Layout: checkbox + label side-by-side (8 px gap) in a row; error/hint rendered below with `pl-8 pt-1`.
 
+Focus: one Tab / D-pad stop whatever the label or hint. The box's own `WAnchor` takes focus and Enter / Space, so put `focus:` classes in `className` (they style the box). The row widens only the tap target to the label (a tap on box or label toggles once) and merges the label into the box's checked semantics node; it is not a stop. Disabled: not focusable, inert.
+
 ### `WFormDatePicker extends FormField<DateTime>`
 
 In `dateTime` mode the field's value is a full `DateTime` carrying the picked hour and minute, so a validator can compare two window bounds. `initialValue` seeds the field on first build only, as `FormField` does.

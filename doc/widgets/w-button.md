@@ -204,7 +204,7 @@ WButton(
 
 `WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, `justify-center` / alignment and `items-center` / `items-end`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`.
 
-`justify-center` centres the child on both axes. Without it, `items-center` and `items-end` place the child on the cross axis, as a flex row places its child (a column under `flex-col`), so `inline-flex items-center h-14` paints the label vertically centred at the start; the button still sizes to its content unless a width or height is set.
+`justify-center` centres the child on both axes. Without it, `items-center` and `items-end` place the child on the cross axis, as a flex row places its child (a column under `flex-col`), so `inline-flex items-center h-14` paints the label vertically centred at the start; the button still sizes to its content unless a width or height is set. Only the cross axis is loosened: on the main axis the child keeps the constraints the button gives it, so `w-full inline-flex items-center` with a `WText(..., className: 'text-center')` child still centres the label across the full width.
 
 | Category | Classes |
 |:---------|:--------|

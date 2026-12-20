@@ -390,6 +390,96 @@ void main() {
         expect(node.flagsCollection.isEnabled, Tristate.isTrue);
       });
     });
+
+    group('Indicator', () {
+      // The box of a control whose enclosing tappable `WAnchor` owns focus,
+      // keys and taps, as the labelled `WFormCheckbox` row does. A null
+      // `onChanged` is not that: it means disabled.
+      testWidgets('reports enabled and draws no disabled styling', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WCheckbox.indicator(
+              value: false,
+              className: 'disabled:bg-red-500',
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(firstDecorationColor(tester, find.byType(WCheckbox)), isNull);
+        final SemanticsNode node = tester.getSemantics(find.byType(WCheckbox));
+        expect(node.flagsCollection.isEnabled, Tristate.isTrue);
+      });
+
+      testWidgets('a disabled indicator draws its disabled styling', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WCheckbox.indicator(
+              value: false,
+              disabled: true,
+              className: 'disabled:bg-red-500',
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(firstDecorationColor(tester, find.byType(WCheckbox)), isNotNull);
+      });
+
+      testWidgets('owns no focus node and offers no tap', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WCheckbox.indicator(
+              value: true,
+              className: 'focus:bg-red-500 hover:bg-red-500',
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.descendant(
+            of: find.byType(WCheckbox),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Focus && widget.canRequestFocus != false,
+            ),
+          ),
+          findsNothing,
+        );
+        expect(_subtreeOffersTap(tester), isFalse);
+      });
+
+      testWidgets('lights its focus classes from the enclosing anchor', (
+        tester,
+      ) async {
+        final node = FocusNode(debugLabel: 'row');
+        addTearDown(node.dispose);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WAnchor(
+              focusNode: node,
+              onTap: () {},
+              child: const WCheckbox.indicator(
+                value: false,
+                className: 'focus:bg-red-500',
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(firstDecorationColor(tester, find.byType(WCheckbox)), isNull);
+
+        node.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(firstDecorationColor(tester, find.byType(WCheckbox)), isNotNull);
+      });
+    });
   });
 }
 

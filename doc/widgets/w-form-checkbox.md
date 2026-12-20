@@ -113,7 +113,7 @@ WFormCheckbox(
 
 The `onChanged` callback is triggered whenever the user toggles the checkbox or clicks on the associated label. Since it's a `FormField`, it also integrates with standard form lifecycle events like `onSaved` and `validator`.
 
-With a label or a hint, the checkbox is still one Tab and D-pad stop: focus lands on the box, so `focus:` classes in `className` (`focus:ring-2 focus:ring-blue-500`) light while it is focused, and Enter or Space toggles it. A tap on the box or on the label toggles it once, and screen readers hear one checked control named by the label. A disabled checkbox takes no focus and ignores taps and keys.
+With a label or a hint, the checkbox is still one Tab and D-pad stop, and that stop is the row of box and label: its focus rect covers both, so an arrow key moving down from a field above reaches it whenever the field overlaps the label, and a scroll reveal brings the whole row into view. The `focus:` classes in `className` (`focus:ring-2 focus:ring-blue-500`) still light on the box while the row is focused, and Enter or Space toggles it. A tap on the box or on the label toggles it once, and screen readers hear one checked control named by the label. A disabled checkbox takes no focus and ignores taps and keys. The row builds its box with [`WCheckbox.indicator`](./w-checkbox.md#inside-a-tappable-row).
 
 ```dart
 WFormCheckbox(
@@ -202,5 +202,5 @@ WindThemeData(
 
 - [WCheckbox](./w-checkbox.md) - The base checkbox component.
 - [WFormInput](./w-form-input.md) - Form-integrated text input.
-- [WAnchor](./w-anchor.md) - The anchor inside the box that owns focus and the keyboard toggle.
+- [WAnchor](./w-anchor.md) - The anchor around the box and label that owns focus, the keyboard toggle and the tap.
 - [WDiv](./w-div.md) - The container used for layout.

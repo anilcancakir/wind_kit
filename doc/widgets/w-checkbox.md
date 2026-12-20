@@ -113,7 +113,7 @@ WCheckbox(
 )
 ```
 
-Leaving `onChanged` null is how you render a display-only checkbox, such as a read-only summary row or a tile whose own tap drives the toggle.
+Leaving `onChanged` null is how you render a display-only checkbox, such as a read-only summary row; it reads as disabled. For a tile or row whose own tap drives the toggle, build the box with `WCheckbox.indicator` instead, see [Inside a Tappable Row](#inside-a-tappable-row).
 
 <a name="inside-a-tappable-row"></a>
 ## Inside a Tappable Row

@@ -430,6 +430,32 @@ void main() {
         expect(firstDecorationColor(tester, find.byType(WCheckbox)), isNotNull);
       });
 
+      testWidgets('reports not enabled inside a disabled anchor', (
+        tester,
+      ) async {
+        // The anchor merges the box's node into its own, and an enabled box
+        // would flip the merged control to enabled.
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WAnchor(
+              isDisabled: true,
+              onTap: () {},
+              child: const WCheckbox.indicator(
+                value: false,
+                className: 'disabled:bg-red-500',
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final SemanticsData data = tester
+            .getSemantics(find.byType(WCheckbox))
+            .getSemanticsData();
+        expect(data.flagsCollection.isEnabled, Tristate.isFalse);
+        expect(firstDecorationColor(tester, find.byType(WCheckbox)), isNotNull);
+      });
+
       testWidgets('owns no focus node and offers no tap', (tester) async {
         await tester.pumpWidget(
           wrapWithTheme(

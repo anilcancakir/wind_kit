@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
+import '../state/wind_anchor_state_provider.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
@@ -78,6 +79,11 @@ class WCheckbox extends StatelessWidget {
   /// ```
   final Set<String>? states;
 
+  /// Whether an enclosing tappable [WAnchor] owns this box's interaction.
+  ///
+  /// Set only by [WCheckbox.indicator].
+  final bool _isIndicator;
+
   /// Creates a [WCheckbox] widget.
   const WCheckbox({
     super.key,
@@ -88,7 +94,30 @@ class WCheckbox extends StatelessWidget {
     this.disabled = false,
     this.checkIcon,
     this.states,
-  });
+  }) : _isIndicator = false;
+
+  /// Creates the box of a checkbox whose enclosing tappable [WAnchor] owns
+  /// focus, the keyboard toggle and the tap, as a labelled row does.
+  ///
+  /// The box takes no focus node, attaches no gesture and publishes no tap
+  /// action. It inherits the enclosing anchor's primary focus and disabled
+  /// state, so the `focus:` and `disabled:` classes light from that anchor,
+  /// and the anchor's own focus rect is the one directional traversal and
+  /// scroll reveal measure. Unlike `onChanged: null` it is not disabled: it
+  /// reports itself enabled and keeps the `disabled:` classes off until
+  /// [disabled] is true or the anchor is disabled.
+  ///
+  /// Outside a tappable anchor the box is display-only and nothing toggles it.
+  const WCheckbox.indicator({
+    super.key,
+    required this.value,
+    this.className,
+    this.iconClassName,
+    this.disabled = false,
+    this.checkIcon,
+    this.states,
+  }) : onChanged = null,
+       _isIndicator = true;
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +127,15 @@ class WCheckbox extends StatelessWidget {
     // like disabled == true so the disabled: prefix activates, no gesture is
     // attached, and Semantics reports the control as not enabled. WRadio and
     // WSwitch derive it the same way; a display-only checkbox reporting itself
-    // as enabled was the odd one out of the three.
-    final bool isDisabled = disabled || onChanged == null;
+    // as enabled was the odd one out of the three. An indicator has no
+    // callback by design, because the enclosing anchor toggles it, so it
+    // takes that anchor's disabled state instead: the anchor merges this node
+    // into its own, and an enabled box flipped a disabled control to enabled.
+    final bool isDisabled =
+        disabled ||
+        (_isIndicator
+            ? WindAnchorStateProvider.of(context)?.isDisabled ?? false
+            : onChanged == null);
 
     // Build states set: merge built-in states with custom states
     final Set<String> activeStates = {
@@ -144,14 +180,21 @@ class WCheckbox extends StatelessWidget {
       child: MergeSemantics(
         child: WAnchor(
           // A caller passing `onChanged: null` is rendering a display-only
-          // checkbox (a read-only summary row, or a tile whose own tap drives
-          // the toggle), and installing `() => onChanged?.call(!value)` for it
-          // published a pressable control whose activation runs a no-op.
-          // Measured in a consumer's region picker: a 16x16 nameless node
-          // carrying a tap action, inside a tile that was already doing the
-          // work.
-          onTap: isDisabled ? null : () => onChanged!.call(!value),
+          // checkbox (a read-only summary row), and installing
+          // `() => onChanged?.call(!value)` for it published a pressable
+          // control whose activation runs a no-op. Measured in a consumer's
+          // region picker: a 16x16 nameless node carrying a tap action, inside
+          // a tile that was already doing the work. A tile whose own tap
+          // drives the toggle builds the indicator, which has no gesture
+          // either and is not disabled.
+          onTap: isDisabled || _isIndicator
+              ? null
+              : () => onChanged!.call(!value),
           isDisabled: isDisabled,
+          // An indicator's anchor is a styling wrapper: no node of its own, so
+          // it is never a stop even outside an enclosing anchor, while primary
+          // focus still reaches the box through the inherited state.
+          trackFocus: !_isIndicator,
           states: activeStates,
           child: WDiv(
             className:

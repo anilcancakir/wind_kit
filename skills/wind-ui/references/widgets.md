@@ -34,7 +34,7 @@ No sub-barrels.
 - **`child` XOR `children`**: for widgets that accept both, the assertion fires at construction. Pass exactly one.
 - **Outlined icon convention**: when using `Icons.*`, prefer the `_outlined` variant. `Icons.settings_outlined`, not `Icons.settings`.
 - **`semanticLabel` for icon-only controls**: `WButton` / `WAnchor` accept `semanticLabel: String?`. An icon-only button (no text child) is nameless to screen readers and Playwright `getByRole('button', { name })` without it; always set it when the child carries no readable text. When set, the child subtree is excluded from semantics, so the label overrides any child text rather than concatenating with it. Prefer it for icon-only controls; omit it when the child already exposes readable text. The label must not contain the word "button"; the role appends it (`'Close button'` becomes "Close button button").
-- **A null `onChanged` means non-interactive**: `WCheckbox`, `WRadio` and `WSwitch` read a null callback exactly like `disabled: true`. No gesture is attached, no tap action reaches assistive technology, semantics report the control as not enabled, and the `disabled:` prefix activates, so a display-only control styled `disabled:opacity-50` renders dimmed. The `checked` / `selected` state is still reported, which is what keeps a read-only control readable. Use it for a summary row, or for a tile whose own tap drives the toggle.
+- **A null `onChanged` means non-interactive**: `WCheckbox`, `WRadio` and `WSwitch` read a null callback exactly like `disabled: true`. No gesture is attached, no tap action reaches assistive technology, semantics report the control as not enabled, and the `disabled:` prefix activates, so a display-only control styled `disabled:opacity-50` renders dimmed. The `checked` / `selected` state is still reported, which is what keeps a read-only control readable. Use it for a summary row. For a tile or row whose own tappable `WAnchor` drives a checkbox, build the box with `WCheckbox.indicator`, which is not disabled (see `WCheckbox` below).
 - **Inline colour escape hatches**:
   - `WDiv(backgroundColor: Color)` overrides any `bg-*` / `dark:bg-*`.
   - `WText(foregroundColor: Color)` and `WIcon(foregroundColor: Color)` override any `text-*` / `dark:text-*`.
@@ -428,9 +428,21 @@ const WCheckbox({
   IconData? checkIcon,               // default Icons.check (MaterialIcons 0xe156)
   Set<String>? states,
 })
+
+const WCheckbox.indicator({          // same props minus onChanged
+  Key? key,
+  required bool value,
+  String? className,
+  String? iconClassName,
+  bool disabled = false,
+  IconData? checkIcon,
+  Set<String>? states,
+})
 ```
 
 State injection: `checked` (when `value: true`) + `disabled` (from `disabled: true` or a null `onChanged`, see section 1) + custom states.
+
+`WCheckbox.indicator` is the box of a control whose enclosing tappable `WAnchor` owns focus, Enter / Space and the tap (a box + label row). Its anchor has no focus node and no gesture, so it is never a stop and publishes no tap action; it inherits the enclosing anchor's primary focus and disabled state, so `focus:` / `disabled:` classes on the box light from the row, and the row's focus rect (box + label) is what directional traversal and reveal measure. Not the same as `onChanged: null`: it reports enabled and keeps `disabled:` off unless `disabled: true` or the row is disabled. `WFormCheckbox`'s labelled row uses it.
 
 Default className (your `className` is appended after it, so a token you pass wins over the same family here):
 ```
@@ -765,7 +777,7 @@ WFormCheckbox({                      // not const
 
 Layout: checkbox + label side-by-side (8 px gap) in a row; error/hint rendered below with `pl-8 pt-1`.
 
-Focus: one Tab / D-pad stop whatever the label or hint. The box's own `WAnchor` takes focus and Enter / Space, so put `focus:` classes in `className` (they style the box). The row widens only the tap target to the label (a tap on box or label toggles once) and merges the label into the box's checked semantics node; it is not a stop. Disabled: not focusable, inert.
+Focus: one Tab / D-pad stop whatever the label or hint, and the stop is the row: its `WAnchor` takes focus, Enter / Space and the tap (on box or label, toggles once), so its focus rect spans box + label for arrow-key traversal and reveal. The box is a `WCheckbox.indicator` that inherits the row's focus, so put `focus:` classes in `className` (they style the box). The label merges into the box's checked semantics node. Disabled: not focusable, inert.
 
 ### `WFormDatePicker extends FormField<DateTime>`
 

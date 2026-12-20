@@ -752,6 +752,83 @@ void main() {
         await tester.pump();
         expect(fields.changes, isEmpty);
       });
+
+      testWidgets('the focused node spans the box and the label', (
+        tester,
+      ) async {
+        await pumpBetweenFields(tester);
+
+        await tab(tester);
+
+        final Rect focused = FocusManager.instance.primaryFocus!.rect;
+        final Rect box = tester.getRect(find.byType(WCheckbox));
+        final Rect label = tester.getRect(find.text('Remember me'));
+        expect(focused.left, lessThanOrEqualTo(box.left));
+        expect(focused.right, greaterThanOrEqualTo(label.right));
+      });
+
+      testWidgets('Arrow Down from a field whose band misses the box lands on '
+          'the checkbox', (tester) async {
+        // The sign-in form a remote walks: a field indented past the box, then
+        // the checkbox on the left and a link on the right of one row. Flutter
+        // moves down to a candidate overlapping the field's horizontal band,
+        // so a focus rect of the box alone lost to the link.
+        final field = FocusNode(debugLabel: 'field');
+        final link = FocusNode(debugLabel: 'link');
+        addTearDown(field.dispose);
+        addTearDown(link.dispose);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            SizedBox(
+              width: 800,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 60),
+                    child: Focus(
+                      focusNode: field,
+                      child: const SizedBox(width: 640, height: 40),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      WFormCheckbox(
+                        onChanged: (_) {},
+                        labelText: 'Remember me',
+                      ),
+                      Focus(
+                        focusNode: link,
+                        child: const SizedBox(width: 200, height: 20),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        field.requestFocus();
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+
+        expect(link.hasFocus, isFalse);
+        expect(
+          find.ancestor(
+            of: find.byType(WCheckbox),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Focus &&
+                  widget.focusNode == FocusManager.instance.primaryFocus,
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
     });
   });
 }

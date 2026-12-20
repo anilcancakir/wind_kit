@@ -7,6 +7,7 @@ A utility-first checkbox component that translates Tailwind-style classes into a
 - [Props](#props)
 - [Layout Modes](#layout-modes)
 - [Event Handling](#event-handling)
+- [Inside a Tappable Row](#inside-a-tappable-row)
 - [Accessibility](#accessibility)
 - [State Variants](#state-variants)
 - [Styling Examples](#styling-examples)
@@ -51,7 +52,19 @@ const WCheckbox({
   IconData? checkIcon,
   Set<String>? states,
 })
+
+const WCheckbox.indicator({
+  Key? key,
+  required bool value,
+  String? className,
+  String? iconClassName,
+  bool disabled = false,
+  IconData? checkIcon,
+  Set<String>? states,
+})
 ```
+
+`WCheckbox.indicator` renders the box of a control whose enclosing tappable [WAnchor](./w-anchor.md) owns focus, the keyboard toggle and the tap, as a labelled row does. See [Inside a Tappable Row](#inside-a-tappable-row).
 
 <a name="props"></a>
 ## Props
@@ -100,7 +113,31 @@ WCheckbox(
 )
 ```
 
-Leaving `onChanged` null is how you render a display-only checkbox, such as a read-only summary row or a tile whose own tap drives the toggle.
+Leaving `onChanged` null is how you render a display-only checkbox, such as a read-only summary row; it reads as disabled. For a tile or row whose own tap drives the toggle, build the box with `WCheckbox.indicator` instead, see [Inside a Tappable Row](#inside-a-tappable-row).
+
+<a name="inside-a-tappable-row"></a>
+## Inside a Tappable Row
+
+When a row of box and label is the control, give the row the `WAnchor` and build the box with `WCheckbox.indicator`. The row is then the one Tab and D-pad stop, its focus rect covers the box and the label (directional traversal and scroll reveal measure that rect), and Enter, Space or a tap anywhere on the row toggles once. The box owns no focus node and no gesture: it takes the row's focus and disabled state, so its `focus:` and `disabled:` classes light from the row. Unlike `onChanged: null`, the indicator is not disabled: it reports itself enabled and keeps `disabled:` styles off until `disabled` is true or the row is disabled. [WFormCheckbox](./w-form-checkbox.md) builds its labelled row this way.
+
+```dart
+WAnchor(
+  onTap: () => setState(() => remember = !remember),
+  child: WDiv(
+    className: 'flex items-center gap-2',
+    children: [
+      WCheckbox.indicator(
+        value: remember,
+        className: 'focus:ring-2 focus:ring-blue-500',
+      ),
+      const WText(
+        'Remember me',
+        className: 'text-sm text-gray-700 dark:text-gray-300',
+      ),
+    ],
+  ),
+)
+```
 
 <a name="accessibility"></a>
 ## Accessibility

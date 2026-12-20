@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-20
+
 ### Added
 
 - **`WCheckbox.indicator` renders the box of a checkbox whose enclosing tappable `WAnchor` owns focus, the keyboard toggle and the tap, as a row of box and label does.** The box owns no focus node and no gesture, publishes no tap action, and takes the enclosing anchor's primary focus and disabled state, so its `focus:` and `disabled:` classes light from the row and the row's focus rect is the one traversal measures. A null `onChanged` could not do this: it means disabled, which lights `disabled:` styling and reports the control as not enabled, where the indicator reports itself enabled. `WFormCheckbox` builds its labelled row with it. `lib/src/widgets/w_checkbox.dart`, `test/widgets/w_checkbox_test.dart`, `doc/widgets/w-checkbox.md`, `skills/wind-ui/references/widgets.md`, `skills/wind-ui/SKILL.md` (#371)
@@ -682,7 +684,8 @@ Production deps: `flutter` (SDK), `flutter_svg ^2.0.0`, `fluttersdk_wind_diagnos
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.17.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.18.0...HEAD
+[1.18.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.18.0
 [1.17.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.17.0
 [1.16.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.16.0
 [1.15.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.15.1

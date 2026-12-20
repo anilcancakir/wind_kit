@@ -2018,6 +2018,11 @@ void main() {
 
         expect(colLabel.right, closeTo(colButton.right, 0.01));
         expect(colLabel.top, closeTo(colButton.top, 0.01));
+        // The inspector names the main axis the label is laid out on.
+        expect(
+          tester.renderObject(find.byType(WButton)).toStringDeep(),
+          contains('direction: vertical'),
+        );
       });
     });
 

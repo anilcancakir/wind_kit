@@ -163,7 +163,9 @@ class _WFocusRegionState extends State<WFocusRegion> {
 
     // A region told to forget keeps nothing that could outlive the switch,
     // the stored index included, which a later State would otherwise read.
-    if (!widget.remember && oldWidget.remember) _forget();
+    // The index sits under the id it was written with, which the same rebuild
+    // may have changed.
+    if (!widget.remember && oldWidget.remember) _forget(oldWidget.restoreId);
   }
 
   @override
@@ -317,11 +319,10 @@ class _WFocusRegionState extends State<WFocusRegion> {
     }
   }
 
-  /// Empties the memory and the index stored under [WFocusRegion.restoreId].
-  void _forget() {
+  /// Empties the memory and the index stored under [restoreId].
+  void _forget(String? restoreId) {
     _remembered = null;
     _index = null;
-    final String? restoreId = widget.restoreId;
     if (restoreId != null) {
       PageStorage.maybeOf(context)
           ?.writeState(context, null, identifier: _storageKey(restoreId));

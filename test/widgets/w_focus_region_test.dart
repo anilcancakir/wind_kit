@@ -527,6 +527,21 @@ void main() {
         expect(focusedKey(), 'item1');
       });
 
+      testWidgets('drops the index stored under the id it had when memory is '
+          'turned off with the id', (tester) async {
+        await tester.pumpWidget(harness(restoreId: 'home/row'));
+        await focusFourthItem(tester);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(harness(remember: false));
+        await tester.pumpWidget(
+          harness(restoreId: 'home/row', rowKey: const ValueKey('second')),
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item1');
+      });
+
       testWidgets('lets a row inside restore when the body does not remember', (
         tester,
       ) async {

@@ -1,3 +1,7 @@
+import 'dart:ui' show CheckedState;
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
@@ -12,7 +16,31 @@ Widget wrapWithTheme(Widget child) {
   );
 }
 
+/// The fill of the first decorated box under the [WCheckbox], which is the
+/// box the caller's `className` styles.
+Color? boxColor(WidgetTester tester) {
+  final boxes = tester.widgetList<DecoratedBox>(
+    find.descendant(
+      of: find.byType(WCheckbox),
+      matching: find.byType(DecoratedBox),
+    ),
+  );
+
+  for (final box in boxes) {
+    final decoration = box.decoration;
+    if (decoration is BoxDecoration && decoration.color != null) {
+      return decoration.color;
+    }
+  }
+
+  return null;
+}
+
 void main() {
+  setUp(() {
+    WindParser.clearCache();
+  });
+
   group('WCheckbox States Enhancement', () {
     testWidgets('supports custom states prop', (tester) async {
       await tester.pumpWidget(
@@ -560,6 +588,169 @@ void main() {
         await tester.pump();
 
         expect(tester.widget<WCheckbox>(find.byType(WCheckbox)).value, isFalse);
+      });
+    });
+
+    group('Keyboard and Focus', () {
+      // The labelled row used to wrap the box in a tappable `WAnchor` while
+      // the box built its own tappable one, so Tab stopped twice: first on the
+      // row, where nothing lit because the caller's `focus:` classes sit on
+      // the box, then on the box itself.
+      Future<({FocusNode before, FocusNode after, List<bool> changes})>
+      pumpBetweenFields(
+        WidgetTester tester, {
+        String? labelText = 'Remember me',
+        String? hint,
+        bool disabled = false,
+      }) async {
+        final before = FocusNode(debugLabel: 'before');
+        final after = FocusNode(debugLabel: 'after');
+        addTearDown(before.dispose);
+        addTearDown(after.dispose);
+        final changes = <bool>[];
+        bool value = false;
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Focus(
+                  focusNode: before,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+                StatefulBuilder(
+                  builder: (context, setState) {
+                    return WFormCheckbox(
+                      value: value,
+                      onChanged: (next) {
+                        changes.add(next);
+                        setState(() => value = next);
+                      },
+                      labelText: labelText,
+                      hint: hint,
+                      disabled: disabled,
+                      className: 'focus:bg-red-500',
+                    );
+                  },
+                ),
+                Focus(
+                  focusNode: after,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        before.requestFocus();
+        await tester.pump();
+
+        return (before: before, after: after, changes: changes);
+      }
+
+      Future<void> tab(WidgetTester tester) async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+
+      testWidgets('a labelled checkbox is one Tab stop', (tester) async {
+        final fields = await pumpBetweenFields(tester);
+
+        await tab(tester);
+        expect(fields.before.hasFocus, isFalse);
+        expect(fields.after.hasFocus, isFalse);
+
+        await tab(tester);
+        expect(fields.after.hasPrimaryFocus, isTrue);
+      });
+
+      testWidgets('a hinted checkbox is one Tab stop', (tester) async {
+        final fields = await pumpBetweenFields(
+          tester,
+          labelText: null,
+          hint: 'Stay signed in on this device',
+        );
+
+        await tab(tester);
+        await tab(tester);
+
+        expect(fields.after.hasPrimaryFocus, isTrue);
+      });
+
+      testWidgets('the focused checkbox lights the focus classes on its box', (
+        tester,
+      ) async {
+        await pumpBetweenFields(tester);
+        expect(boxColor(tester), isNull);
+
+        await tab(tester);
+
+        expect(boxColor(tester), isNotNull);
+      });
+
+      testWidgets('Space toggles the focused checkbox once', (tester) async {
+        final fields = await pumpBetweenFields(tester);
+
+        await tab(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+
+        expect(fields.changes, [true]);
+      });
+
+      testWidgets('a tap on the box toggles once', (tester) async {
+        final fields = await pumpBetweenFields(tester);
+
+        await tester.tap(find.byType(WCheckbox));
+        await tester.pump();
+
+        expect(fields.changes, [true]);
+      });
+
+      testWidgets('a tap on the label toggles once', (tester) async {
+        final fields = await pumpBetweenFields(tester);
+
+        await tester.tap(find.text('Remember me'));
+        await tester.pump();
+
+        expect(fields.changes, [true]);
+      });
+
+      testWidgets('reports one checked node named by the label', (
+        tester,
+      ) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        try {
+          await pumpBetweenFields(tester);
+          await tester.tap(find.text('Remember me'));
+          await tester.pump();
+
+          // The merged data is what reaches the platform: the label's node
+          // absorbs the box's checked state and its tap action.
+          final SemanticsData data = tester
+              .getSemantics(find.text('Remember me'))
+              .getSemanticsData();
+          expect(data.flagsCollection.isChecked, CheckedState.isTrue);
+          expect(data.label, 'Remember me');
+          expect(data.hasAction(SemanticsAction.tap), isTrue);
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      testWidgets('a disabled checkbox is not a Tab stop and ignores input', (
+        tester,
+      ) async {
+        final fields = await pumpBetweenFields(tester, disabled: true);
+
+        await tab(tester);
+        expect(fields.after.hasPrimaryFocus, isTrue);
+
+        await tester.tap(find.text('Remember me'));
+        await tester.tap(find.byType(WCheckbox));
+        await tester.pump();
+        expect(fields.changes, isEmpty);
       });
     });
   });

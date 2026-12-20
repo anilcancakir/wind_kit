@@ -193,14 +193,14 @@ class _WFormCheckboxContent extends StatelessWidget {
       if (state.hasError) 'error',
     };
 
+    void change(bool newValue) {
+      state.didChange(newValue);
+      onChanged?.call(newValue);
+    }
+
     final checkbox = WCheckbox(
       value: state.value ?? false,
-      onChanged: disabled
-          ? null
-          : (newValue) {
-              state.didChange(newValue);
-              onChanged?.call(newValue);
-            },
+      onChanged: disabled ? null : change,
       className: className,
       iconClassName: iconClassName,
       disabled: disabled,
@@ -236,26 +236,40 @@ class _WFormCheckboxContent extends StatelessWidget {
       return checkbox;
     }
 
-    // Build layout with checkbox, label, and optional bottom text
+    // The box is the control: its own anchor is the single Tab and D-pad
+    // stop, answers Space and Enter, and is the anchor the caller's `focus:`
+    // classes read. A tappable anchor around the row was a second stop that
+    // took focus first and lit nothing, and it cannot inherit from the box
+    // below it. So the row only widens the pointer target to the label: a
+    // plain `GestureDetector` that owns no focus node, inside a gestureless
+    // anchor that keeps the click cursor and still publishes hover and
+    // `disabled` to the label. A tap on the box is won by the box's own
+    // recogniser, so it toggles once. `MergeSemantics` folds the label into
+    // the box's checked node, which already carries the tap action, hence
+    // `excludeFromSemantics` on the row's detector.
     return WDiv(
       className: 'flex flex-col items-start justify-start axis-min',
       children: [
-        WAnchor(
-          isDisabled: disabled,
-          onTap: () {
-            final newValue = !(state.value ?? false);
-            state.didChange(newValue);
-            onChanged?.call(newValue);
-          },
-          child: WDiv(
-            className: 'flex items-center axis-min',
-            children: [
-              checkbox,
-              if (labelWidget != null) ...[
-                const SizedBox(width: 8),
-                labelWidget,
-              ],
-            ],
+        MergeSemantics(
+          child: WAnchor(
+            isDisabled: disabled,
+            trackFocus: false,
+            mouseCursor: disabled ? null : SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onTap: disabled ? null : () => change(!(state.value ?? false)),
+              child: WDiv(
+                className: 'flex items-center axis-min',
+                children: [
+                  checkbox,
+                  if (labelWidget != null) ...[
+                    const SizedBox(width: 8),
+                    labelWidget,
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
         if (bottomText != null) WDiv(className: 'pl-8 pt-1', child: bottomText),

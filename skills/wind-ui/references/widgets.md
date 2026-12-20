@@ -330,6 +330,7 @@ const WFocusRegion({
   required Widget child,
   String? restoreId,                  // keeps the remembered index in the nearest PageStorage across a new State
   bool reveal = true,                 // scrolls a newly focused descendant fully into view
+  bool remember = true,               // false: no memory, no restore, nothing stored; reveal unchanged
 })
 ```
 
@@ -341,6 +342,7 @@ Memory:
 - A touch, a click or a programmatic `requestFocus()` is never redirected, an Enter handler's or a closing dialog's included. One `HardwareKeyboard` handler shared by every mounted region (it consumes nothing) marks an arrow or Tab press, and the mark is cleared right after the focus change that press requested. Exception: a `requestFocus()` your own arrow or Tab handler makes reads as that key's move.
 - Nesting: an entered region does not restore when its nearest enclosing `WFocusRegion` was entered by the same change (the previous primary focus is not among that region's descendants). The outermost entered region wins, because every region requests from its own listener and the last request would otherwise be an inner row's. A region that stands aside keeps its own memory. Inside an already-focused outer region, an inner region restores normally (row to row inside a body).
 - A changed `restoreId` drops the memory until focus moves again, so a position recorded under one id never applies to another.
+- `remember: false` keeps the group and the reveal but remembers nothing, writes nothing to `PageStorage` and never restores: keyboard entry lands where traversal picks (a desktop page body that wants reveal only). Such a region is walked through, never picked, when the outermost entered region is chosen, so a remembering row inside it still restores. Switching it off on a mounted region clears the memory and the stored index.
 - Each route owns its `PageStorage`: a page popped and pushed again starts empty unless a `PageStorage` in it names a bucket the app keeps.
 - The index counts descendants built at that moment: a lazy list that disposed items before the remembered one shifts it.
 

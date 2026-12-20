@@ -8,6 +8,7 @@ A focus group for keyboard and remote navigation that remembers which control wa
 - [Focus Memory](#focus-memory)
 - [Keeping Memory Across Rebuilds](#keeping-memory-across-rebuilds)
 - [Reveal](#reveal)
+- [Reveal Without Memory](#reveal-without-memory)
 - [Related Documentation](#related-documentation)
 
 <x-preview path="widgets/w_focus_region_basic" size="lg" source="example/lib/pages/widgets/w_focus_region_basic.dart"></x-preview>
@@ -70,6 +71,7 @@ const WFocusRegion({
   required Widget child,
   String? restoreId,
   bool reveal = true,
+  bool remember = true,
 })
 ```
 
@@ -81,6 +83,7 @@ const WFocusRegion({
 | `child` | `Widget` | **Required** | The subtree whose focusable descendants belong to the region. |
 | `restoreId` | `String?` | `null` | Keeps the remembered position in the nearest `PageStorage` under this id, so a new `State` for the region (a tab switch, a rebuilt list) still knows where focus was. Unique within the route. |
 | `reveal` | `bool` | `true` | Scrolls a descendant that gains focus fully into view in every enclosing scroll view. The region nearest the descendant decides. |
+| `remember` | `bool` | `true` | Remembers the last focused descendant and returns keyboard and remote entry to it. `false` stores nothing, `restoreId` included, and leaves entry to traversal; grouping and `reveal` are unchanged. See [Reveal Without Memory](#reveal-without-memory). |
 
 <a name="focus-memory"></a>
 ## Focus Memory
@@ -131,6 +134,20 @@ When a descendant gains focus, the region scrolls its box into view in every enc
 - **The ring:** the bare `ring` width plus the `ring-offset-2` offset from the theme (3 and 2 by default).
 
 The scroll takes 200 milliseconds on `Curves.easeOutCubic`. After an arrow or Tab, Flutter's traversal policy has already jumped the control to the edge of the view, so the region animates only the room around it. The region scales nothing itself: a `WDiv` with a `focus:` class lifts on its own. Pass `reveal: false` to leave scrolling to the traversal policy; a region around this one does not override it.
+
+<a name="reveal-without-memory"></a>
+## Reveal Without Memory
+
+Pass `remember: false` for the reveal alone, as on a desktop page body where Tab should enter where it always does. The region then remembers nothing and stores nothing under `restoreId`, so an arrow or Tab that brings focus in lands on the control traversal picks; the reveal and the traversal group behave as they do with memory on.
+
+```dart
+WFocusRegion(
+  remember: false,
+  child: SingleChildScrollView(child: settingsForm),
+)
+```
+
+A region inside one that does not remember restores as usual: the outer region stands aside rather than winning as the outermost entered region. Turning `remember` off on a mounted region drops what it remembered, the stored index included.
 
 <a name="related-documentation"></a>
 ## Related Documentation

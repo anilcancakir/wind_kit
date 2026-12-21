@@ -318,6 +318,70 @@ void main() {
       });
     });
 
+    group('cacheKey and the screen size', () {
+      WindContext sized(double height, {double width = 800}) => WindContext(
+        theme: testTheme,
+        activeBreakpoint: 'md',
+        platform: 'macos',
+        isMobile: false,
+        screenWidth: width,
+        screenHeight: height,
+      );
+
+      test('differs per screen width for a className that reads it', () {
+        for (final className in ['w-screen', 'min-w-full', 'size-screen']) {
+          expect(
+            sized(600).cacheKey(className),
+            isNot(sized(600, width: 900).cacheKey(className)),
+            reason: className,
+          );
+        }
+      });
+
+      test('differs per screen size for a className that reads it', () {
+        for (final className in [
+          'w-screen',
+          'h-screen',
+          'size-screen',
+          'min-w-screen',
+          'max-w-screen',
+          'min-h-screen',
+          'max-h-screen',
+          'min-w-full',
+          'min-h-full',
+          'p-4 md:h-screen',
+          'hover:dark:w-screen p-4',
+        ]) {
+          expect(
+            sized(600).cacheKey(className),
+            isNot(sized(700).cacheKey(className)),
+            reason: className,
+          );
+        }
+      });
+
+      test(
+        'is the same across sizes for a className that does not read it',
+        () {
+          for (final className in [
+            'p-4 w-full h-full',
+            'w-1/2 max-w-md',
+            'h-screens',
+            'text-screen',
+            'foo-h-screen',
+            'min-h-fullish',
+          ]) {
+            expect(
+              sized(600).cacheKey(className),
+              sized(700).cacheKey(className),
+              reason: className,
+            );
+          }
+          expect(sized(600).cacheKey(null), sized(700).cacheKey(null));
+        },
+      );
+    });
+
     group('isTelevision', () {
       WindContext contextFor(WindThemeData theme) => WindContext(
         theme: theme,

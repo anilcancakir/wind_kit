@@ -1,0 +1,117 @@
+import 'package:flutter/widgets.dart';
+
+import 'wind_style.dart';
+
+/// Which state-dependent wrappers a className can emit in any of its states.
+///
+/// A widget builds a wrapper only when its parsed style carries the input
+/// (a `DecoratedBox` for a decoration, a `Padding` for a non-zero padding), so
+/// a `focus:`, `hover:` or custom state class that adds one changes the depth
+/// of the tree and every child below it remounts: a focused input inside a
+/// `focus:ring-2` card lost its focus and its `State` (#389). A widget whose
+/// className carries a state variant emits each wrapper flagged here at every
+/// state instead, with a no-op value (an empty `BoxDecoration`,
+/// `EdgeInsets.zero`, an opacity of 1) while the state that needs it is off.
+///
+/// Resolved once per className and context by `WindParser.stateShape`, from
+/// the union of the styles the className takes with no state, with each of
+/// its states alone and with all of them on. A className without a state
+/// variant has no shape, and its widget keeps the elided tree.
+@immutable
+class WindStateShape {
+  /// Creates a shape from its flags; [WindStateShape.union] is the usual way.
+  const WindStateShape({
+    this.box = false,
+    this.decoration = false,
+    this.constraints = false,
+    this.padding = false,
+    this.ring = false,
+    this.size = false,
+    this.margin = false,
+    this.text = false,
+    this.opacity = false,
+    this.cursor = false,
+  });
+
+  /// Some state builds the box: a decoration, a shadow, a ring or a size.
+  final bool box;
+
+  /// Some state paints a decoration (a background, a border or a shadow).
+  final bool decoration;
+
+  /// Some state constrains the box (`w-*`, `h-*`, `min-*`, `max-*`).
+  final bool constraints;
+
+  /// Some state insets the content: a padding or a border width.
+  final bool padding;
+
+  /// Some state draws a ring (`WindStyle.ringOutline`).
+  final bool ring;
+
+  /// Some state sets an explicit `w-*` or `h-*`.
+  final bool size;
+
+  /// Some state sets a margin.
+  final bool margin;
+
+  /// Some state sets a text style, alignment, wrap, overflow or line count.
+  final bool text;
+
+  /// Some state sets an opacity.
+  final bool opacity;
+
+  /// Some state sets a mouse cursor.
+  final bool cursor;
+
+  /// The shape that holds a wrapper whenever one of [styles] needs it.
+  factory WindStateShape.union(Iterable<WindStyle> styles) {
+    bool decoration = false;
+    bool constraints = false;
+    bool padding = false;
+    bool ring = false;
+    bool size = false;
+    bool margin = false;
+    bool text = false;
+    bool opacity = false;
+    bool cursor = false;
+    bool ringShadow = false;
+
+    for (final WindStyle style in styles) {
+      decoration |=
+          style.decoration != null || (style.boxShadow?.isNotEmpty ?? false);
+      ringShadow |= style.ringShadow?.isNotEmpty ?? false;
+      constraints |=
+          style.width != null ||
+          style.height != null ||
+          style.constraints != null;
+      padding |= _insets(style.padding) || _insets(style.decoration?.padding);
+      ring |= style.ringOutline != null;
+      size |= style.width != null || style.height != null;
+      margin |= _insets(style.margin);
+      text |=
+          style.toTextStyle() != const TextStyle() ||
+          style.textAlign != null ||
+          style.softWrap != null ||
+          style.textOverflow != null ||
+          style.maxLines != null;
+      opacity |= style.opacity != null;
+      cursor |= style.mouseCursor != null;
+    }
+
+    return WindStateShape(
+      box: decoration || ringShadow || constraints || ring,
+      decoration: decoration,
+      constraints: constraints,
+      padding: padding,
+      ring: ring,
+      size: size,
+      margin: margin,
+      text: text,
+      opacity: opacity,
+      cursor: cursor,
+    );
+  }
+
+  static bool _insets(EdgeInsetsGeometry? insets) =>
+      insets != null && insets != EdgeInsets.zero;
+}

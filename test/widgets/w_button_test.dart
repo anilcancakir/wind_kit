@@ -799,13 +799,15 @@ void main() {
           ),
         );
 
-        expect(
+        // The `disabled:` state holds an `Opacity` at full strength (#389), so
+        // disabling the button later fades it without remounting the child.
+        final Iterable<Opacity> layers = tester.widgetList<Opacity>(
           find.ancestor(
             of: find.text('Enabled'),
             matching: find.byType(Opacity),
           ),
-          findsNothing,
         );
+        expect(layers.map((Opacity layer) => layer.opacity), [1.0]);
       });
 
       testWidgets('a transition animates the opacity', (tester) async {
@@ -2193,7 +2195,147 @@ void main() {
         expect(paintedColor(tester), isNot(idle));
       });
     });
+
+    group('State shape', () {
+      setUp(WindParser.clearCache);
+
+      List<BoxDecoration?> rings(WidgetTester tester) {
+        return tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(WButton),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .where(
+              (DecoratedBox box) =>
+                  box.position == DecorationPosition.foreground,
+            )
+            .map((DecoratedBox box) => box.decoration as BoxDecoration?)
+            .toList();
+      }
+
+      testWidgets('keeps a focused child mounted under focus:ring-2', (
+        tester,
+      ) async {
+        final FocusNode node = FocusNode();
+        addTearDown(node.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WButton(
+              onTap: () {},
+              className: 'focus:ring-2 focus:ring-blue-500',
+              child: _FocusProbe(focusNode: node),
+            ),
+          ),
+        );
+        final _FocusProbeState before = tester.state<_FocusProbeState>(
+          find.byType(_FocusProbe),
+        );
+        expect(
+          rings(tester).any((BoxDecoration? ring) => ring?.border != null),
+          isFalse,
+        );
+
+        node.requestFocus();
+        await tester.pump();
+
+        expect(
+          tester.state<_FocusProbeState>(find.byType(_FocusProbe)),
+          same(before),
+        );
+        expect(node.hasPrimaryFocus, isTrue);
+        expect(
+          rings(tester).any((BoxDecoration? ring) => ring?.border != null),
+          isTrue,
+        );
+
+        // The focus change is dispatched in a microtask, after the first frame.
+        node.unfocus();
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.state<_FocusProbeState>(find.byType(_FocusProbe)),
+          same(before),
+        );
+        expect(
+          rings(tester).any((BoxDecoration? ring) => ring?.border != null),
+          isFalse,
+        );
+      });
+
+      testWidgets('keeps a focused child mounted under focus:bg-* and p-*', (
+        tester,
+      ) async {
+        final FocusNode node = FocusNode();
+        addTearDown(node.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WButton(
+              onTap: () {},
+              className: 'focus:bg-blue-500 focus:p-4 focus:opacity-50',
+              child: _FocusProbe(focusNode: node),
+            ),
+          ),
+        );
+        final _FocusProbeState before = tester.state<_FocusProbeState>(
+          find.byType(_FocusProbe),
+        );
+        Offset inset() =>
+            tester.getTopLeft(find.byType(_FocusProbe)) -
+            tester.getTopLeft(find.byType(WButton));
+        expect(inset(), Offset.zero);
+
+        node.requestFocus();
+        await tester.pump();
+
+        expect(
+          tester.state<_FocusProbeState>(find.byType(_FocusProbe)),
+          same(before),
+        );
+        expect(node.hasPrimaryFocus, isTrue);
+        expect(inset(), const Offset(16, 16));
+        expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
+      });
+
+      testWidgets('builds no ring or opacity box without a state variant', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WButton(
+              onTap: () {},
+              className: 'bg-blue-500 p-2 dark:bg-blue-700',
+              child: const Text('Plain'),
+            ),
+          ),
+        );
+
+        expect(rings(tester), isEmpty);
+        expect(find.byType(Opacity), findsNothing);
+      });
+    });
   });
+}
+
+/// A focusable child that keeps State, so a remount shows as a new instance.
+class _FocusProbe extends StatefulWidget {
+  const _FocusProbe({required this.focusNode});
+
+  final FocusNode focusNode;
+
+  @override
+  State<_FocusProbe> createState() => _FocusProbeState();
+}
+
+class _FocusProbeState extends State<_FocusProbe> {
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: widget.focusNode,
+      child: const SizedBox(width: 40, height: 20),
+    );
+  }
 }
 
 /// Every button node the platform would actually receive.

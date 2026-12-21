@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../parser/alias_expander.dart';
 import '../parser/wind_parser.dart';
+import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../theme/wind_theme.dart';
@@ -207,6 +208,13 @@ class WButton extends StatelessWidget {
               ? WindParser.parse(className!, innerContext, states: activeStates)
               : const WindStyle();
 
+          // The wrappers some state of the className emits, held at every
+          // state with a no-op value so a hover or focus change never
+          // remounts the child (#389). Null without a state variant.
+          final WindStateShape? shape = className != null
+              ? WindParser.stateShape(className!, innerContext)
+              : null;
+
           // Build content
           Widget content = isLoading ? _buildLoadingContent(styles) : child;
 
@@ -255,7 +263,10 @@ class WButton extends StatelessWidget {
           // every `shadow-*` on a button.
           final List<BoxShadow>? shadows = styles.boxShadow;
           final BoxDecoration? decoration = shadows == null || shadows.isEmpty
-              ? styles.decoration
+              ? styles.decoration ??
+                    ((shape?.decoration ?? false)
+                        ? const BoxDecoration()
+                        : null)
               : (styles.decoration ?? const BoxDecoration()).copyWith(
                   boxShadow: shadows,
                 );
@@ -268,8 +279,12 @@ class WButton extends StatelessWidget {
             height: styles.heightFactor != null
                 ? double.infinity
                 : styles.height,
-            constraints: styles.constraints,
-            padding: styles.padding,
+            constraints:
+                styles.constraints ??
+                ((shape?.constraints ?? false) ? const BoxConstraints() : null),
+            padding:
+                styles.padding ??
+                ((shape?.padding ?? false) ? EdgeInsets.zero : null),
             decoration: decoration,
             alignment: containerAlignment,
             child: DefaultTextStyle.merge(
@@ -288,7 +303,9 @@ class WButton extends StatelessWidget {
           // The ring, an outline around the box (`WindStyle.ringOutline`).
           // A button is the control most often focused from the keyboard, and
           // its `focus:ring-*` painted nothing until this.
-          final BoxDecoration? ring = styles.ringOutline;
+          final BoxDecoration? ring =
+              styles.ringOutline ??
+              ((shape?.ring ?? false) ? const BoxDecoration() : null);
           if (ring != null) {
             WindPerfCounters.recordWrapperEmission('DecoratedBox');
             styledButton = DecoratedBox(
@@ -301,7 +318,9 @@ class WButton extends StatelessWidget {
           // The opacity, as `WDiv` applies it: animated under a transition.
           // It is how a `disabled:` or `loading:` button usually fades, and it
           // painted nothing until this.
-          final double? opacity = styles.opacity;
+          // Held at full opacity while a state that fades the button is off.
+          final double? opacity =
+              styles.opacity ?? ((shape?.opacity ?? false) ? 1.0 : null);
           if (opacity != null) {
             final Duration? duration = styles.transitionDuration;
             if (duration != null) {

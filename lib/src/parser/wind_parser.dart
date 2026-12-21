@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
 import 'alias_expander.dart';
@@ -26,6 +27,7 @@ import 'parsers/transition_parser.dart';
 import 'parsers/wind_parser_interface.dart';
 import 'parsers/zindex_parser.dart';
 import 'wind_context.dart';
+import 'wind_state_shape.dart';
 import 'wind_style.dart';
 
 /// **The Core Parsing Engine**
@@ -96,6 +98,33 @@ class WindParser {
   /// repeated render of the same offending className logs once, not per frame.
   static final Set<String> _warnedAliases = {};
 
+  /// Shapes resolved by [stateShape], keyed as [_styleCache] is with no state.
+  static final Map<String, WindStateShape> _shapeCache = {};
+
+  /// Every prefix an expanded className names, keyed by that className.
+  ///
+  /// Theme-free, so one entry serves every theme; which of the prefixes are
+  /// states depends on the theme's screens and is read per call.
+  static final Map<String, Set<String>> _prefixCache = {};
+
+  /// Prefixes [resolveClasses] answers from the context rather than from a
+  /// state: brightness and the platform names `WindPlatformService.platform`
+  /// reports. The theme's screens join them per call. `tv` is not among them:
+  /// off a television it is a state an enclosing anchor can switch at run
+  /// time, and on one it is always live, so treating it as a state costs
+  /// nothing there.
+  static const Set<String> _environmentPrefixes = {
+    'dark',
+    'mobile',
+    'web',
+    'ios',
+    'android',
+    'linux',
+    'macos',
+    'windows',
+    'unknown',
+  };
+
   /// Valid Wind tokens that no parser in [_parserMap] claims, so the
   /// unknown-token warning must NOT fire on them. Two groups:
   ///
@@ -161,6 +190,8 @@ class WindParser {
   static void clearCache() {
     _styleCache.clear();
     _screenKeyedEntries.clear();
+    _shapeCache.clear();
+    _prefixCache.clear();
     _warnedAliases.clear();
     // The counters describe this cache's behaviour, so they only mean anything
     // against the cache they were measured on. Resetting here, rather than at
@@ -239,6 +270,106 @@ class WindParser {
     }
 
     return _parseAndCache(expanded, windContext, cacheKey, baseStyle);
+  }
+
+  /// The wrappers some state of [className] can emit, or null when the
+  /// className carries no state variant (`hover:`, `focus:`, `disabled:`,
+  /// `active:` or a custom state such as `selected:`).
+  ///
+  /// A widget that composes wrappers from a parsed style emits every wrapper
+  /// the shape flags at every state, so a state change never changes the
+  /// depth of its tree and its children keep their `State` and their focus
+  /// (see [WindStateShape]). The shape is the union of the styles the
+  /// className takes with no state, with each of its states alone and with all
+  /// of them on, parsed in this context's breakpoint, brightness and platform
+  /// and blind to the states an enclosing anchor holds right now, so it does
+  /// not change as they do. It is cached beside the styles unless [baseStyle]
+  /// is given or the className reads the screen size.
+  ///
+  /// The parses it runs are bookkeeping for the widget's own parse, so they
+  /// stay out of [WindPerfCounters].
+  @internal
+  static WindStateShape? stateShape(
+    String className,
+    BuildContext context, {
+    WindStyle? baseStyle,
+  }) {
+    // 1. Most classNames name no state; tell them apart without a context.
+    final WindThemeData theme = WindTheme.dataOf(context);
+    final String expanded = expandThemeAliases(className, theme);
+    final Set<String> states = _statesNamed(expanded, theme);
+    if (states.isEmpty) return null;
+
+    return WindPerfCounters.untracked(() {
+      // 2. The context with no state at all: an enclosing anchor's hover or
+      //    focus must not leak into the stateless member of the union.
+      final WindContext live = WindContext.build(context);
+      WindContext withStates(Set<String> active) => WindContext(
+        theme: live.theme,
+        activeBreakpoint: live.activeBreakpoint,
+        screenWidth: live.screenWidth,
+        screenHeight: live.screenHeight,
+        platform: live.platform,
+        isMobile: live.isMobile,
+        activeStates: active,
+      );
+      final WindContext bare = withStates(const {});
+      final bool cacheable =
+          baseStyle == null && !WindContext.readsScreenSize(expanded);
+      final String shapeKey = bare.cacheKey(expanded);
+      if (cacheable) {
+        final WindStateShape? cached = _shapeCache[shapeKey];
+        if (cached != null) return cached;
+      }
+
+      // 3. The union over no state, each state alone and every state on.
+      final WindStateShape shape = WindStateShape.union([
+        for (final Set<String> active in [
+          const <String>{},
+          for (final String state in states) {state},
+          states,
+        ])
+          _parseIn(expanded, withStates(active), baseStyle),
+      ]);
+      if (cacheable) _shapeCache[shapeKey] = shape;
+
+      return shape;
+    });
+  }
+
+  /// The prefixes of [expanded] that [resolveClasses] reads as states.
+  static Set<String> _statesNamed(String expanded, WindThemeData theme) {
+    if (!expanded.contains(':')) return const {};
+
+    final Set<String> prefixes = _prefixCache.putIfAbsent(expanded, () {
+      final Set<String> found = {};
+      for (final String token in expanded.split(RegExp(r'\s+'))) {
+        final List<String> parts = token.split(':');
+        found.addAll(parts.sublist(0, parts.length - 1));
+      }
+
+      return found;
+    });
+
+    return {
+      for (final String prefix in prefixes)
+        if (!_environmentPrefixes.contains(prefix) &&
+            !theme.screens.containsKey(prefix))
+          prefix,
+    };
+  }
+
+  /// [expanded] parsed in [windContext], through the style cache unless
+  /// [baseStyle] is given, as [parse] does.
+  static WindStyle _parseIn(
+    String expanded,
+    WindContext windContext,
+    WindStyle? baseStyle,
+  ) {
+    final String cacheKey = windContext.cacheKey(expanded);
+    final WindStyle? cached = baseStyle == null ? _styleCache[cacheKey] : null;
+
+    return cached ?? _parseAndCache(expanded, windContext, cacheKey, baseStyle);
   }
 
   /// [className] with [theme]'s aliases expanded exactly as [parse] expands

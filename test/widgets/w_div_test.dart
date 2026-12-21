@@ -937,7 +937,9 @@ void main() {
           matching: find.byWidgetPredicate(
             (Widget widget) =>
                 widget is DecoratedBox &&
-                widget.position == DecorationPosition.foreground,
+                widget.position == DecorationPosition.foreground &&
+                // The ring box is held empty while unfocused (#389).
+                (widget.decoration as BoxDecoration).border != null,
           ),
         );
 
@@ -991,16 +993,27 @@ void main() {
           matching: find.byWidgetPredicate(
             (Widget widget) =>
                 widget is DecoratedBox &&
-                widget.position == DecorationPosition.foreground,
+                widget.position == DecorationPosition.foreground &&
+                // The ring box is held empty while unfocused (#389).
+                (widget.decoration as BoxDecoration).border != null,
           ),
         );
 
         expect(ring, findsNothing);
+        final EditableTextState editable = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
 
         inputNode.requestFocus();
         await tester.pumpAndSettle();
 
         expect(ring, findsOneWidget);
+        // The ring lighting does not remount the input it surrounds (#389).
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(editable),
+        );
+        expect(inputNode.hasPrimaryFocus, isTrue);
         expect(
           tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
           closeTo(1.05, 1e-9),

@@ -406,7 +406,6 @@ class WindStyle {
   /// [padding] and [paddingFraction] are one value split in two, so passing
   /// either replaces both: `p-4` over a `p-[10%]` base drops the percentage.
   /// Each side's length and fraction pair the same way.
-
   WindStyle copyWith({
     bool? isHidden,
     WindDisplayType? displayType,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/parser/wind_parser.dart';
 import 'package:wind_kit/src/theme/wind_theme.dart';
 import 'package:wind_kit/src/theme/wind_theme_data.dart';
+import 'package:wind_kit/src/utils/wind_perf_counters.dart';
 import 'package:wind_kit/src/widgets/w_text.dart';
 
 void main() {
@@ -158,6 +159,12 @@ void main() {
       );
       expect(paddingFinder, findsWidgets);
     });
+  });
+
+  group('WText percentage padding (#380)', () {
+    setUp(() {
+      WindParser.clearCache();
+    });
 
     testWidgets('p-[10%] pads by a tenth of the incoming width', (
       tester,
@@ -209,6 +216,84 @@ void main() {
         tester.getTopLeft(find.text('margin')) - origin,
         const Offset(60, 60),
       );
+    });
+
+    testWidgets('a parent narrower than the margin still measures its width', (
+      tester,
+    ) async {
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 30,
+                child: WText('narrow', className: 'm-[20px] p-[10%]'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Offset origin = tester.getTopLeft(find.byKey(box));
+      expect(
+        tester.getTopLeft(find.text('narrow')) - origin,
+        const Offset(23, 23),
+      );
+    });
+
+    testWidgets('a relayout re-resolves the padding without counting it', (
+      tester,
+    ) async {
+      WindPerfCounters.enabled = true;
+      addTearDown(() {
+        WindPerfCounters.enabled = false;
+        WindPerfCounters.reset();
+      });
+      Widget app(double width) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const WText('relayout', className: 'pl-[10%]'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(400));
+      final Map<String, int> afterBuild = WindPerfCounters.wrapperEmissions;
+      await tester.pumpWidget(app(200));
+
+      expect(tester.getTopLeft(find.text('relayout')).dx, 20);
+      expect(WindPerfCounters.wrapperEmissions, afterBuild);
+    });
+
+    testWidgets('a dark: flip to a percentage keeps the text mounted', (
+      tester,
+    ) async {
+      Widget app(Brightness brightness) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(brightness: brightness),
+          child: const Center(
+            child: SizedBox(
+              width: 400,
+              child: WText('flip', className: 'p-2 dark:p-[10%]'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(Brightness.light));
+      final RenderObject before = tester.renderObject(find.text('flip'));
+
+      await tester.pumpWidget(app(Brightness.dark));
+
+      expect(tester.renderObject(find.text('flip')), same(before));
     });
 
     testWidgets('an unbounded width resolves against the screen width', (

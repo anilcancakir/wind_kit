@@ -111,6 +111,24 @@ void main() {
         expect(updatedStyles.paddingFraction!.bottom, closeTo(0.0355, 1e-9));
       });
 
+      test('a zero percentage is a zero length, not a fraction', () {
+        final updatedStyles = parser.parse(WindStyle(), [
+          'p-4',
+          'pl-[0%]',
+        ], context);
+
+        expect(updatedStyles.padding, const EdgeInsets.fromLTRB(0, 16, 16, 16));
+        expect(updatedStyles.paddingFraction, isNull);
+      });
+
+      test('hasPercentToken reads the raw text under any prefix', () {
+        expect(PaddingParser.hasPercentToken('p-4 md:pl-[5%]'), isTrue);
+        expect(PaddingParser.hasPercentToken('dark:hover:p-[3.55%]'), isTrue);
+        expect(PaddingParser.hasPercentToken('p-[0%] md:px-[0.0%]'), isFalse);
+        expect(PaddingParser.hasPercentToken('w-[50%] p-4'), isFalse);
+        expect(PaddingParser.hasPercentToken(null), isFalse);
+      });
+
       test('no percentage leaves paddingFraction null', () {
         final updatedStyles = parser.parse(WindStyle(), [
           'pl-[5%]',

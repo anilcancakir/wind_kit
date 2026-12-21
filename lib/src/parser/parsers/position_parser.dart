@@ -46,6 +46,16 @@ class PositionParser implements WindParserInterface {
     r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-\[(?<value>[0-9.]+)(?<unit>px|%)?\]$',
   );
 
+  /// A percentage offset class behind any prefixes, e.g. `md:-left-[50%]`.
+  static final _percentTokenRegex = RegExp(
+    r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)[0-9.]+%\](?=\s|$)',
+  );
+
+  /// Whether [className] names a percentage offset under any prefix, active
+  /// or not, so the positioned wrapper stays the same across a prefix flip.
+  static bool hasPercentToken(String? className) =>
+      className != null && _percentTokenRegex.hasMatch(className);
+
   @override
   WindStyle parse(
     WindStyle styles,
@@ -93,7 +103,8 @@ class PositionParser implements WindParserInterface {
       if (arbitraryMatch != null) {
         root = arbitraryMatch.namedGroup('root')!;
         value = double.tryParse(arbitraryMatch.namedGroup('value')!);
-        isPercent = arbitraryMatch.namedGroup('unit') == '%';
+        // `[0%]` is 0 at any size, so it stays a plain `Positioned` length.
+        isPercent = arbitraryMatch.namedGroup('unit') == '%' && value != 0;
       }
 
       // 3. Theme Values (e.g., top-4, inset-x-2)

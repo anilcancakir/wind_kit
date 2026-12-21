@@ -21,8 +21,10 @@ typedef _Side = ({double value, bool isPercent});
 /// ### Values:
 /// - **Theme Scale:** `p-4`, `px-1.5`, `py-1/2` (resolves via `WindThemeData.getSpacing`)
 /// - **Arbitrary Values:** `p-[10px]`, `pt-[5]` (supports numeric values with optional `px` suffix)
-/// - **Percentages:** `p-[3.55%]`, `pl-[5%]`, a share of the containing block's
-///   width on every side, as in CSS; carried in [WindStyle.paddingFraction]
+/// - **Percentages:** `p-[3.55%]`, `pl-[5%]`, a share of the width the widget
+///   is offered on every side, carried in [WindStyle.paddingFraction]. That is
+///   the containing block's width as in CSS, except for a flex item, which
+///   measures its own share of the row; `[0%]` is a plain zero length
 ///
 /// Returns a [WindStyle] with resolved `padding` property using "Last Class Wins" logic.
 class PaddingParser implements WindParserInterface {
@@ -39,6 +41,20 @@ class PaddingParser implements WindParserInterface {
   static final _arbitraryPaddingRegex = RegExp(
     r'^(?<root>p|pt|pr|pb|pl|px|py)-\[(?<value>[0-9.]+)(?<unit>px|%)?\]$',
   );
+
+  /// A percentage padding class behind any prefixes, e.g. `md:pl-[5%]`.
+  static final _percentTokenRegex = RegExp(
+    r'(?:^|\s|:)(?:p|pt|pr|pb|pl|px|py)-\[(?![0.]+%)[0-9.]+%\](?=\s|$)',
+  );
+
+  /// Whether [className] names a percentage padding under any prefix,
+  /// active or not.
+  ///
+  /// Widgets read it to decide their tree from the raw text: deciding it from
+  /// the resolved style would add or drop the `LayoutBuilder` when a `md:`,
+  /// `dark:` or `focus:` flips, which remounts everything under it.
+  static bool hasPercentToken(String? className) =>
+      className != null && _percentTokenRegex.hasMatch(className);
 
   /// Parses padding-related classes and returns updated WindStyle
   ///
@@ -79,7 +95,9 @@ class PaddingParser implements WindParserInterface {
       if (arbitraryMatch != null) {
         root = arbitraryMatch.namedGroup('root')!;
         value = double.tryParse(arbitraryMatch.namedGroup('value')!);
-        isPercent = arbitraryMatch.namedGroup('unit') == '%';
+        // `[0%]` is 0 at any width, so it stays a length and costs no
+        // LayoutBuilder; it still wins its side over an earlier `p-4`.
+        isPercent = arbitraryMatch.namedGroup('unit') == '%' && value != 0;
       }
 
       // 2. Theme Values (e.g., p-4, px-1/2)

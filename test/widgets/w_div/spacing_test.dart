@@ -240,6 +240,104 @@ void main() {
       expect(find.byType(EditableText), findsOneWidget);
     });
 
+    testWidgets('a breakpoint flip to a percentage keeps the subtree state', (
+      tester,
+    ) async {
+      Widget app(double screenWidth) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(screenWidth, 600)),
+          child: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 400,
+                height: 300,
+                child: WDiv(
+                  className: 'p-4 md:p-[5%]',
+                  child: _StateProbe(key: content),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(600));
+      final State before = tester.state(find.byKey(content));
+      expect(insetsOf(tester), const EdgeInsets.all(16));
+
+      await tester.pumpWidget(app(1000));
+
+      expect(tester.state(find.byKey(content)), same(before));
+      expect(insetsOf(tester), const EdgeInsets.all(20));
+    });
+
+    testWidgets('a dark: percentage resolves only in dark mode', (
+      tester,
+    ) async {
+      Widget app(Brightness brightness) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(brightness: brightness),
+          child: const Center(
+            child: SizedBox(
+              key: box,
+              width: 400,
+              height: 300,
+              child: WDiv(
+                className: 'p-2 dark:p-[10%]',
+                child: SizedBox.expand(key: content),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(Brightness.light));
+      expect(insetsOf(tester), const EdgeInsets.all(8));
+
+      await tester.pumpWidget(app(Brightness.dark));
+      expect(insetsOf(tester), const EdgeInsets.all(40));
+    });
+
+    testWidgets('a relayout without a rebuild counts no wrapper again', (
+      tester,
+    ) async {
+      WindPerfCounters.reset();
+      WindPerfCounters.enabled = true;
+      addTearDown(() {
+        WindPerfCounters.enabled = false;
+        WindPerfCounters.reset();
+      });
+
+      Widget app(double width) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: Center(
+            child: SizedBox(
+              key: box,
+              width: width,
+              height: 300,
+              child: const WDiv(
+                className: 'p-[10%] bg-red-500',
+                child: SizedBox.expand(key: content),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(400));
+      final Map<String, int> afterBuild = WindPerfCounters.wrapperEmissions;
+      expect(afterBuild['LayoutBuilder'], 1);
+
+      // The same const WDiv under a narrower box: a relayout, no rebuild.
+      await tester.pumpWidget(app(300));
+
+      expect(insetsOf(tester), const EdgeInsets.all(30));
+      expect(WindPerfCounters.wrapperEmissions, afterBuild);
+    });
+
     testWidgets('only a percentage value adds a LayoutBuilder', (tester) async {
       final Finder layoutBuilders = find.descendant(
         of: find.byKey(box),
@@ -251,6 +349,25 @@ void main() {
 
       await tester.pumpWidget(inBox('p-4 pl-[5%] bg-red-500'));
       expect(layoutBuilders, findsOneWidget);
+
+      await tester.pumpWidget(inBox('p-4 md:pl-[5%] bg-red-500'));
+      expect(layoutBuilders, findsOneWidget);
+
+      await tester.pumpWidget(inBox('p-4 pl-[0%] bg-red-500'));
+      expect(layoutBuilders, findsNothing);
     });
   });
+}
+
+/// A child whose [State] identity shows whether its subtree was remounted.
+class _StateProbe extends StatefulWidget {
+  const _StateProbe({super.key});
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

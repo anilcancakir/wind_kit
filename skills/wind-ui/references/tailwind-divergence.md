@@ -53,6 +53,7 @@ The base rule: Wind aims for syntactic familiarity, not semantic equivalence. Mo
 | `dark:bg-gray-900` | Active only when dark mode is enabled | Active only when `WindThemeData.brightness == Brightness.dark`; required to pair every colour |
 | `divide-x-N` | Inserts borders between children | Not implemented; use explicit borders on children |
 | Spacing scale | 0, 0.5, 1, 1.5, ..., 96 with gaps; `0.25rem` per step | Same scale, but unit is 4 px (`baseSpacingUnit`); arbitrary `%` works for padding (`WDiv`, `WText`) and offsets, not for margin |
+| `flex-1 p-[10%]` | Padding is 10% of the flex container's width | 10% of the item's own share of the row: the `LayoutBuilder` sits inside the `Expanded`. Outside a flex item it is the parent's width, as in CSS |
 | Colour shade scale | 50, 100, 200, ..., 950 (11 steps) | Same (50 through 950) |
 | Default breakpoints | sm 640, md 768, lg 1024, xl 1280, 2xl 1536 (px) | Identical |
 | `transition` / `transition-all` | Implicit transitions on all properties | Bare `transition` not wired; pair `duration-N` + `ease-*` instead |

@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../parser/alias_expander.dart';
+import '../parser/parsers/padding_parser.dart';
+import '../parser/parsers/position_parser.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
@@ -1417,7 +1419,10 @@ class WDiv extends StatelessWidget {
     final childStyles = childClassName != null
         ? WindParser.parse(childClassName, context, states: childStates)
         : const WindStyle();
-    if (childStyles.hasPositionFraction) {
+    // Decided from the raw text too, so `md:left-[50%]` keeps one wrapper on
+    // both sides of the breakpoint instead of remounting the child.
+    if (childStyles.hasPositionFraction ||
+        PositionParser.hasPercentToken(childClassName)) {
       return Positioned.fill(
         child: CustomSingleChildLayout(
           delegate: _PercentInsetDelegate(
@@ -1809,7 +1814,8 @@ class WDiv extends StatelessWidget {
     double? focusLift,
   }) {
     Widget? widgetToBuild;
-    if (styles.paddingFraction == null) {
+    if (styles.paddingFraction == null &&
+        !PaddingParser.hasPercentToken(className)) {
       widgetToBuild = _buildBoxLayers(
         styles: styles,
         content: content,
@@ -1818,28 +1824,46 @@ class WDiv extends StatelessWidget {
         focusLift: focusLift,
       );
     } else {
-      logger.wrapWith("LayoutBuilder", "padding: ${styles.paddingFraction}");
+      logger.wrapWith(
+        "LayoutBuilder",
+        "box layers resolve padding ${styles.padding} + "
+            "${styles.paddingFraction} of the width at layout",
+      );
       WindPerfCounters.recordWrapperEmission('LayoutBuilder');
+      // The builder runs at layout, after the trace was printed, and again on
+      // every relayout, so the layers inside it log nowhere, and only its
+      // first pass after this build counts toward the perf counters.
+      final WindLogger layoutLogger = WindLogger(
+        debug: false,
+        widgetName: runtimeType.toString(),
+      );
+      bool counted = false;
       widgetToBuild = LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final double width;
-          if (constraints.hasBoundedWidth) {
-            width = constraints.maxWidth;
-          } else {
-            width = MediaQuery.sizeOf(context).width;
-            WindPerfCounters.recordInheritedRead(
-              WindInheritedRead.mediaQuerySize,
-            );
+          Widget layers() {
+            final double width;
+            if (constraints.hasBoundedWidth) {
+              width = constraints.maxWidth;
+            } else {
+              width = MediaQuery.sizeOf(context).width;
+              WindPerfCounters.recordInheritedRead(
+                WindInheritedRead.mediaQuerySize,
+              );
+            }
+
+            return _buildBoxLayers(
+                  styles: styles.resolvePercentPadding(width),
+                  content: content,
+                  logger: layoutLogger,
+                  context: context,
+                  focusLift: focusLift,
+                ) ??
+                const SizedBox.shrink();
           }
 
-          return _buildBoxLayers(
-                styles: styles.resolvePercentPadding(width),
-                content: content,
-                logger: logger,
-                context: context,
-                focusLift: focusLift,
-              ) ??
-              const SizedBox.shrink();
+          if (counted) return WindPerfCounters.untracked(layers);
+          counted = true;
+          return layers();
         },
       );
     }
@@ -2679,8 +2703,6 @@ class WDiv extends StatelessWidget {
   }
 }
 
-/// Marks the subtree of a div that carries the focus lift, so a `focus:` div
-/// nested in it does not lift a second time.
 /// Places an `absolute` child whose offsets include a percentage inside the
 /// stack it fills, exactly as [RenderStack] places a [Positioned] child, with
 /// each percentage taken of the stack's width (left, right) or height (top,
@@ -2764,6 +2786,8 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
       textDirection != oldDelegate.textDirection;
 }
 
+/// Marks the subtree of a div that carries the focus lift, so a `focus:` div
+/// nested in it does not lift a second time.
 class _FocusLiftClaim extends InheritedWidget {
   const _FocusLiftClaim({required super.child});
 

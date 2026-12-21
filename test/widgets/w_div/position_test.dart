@@ -345,6 +345,75 @@ void main() {
       expect(offsetOf(tester), const Offset(100, 0));
     });
 
+    testWidgets('a breakpoint flip to a percentage keeps the child state', (
+      tester,
+    ) async {
+      Widget app(double screenWidth) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(screenWidth, 600)),
+          child: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: WDiv(
+                key: parent,
+                className: 'relative w-[400px] h-[200px]',
+                children: [
+                  WDiv(
+                    className: 'absolute left-4 md:left-[50%]',
+                    child: _StateProbe(key: target),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(600));
+      final State before = tester.state(find.byKey(target));
+      expect(offsetOf(tester), const Offset(16, 0));
+
+      await tester.pumpWidget(app(1000));
+
+      expect(tester.state(find.byKey(target)), same(before));
+      expect(offsetOf(tester), const Offset(200, 0));
+    });
+
+    testWidgets('no horizontal offset follows the stack start in LTR', (
+      tester,
+    ) async {
+      await tester.pumpWidget(relativeBox('absolute top-[10%]'));
+
+      expect(offsetOf(tester), const Offset(0, 20));
+    });
+
+    testWidgets('no horizontal offset follows the stack start in RTL', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: WDiv(
+                key: parent,
+                className: 'relative w-[400px] h-[200px]',
+                children: const [
+                  WDiv(
+                    className: 'absolute top-[10%]',
+                    child: SizedBox(key: target, width: 20, height: 10),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // topStart resolves to the right edge: 400 - 20.
+      expect(offsetOf(tester), const Offset(380, 20));
+    });
+
     testWidgets('a pixel-only child keeps its plain Positioned', (
       tester,
     ) async {
@@ -354,4 +423,17 @@ void main() {
       expect(tester.widget<Positioned>(find.byType(Positioned)).left, 16);
     });
   });
+}
+
+/// A child whose [State] identity shows whether its subtree was remounted.
+class _StateProbe extends StatefulWidget {
+  const _StateProbe({super.key});
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 20, height: 10);
 }

@@ -129,7 +129,7 @@ WDiv(className: 'mt-[50px]')
 
 ### Percentage Padding
 
-Padding also takes a percentage (`p-[3.55%]`, `px-[5%]`, `pl-[10%]`). As in CSS, every side, top and bottom included, is that share of the containing block's **width**: the width `WDiv` or `WText` is offered by its parent, before its own margin. A percentage side mixes with a token or pixel side, and the last class for a side wins.
+Padding also takes a percentage (`p-[3.55%]`, `px-[5%]`, `pl-[10%]`). As in CSS, every side, top and bottom included, is that share of the containing block's **width**: the width `WDiv` or `WText` is offered by its parent, before its own margin. A percentage side mixes with a token or pixel side, the last class for a side wins, and `p-[0%]` is a plain zero.
 
 ```dart
 // A television safe area of 3.55% per side, on the page root
@@ -142,8 +142,9 @@ WDiv(
 WDiv(className: 'p-4 pl-[5%]')
 ```
 
-Only a percentage builds a `LayoutBuilder`, around the element and inside its `flex-*` wrapper; padding without one builds as before. Two consequences follow from it:
+A className that names a percentage padding, under any prefix (`md:p-[5%]`, `dark:pl-[10%]`), builds a `LayoutBuilder` around the element, inside its `flex-*` wrapper; padding without one builds as before. The tree is decided from the className text, not from the prefixes active now, so `p-4 md:p-[5%]` keeps its subtree (a text field's state, a running tween) when the breakpoint flips. Three consequences follow:
 
+- A flex item (`flex-1 p-[10%]`) resolves against its own share of the row, not the flex container's width as CSS does: the `LayoutBuilder` has to sit inside the `Expanded`, which must stay the direct child of its `Flex`.
 - Where the width is unbounded (a child of a `flex-row` without `flex-1`, or inside a horizontal scroll), the percentage resolves against the screen width, as `grid` does.
 - A `LayoutBuilder` cannot report an intrinsic size, so keep a percentage-padded element out of `IntrinsicHeight` and `IntrinsicWidth`.
 

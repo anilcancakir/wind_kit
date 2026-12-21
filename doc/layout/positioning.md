@@ -165,7 +165,7 @@ WDiv(className: 'absolute top-[12px] right-[8px] bottom-[12px] left-[8px]')
 WDiv(className: 'absolute left-[50%] top-[25%]')
 ```
 
-As in CSS, `top-[N%]` and `bottom-[N%]` are a share of the `relative` box's height, `left-[N%]` and `right-[N%]` of its width, and `inset-[N%]`, `inset-x-[N%]` and `inset-y-[N%]` set their sides the same way; negatives (`-left-[10%]`) work. They resolve against the size the `Stack` takes once its in-flow children are laid out, so a `relative` box that shrinks to its content measures against that content, never against an unbounded axis. A percentage side mixes with a pixel side on the same child.
+As in CSS, `top-[N%]` and `bottom-[N%]` are a share of the `relative` box's height, `left-[N%]` and `right-[N%]` of its width, and `inset-[N%]`, `inset-x-[N%]` and `inset-y-[N%]` set their sides the same way; negatives (`-left-[10%]`) work. They resolve against the size the `Stack` takes once its in-flow children are laid out, so a `relative` box that shrinks to its content measures against that content, never against an unbounded axis. A percentage side mixes with a pixel side on the same child, and `left-[0%]` is a plain zero. A child whose className names a percentage offset under any prefix (`md:left-[50%]`) keeps the same wrapper on both sides of the breakpoint, so it is not remounted when the prefix flips.
 
 <a name="common-patterns"></a>
 ## Common Patterns

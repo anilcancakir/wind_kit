@@ -40,6 +40,24 @@ void main() {
   });
 
   group('WindPerfCounters', () {
+    test('untracked counts nothing and restores the flag on a throw', () {
+      WindPerfCounters.enabled = true;
+
+      final int result = WindPerfCounters.untracked(() {
+        WindPerfCounters.recordWrapperEmission('Padding');
+        return 7;
+      });
+
+      expect(result, 7);
+      expect(WindPerfCounters.wrapperEmissions, isEmpty);
+      expect(WindPerfCounters.enabled, isTrue);
+      expect(
+        () => WindPerfCounters.untracked<void>(() => throw StateError('x')),
+        throwsStateError,
+      );
+      expect(WindPerfCounters.enabled, isTrue);
+    });
+
     testWidgets('counts one WDiv build per pump', (tester) async {
       WindPerfCounters.enabled = true;
 

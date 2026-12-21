@@ -229,6 +229,20 @@ void main() {
           expect(lengthLast.positionTopFraction, isNull);
         });
 
+        test('a zero percentage is a zero length, not a fraction', () {
+          final result = parser.parse(WindStyle(), ['left-[0%]'], context);
+
+          expect(result.positionLeft, 0.0);
+          expect(result.hasPositionFraction, isFalse);
+        });
+
+        test('hasPercentToken reads the raw text under any prefix', () {
+          expect(PositionParser.hasPercentToken('md:-left-[50%]'), isTrue);
+          expect(PositionParser.hasPercentToken('inset-x-[10%]'), isTrue);
+          expect(PositionParser.hasPercentToken('left-[0%] top-4'), isFalse);
+          expect(PositionParser.hasPercentToken('h-[50%]'), isFalse);
+        });
+
         test('inset-[5%] sets every side as a fraction', () {
           final result = parser.parse(WindStyle(), ['inset-[5%]'], context);
 

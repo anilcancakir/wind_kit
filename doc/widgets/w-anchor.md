@@ -283,6 +283,8 @@ A `WAnchor` with no gesture **and no `semanticLabel`** publishes nothing of its 
 
 `semanticLabel` is the exception, and deliberately so: setting it always publishes the named button node, gestures or not. It is how a DISABLED control still tells assistive technology that a control is there and currently unavailable, which is information the user needs. That makes the label a statement of intent rather than a formatting choice: set it on a control, never on decoration.
 
+A labelled anchor stays a keyboard stop for assistive technology and the browser: its node carries the focusable flag, reports focus while the anchor has it, and answers the semantics focus action by taking focus. On Flutter web that is what gives the node a `tabindex`, so Tab reaches a labelled back link or icon button. A disabled anchor, and a styling wrapper with no focus node, stay out of the focus order.
+
 ```dart
 // One button node named "Save".
 WAnchor(onTap: save, child: const WText('Save'))

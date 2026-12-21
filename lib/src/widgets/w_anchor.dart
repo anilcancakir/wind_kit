@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 
 import '../state/wind_anchor_state.dart';
@@ -403,14 +404,17 @@ class _WAnchorState extends State<WAnchor> {
     // and inheriting.
     Widget innerChild = widget.child;
     final bool focusRequested = widget.focusNode != null || widget.autofocus;
-    if (hasGestures || widget.trackFocus || focusRequested) {
+    final bool installsFocus =
+        hasGestures || widget.trackFocus || focusRequested;
+    final bool canRequestFocus =
+        !widget.isDisabled &&
+        (hasGestures || inherited == null || focusRequested);
+    if (installsFocus) {
       WindPerfCounters.recordWrapperEmission('Focus');
       innerChild = Focus(
         focusNode: _focusNode,
         autofocus: widget.autofocus && _autofocusPending,
-        canRequestFocus:
-            !widget.isDisabled &&
-            (hasGestures || inherited == null || focusRequested),
+        canRequestFocus: canRequestFocus,
         child: innerChild,
       );
     }
@@ -491,12 +495,26 @@ class _WAnchorState extends State<WAnchor> {
     //    actions are lifted onto this same node so assistive technology can
     //    still trigger them. `onDoubleTap` has no SemanticsAction equivalent
     //    and is intentionally not exposed here.
+    //
+    //    The exclusion also drops the descendant `Focus` semantics, so the
+    //    focus flags and the focus action are lifted too, the way `Focus`
+    //    publishes them for itself. Without them the node is not focusable and
+    //    Flutter web gives it no `tabindex`, which makes the browser's Tab skip
+    //    a labelled control. A node with no `Focus` here, or one that cannot
+    //    take focus (disabled), stays not focusable as before. The iOS gate is
+    //    the framework's own for `Focus` (flutter/flutter#150030).
     if (widget.semanticLabel != null) {
       WindPerfCounters.recordWrapperEmission('Semantics');
+      final bool focusable = installsFocus && canRequestFocus;
       return Semantics(
         button: true,
         enabled: !widget.isDisabled,
         label: widget.semanticLabel,
+        focusable: focusable,
+        focused: focusable ? _hasPrimaryFocus : null,
+        onFocus: focusable && defaultTargetPlatform != TargetPlatform.iOS
+            ? _focusNode.requestFocus
+            : null,
         onTap: widget.isDisabled ? null : widget.onTap,
         onLongPress: widget.isDisabled ? null : widget.onLongPress,
         excludeSemantics: true,

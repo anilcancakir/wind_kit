@@ -297,32 +297,31 @@ void main() {
         },
       );
 
-      testWidgets(
-        'align-self-center wraps with Align outer layer (lines 1264-1265)',
-        (tester) async {
-          // align-self-center sets WindStyle.alignment, routing into the
-          // outer-layer Align branch.
-          await tester.pumpWidget(
-            wrapWithTheme(
-              const WDiv(
-                className: 'align-self-center',
-                child: Text('Self centered'),
-              ),
+      testWidgets('align-self-center wraps with Align outer layer', (
+        tester,
+      ) async {
+        // align-self-center sets WindStyle.alignSelf; outside a flex parent
+        // a lone self-* places on both axes, so the outer layer is an Align.
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WDiv(
+              className: 'align-self-center',
+              child: Text('Self centered'),
             ),
-          );
+          ),
+        );
 
-          expect(tester.takeException(), isNull);
-          final aligns = tester
-              .widgetList<Align>(
-                find.descendant(
-                  of: find.byType(WDiv),
-                  matching: find.byType(Align),
-                ),
-              )
-              .where((a) => a.alignment == Alignment.center);
-          expect(aligns.isNotEmpty, isTrue);
-        },
-      );
+        expect(tester.takeException(), isNull);
+        final aligns = tester
+            .widgetList<Align>(
+              find.descendant(
+                of: find.byType(WDiv),
+                matching: find.byType(Align),
+              ),
+            )
+            .where((a) => a.alignment == Alignment.center);
+        expect(aligns.isNotEmpty, isTrue);
+      });
 
       testWidgets(
         'hover prefix wraps WDiv with WAnchor (lines 136-140, 152-155)',

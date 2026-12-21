@@ -250,23 +250,16 @@ class _RenderSelfAlign extends RenderAligningShiftedBox {
   @override
   @protected
   Size computeDryLayout(covariant BoxConstraints constraints) {
-    final RenderBox? child = this.child;
-    if (child == null) return constraints.smallest;
-
+    // [WindSelfAlign] requires its child, so the box always has one.
     return _sizeFor(
       constraints,
-      child.getDryLayout(_childConstraints(constraints)),
+      child!.getDryLayout(_childConstraints(constraints)),
     );
   }
 
   @override
   void performLayout() {
-    final RenderBox? child = this.child;
-    if (child == null) {
-      size = constraints.smallest;
-      return;
-    }
-
+    final RenderBox child = this.child!;
     child.layout(_childConstraints(constraints), parentUsesSize: true);
     size = _sizeFor(constraints, child.size);
     alignChild();

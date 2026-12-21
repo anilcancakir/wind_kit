@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/widgets/wind_equal_height_row.dart';
+import 'package:wind_kit/src/widgets/wind_self_placement.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// WIND-4 render-object coverage: the intrinsic-free `WindCrossStretch`
@@ -56,6 +57,76 @@ void main() {
       );
 
       expect(tester.getSize(find.byType(WindCrossStretch)).width, 42);
+    });
+  });
+
+  group('WindSelfAlign dry layout', () {
+    Future<RenderBox> pumpSelfAlign(
+      WidgetTester tester, {
+      required WindSelfPlacement? horizontal,
+      required WindSelfPlacement? vertical,
+    }) async {
+      await tester.pumpWidget(
+        host(
+          WindSelfAlign(
+            horizontal: horizontal,
+            vertical: vertical,
+            child: const SizedBox(width: 10, height: 10),
+          ),
+        ),
+      );
+      return tester.renderObject<RenderBox>(find.byType(WindSelfAlign));
+    }
+
+    const BoxConstraints slot = BoxConstraints(maxWidth: 300, maxHeight: 100);
+
+    testWidgets('an aligned axis fills, a passed one hugs the child', (
+      tester,
+    ) async {
+      final RenderBox box = await pumpSelfAlign(
+        tester,
+        horizontal: WindSelfPlacement.end,
+        vertical: null,
+      );
+
+      expect(box.getDryLayout(slot), const Size(300, 10));
+    });
+
+    testWidgets('a stretched axis takes the child at its maximum', (
+      tester,
+    ) async {
+      final RenderBox box = await pumpSelfAlign(
+        tester,
+        horizontal: null,
+        vertical: WindSelfPlacement.stretch,
+      );
+
+      expect(box.getDryLayout(slot), const Size(10, 100));
+    });
+
+    testWidgets('matches the size the real layout gives', (tester) async {
+      await tester.pumpWidget(
+        host(
+          SizedBox(
+            width: 300,
+            height: 100,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: WindSelfAlign(
+                horizontal: WindSelfPlacement.center,
+                vertical: WindSelfPlacement.stretch,
+                child: const SizedBox(width: 10, height: 10),
+              ),
+            ),
+          ),
+        ),
+      );
+      final RenderBox box = tester.renderObject<RenderBox>(
+        find.byType(WindSelfAlign),
+      );
+
+      expect(box.getDryLayout(slot), box.size);
+      expect(box.size, const Size(300, 100));
     });
   });
 

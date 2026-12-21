@@ -399,6 +399,53 @@ void main() {
     });
   });
 
+  group('a relative flex box places its Stack children as a block', () {
+    // A relative box draws a `Stack`, not a `Row`, around a single child and
+    // around its absolute children, so the flex axis says nothing about them.
+    testWidgets('its single child places on both axes', (tester) async {
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          const WDiv(
+            className: 'relative flex',
+            child: WDiv(className: 'justify-self-end', child: _tenByTen),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byKey(_box)),
+        const Rect.fromLTWH(290, 45, 10, 10),
+      );
+    });
+
+    testWidgets('an absolute child places on both axes', (tester) async {
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          const WDiv(
+            className: 'relative flex',
+            children: [
+              WDiv(
+                className: 'self-end',
+                child: SizedBox(key: _badge, width: 10, height: 10),
+              ),
+              WDiv(
+                className: 'absolute inset-0 justify-self-end',
+                child: _tenByTen,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byKey(_box)),
+        const Rect.fromLTWH(290, 45, 10, 10),
+      );
+    });
+  });
+
   group('self-* in a right-to-left column', () {
     Future<double> leftOf(WidgetTester tester, String className) async {
       WindParser.clearCache();
@@ -657,6 +704,30 @@ void main() {
         tester.getRect(find.byType(WAnchor)),
         const Rect.fromLTWH(274, 0, 26, 10),
       );
+    });
+
+    testWidgets('WButton reads loading:self-* while loading', (tester) async {
+      await tester.pumpWidget(
+        _slot(
+          WDiv(
+            className: 'flex flex-col',
+            children: [
+              WButton(
+                onTap: () {},
+                isLoading: true,
+                className: 'px-2 loading:self-end',
+                child: _tenByTen,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // The spinner replaces the label, so only the placement is pinned:
+      // the button hugs the end of the column.
+      final Rect anchor = tester.getRect(find.byType(WAnchor));
+      expect(anchor.right, 300);
+      expect(anchor.left, greaterThan(0));
     });
 
     testWidgets('WButton justify-self-stretch fills the width', (tester) async {

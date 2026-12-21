@@ -2548,12 +2548,17 @@ class WDiv extends StatelessWidget {
   /// Published only when a child places itself, read from its className
   /// after alias expansion or from its explicit `style`, so a container whose
   /// children do not pays no element. A block box publishes nothing: its
-  /// children place themselves as they would anywhere else.
+  /// children place themselves as they would anywhere else. Neither do the
+  /// children a `relative` box hands its `Stack` directly, its single child
+  /// and its absolute ones, whatever display it declares.
   Widget _selfPlacementScope({
     required WindStyle styles,
     required BuildContext context,
     required Widget child,
   }) {
+    final bool isRelative = styles.positionType == WindPositionType.relative;
+    if (isRelative && this.child != null) return child;
+
     final Axis? mainAxis;
     switch (styles.displayType) {
       case WindDisplayType.flex || WindDisplayType.wrap:
@@ -2568,7 +2573,10 @@ class WDiv extends StatelessWidget {
         return child;
     }
 
-    final List<Widget> items = children ?? [?this.child];
+    final List<Widget> items = [
+      for (final Widget item in children ?? [?this.child])
+        if (!isRelative || !_isAbsolutePositioned(item, context)) item,
+    ];
     final Map<String, String> aliases =
         WindTheme.maybeDataOf(context)?.aliases ?? const {};
     final bool anyPlacesSelf = items.any((Widget item) {

@@ -47,6 +47,7 @@ import 'wind_style.dart';
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
 /// - `television` - Whether the theme says the app runs on a television
 /// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
+/// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
 ///
 /// ### Prefix Resolution
 ///

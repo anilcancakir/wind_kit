@@ -127,10 +127,27 @@ class WindContext {
     return activeBreakpoint;
   }
 
+  /// The classes `SizingParser` resolves against [screenWidth] and
+  /// [screenHeight]: the `*-screen` family, plus `min-w-full` / `min-h-full`,
+  /// which fall back to the screen size. A variant prefix (`md:`, `hover:`)
+  /// may stand in front.
+  static final RegExp _screenClassRegex = RegExp(
+    r'(?<![^\s:])(?:(?:w|h|size|min-w|max-w|min-h|max-h)-screen|min-[wh]-full)(?!\S)',
+  );
+
   /// Generates a unique cache key based on the current context and class name.
+  ///
+  /// The screen size joins the key only for a [className] with a class that
+  /// reads it. The breakpoint alone does not say how tall or wide the window
+  /// is, so `h-screen` would keep the first height seen inside a breakpoint,
+  /// while a size in every key would miss the cache for every widget on each
+  /// resize.
   String cacheKey(String? className) {
     final sortedStates = activeStates.toList()..sort();
     final statesKey = sortedStates.isEmpty ? '' : ':${sortedStates.join(',')}';
-    return "$className:$activeBreakpoint:${theme.brightness}:$platform:$isTelevision$statesKey";
+    final screenKey = className != null && _screenClassRegex.hasMatch(className)
+        ? ':${screenWidth}x$screenHeight'
+        : '';
+    return "$className:$activeBreakpoint:${theme.brightness}:$platform:$isTelevision$statesKey$screenKey";
   }
 }

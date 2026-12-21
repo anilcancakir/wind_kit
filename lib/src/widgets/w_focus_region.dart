@@ -57,9 +57,10 @@ class WFocusRegion extends StatefulWidget {
   /// The position is stored in the nearest [PageStorage] as the index of the
   /// focused descendant among the region's traversal descendants, in tree
   /// order, and is used only when the remembered node itself is gone or a
-  /// route pushed in a [Navigator] inside the region has covered it. A covered
-  /// route's controls are not counted. When
-  /// that index does not exist any more, traversal's choice stands. Give each
+  /// [FocusScope] inside the region that skips traversal now holds it (a route
+  /// a push covered in a nested [Navigator]). Controls under such a scope are
+  /// not counted. When that index does not exist any more, traversal's choice
+  /// stands. Give each
   /// region an id unique within its route. Every route owns its storage, so a
   /// page popped and pushed again starts empty unless a [PageStorage] inside
   /// the page names a bucket that outlives it. When null the memory lives as
@@ -313,7 +314,9 @@ class _WFocusRegionState extends State<WFocusRegion> {
   ///
   /// The route sets `skipTraversal` on its own scope only and leaves its
   /// controls focusable, so `traversalDescendants` keeps them. Only the scopes
-  /// below the region count: the region's own node skips traversal by design.
+  /// below the region count: a scope above it (the region's own page while a
+  /// push covers it, an enclosing menu panel) says nothing about which of the
+  /// region's controls are visible.
   bool _isCovered(FocusNode node) {
     return node.ancestors
         .takeWhile((FocusNode ancestor) => !identical(ancestor, _regionNode))

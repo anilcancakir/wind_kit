@@ -428,6 +428,98 @@ void main() {
         expect(bounds.right, closeTo(110, 0.01));
       });
 
+      // The union of every drawn path's bounds, empty when nothing is drawn.
+      Rect paintedBounds(List<Invocation> calls) {
+        return calls
+            .map(
+              (Invocation call) =>
+                  (call.positionalArguments[0] as Path).getBounds(),
+            )
+            .fold(Rect.zero, (Rect all, Rect next) {
+              return all.isEmpty ? next : all.expandToInclude(next);
+            });
+      }
+
+      // The stroke may reach half a width past its centre line, which the box
+      // still contains; a little slack covers curve bounds.
+      void expectInside(Rect painted, Rect box) {
+        expect(painted.left, greaterThanOrEqualTo(box.left - 0.5));
+        expect(painted.top, greaterThanOrEqualTo(box.top - 0.5));
+        expect(painted.right, lessThanOrEqualTo(box.right + 0.5));
+        expect(painted.bottom, lessThanOrEqualTo(box.bottom + 0.5));
+      }
+
+      test('a per-side rounded-full border stays inside a wide box', () {
+        const Rect wide = Rect.fromLTWH(0, 0, 80, 40);
+        final result = parser.parse(const WindStyle(), [
+          'border-b-2',
+          'border-dashed',
+          'rounded-full',
+        ], context);
+        final calls = paintCalls(
+          result.decoration!.border!,
+          rect: wide,
+          borderRadius: result.decoration!.borderRadius as BorderRadius,
+        );
+
+        // The radii shrink to 20 to fit the 40 px height, as Flutter's own
+        // RRect does, so the bottom run spans 20 to 60.
+        final Rect painted = paintedBounds(calls);
+        expectInside(painted, wide);
+        expect(painted.left, closeTo(20, 0.01));
+        expect(painted.right, closeTo(60, 0.01));
+      });
+
+      test('a per-side border whose radii fill the side draws no run', () {
+        const Rect square = Rect.fromLTWH(0, 0, 32, 32);
+        final result = parser.parse(const WindStyle(), [
+          'border-b-2',
+          'border-dashed',
+          'rounded-3xl',
+        ], context);
+
+        // 24 px corners on a 32 px side scale to 16 and meet in the middle.
+        expect(
+          paintCalls(
+            result.decoration!.border!,
+            rect: square,
+            borderRadius: result.decoration!.borderRadius as BorderRadius,
+          ),
+          isEmpty,
+        );
+      });
+
+      test('a uniform rounded-full border stays inside a wide box', () {
+        const Rect wide = Rect.fromLTWH(0, 0, 80, 40);
+        final result = parser.parse(const WindStyle(), [
+          'border-2',
+          'border-dashed',
+          'rounded-full',
+        ], context);
+        final calls = paintCalls(
+          result.decoration!.border!,
+          rect: wide,
+          borderRadius: result.decoration!.borderRadius as BorderRadius,
+        );
+
+        expect(calls, hasLength(1));
+        expectInside(paintedBounds(calls), wide);
+      });
+
+      test('a per-side run shorter than path precision does not throw', () {
+        // 1e-9 px of straight edge between two 10 px corners.
+        const Rect sliver = Rect.fromLTWH(0, 0, 20.000000001, 40);
+
+        expect(
+          () => paintCalls(
+            borderOf(['border-b-2', 'border-dashed']),
+            rect: sliver,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          returnsNormally,
+        );
+      });
+
       test('a per-side dotted border draws dots on that side only', () {
         final calls = paintCalls(borderOf(['border-l-2', 'border-dotted']));
         final Rect bounds = (calls.single.positionalArguments[0] as Path)

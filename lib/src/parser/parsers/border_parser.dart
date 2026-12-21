@@ -512,7 +512,11 @@ class _PatternedBorder extends BoxBorder {
       return;
     }
 
-    final BorderRadius radius = borderRadius ?? BorderRadius.zero;
+    // Radii larger than the box (`rounded-full` is 9999) shrink to fit, as
+    // the uniform outline's RRect does, so a run never starts past its end.
+    final RRect corners = (borderRadius ?? BorderRadius.zero)
+        .toRRect(rect)
+        .scaleRadii();
     final double topY = rect.top + _centreInset(top);
     final double rightX = rect.right - _centreInset(right);
     final double bottomY = rect.bottom - _centreInset(bottom);
@@ -521,38 +525,47 @@ class _PatternedBorder extends BoxBorder {
     _paintRun(
       canvas,
       top,
-      Offset(rect.left + radius.topLeft.x, topY),
-      Offset(rect.right - radius.topRight.x, topY),
+      Offset(rect.left + corners.tlRadiusX, topY),
+      Offset(rect.right - corners.trRadiusX, topY),
     );
     _paintRun(
       canvas,
       right,
-      Offset(rightX, rect.top + radius.topRight.y),
-      Offset(rightX, rect.bottom - radius.bottomRight.y),
+      Offset(rightX, rect.top + corners.trRadiusY),
+      Offset(rightX, rect.bottom - corners.brRadiusY),
     );
     _paintRun(
       canvas,
       bottom,
-      Offset(rect.left + radius.bottomLeft.x, bottomY),
-      Offset(rect.right - radius.bottomRight.x, bottomY),
+      Offset(rect.left + corners.blRadiusX, bottomY),
+      Offset(rect.right - corners.brRadiusX, bottomY),
     );
     _paintRun(
       canvas,
       left,
-      Offset(leftX, rect.top + radius.topLeft.y),
-      Offset(leftX, rect.bottom - radius.bottomLeft.y),
+      Offset(leftX, rect.top + corners.tlRadiusY),
+      Offset(leftX, rect.bottom - corners.blRadiusY),
     );
   }
 
-  /// Draws [side] along the straight run from [start] to [end].
+  /// Draws [side] along the straight run from [start] to [end], which runs
+  /// left to right or top to bottom; a run with no length draws nothing.
   void _paintRun(Canvas canvas, BorderSide side, Offset start, Offset end) {
-    if (!_isVisible(side) || (end - start).distance <= 0) return;
+    if (!_isVisible(side) ||
+        start == end ||
+        end.dx < start.dx ||
+        end.dy < start.dy) {
+      return;
+    }
 
     final Path line = Path()
       ..moveTo(start.dx, start.dy)
       ..lineTo(end.dx, end.dy);
     final Path marks = Path();
-    _addMarks(marks, line.computeMetrics().single, side.width, closed: false);
+    // A run below the path measure's precision has no contour at all.
+    for (final PathMetric contour in line.computeMetrics()) {
+      _addMarks(marks, contour, side.width, closed: false);
+    }
     canvas.drawPath(marks, _paintFor(side));
   }
 

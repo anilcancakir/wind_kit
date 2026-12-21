@@ -1010,15 +1010,22 @@ class _WInputState extends State<WInput>
 
     // The ring outline while focused, on the field's own corner radius,
     // which falls back to the field's default when className sets none.
+    //
+    // The wrapper is always in the tree and only its decoration changes: a
+    // wrapper that came and went with focus moved every descendant to a new
+    // depth, so the prefix, the suffix and the editable all remounted on each
+    // focus change. A focusable suffix (a password eye button) then dropped the
+    // focus it had just taken, and Tab never left the field. An empty
+    // decoration paints nothing.
     final BoxDecoration? ring = _isFocused ? styles.ringOutline : null;
-    if (ring != null) {
-      WindPerfCounters.recordWrapperEmission('DecoratedBox');
-      result = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: ring.copyWith(borderRadius: decoration.borderRadius),
-        child: result,
-      );
-    }
+    WindPerfCounters.recordWrapperEmission('DecoratedBox');
+    result = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration:
+          ring?.copyWith(borderRadius: decoration.borderRadius) ??
+          const BoxDecoration(),
+      child: result,
+    );
 
     // Native selection gesture layer wraps the WHOLE decorated box (padding +
     // prefix/suffix Row + DecoratedBox). The builder hit-tests against the

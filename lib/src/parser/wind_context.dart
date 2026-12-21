@@ -140,7 +140,7 @@ class WindContext {
   /// The match ignores whether a variant prefix is active (`lg:h-screen` at
   /// `base`): evaluating prefixes here would duplicate the parser's work, and
   /// the price of a false positive is only a cache miss on a resize.
-  bool readsScreenSize(String? className) =>
+  static bool readsScreenSize(String? className) =>
       className != null && _screenClassRegex.hasMatch(className);
 
   /// Generates a unique cache key based on the current context and class name.

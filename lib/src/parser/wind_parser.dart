@@ -361,7 +361,7 @@ class WindParser {
     // baseStyle parse is a BYPASS that never looked at the cache at all and
     // will pay the same cost on every rebuild.
     if (baseStyle == null) {
-      if (windContext.readsScreenSize(className)) {
+      if (WindContext.readsScreenSize(className)) {
         // A window drag visits many sizes: keep the latest entry per size-less
         // key so a screen className never holds more than one slot.
         final sizelessKey = windContext.cacheKey(className, screenSize: false);

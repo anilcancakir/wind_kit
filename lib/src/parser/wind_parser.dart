@@ -47,6 +47,7 @@ import 'wind_style.dart';
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
 /// - `television` - Whether the theme says the app runs on a television
 /// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
+/// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
 ///
 /// ### Prefix Resolution
 ///
@@ -84,6 +85,10 @@ import 'wind_style.dart';
 class WindParser {
   /// Cache for parsed styles
   static final Map<String, WindStyle> _styleCache = {};
+
+  /// Size-less cache key to the full key last stored for it, for the
+  /// classNames whose key carries the screen size.
+  static final Map<String, String> _screenKeyedEntries = {};
 
   /// Alias keys already warned about this session (debug-only).
   ///
@@ -155,6 +160,7 @@ class WindParser {
   /// invalidated per unique context, so manual clearing is rarely needed.
   static void clearCache() {
     _styleCache.clear();
+    _screenKeyedEntries.clear();
     _warnedAliases.clear();
     // The counters describe this cache's behaviour, so they only mean anything
     // against the cache they were measured on. Resetting here, rather than at
@@ -371,6 +377,14 @@ class WindParser {
     // baseStyle parse is a BYPASS that never looked at the cache at all and
     // will pay the same cost on every rebuild.
     if (baseStyle == null) {
+      if (WindContext.readsScreenSize(className)) {
+        // A window drag visits many sizes: keep the latest entry per size-less
+        // key so a screen className never holds more than one slot.
+        final sizelessKey = windContext.cacheKey(className, screenSize: false);
+        final previousKey = _screenKeyedEntries[sizelessKey];
+        if (previousKey != null) _styleCache.remove(previousKey);
+        _screenKeyedEntries[sizelessKey] = cacheKey;
+      }
       _styleCache[cacheKey] = parsedStyle;
       WindPerfCounters.recordCacheMiss();
     } else {

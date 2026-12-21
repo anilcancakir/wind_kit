@@ -89,7 +89,7 @@ Every release publishes through the tag workflow: the package is already on pub.
 
 ## Branching
 
-`master` is the only long-lived branch and everything lands through a PR, with a merge commit or a rebase, never a squash (Dependabot's auto-merge is the one squash). Task branches use short kebab-case names (`feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `chore/<topic>`), one topic each, and `delete_branch_on_merge` removes them. `v0` is the frozen 0.x line: cut nothing from it and merge nothing into it.
+`master` is the only long-lived branch and everything lands through a PR, with a merge commit or a rebase, never a squash. Task branches use short kebab-case names (`feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `chore/<topic>`), one topic each, and `delete_branch_on_merge` removes them. `v0` is the frozen 0.x line: cut nothing from it and merge nothing into it.
 
 ## CI
 
@@ -97,5 +97,5 @@ Every release publishes through the tag workflow: the package is already on pub.
 - `changelog.yml`: a PR that changes `lib/` must also change `CHANGELOG.md`; Dependabot, `release:` PRs and the `skip-changelog` label are exempt
 - `docs-link-check.yml`: every PR runs `python3 tool/check-docs.py` and an offline lychee pass (`Internal Links`); Mondays an external-link pass
 - `publish.yml`: tag on master → version stamps (tag, `pubspec.yaml`, `dartdoc_options.yaml`) → format, analyze, coverage, dry-run, pana 0.23.19 (the version pub.dev runs; 0.23.13 reports flutter_svg as web-incompatible) → changelog section → OIDC publish → GitHub Release → registry sync (`dispatch-to-registry.yml`)
-- `dependabot-auto-merge.yml`: arms auto-merge for minor and patch Dependabot PRs
+- `dependabot-auto-merge.yml`: arms auto-merge (a merge commit) for minor and patch Dependabot PRs; a PR that edits a workflow (every Actions bump) waits for review
 - `scorecard.yml`, `zizmor.yml`, `dependency-review.yml`: supply-chain checks; `zizmor` is not a required check because it never reports on a PR that touches no workflow

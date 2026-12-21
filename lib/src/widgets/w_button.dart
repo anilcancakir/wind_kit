@@ -265,7 +265,7 @@ class WButton extends StatelessWidget {
           final BoxDecoration? decoration = shadows == null || shadows.isEmpty
               ? styles.decoration ??
                     ((shape?.decoration ?? false)
-                        ? const BoxDecoration()
+                        ? WindStateShape.idleDecoration
                         : null)
               : (styles.decoration ?? const BoxDecoration()).copyWith(
                   boxShadow: shadows,
@@ -305,7 +305,7 @@ class WButton extends StatelessWidget {
           // its `focus:ring-*` painted nothing until this.
           final BoxDecoration? ring =
               styles.ringOutline ??
-              ((shape?.ring ?? false) ? const BoxDecoration() : null);
+              ((shape?.ring ?? false) ? WindStateShape.idleDecoration : null);
           if (ring != null) {
             WindPerfCounters.recordWrapperEmission('DecoratedBox');
             styledButton = DecoratedBox(

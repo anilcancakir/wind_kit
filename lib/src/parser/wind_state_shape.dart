@@ -63,6 +63,15 @@ class WindStateShape {
   /// Some state sets a mouse cursor.
   final bool cursor;
 
+  /// The decoration a held `DecoratedBox` carries while its state is off.
+  ///
+  /// It paints nothing and never claims a pointer: a plain empty
+  /// `BoxDecoration` answers `hitTest` true across its whole rectangle, so an
+  /// idle `selected:bg-*` div swallowed the taps of what lies beneath it, and
+  /// an idle ring around a rounded box claimed its corners. It lerps as any
+  /// `BoxDecoration` does, so a transition still tweens to the live one.
+  static const BoxDecoration idleDecoration = _IdleDecoration();
+
   /// The shape that holds a wrapper whenever one of [styles] needs it.
   factory WindStateShape.union(Iterable<WindStyle> styles) {
     bool decoration = false;
@@ -114,4 +123,14 @@ class WindStateShape {
 
   static bool _insets(EdgeInsetsGeometry? insets) =>
       insets != null && insets != EdgeInsets.zero;
+}
+
+/// An empty [BoxDecoration] that no pointer hits; see
+/// [WindStateShape.idleDecoration].
+class _IdleDecoration extends BoxDecoration {
+  const _IdleDecoration();
+
+  @override
+  bool hitTest(Size size, Offset position, {TextDirection? textDirection}) =>
+      false;
 }

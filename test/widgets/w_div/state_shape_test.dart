@@ -323,4 +323,159 @@ void main() {
       expect(inside(Padding), findsNWidgets(2));
     });
   });
+
+  group('WDiv state shape geometry', () {
+    Future<Size> sizeIn(
+      WidgetTester tester,
+      String className,
+      Set<String> states,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          SizedBox(
+            width: 300,
+            height: 300,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: WDiv(
+                className: className,
+                states: states,
+                child: const SizedBox(width: 8, height: 8),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return tester.getSize(find.byType(WDiv));
+    }
+
+    // A box the idle state built without its decoration put the padding
+    // outside the clip, scroll or fraction (56 by 56, 158 wide); the box is
+    // now held, so the idle size is the size the state draws at.
+    for (final (String className, Size size) in [
+      ('overflow-hidden w-10 h-10 p-2 selected:bg-red-500', const Size(40, 40)),
+      ('overflow-y-auto h-10 p-2 selected:bg-red-500', const Size(24, 40)),
+      ('w-1/2 p-2 selected:bg-red-500', const Size(150, 24)),
+    ]) {
+      testWidgets('sizes an idle $className as its live state', (tester) async {
+        expect(await sizeIn(tester, className, const {}), size);
+        expect(await sizeIn(tester, className, const {'selected'}), size);
+      });
+    }
+
+    testWidgets('tweens a transition out of the idle decoration', (
+      tester,
+    ) async {
+      Widget build(Set<String> states) => wrapWithTheme(
+        WDiv(
+          className: 'duration-200 selected:bg-[#ff0000]',
+          states: states,
+          child: const SizedBox(width: 20, height: 20),
+        ),
+      );
+      Color? fill() => _backgrounds(tester).single?.color;
+
+      await tester.pumpWidget(build(const {}));
+      expect(fill(), isNull);
+
+      await tester.pumpWidget(build(const {'selected'}));
+      await tester.pump(const Duration(milliseconds: 100));
+      final Color? midway = fill();
+      expect(midway, isNotNull);
+      expect(midway!.a, inExclusiveRange(0, 1));
+
+      await tester.pumpAndSettle();
+      expect(fill(), const Color(0xFFFF0000));
+    });
+  });
+
+  group('WDiv state shape hit testing', () {
+    /// Taps [at] (relative to the div's top-left) on a div laid over a
+    /// tappable backdrop, and reports whether the backdrop received it.
+    Future<bool> tapReachesBelow(
+      WidgetTester tester,
+      String className, {
+      Offset at = const Offset(50, 50),
+    }) async {
+      int taps = 0;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          SizedBox(
+            width: 200,
+            height: 200,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => taps++,
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  child: WDiv(
+                    className: className,
+                    child: const SizedBox(width: 100, height: 100),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.tapAt(tester.getTopLeft(find.byType(WDiv)) + at);
+      await tester.pump();
+
+      return taps == 1;
+    }
+
+    testWidgets('lets a tap through an idle selected:bg-* div', (tester) async {
+      expect(await tapReachesBelow(tester, 'selected:bg-red-500'), isTrue);
+    });
+
+    testWidgets('lets a tap through an idle selected:ring-2 div', (
+      tester,
+    ) async {
+      expect(
+        await tapReachesBelow(tester, 'selected:ring-2 selected:ring-red-500'),
+        isTrue,
+      );
+    });
+
+    testWidgets('lets a corner tap through an idle rounded ring div', (
+      tester,
+    ) async {
+      expect(
+        await tapReachesBelow(
+          tester,
+          'rounded-3xl bg-white selected:ring-2 selected:ring-red-500',
+          at: const Offset(1, 1),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('hit-tests a live decoration as before', (tester) async {
+      expect(await tapReachesBelow(tester, 'bg-white'), isFalse);
+      expect(
+        await tapReachesBelow(
+          tester,
+          'rounded-3xl bg-white',
+          at: const Offset(1, 1),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('keeps the anchor hit area of focus: and hover: divs', (
+      tester,
+    ) async {
+      // The `WAnchor` auto-wrap's opaque `MouseRegion` already took the tap on
+      // master; the held wrappers change nothing there.
+      expect(await tapReachesBelow(tester, 'focus:ring-2'), isFalse);
+      expect(await tapReachesBelow(tester, 'hover:bg-red-500'), isFalse);
+    });
+  });
 }

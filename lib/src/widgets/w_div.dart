@@ -2126,10 +2126,10 @@ class WDiv extends StatelessWidget {
         }
       }
 
-      // An empty decoration paints nothing and holds the `DecoratedBox` for
-      // the state that fills or strokes the box.
+      // The idle decoration paints nothing and takes no pointer, and holds the
+      // `DecoratedBox` for the state that fills or strokes the box.
       if (finalDecoration == null && (shape?.decoration ?? false)) {
-        finalDecoration = const BoxDecoration();
+        finalDecoration = WindStateShape.idleDecoration;
       }
 
       // Padding should be INSIDE the container (Tailwind behavior)
@@ -2248,7 +2248,7 @@ class WDiv extends StatelessWidget {
 
       final BoxDecoration? ring =
           styles.ringOutline ??
-          ((shape?.ring ?? false) ? const BoxDecoration() : null);
+          ((shape?.ring ?? false) ? WindStateShape.idleDecoration : null);
       if (ring != null &&
           hasOverflowClip &&
           !hasOverflowScroll &&

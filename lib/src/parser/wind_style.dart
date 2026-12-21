@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:material_ui/material_ui.dart';
 
 enum WindDisplayType { block, flex, grid, wrap }
@@ -190,11 +190,20 @@ class WindStyle {
   /// Font family e.g., font-sans, font-serif
   final String? fontFamily;
 
-  /// OpenType features of the text e.g., tabular-nums, slashed-zero.
+  /// OpenType features this style sets e.g., tabular-nums, slashed-zero.
   ///
-  /// Null leaves the inherited features alone; an empty list (`normal-nums`)
-  /// switches the inherited ones off.
+  /// Not the whole list a text draws with: [resolveFontFeatures] composes it
+  /// with the features the text inherits, so a nested style adds to them.
+  /// Unmodifiable once it went through [copyWith], as the parser's cached
+  /// styles do.
   final List<FontFeature>? fontFeatures;
+
+  /// The OpenType tags [resolveFontFeatures] drops from the inherited features
+  /// before it adds [fontFeatures]: every tag of each numeric group a token
+  /// set (`tabular-nums` clears `tnum` and `pnum`), or all numeric tags for
+  /// `normal-nums`. Kept apart from [fontFeatures] because the inherited ones
+  /// are only known where the text is built.
+  final Set<String>? replacedFontFeatureTags;
 
   /// Box shadow e.g., shadow-sm, shadow-xl
   final List<BoxShadow>? boxShadow;
@@ -336,6 +345,7 @@ class WindStyle {
     this.textTransform,
     this.fontFamily,
     this.fontFeatures,
+    this.replacedFontFeatureTags,
     this.boxShadow,
     this.shadowColor,
     this.debug = false,
@@ -413,6 +423,7 @@ class WindStyle {
     WindTextTransform? textTransform,
     String? fontFamily,
     List<FontFeature>? fontFeatures,
+    Set<String>? replacedFontFeatureTags,
     List<BoxShadow>? boxShadow,
     Color? shadowColor,
     bool? debug,
@@ -507,7 +518,12 @@ class WindStyle {
       softWrap: softWrap ?? this.softWrap,
       textTransform: textTransform ?? this.textTransform,
       fontFamily: fontFamily ?? this.fontFamily,
-      fontFeatures: fontFeatures ?? this.fontFeatures,
+      fontFeatures: fontFeatures == null
+          ? this.fontFeatures
+          : List.unmodifiable(fontFeatures),
+      replacedFontFeatureTags: replacedFontFeatureTags == null
+          ? this.replacedFontFeatureTags
+          : Set.unmodifiable(replacedFontFeatureTags),
       boxShadow: boxShadow ?? this.boxShadow,
       shadowColor: shadowColor ?? this.shadowColor,
       debug: debug ?? this.debug,
@@ -590,6 +606,7 @@ class WindStyle {
           textTransform == other.textTransform &&
           fontFamily == other.fontFamily &&
           listEquals(fontFeatures, other.fontFeatures) &&
+          setEquals(replacedFontFeatureTags, other.replacedFontFeatureTags) &&
           boxShadow == other.boxShadow &&
           shadowColor == other.shadowColor &&
           debug == other.debug &&
@@ -667,6 +684,9 @@ class WindStyle {
       textTransform.hashCode ^
       fontFamily.hashCode ^
       (fontFeatures == null ? 0 : Object.hashAll(fontFeatures!)) ^
+      (replacedFontFeatureTags == null
+          ? 0
+          : Object.hashAllUnordered(replacedFontFeatureTags!)) ^
       boxShadow.hashCode ^
       shadowColor.hashCode ^
       debug.hashCode ^
@@ -770,6 +790,41 @@ class WindStyle {
     return letterSpacing! * (fontSize ?? inheritedFontSize ?? kDefaultFontSize);
   }
 
+  /// Whether this style sets or clears OpenType features, so the features the
+  /// text inherits matter to [resolveFontFeatures].
+  ///
+  /// Widgets read it to skip the `DefaultTextStyle.of` lookup (and the
+  /// rebuild dependency it registers) whenever the answer is not needed.
+  bool get needsInheritedFontFeatures =>
+      fontFeatures != null || replacedFontFeatureTags != null;
+
+  /// The OpenType features a text draws with: the [inherited] ones, minus the
+  /// tags in [replacedFontFeatureTags], plus [fontFeatures], plus the
+  /// [explicit] ones of a `TextStyle` the caller passed in.
+  ///
+  /// Each layer replaces the previous one per tag, never wholesale: Flutter's
+  /// `TextStyle.merge` and `DefaultTextStyle.merge` swap a non-null feature
+  /// list for the other one, which made a `slashed-zero` inside a
+  /// `tabular-nums` element lose the tabular figures, and `normal-nums` lose
+  /// an unrelated `ss01`. An explicit `FontFeature.disable('tnum')` therefore
+  /// wins over a `tabular-nums` of the className.
+  List<FontFeature> resolveFontFeatures({
+    List<FontFeature>? inherited,
+    List<FontFeature>? explicit,
+  }) {
+    final Set<String> replaced = replacedFontFeatureTags ?? const {};
+    final Map<String, FontFeature> byTag = {
+      for (final FontFeature feature in inherited ?? const <FontFeature>[])
+        if (!replaced.contains(feature.feature)) feature.feature: feature,
+      for (final FontFeature feature in fontFeatures ?? const <FontFeature>[])
+        feature.feature: feature,
+      for (final FontFeature feature in explicit ?? const <FontFeature>[])
+        feature.feature: feature,
+    };
+
+    return List.unmodifiable(byTag.values);
+  }
+
   /// Converts the typography properties of this `WindStyle` into a
   /// Flutter `TextStyle`.
   ///
@@ -779,7 +834,14 @@ class WindStyle {
   /// [inheritedFontSize] is the font size the text renders at when this
   /// style sets none; only an em letter spacing reads it (see
   /// [needsInheritedFontSize] and [effectiveLetterSpacing]).
-  TextStyle toTextStyle({double? inheritedFontSize}) {
+  ///
+  /// [inheritedFontFeatures] are the features the text inherits; the style's
+  /// own compose with them (see [needsInheritedFontFeatures] and
+  /// [resolveFontFeatures]).
+  TextStyle toTextStyle({
+    double? inheritedFontSize,
+    List<FontFeature>? inheritedFontFeatures,
+  }) {
     return TextStyle(
       color: color,
       fontSize: fontSize,
@@ -794,7 +856,9 @@ class WindStyle {
       decorationStyle: textDecorationStyle,
       decorationThickness: textDecorationThickness,
       fontFamily: fontFamily,
-      fontFeatures: fontFeatures,
+      fontFeatures: needsInheritedFontFeatures
+          ? resolveFontFeatures(inherited: inheritedFontFeatures)
+          : null,
     );
   }
 
@@ -848,6 +912,7 @@ class WindStyle {
         'textTransform: $textTransform, '
         'fontFamily: $fontFamily, '
         'fontFeatures: $fontFeatures, '
+        'replacedFontFeatureTags: $replacedFontFeatureTags, '
         'boxShadow: $boxShadow, '
         'shadowColor: $shadowColor, '
         'debug: $debug, '

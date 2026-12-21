@@ -126,6 +126,50 @@ void main() {
       ]);
     });
 
+    test('the parsed list cannot be mutated', () {
+      final features = parse(['tabular-nums']).fontFeatures!;
+
+      expect(
+        () => features.add(const FontFeature.slashedZero()),
+        throwsUnsupportedError,
+      );
+      expect(features.clear, throwsUnsupportedError);
+    });
+
+    test('a token records the tags of its whole group to clear', () {
+      expect(
+        parse(['tabular-nums']).replacedFontFeatureTags,
+        unorderedEquals(['tnum', 'pnum']),
+      );
+      expect(parse(['slashed-zero']).replacedFontFeatureTags, {'zero'});
+      expect(parse(['text-lg']).replacedFontFeatureTags, isNull);
+    });
+
+    test('normal-nums records every numeric tag to clear', () {
+      expect(
+        parse(['normal-nums']).replacedFontFeatureTags,
+        unorderedEquals([
+          'tnum',
+          'pnum',
+          'lnum',
+          'onum',
+          'frac',
+          'afrc',
+          'ordn',
+          'zero',
+        ]),
+      );
+    });
+
+    test('a token keeps the tags the base style already clears', () {
+      final base = WindStyle(replacedFontFeatureTags: const {'ordn'});
+
+      expect(
+        parse(['slashed-zero'], base: base).replacedFontFeatureTags,
+        unorderedEquals(['ordn', 'zero']),
+      );
+    });
+
     test('a base style survives a className without the tokens', () {
       final base = WindStyle(
         fontFeatures: const [FontFeature.tabularFigures()],

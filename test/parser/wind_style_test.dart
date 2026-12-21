@@ -110,6 +110,77 @@ void main() {
       expect(a == const WindStyle(), isFalse);
     });
 
+    test('copyWith stores the features and the cleared tags unmodifiable', () {
+      final style = const WindStyle().copyWith(
+        fontFeatures: [const FontFeature.tabularFigures()],
+        replacedFontFeatureTags: {'tnum'},
+      );
+
+      expect(
+        () => style.fontFeatures!.add(const FontFeature.slashedZero()),
+        throwsUnsupportedError,
+      );
+      expect(
+        () => style.replacedFontFeatureTags!.add('zero'),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('the cleared tags take part in equality and hashCode', () {
+      final a = const WindStyle().copyWith(replacedFontFeatureTags: {'tnum'});
+      final b = const WindStyle().copyWith(replacedFontFeatureTags: {'tnum'});
+      final c = const WindStyle().copyWith(replacedFontFeatureTags: {'zero'});
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a == c, isFalse);
+      expect(a.toString(), contains('replacedFontFeatureTags'));
+    });
+
+    test('resolveFontFeatures composes inherited, own and explicit by tag', () {
+      final style = const WindStyle().copyWith(
+        fontFeatures: [const FontFeature.slashedZero()],
+        replacedFontFeatureTags: {'zero'},
+      );
+
+      expect(
+        style.resolveFontFeatures(
+          inherited: const [
+            FontFeature.tabularFigures(),
+            FontFeature('zero', 0),
+            FontFeature('ss01'),
+          ],
+          explicit: const [FontFeature.disable('ss01')],
+        ),
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature.slashedZero(),
+          const FontFeature.disable('ss01'),
+        ]),
+      );
+    });
+
+    test('toTextStyle composes against the inherited features', () {
+      final style = const WindStyle().copyWith(
+        fontFeatures: [const FontFeature.slashedZero()],
+        replacedFontFeatureTags: {'zero'},
+      );
+
+      expect(
+        style
+            .toTextStyle(
+              inheritedFontFeatures: const [FontFeature.tabularFigures()],
+            )
+            .fontFeatures,
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature.slashedZero(),
+        ]),
+      );
+      expect(style.needsInheritedFontFeatures, isTrue);
+      expect(const WindStyle().needsInheritedFontFeatures, isFalse);
+    });
+
     test(
       'copyWith keeps and replaces the features and toString shows them',
       () {

@@ -89,9 +89,15 @@ WText('0 O', className: 'tabular-nums slashed-zero')
 | `diagonal-fractions` | `frac` | `1/2` drawn as a diagonal fraction. |
 | `stacked-fractions` | `afrc` | `1/2` drawn as a stacked fraction. |
 | `ordinal` | `ordn` | Ordinal markers such as the `st` in `1st`. |
-| `normal-nums` | none | Clears the numeric tokens before it in the className and the numeric features of the `style:` base. |
+| `normal-nums` | none | Clears every numeric feature below it in the tree and the numeric tokens before it in the className. |
 
-Tokens of different rows combine. `tabular-nums` and `proportional-nums` exclude each other, as do `lining-nums` with `oldstyle-nums` and `diagonal-fractions` with `stacked-fractions`: the last one in the className wins. A feature already on the `WindStyle` you pass as `style:` stays unless a token replaces its group, so an unrelated one such as `ss01` survives.
+Tokens of different rows combine. `tabular-nums` and `proportional-nums` exclude each other, as do `lining-nums` with `oldstyle-nums` and `diagonal-fractions` with `stacked-fractions`: the last one in the className wins.
+
+The features a text draws with are composed by tag, never replaced as a list, which is where Flutter's `TextStyle.merge` differs from CSS:
+
+1. The features inherited from the enclosing `WDiv`, `WButton` or `DefaultTextStyle`, and those on the `WindStyle` you pass as `style:`, are the start. A `slashed-zero` inside a `tabular-nums` element draws both.
+2. The numeric groups the className sets replace the inherited features of the same group (`proportional-nums` replaces an inherited `tabular-nums`); `normal-nums` replaces all of the numeric ones. An unrelated feature such as `ss01` is kept either way.
+3. The features of an explicit `WText(textStyle:)` are applied last, tag by tag: its `ss02` is added, and its `FontFeature.disable('tnum')` wins over the className's `tabular-nums`.
 
 > [!NOTE]
 > The typeface has to carry the feature. A face without `tnum` draws the same figures with or without `tabular-nums`, as it does in a browser.

@@ -90,6 +90,21 @@ double wInheritedFontSize(BuildContext context) {
   return ambient ?? kDefaultFontSize;
 }
 
+/// The OpenType features the ambient [DefaultTextStyle] carries, which a
+/// className's numeric tokens compose with instead of replacing.
+///
+/// Read it only when [WindStyle.needsInheritedFontFeatures] says the style
+/// sets or clears features, and pass it as `inheritedFontFeatures` to
+/// [WindStyle.toTextStyle].
+List<FontFeature>? wInheritedFontFeatures(BuildContext context) {
+  final List<FontFeature>? ambient = DefaultTextStyle.of(context)
+      .style
+      .fontFeatures;
+  WindPerfCounters.recordInheritedRead(WindInheritedRead.defaultTextStyle);
+
+  return ambient;
+}
+
 /// Returns a font weight by name.
 ///
 /// Supports: thin, extralight, light, normal, medium, semibold, bold, extrabold, black

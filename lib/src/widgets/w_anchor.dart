@@ -161,6 +161,10 @@ class _WAnchorState extends State<WAnchor> {
   bool _isFocused = false;
   bool _hasPrimaryFocus = false;
 
+  /// The node's effective `canRequestFocus` the last build drew its semantics
+  /// from, so [_onFocusChange] can tell when it moved.
+  bool _drewCanRequestFocus = true;
+
   /// The node this state created, which is the only one it may dispose.
   ///
   /// Non-null only while [WAnchor.focusNode] is null; a node the caller passes
@@ -223,6 +227,16 @@ class _WAnchorState extends State<WAnchor> {
     super.initState();
     _focusNode.addListener(_onFocusChange);
     _readFocusFlags();
+
+    // The first build reads `canRequestFocus` off a node its `Focus` has not
+    // attached yet, so an ancestor's `descendantsAreFocusable: false` is not
+    // in the value, and attaching tells no listener. Look again once attached.
+    // Only a labelled anchor publishes that value, so only it pays the frame.
+    if (widget.semanticLabel != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onFocusChange();
+      });
+    }
   }
 
   /// Drops every interaction flag the moment the widget turns disabled, and
@@ -298,8 +312,14 @@ class _WAnchorState extends State<WAnchor> {
     // around a text field's container; `hasPrimaryFocus` is this node itself
     // and is the only one a styling wrapper may inherit. Conflating them lit
     // the ring on a sibling of the field the user was typing in.
+    //
+    // A third one for the labelled node's semantics: whether the node can take
+    // focus at all, which an ancestor's `descendantsAreFocusable` changes and
+    // which a `FocusNode` announces to its listeners the way `Focus` relies on.
     if (_focusNode.hasFocus != _isFocused ||
-        _focusNode.hasPrimaryFocus != _hasPrimaryFocus) {
+        _focusNode.hasPrimaryFocus != _hasPrimaryFocus ||
+        (widget.semanticLabel != null &&
+            _focusNode.canRequestFocus != _drewCanRequestFocus)) {
       setState(() {
         _isFocused = _focusNode.hasFocus;
         _hasPrimaryFocus = _focusNode.hasPrimaryFocus;
@@ -505,7 +525,14 @@ class _WAnchorState extends State<WAnchor> {
     //    the framework's own for `Focus` (flutter/flutter#150030).
     if (widget.semanticLabel != null) {
       WindPerfCounters.recordWrapperEmission('Semantics');
-      final bool focusable = installsFocus && canRequestFocus;
+      // The node's own value joins the widget-level one because it also covers
+      // the ancestors (`descendantsAreFocusable: false` above the anchor), the
+      // way `Focus` publishes its semantics. The widget-level value stays in
+      // the mix for the frame in which `Focus` has not yet written a change
+      // of `isDisabled` to the node.
+      _drewCanRequestFocus = _focusNode.canRequestFocus;
+      final bool focusable =
+          installsFocus && canRequestFocus && _drewCanRequestFocus;
       return Semantics(
         button: true,
         enabled: !widget.isDisabled,

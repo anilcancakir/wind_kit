@@ -198,31 +198,21 @@ class TextParser implements WindParserInterface {
     'slashed-zero': (_NumericGroup.zero, FontFeature.slashedZero()),
   };
 
-  /// Folds the numeric features a className asks for into [base].
-  ///
-  /// Null means the className names none, so the caller's `copyWith` keeps
-  /// [base] as it is. Otherwise a base feature survives unless a parsed token
-  /// (or `normal-nums`, for every group) replaces its group, so a style
-  /// carrying an unrelated feature such as `ss01` keeps it.
-  static List<FontFeature>? _mergeNumericFeatures(
-    List<FontFeature>? base,
-    Map<_NumericGroup, FontFeature> parsed, {
+  /// The OpenType tags of every numeric group a className set, or of all of
+  /// them for `normal-nums`: what [WindStyle.replacedFontFeatureTags] clears
+  /// from the features a text inherits.
+  static Set<String> _replacedTags(
+    Iterable<_NumericGroup> parsed, {
     required bool reset,
   }) {
-    if (parsed.isEmpty && !reset) return null;
-
-    final Set<_NumericGroup> replaced = reset
+    final Set<_NumericGroup> groups = reset
         ? _NumericGroup.values.toSet()
-        : parsed.keys.toSet();
-    final Set<String> replacedTags = {
-      for (final (group, feature) in _numericVariants.values)
-        if (replaced.contains(group)) feature.feature,
-    };
+        : parsed.toSet();
 
-    return [
-      ...?base?.where((feature) => !replacedTags.contains(feature.feature)),
-      ...parsed.values,
-    ];
+    return {
+      for (final (group, feature) in _numericVariants.values)
+        if (groups.contains(group)) feature.feature,
+    };
   }
 
   @override
@@ -594,6 +584,25 @@ class TextParser implements WindParserInterface {
       }
     }
 
+    // The base style's own features fold in here, since the base is part of the
+    // style; what the text inherits is composed later, where it is built (see
+    // `WindStyle.resolveFontFeatures`).
+    final bool setsNumericFeatures = numericFeatures.isNotEmpty || numericReset;
+    final Set<String>? replacedTags = setsNumericFeatures
+        ? {
+            ...?styles.replacedFontFeatureTags,
+            ..._replacedTags(numericFeatures.keys, reset: numericReset),
+          }
+        : null;
+    final List<FontFeature>? fontFeatures = setsNumericFeatures
+        ? [
+            ...?styles.fontFeatures?.where(
+              (feature) => !replacedTags!.contains(feature.feature),
+            ),
+            ...numericFeatures.values,
+          ]
+        : null;
+
     return styles.copyWith(
       color: color,
       fontSize: fontSize,
@@ -613,11 +622,8 @@ class TextParser implements WindParserInterface {
       softWrap: softWrap,
       textTransform: textTransform,
       fontFamily: fontFamily,
-      fontFeatures: _mergeNumericFeatures(
-        styles.fontFeatures,
-        numericFeatures,
-        reset: numericReset,
-      ),
+      fontFeatures: fontFeatures,
+      replacedFontFeatureTags: replacedTags,
     );
   }
 

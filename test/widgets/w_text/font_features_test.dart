@@ -115,4 +115,121 @@ void main() {
       expect(style.fontFeatures, [const FontFeature.tabularFigures()]);
     });
   });
+
+  group('WText font features compose with the inherited and explicit ones', () {
+    testWidgets('slashed-zero inside a tabular-nums WDiv keeps both', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'tabular-nums',
+            child: WText('0', className: 'slashed-zero'),
+          ),
+        ),
+      );
+
+      expect(
+        featuresOf(tester),
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature.slashedZero(),
+        ]),
+      );
+    });
+
+    testWidgets('a nested WDiv keeps the features of its ancestor', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'tabular-nums',
+            child: WDiv(className: 'slashed-zero', child: WText('0')),
+          ),
+        ),
+      );
+
+      final TextStyle style = DefaultTextStyle.of(
+        tester.element(find.byType(Text)),
+      ).style;
+      expect(
+        style.fontFeatures,
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature.slashedZero(),
+        ]),
+      );
+    });
+
+    testWidgets('a nested token replaces the inherited feature of its group', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'tabular-nums',
+            child: WText('0', className: 'proportional-nums'),
+          ),
+        ),
+      );
+
+      expect(featuresOf(tester), [const FontFeature.proportionalFigures()]);
+    });
+
+    testWidgets('normal-nums keeps an inherited unrelated feature', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const DefaultTextStyle(
+            style: TextStyle(
+              fontFeatures: [FontFeature('ss01'), FontFeature.tabularFigures()],
+            ),
+            child: WText('0', className: 'normal-nums'),
+          ),
+        ),
+      );
+
+      expect(featuresOf(tester), [const FontFeature('ss01')]);
+    });
+
+    testWidgets('a textStyle with its own features keeps the className ones', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WText(
+            '12:05',
+            className: 'tabular-nums',
+            textStyle: TextStyle(fontFeatures: [FontFeature('ss02')]),
+          ),
+        ),
+      );
+
+      expect(
+        featuresOf(tester),
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature('ss02'),
+        ]),
+      );
+    });
+
+    testWidgets('a textStyle feature replaces the className one of its tag', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WText(
+            '12:05',
+            className: 'tabular-nums',
+            textStyle: TextStyle(fontFeatures: [FontFeature.disable('tnum')]),
+          ),
+        ),
+      );
+
+      expect(featuresOf(tester), [const FontFeature.disable('tnum')]);
+    });
+  });
 }

@@ -255,7 +255,7 @@ const WAnchor({
 
 Three accessibility paths, checked in this order:
 
-1. `semanticLabel != null`: `Semantics(button: true, enabled: !isDisabled, label: semanticLabel, onTap/onLongPress lifted, excludeSemantics: true)` → the rest below. The label replaces the child subtree rather than concatenating with it, and the node is published whether or not a gesture exists. The node also carries `focusable`, `focused` (the anchor's primary focus) and the focus action, lifted from the excluded `Focus`, so Flutter web gives it a `tabindex` and Tab reaches it; a disabled anchor, or one that installs no `Focus`, is not focusable.
+1. `semanticLabel != null`: `Semantics(button: true, enabled: !isDisabled, label: semanticLabel, onTap/onLongPress lifted, excludeSemantics: true)` → the rest below. The label replaces the child subtree rather than concatenating with it, and the node is published whether or not a gesture exists. The node also carries `focusable`, `focused` (the anchor's primary focus) and the focus action, lifted from the excluded `Focus`, so Flutter web gives it a `tabindex` and Tab reaches it. A disabled anchor, one that installs no `Focus`, and one under an ancestor with `descendantsAreFocusable: false` (the node's effective `canRequestFocus`, rebuilt when it changes) are not focusable. The focus action is not exposed on iOS; the node still reports its focus state there.
 2. No label and no gesture: no node of its own.
 3. No label, with a gesture: `MergeSemantics` → `Semantics(button: true, enabled: !isDisabled)` → the rest below.
 

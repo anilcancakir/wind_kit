@@ -17,6 +17,19 @@ Widget wrapWithTheme(Widget child) {
   );
 }
 
+/// A widget test whose [SemanticsHandle] is disposed inside the body, in a
+/// `finally`, so a failing expectation is not masked by the leak report.
+void testWidgetsWithSemantics(String description, WidgetTesterCallback body) {
+  testWidgets(description, (WidgetTester tester) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    try {
+      await body(tester);
+    } finally {
+      handle.dispose();
+    }
+  });
+}
+
 /// A consumer widget to verify WindAnchorState without relying on styling
 class AnchorStateReader extends StatelessWidget {
   final Widget Function(BuildContext context, WindAnchorState? state) builder;
@@ -669,6 +682,162 @@ void main() {
           );
         },
       );
+
+      testWidgetsWithSemantics('a labelled anchor stays focusable and reports '
+          'focus (#377)', (tester) async {
+        // `excludeSemantics: true` on the labelled node drops the descendant
+        // `Focus` semantics, so the published node used to carry no focusable
+        // flag and Flutter web gave it no `tabindex`: the browser's Tab skipped
+        // it. The flags are lifted onto the labelled node itself.
+        final FocusNode focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WAnchor(
+              onTap: () {},
+              focusNode: focusNode,
+              semanticLabel: 'Save',
+              child: const Text('Save'),
+            ),
+          ),
+        );
+
+        SemanticsNode node = tester.getSemantics(find.byType(WAnchor));
+        expect(node.flagsCollection.isFocused, isNot(Tristate.none));
+        expect(node.flagsCollection.isFocused, Tristate.isFalse);
+        expect(node.label, 'Save');
+
+        focusNode.requestFocus();
+        await tester.pump();
+
+        node = tester.getSemantics(find.byType(WAnchor));
+        expect(node.flagsCollection.isFocused, Tristate.isTrue);
+        expect(node.label, 'Save');
+      });
+
+      testWidgetsWithSemantics('a semantics focus action on a labelled anchor '
+          'takes focus', (tester) async {
+        final FocusNode focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WAnchor(
+              onTap: () {},
+              focusNode: focusNode,
+              semanticLabel: 'Save',
+              child: const Text('Save'),
+            ),
+          ),
+        );
+
+        // Flutter web sends this action when the browser focuses the node.
+        tester.semantics.performAction(
+          find.semantics.byLabel('Save'),
+          SemanticsAction.focus,
+        );
+        await tester.pump();
+
+        expect(focusNode.hasPrimaryFocus, isTrue);
+      });
+
+      testWidgetsWithSemantics('a disabled labelled anchor stays out of the '
+          'focus order', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WAnchor(
+              isDisabled: true,
+              semanticLabel: 'Save',
+              child: Text('Save'),
+            ),
+          ),
+        );
+
+        final SemanticsNode node = tester.getSemantics(find.byType(WAnchor));
+        expect(node.flagsCollection.isFocused, Tristate.none);
+      });
+
+      testWidgetsWithSemantics('a labelled styling wrapper without focus '
+          'tracking is not focusable', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WAnchor(
+              trackFocus: false,
+              semanticLabel: 'Close',
+              child: Icon(Icons.close),
+            ),
+          ),
+        );
+
+        final SemanticsNode node = tester.getSemantics(find.byType(WAnchor));
+        expect(node.flagsCollection.isFocused, Tristate.none);
+      });
+
+      testWidgetsWithSemantics('a labelled anchor under an ancestor that '
+          'blocks focus is not focusable until it allows it', (tester) async {
+        Widget build({required bool allowed}) => wrapWithTheme(
+          // The ancestor is itself unfocusable: its own semantics would merge
+          // a focusable flag into the anchor's node otherwise.
+          Focus(
+            canRequestFocus: false,
+            descendantsAreFocusable: allowed,
+            child: WAnchor(
+              onTap: () {},
+              semanticLabel: 'Save',
+              child: const Text('Save'),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(allowed: false));
+        await tester.pump();
+
+        SemanticsData data = tester
+            .getSemantics(find.byType(WAnchor))
+            .getSemanticsData();
+        expect(data.flagsCollection.isFocused, Tristate.none);
+        expect(data.hasAction(SemanticsAction.focus), isFalse);
+
+        await tester.pumpWidget(build(allowed: true));
+        await tester.pump();
+
+        data = tester.getSemantics(find.byType(WAnchor)).getSemanticsData();
+        expect(data.flagsCollection.isFocused, Tristate.isFalse);
+        expect(data.hasAction(SemanticsAction.focus), isTrue);
+
+        await tester.pumpWidget(build(allowed: false));
+        await tester.pump();
+
+        data = tester.getSemantics(find.byType(WAnchor)).getSemanticsData();
+        expect(data.flagsCollection.isFocused, Tristate.none);
+        expect(data.hasAction(SemanticsAction.focus), isFalse);
+      });
+
+      testWidgetsWithSemantics('an unlabelled tappable anchor keeps its focus '
+          'semantics', (tester) async {
+        final FocusNode focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WAnchor(
+              onTap: () {},
+              focusNode: focusNode,
+              child: const Text('Continue'),
+            ),
+          ),
+        );
+
+        SemanticsNode node = tester.getSemantics(find.byType(WAnchor));
+        expect(node.flagsCollection.isFocused, Tristate.isFalse);
+
+        focusNode.requestFocus();
+        await tester.pump();
+
+        node = tester.getSemantics(find.byType(WAnchor));
+        expect(node.flagsCollection.isFocused, Tristate.isTrue);
+      });
 
       testWidgets('label resolves from child text when semanticLabel is null', (
         tester,

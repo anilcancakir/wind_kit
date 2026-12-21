@@ -342,9 +342,14 @@ class WDiv extends StatelessWidget {
     /// in a `DefaultTextStyle.merge` to apply them.
     /// An em `tracking-*` resolves here, at this element's font size, and
     /// descendants inherit the resulting pixels, as CSS computes it.
+    /// Numeric font features compose with the ancestor's, since
+    /// `DefaultTextStyle.merge` would replace the whole list.
     final TextStyle textStyle = styles.toTextStyle(
       inheritedFontSize: styles.needsInheritedFontSize
           ? wInheritedFontSize(context)
+          : null,
+      inheritedFontFeatures: styles.needsInheritedFontFeatures
+          ? wInheritedFontFeatures(context)
           : null,
     );
     final bool hasTextStyle = textStyle != const TextStyle(); // Check if empty

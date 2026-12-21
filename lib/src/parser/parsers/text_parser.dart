@@ -5,6 +5,10 @@ import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
 
+/// The CSS groups of `font-variant-numeric`: the tokens of one group exclude
+/// each other, while tokens of different groups combine.
+enum _NumericGroup { figure, spacing, fraction, ordinal, zero }
+
 /// **Typography Parser**
 ///
 /// Handles text styling including colors, sizes, weights, and alignment.
@@ -28,6 +32,9 @@ import 'wind_parser_interface.dart';
 /// - **Text Overflow:** `truncate`, `text-ellipsis`, `text-clip`
 /// - **Line Clamp:** `line-clamp-{number|none}`
 /// - **Whitespace/Wrap:** `whitespace-{normal|nowrap}`, `text-{wrap|nowrap|balance}`
+/// - **Numeric Variants:** `tabular-nums`, `proportional-nums`, `lining-nums`,
+///   `oldstyle-nums`, `slashed-zero`, `ordinal`, `diagonal-fractions`,
+///   `stacked-fractions`, `normal-nums` (OpenType features on the text style)
 ///
 /// Returns a [WindStyle] with typography-related properties.
 class TextParser implements WindParserInterface {
@@ -174,6 +181,40 @@ class TextParser implements WindParserInterface {
     'normal-case': WindTextTransform.none,
   };
 
+  /// The `font-variant-numeric` tokens: the CSS group each belongs to and the
+  /// OpenType feature it turns on. `normal-nums` has no feature of its own and
+  /// is handled apart.
+  static const Map<String, (_NumericGroup, FontFeature)> _numericVariants = {
+    'lining-nums': (_NumericGroup.figure, FontFeature.liningFigures()),
+    'oldstyle-nums': (_NumericGroup.figure, FontFeature.oldstyleFigures()),
+    'proportional-nums': (
+      _NumericGroup.spacing,
+      FontFeature.proportionalFigures(),
+    ),
+    'tabular-nums': (_NumericGroup.spacing, FontFeature.tabularFigures()),
+    'diagonal-fractions': (_NumericGroup.fraction, FontFeature.fractions()),
+    'stacked-fractions': (_NumericGroup.fraction, FontFeature('afrc')),
+    'ordinal': (_NumericGroup.ordinal, FontFeature.ordinalForms()),
+    'slashed-zero': (_NumericGroup.zero, FontFeature.slashedZero()),
+  };
+
+  /// The OpenType tags of every numeric group a className set, or of all of
+  /// them for `normal-nums`: what [WindStyle.replacedFontFeatureTags] clears
+  /// from the features a text inherits.
+  static Set<String> _replacedTags(
+    Iterable<_NumericGroup> parsed, {
+    required bool reset,
+  }) {
+    final Set<_NumericGroup> groups = reset
+        ? _NumericGroup.values.toSet()
+        : parsed.toSet();
+
+    return {
+      for (final (group, feature) in _numericVariants.values)
+        if (groups.contains(group)) feature.feature,
+    };
+  }
+
   @override
   WindStyle parse(
     WindStyle styles,
@@ -204,6 +245,8 @@ class TextParser implements WindParserInterface {
     bool? softWrap;
     WindTextTransform? textTransform;
     String? fontFamily;
+    final Map<_NumericGroup, FontFeature> numericFeatures = {};
+    bool numericReset = false;
 
     for (var i = classes.length - 1; i >= 0; i--) {
       final className = classes[i];
@@ -527,7 +570,38 @@ class TextParser implements WindParserInterface {
           continue;
         }
       }
+
+      // 17. Numeric Variants
+      // The walk is reversed, so the first token met in a group is the last one
+      // written and wins, and `normal-nums` voids every numeric token before it.
+      if (className == 'normal-nums') {
+        numericReset = true;
+        continue;
+      }
+      final variant = _numericVariants[className];
+      if (variant != null && !numericReset) {
+        numericFeatures.putIfAbsent(variant.$1, () => variant.$2);
+      }
     }
+
+    // The base style's own features fold in here, since the base is part of the
+    // style; what the text inherits is composed later, where it is built (see
+    // `WindStyle.resolveFontFeatures`).
+    final bool setsNumericFeatures = numericFeatures.isNotEmpty || numericReset;
+    final Set<String>? replacedTags = setsNumericFeatures
+        ? {
+            ...?styles.replacedFontFeatureTags,
+            ..._replacedTags(numericFeatures.keys, reset: numericReset),
+          }
+        : null;
+    final List<FontFeature>? fontFeatures = setsNumericFeatures
+        ? [
+            ...?styles.fontFeatures?.where(
+              (feature) => !replacedTags!.contains(feature.feature),
+            ),
+            ...numericFeatures.values,
+          ]
+        : null;
 
     return styles.copyWith(
       color: color,
@@ -548,6 +622,8 @@ class TextParser implements WindParserInterface {
       softWrap: softWrap,
       textTransform: textTransform,
       fontFamily: fontFamily,
+      fontFeatures: fontFeatures,
+      replacedFontFeatureTags: replacedTags,
     );
   }
 
@@ -570,6 +646,8 @@ class TextParser implements WindParserInterface {
         className == 'normal-case' ||
         className == 'truncate' ||
         className.startsWith('line-clamp-') ||
-        className.startsWith('whitespace-');
+        className.startsWith('whitespace-') ||
+        className == 'normal-nums' ||
+        _numericVariants.containsKey(className);
   }
 }

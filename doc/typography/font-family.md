@@ -4,6 +4,7 @@ Utilities for controlling the typeface of text.
 
 - [Basic Usage](#basic-usage)
 - [Quick Reference](#quick-reference)
+- [Numeric Variants](#numeric-variants)
 - [Variants](#variants)
 - [Responsive Design](#responsive-design)
 - [Dark Mode](#dark-mode)
@@ -67,6 +68,41 @@ WText(
 | `font-mono` | `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace` | Default monospace family string. |
 
 Each string goes whole to `TextStyle.fontFamily`; Wind does not split it into `fontFamilyFallback`, so Flutter does not try the listed families one by one. Register a single installed family under a custom key in `WindThemeData.fontFamilies` when the exact face matters.
+
+<a name="numeric-variants"></a>
+## Numeric Variants
+
+The `font-variant-numeric` tokens turn on OpenType features of the typeface, the way the CSS property does. `tabular-nums` gives every digit the same width, so a clock or a counter does not jitter as its digits change.
+
+```dart
+WText('12:05', className: 'tabular-nums')
+WText('0 O', className: 'tabular-nums slashed-zero')
+```
+
+| Class | OpenType feature | Description |
+|:------|:-----------------|:------------|
+| `tabular-nums` | `tnum` | Equal-width figures. |
+| `proportional-nums` | `pnum` | Figures spaced to their shapes. |
+| `lining-nums` | `lnum` | Figures that stand on the baseline at cap height. |
+| `oldstyle-nums` | `onum` | Figures that rise and descend like lowercase letters. |
+| `slashed-zero` | `zero` | A zero with a slash through it. |
+| `diagonal-fractions` | `frac` | `1/2` drawn as a diagonal fraction. |
+| `stacked-fractions` | `afrc` | `1/2` drawn as a stacked fraction. |
+| `ordinal` | `ordn` | Ordinal markers such as the `st` in `1st`. |
+| `normal-nums` | none | Clears every numeric feature below it in the tree and the numeric tokens before it in the className. |
+
+Tokens of different rows combine. `tabular-nums` and `proportional-nums` exclude each other, as do `lining-nums` with `oldstyle-nums` and `diagonal-fractions` with `stacked-fractions`: the last one in the className wins.
+
+The features a text draws with are composed by tag, never replaced as a list, which is where Flutter's `TextStyle.merge` differs from CSS:
+
+1. The features inherited from the enclosing `WDiv`, `WButton` or `DefaultTextStyle`, and those on the `WindStyle` you pass as `style:`, are the start. A `slashed-zero` inside a `tabular-nums` element draws both.
+2. The numeric groups the className sets replace the inherited features of the same group (`proportional-nums` replaces an inherited `tabular-nums`); `normal-nums` replaces all of the numeric ones. An unrelated feature such as `ss01` is kept either way.
+3. The features of an explicit `WText(textStyle:)` are applied last, tag by tag, with or without a numeric class: its `ss02` is added, and its `FontFeature.disable('tnum')` wins over the className's `tabular-nums`.
+
+A `WInput` placeholder composes the same way against the field: `placeholderClassName: 'slashed-zero'` on a `tabular-nums` field draws both.
+
+> [!NOTE]
+> The typeface has to carry the feature. A face without `tnum` draws the same figures with or without `tabular-nums`, as it does in a browser.
 
 <a name="variants"></a>
 ## Variants

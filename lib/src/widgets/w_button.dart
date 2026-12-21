@@ -274,6 +274,9 @@ class WButton extends StatelessWidget {
                 inheritedFontSize: styles.needsInheritedFontSize
                     ? wInheritedFontSize(innerContext)
                     : null,
+                inheritedFontFeatures: styles.needsInheritedFontFeatures
+                    ? wInheritedFontFeatures(innerContext)
+                    : null,
               ),
               child: content,
             ),

@@ -1193,11 +1193,14 @@ class _WInputState extends State<WInput>
     final WindStyle sizedPlaceholder = placeholderStyles.copyWith(
       fontSize: placeholderStyles.fontSize ?? textStyle.fontSize,
     );
+    // The placeholder's numeric tokens compose with the field's features,
+    // which `TextStyle.merge` would otherwise replace wholesale.
     TextStyle hintStyle = textStyle.merge(
       sizedPlaceholder.toTextStyle(
         inheritedFontSize: sizedPlaceholder.needsInheritedFontSize
             ? wInheritedFontSize(context)
             : null,
+        inheritedFontFeatures: textStyle.fontFeatures,
       ),
     );
 

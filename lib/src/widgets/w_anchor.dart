@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 
 import '../state/wind_anchor_state.dart';
@@ -160,6 +161,10 @@ class _WAnchorState extends State<WAnchor> {
   bool _isFocused = false;
   bool _hasPrimaryFocus = false;
 
+  /// The node's effective `canRequestFocus` the last build drew its semantics
+  /// from, so [_onFocusChange] can tell when it moved.
+  bool _drewCanRequestFocus = true;
+
   /// The node this state created, which is the only one it may dispose.
   ///
   /// Non-null only while [WAnchor.focusNode] is null; a node the caller passes
@@ -222,6 +227,16 @@ class _WAnchorState extends State<WAnchor> {
     super.initState();
     _focusNode.addListener(_onFocusChange);
     _readFocusFlags();
+
+    // The first build reads `canRequestFocus` off a node its `Focus` has not
+    // attached yet, so an ancestor's `descendantsAreFocusable: false` is not
+    // in the value, and attaching tells no listener. Look again once attached.
+    // Only a labelled anchor publishes that value, so only it pays the frame.
+    if (widget.semanticLabel != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onFocusChange();
+      });
+    }
   }
 
   /// Drops every interaction flag the moment the widget turns disabled, and
@@ -297,8 +312,16 @@ class _WAnchorState extends State<WAnchor> {
     // around a text field's container; `hasPrimaryFocus` is this node itself
     // and is the only one a styling wrapper may inherit. Conflating them lit
     // the ring on a sibling of the field the user was typing in.
+    //
+    // A third one for the labelled node's semantics: whether the node can take
+    // focus at all, which an ancestor's `descendantsAreFocusable` also decides.
+    // Flutter notifies this node only on its own focus events, not when an
+    // ancestor flips that flag, so the value refreshes on the next event, the
+    // same as `Focus` publishes its own semantics.
     if (_focusNode.hasFocus != _isFocused ||
-        _focusNode.hasPrimaryFocus != _hasPrimaryFocus) {
+        _focusNode.hasPrimaryFocus != _hasPrimaryFocus ||
+        (widget.semanticLabel != null &&
+            _focusNode.canRequestFocus != _drewCanRequestFocus)) {
       setState(() {
         _isFocused = _focusNode.hasFocus;
         _hasPrimaryFocus = _focusNode.hasPrimaryFocus;
@@ -403,14 +426,17 @@ class _WAnchorState extends State<WAnchor> {
     // and inheriting.
     Widget innerChild = widget.child;
     final bool focusRequested = widget.focusNode != null || widget.autofocus;
-    if (hasGestures || widget.trackFocus || focusRequested) {
+    final bool installsFocus =
+        hasGestures || widget.trackFocus || focusRequested;
+    final bool canRequestFocus =
+        !widget.isDisabled &&
+        (hasGestures || inherited == null || focusRequested);
+    if (installsFocus) {
       WindPerfCounters.recordWrapperEmission('Focus');
       innerChild = Focus(
         focusNode: _focusNode,
         autofocus: widget.autofocus && _autofocusPending,
-        canRequestFocus:
-            !widget.isDisabled &&
-            (hasGestures || inherited == null || focusRequested),
+        canRequestFocus: canRequestFocus,
         child: innerChild,
       );
     }
@@ -491,12 +517,33 @@ class _WAnchorState extends State<WAnchor> {
     //    actions are lifted onto this same node so assistive technology can
     //    still trigger them. `onDoubleTap` has no SemanticsAction equivalent
     //    and is intentionally not exposed here.
+    //
+    //    The exclusion also drops the descendant `Focus` semantics, so the
+    //    focus flags and the focus action are lifted too, the way `Focus`
+    //    publishes them for itself. Without them the node is not focusable and
+    //    Flutter web gives it no `tabindex`, which makes the browser's Tab skip
+    //    a labelled control. A node with no `Focus` here, or one that cannot
+    //    take focus (disabled), stays not focusable as before. The iOS gate is
+    //    the framework's own for `Focus` (flutter/flutter#150030).
     if (widget.semanticLabel != null) {
       WindPerfCounters.recordWrapperEmission('Semantics');
+      // The node's own value joins the widget-level one because it also covers
+      // the ancestors (`descendantsAreFocusable: false` above the anchor), the
+      // way `Focus` publishes its semantics. The widget-level value stays in
+      // the mix for the frame in which `Focus` has not yet written a change
+      // of `isDisabled` to the node.
+      _drewCanRequestFocus = _focusNode.canRequestFocus;
+      final bool focusable =
+          installsFocus && canRequestFocus && _drewCanRequestFocus;
       return Semantics(
         button: true,
         enabled: !widget.isDisabled,
         label: widget.semanticLabel,
+        focusable: focusable,
+        focused: focusable ? _hasPrimaryFocus : null,
+        onFocus: focusable && defaultTargetPlatform != TargetPlatform.iOS
+            ? _focusNode.requestFocus
+            : null,
         onTap: widget.isDisabled ? null : widget.onTap,
         onLongPress: widget.isDisabled ? null : widget.onLongPress,
         excludeSemantics: true,

@@ -56,9 +56,11 @@ class WFocusRegion extends StatefulWidget {
   ///
   /// The position is stored in the nearest [PageStorage] as the index of the
   /// focused descendant among the region's traversal descendants, in tree
-  /// order, and is used only when the remembered node itself is gone. When
-  /// that index does not exist any more, traversal's choice stands. Give each
-  /// region an id unique within its route. Every route owns its storage, so a
+  /// order, and is used only when the remembered node itself is gone or sits
+  /// on a route a push covered in a [Navigator] inside the region. Controls on
+  /// a covered route are not counted. When that index does not exist any
+  /// more, traversal's choice stands. Give each region an id unique within
+  /// its route. Every route owns its storage, so a
   /// page popped and pushed again starts empty unless a [PageStorage] inside
   /// the page names a bucket that outlives it. When null the memory lives as
   /// long as the State. Changing the id empties the memory until focus moves
@@ -269,7 +271,8 @@ class _WFocusRegionState extends State<WFocusRegion> {
     // go of can keep a stale parent link while the region no longer lists it.
     if (live != null &&
         live.canRequestFocus &&
-        _regionNode.descendants.contains(live)) {
+        _regionNode.descendants.contains(live) &&
+        !_isCovered(live)) {
       return live;
     }
     _remembered = null;
@@ -290,6 +293,7 @@ class _WFocusRegionState extends State<WFocusRegion> {
   List<FocusNode> _stopsInTreeOrder() {
     final Map<BuildContext?, List<FocusNode>> byContext = {};
     for (final FocusNode node in _regionNode.traversalDescendants) {
+      if (_isCovered(node)) continue;
       byContext.putIfAbsent(node.context, () => []).add(node);
     }
 
@@ -302,6 +306,47 @@ class _WFocusRegionState extends State<WFocusRegion> {
     (context as Element).visitChildren(visit);
 
     return ordered;
+  }
+
+  /// Whether [node] sits on a route a push covered, inside a [Navigator] the
+  /// region holds.
+  ///
+  /// The route sets `skipTraversal` on its own scope only and leaves its
+  /// controls focusable, so `traversalDescendants` keeps them. Any other
+  /// scope that skips traversal skips only itself, and Flutter's traversal
+  /// still visits its children, so a scope counts only when it is the top
+  /// scope of a route of the [Navigator] directly above it and that route is
+  /// not current. Only the scopes below the region count: a scope above it
+  /// (the region's own page while a push covers it) says nothing about which
+  /// of the region's controls are visible.
+  bool _isCovered(FocusNode node) {
+    return node.ancestors
+        .takeWhile((FocusNode ancestor) => !identical(ancestor, _regionNode))
+        .any(_isCoveredRouteScope);
+  }
+
+  static bool _isCoveredRouteScope(FocusNode node) {
+    final BuildContext? context = node.context;
+    if (node is! FocusScopeNode || !node.skipTraversal || context == null) {
+      return false;
+    }
+
+    // 1. A route's scope sits directly under its navigator's node; so does a
+    //    scope an overlay entry (a popover) builds, hence step 2.
+    final NavigatorState? navigator = Navigator.maybeOf(context);
+    if (navigator == null || !identical(node.parent, navigator.focusNode)) {
+      return false;
+    }
+
+    // 2. Only a route's own scope finds a route of that navigator above it;
+    //    an overlay entry finds the route hosting the navigator, if any. The
+    //    lookup registers the scope's element as a dependent of the route's
+    //    status, which the route rebuilds on every status change anyway.
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+
+    return route != null &&
+        identical(route.navigator, navigator) &&
+        !route.isCurrent;
   }
 
   void _remember(FocusNode primary) {

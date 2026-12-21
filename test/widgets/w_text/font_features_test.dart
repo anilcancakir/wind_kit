@@ -257,6 +257,27 @@ void main() {
       },
     );
 
+    testWidgets('a textStyle with inherit: false keeps only its own features', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'tabular-nums',
+            child: WText(
+              '12:05',
+              textStyle: TextStyle(
+                inherit: false,
+                fontFeatures: [FontFeature('ss02')],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(featuresOf(tester), [const FontFeature('ss02')]);
+    });
+
     testWidgets('a placeholder composes its features with the input ones', (
       tester,
     ) async {

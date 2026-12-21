@@ -312,7 +312,7 @@ Label alignment:
 - No `items-*`, `items-start`, `items-stretch` or `items-baseline` leave the label at the top start.
 - `place-items-start` / `-center` / `-end` place the label on both axes, after `justify-center` and before `items-*`.
 
-Placement of the button itself: `self-*`, `justify-self-*` and `place-self-*` move the button in its slot through an `Align` outside its anchor, so the tap target, hover region and focus rect stay the button's own box. `self-start` in a `flex flex-col` keeps the button at its content width at the start instead of the column width. A `hover:` or `focus:` variant of these classes does not apply.
+Placement of the button itself: `self-*`, `justify-self-*` and `place-self-*` (stretch included) move the button in its slot outside its anchor, so the tap target, hover region and focus rect stay the button's own box. `self-start` in a `flex flex-col` keeps the button at its content width at the start instead of the column width; `self-stretch` fills the cross axis. Aliases expand first, and `loading:` / `disabled:` variants apply; a `hover:` or `focus:` variant does not.
 
 Disabled state:
 - `disabled: true` blocks all taps and sets the cursor to `SystemMouseCursors.forbidden`.

@@ -1,14 +1,17 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../parser/alias_expander.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
+import '../theme/wind_theme.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_self_placement.dart';
 
 /// **The Utility-First Button Component**
 ///
@@ -353,23 +356,26 @@ class WButton extends StatelessWidget {
   /// Places [button] in its slot by `self-*`, `justify-self-*` or
   /// `place-self-*`, as `WDiv` and `WText` place themselves.
   ///
-  /// The `Align` goes outside the anchor, so the tap target, the hover region
-  /// and the focus rect stay the button's own box rather than the slot. The
-  /// className is read without the anchor's hover and focus states for that
-  /// reason, so a `hover:self-*` does not apply.
+  /// The placement goes outside the anchor, so the tap target, the hover
+  /// region and the focus rect stay the button's own box rather than the
+  /// slot. The className is read without the anchor's hover and focus states
+  /// for that reason, so a `hover:self-*` does not apply; `loading:` and
+  /// `disabled:` do, since the button knows them here.
   Widget _placeSelf(BuildContext context, Widget button) {
     final String? classes = className;
-    if (classes == null || !classes.contains('self-')) return button;
+    if (classes == null) return button;
 
-    final AlignmentGeometry? alignment = WindParser.parse(
+    final Map<String, String> aliases =
+        WindTheme.maybeDataOf(context)?.aliases ?? const {};
+    if (!expandAliases(classes, aliases).contains('self-')) return button;
+
+    final WindStyle styles = WindParser.parse(
       classes,
       context,
-      states: states,
-    ).alignment;
-    if (alignment == null) return button;
+      states: {...?states, if (isLoading) 'loading', if (disabled) 'disabled'},
+    );
 
-    WindPerfCounters.recordWrapperEmission('Align');
-    return Align(alignment: alignment, child: button);
+    return wPlaceSelf(context, owner: this, styles: styles, child: button);
   }
 
   /// Whether [loadingText] has a readable caption to render.

@@ -204,7 +204,7 @@ WButton(
 
 `WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, `justify-center`, `place-items-*` and `items-center` / `items-end`, and places itself by `self-*`, `justify-self-*` and `place-self-*`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`.
 
-`self-start` in a column keeps the button at its own width at the start instead of the column width, and `place-self-end` puts it in the bottom-end corner of its slot ([Placing a Single Child](../layout/flexbox.md#placing-a-single-child)). The `Align` goes outside the button's anchor, so the tap target and the focus rect stay the button's own box; a `hover:` or `focus:` variant of these classes does not apply.
+`self-start` in a column keeps the button at its own width at the start instead of the column width, `self-stretch` fills the cross axis (the column width, a bounded row height), and `place-self-end` puts it in the bottom-end corner of its slot ([Placing a Single Child](../layout/flexbox.md#placing-a-single-child)). The placement goes outside the button's anchor, so the tap target and the focus rect stay the button's own box. Theme aliases expand before it is read, and `loading:` and `disabled:` variants apply; a `hover:` or `focus:` variant of these classes does not.
 
 `place-items-start`, `place-items-center` and `place-items-end` place the label on both axes inside a button larger than it.
 

@@ -18,6 +18,7 @@ import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_full_height.dart';
 import 'wind_min_width_scroll.dart';
+import 'wind_self_placement.dart';
 
 /// **The Fundamental Building Block of Wind**
 ///
@@ -303,11 +304,14 @@ class WDiv extends StatelessWidget {
     // 4. BUILD CONTENT (The View Layer)
     // We construct the core structural widget (Row, Column, Grid) based
     // on the resolved display type.
-    final Widget? structure = _buildCoreStructure(
+    final Widget? core = _buildCoreStructure(
       styles: styles,
       logger: logger,
       context: context,
     );
+    final Widget? structure = core == null
+        ? null
+        : _selfPlacementScope(styles: styles, context: context, child: core);
     final ({bool claims, double? scale}) lift = _focusLift(
       context,
       isFocused: anchorState?.isFocused ?? false,
@@ -2043,8 +2047,10 @@ class WDiv extends StatelessWidget {
         );
       }
     } else if (contentAlignment != null && widgetToBuild != null) {
-      // No box to carry the alignment, so it goes on directly, inside the
-      // padding applied below as `Container` would place it.
+      // No box to carry the alignment, so it goes on directly. The explicit
+      // `w-*` / `h-*` size and the padding wrap it below, in that order, so
+      // without a decoration the padding sits outside the size and the
+      // content is placed within the sized box, not the padded one.
       logger.wrapWith("Align", "$contentAlignment");
       WindPerfCounters.recordWrapperEmission('Align');
       widgetToBuild = Align(alignment: contentAlignment, child: widgetToBuild);
@@ -2486,25 +2492,14 @@ class WDiv extends StatelessWidget {
     // These must be the outermost widgets to communicate with parents (Row/Column).
 
     // Apply self placement (`self-*`, `justify-self-*`, `place-self-*`).
-    // The stretch goes inside the `Align`, which loosens the axis it aligns
-    // on and passes the stretched one through.
-    if (styles.selfStretchWidth || styles.selfStretchHeight) {
-      logger.wrapWith(
-        "WindCrossStretch",
-        "width: ${styles.selfStretchWidth}, "
-            "height: ${styles.selfStretchHeight}",
+    if (styles.alignSelf != null || styles.justifySelf != null) {
+      widgetToBuild = wPlaceSelf(
+        context,
+        owner: this,
+        styles: styles,
+        child: widgetToBuild ?? const SizedBox.shrink(),
+        logger: logger,
       );
-      WindPerfCounters.recordWrapperEmission('WindCrossStretch');
-      widgetToBuild = WindCrossStretch(
-        stretchWidth: styles.selfStretchWidth,
-        stretchHeight: styles.selfStretchHeight,
-        child: widgetToBuild,
-      );
-    }
-    if (styles.alignment != null) {
-      logger.wrapWith("Align", "${styles.alignment}");
-      WindPerfCounters.recordWrapperEmission('Align');
-      widgetToBuild = Align(alignment: styles.alignment!, child: widgetToBuild);
     }
 
     // Apply mx-auto (horizontal centering like Tailwind)
@@ -2545,6 +2540,52 @@ class WDiv extends StatelessWidget {
     }
 
     return widgetToBuild ?? const SizedBox.shrink();
+  }
+
+  /// Tells the children of this flex, wrap or grid which axis their `self-*`
+  /// classes act on (see [WindSelfPlacementScope]).
+  ///
+  /// Published only when a child places itself, read from its className
+  /// after alias expansion or from its explicit `style`, so a container whose
+  /// children do not pays no element. A block box publishes nothing: its
+  /// children place themselves as they would anywhere else.
+  Widget _selfPlacementScope({
+    required WindStyle styles,
+    required BuildContext context,
+    required Widget child,
+  }) {
+    final Axis? mainAxis;
+    switch (styles.displayType) {
+      case WindDisplayType.flex || WindDisplayType.wrap:
+        mainAxis = styles.flexDirection ?? Axis.horizontal;
+      case WindDisplayType.grid:
+        // A horizontally scrolling grid is a `Row`.
+        final bool scrolls =
+            styles.overflowX == WindOverflow.scroll ||
+            styles.overflowX == WindOverflow.auto;
+        mainAxis = scrolls ? Axis.horizontal : null;
+      default:
+        return child;
+    }
+
+    final List<Widget> items = children ?? [?this.child];
+    final Map<String, String> aliases =
+        WindTheme.maybeDataOf(context)?.aliases ?? const {};
+    final bool anyPlacesSelf = items.any((Widget item) {
+      final WindStyle? base = _extractChildStyle(item);
+      if (base?.alignSelf != null || base?.justifySelf != null) return true;
+      final String? className = _extractChildClassName(item);
+      return className != null &&
+          expandAliases(className, aliases).contains('self-');
+    });
+    if (!anyPlacesSelf) return child;
+
+    WindPerfCounters.recordWrapperEmission('WindSelfPlacementScope');
+    return WindSelfPlacementScope(
+      mainAxis: mainAxis,
+      children: items,
+      child: child,
+    );
   }
 
   /// Publishes [skipExpanded] only when it differs from the answer [context]

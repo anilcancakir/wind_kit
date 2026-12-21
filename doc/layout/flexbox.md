@@ -253,17 +253,17 @@ Only applicable when using `wrap`. Controls how lines of wrapped content are ali
 <a name="align-self"></a>
 ## Align Self
 
-Place an individual flex item on the container's cross axis, overriding its `items-*` setting: vertically in a row, horizontally in a column.
+Place an individual flex item on the container's cross axis, overriding its `items-*` setting: vertically in a row, horizontally in a column. The main axis is never touched, as in CSS: the child keeps its place in a `justify-between` or `overflow-hidden` row, in a wrap run and in its `flex-1` share.
 
-| Class | In a row | In a column | Flutter |
-|:------|:---------|:------------|:--------|
-| `self-start` | top | start | `Align(AlignmentDirectional.topStart)` |
-| `self-center` | middle | middle | `Align(AlignmentDirectional.center)` |
-| `self-end` | bottom | end | `Align(AlignmentDirectional.bottomEnd)` |
-| `self-stretch` | fills the height | fills the width | `WindCrossStretch` |
-| `self-auto` | the `items-*` position | the `items-*` position | nothing |
+| Class | In a row | In a column |
+|:------|:---------|:------------|
+| `self-start` | top | start |
+| `self-center` | middle | middle |
+| `self-end` | bottom | end |
+| `self-stretch` | fills the height | fills the width |
+| `self-auto` | the `items-*` position | the `items-*` position |
 
-The long form `align-self-*` is an alias for each. A lone `self-*` sets both components of the alignment: a flex parent hands its child an unbounded main axis, along which the `Align` hugs the child, so only the cross-axis component moves it. A child that also grows (`flex-1`, `grow`) owns a bounded main axis, so it sits at the same start, middle or end along it.
+The long form `align-self-*` is an alias for each. A `WDiv` flex or wrap tells the children that carry a `self-*` class which axis is its main one (`WindSelfPlacementScope`, only published when a child asks), and the child places itself on the other axis through `WindSelfAlign`, which passes the main-axis constraints through. In a flex parent `justify-self-*` is ignored, as in CSS, and `place-self-*` acts as its `self-*` half. In a `grid` cell `self-*` places vertically and `justify-self-*` horizontally.
 
 ```dart
 WDiv(
@@ -282,12 +282,12 @@ WDiv(
 
 The cross axis has to be bounded: a row inside a vertical scroll or a column has no height for `self-center`, `self-end` or `self-stretch` to work in, the same limit `items-stretch` has. Give the row a height (`h-*`, `h-full`) or use `items-*` on it.
 
-`self-*` and `place-self-*` also place a `WText` and a `WButton`; the stretch is a `WDiv` feature.
+`self-*`, `justify-self-*` and `place-self-*`, stretch included, also place a `WText` and a `WButton`.
 
 <a name="placing-a-single-child"></a>
 ## Placing a Single Child
 
-Outside a flex parent, `justify-self-*` places a `WDiv` horizontally in the slot its parent gives it and `self-*` vertically, so the pair reaches every edge and corner. `place-self-*` sets both at once.
+Outside a flex parent or a grid, `justify-self-*` places a `WDiv` horizontally in the slot its parent gives it and `self-*` vertically, so the pair reaches every edge and corner. `place-self-*` sets both at once.
 
 | Class | Horizontal | Vertical |
 |:------|:-----------|:---------|
@@ -296,7 +296,7 @@ Outside a flex parent, `justify-self-*` places a `WDiv` horizontally in the slot
 | `self-* justify-self-*` | from `justify-self-*` | from `self-*` |
 | `place-self-start` / `-center` / `-end` | start / middle / end | start / middle / end |
 | `*-stretch` | fills a bounded width | fills a bounded height |
-| `*-auto` | resets the axis | resets the axis |
+| `*-auto` | resets the axis, even after `place-self-*` | resets the axis |
 
 ```dart
 // Flutter: Align(alignment: AlignmentDirectional.centerStart, child: ...)
@@ -311,7 +311,7 @@ WDiv(className: 'self-center justify-self-end', child: chevron)
 
 Start and end follow the text direction. The box keeps its own size and moves, so a decorated box stays as large as its content.
 
-Wind departs from Tailwind in two places: `justify-self-*` works on any `WDiv`, where CSS reads it only in a grid (and ignores it in a flex container), and a lone `self-*` outside a flex parent sets the horizontal axis too, so `self-end` alone lands in the bottom-end corner. Add `justify-self-*` to set the horizontal axis on its own.
+Wind departs from Tailwind in two places: `justify-self-*` works on any box outside a flex parent, where CSS reads it only in a grid, and a lone `self-*` there sets the horizontal axis too, so `self-end` alone lands in the bottom-end corner (it also keeps a lone `self-*` working under a plain Flutter `Row` or `Column`). Add `justify-self-*` to set the horizontal axis on its own, or `justify-self-auto` to leave it alone.
 
 <a name="placing-the-content-of-a-box"></a>
 ## Placing the Content of a Box

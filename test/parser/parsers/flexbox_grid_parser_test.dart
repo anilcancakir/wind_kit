@@ -152,7 +152,7 @@ void main() {
         final styles = parser.parse(WindStyle(), [
           'align-self-center',
         ], context);
-        expect(styles.alignment, AlignmentDirectional.center);
+        expect(styles.alignSelf, WindSelfPlacement.center);
       });
 
       test('parses container alignment classes', () {
@@ -162,8 +162,8 @@ void main() {
         // Or if I removed the map entirely, they should be ignored.
         // I removed the logic. So they should be ignored.
         // Wait, if I removed `_containerAlignmentMap`, 'align-top-left' is unknown.
-        // So alignment should be null.
-        expect(styles.alignment, isNull);
+        // So it places nothing.
+        expect(styles.alignSelf, isNull);
       });
 
       test('parses flexFit class', () {
@@ -258,61 +258,33 @@ void main() {
     });
 
     group('self-* align-self alias', () {
-      // A lone `self-*` sets both components: inside a flex parent only the
-      // cross-axis one moves the child, whichever axis that is.
-      test('self-start matches align-self-start', () {
-        final selfStyles = parser.parse(WindStyle(), ['self-start'], context);
-        final aliasStyles = parser.parse(WindStyle(), [
-          'align-self-start',
-        ], context);
-        expect(selfStyles.alignment, aliasStyles.alignment);
-        expect(selfStyles.alignment, AlignmentDirectional.topStart);
-      });
+      for (final MapEntry(key: value, value: placement)
+          in <String, WindSelfPlacement>{
+            'start': WindSelfPlacement.start,
+            'center': WindSelfPlacement.center,
+            'end': WindSelfPlacement.end,
+            'stretch': WindSelfPlacement.stretch,
+            'auto': WindSelfPlacement.auto,
+          }.entries) {
+        test('self-$value matches align-self-$value', () {
+          final selfStyles = parser.parse(WindStyle(), [
+            'self-$value',
+          ], context);
+          final aliasStyles = parser.parse(WindStyle(), [
+            'align-self-$value',
+          ], context);
+          expect(selfStyles, aliasStyles);
+          expect(selfStyles.alignSelf, placement);
+          expect(selfStyles.justifySelf, isNull);
+        });
+      }
 
-      test('self-end matches align-self-end', () {
-        final selfStyles = parser.parse(WindStyle(), ['self-end'], context);
-        final aliasStyles = parser.parse(WindStyle(), [
-          'align-self-end',
-        ], context);
-        expect(selfStyles.alignment, aliasStyles.alignment);
-        expect(selfStyles.alignment, AlignmentDirectional.bottomEnd);
-      });
-
-      test('self-center matches align-self-center', () {
-        final selfStyles = parser.parse(WindStyle(), ['self-center'], context);
-        final aliasStyles = parser.parse(WindStyle(), [
-          'align-self-center',
-        ], context);
-        expect(selfStyles.alignment, aliasStyles.alignment);
-        expect(selfStyles.alignment, AlignmentDirectional.center);
-      });
-
-      test('self-stretch matches align-self-stretch', () {
-        final selfStyles = parser.parse(WindStyle(), ['self-stretch'], context);
-        final aliasStyles = parser.parse(WindStyle(), [
-          'align-self-stretch',
-        ], context);
-        expect(selfStyles, aliasStyles);
-        expect(selfStyles.alignment, isNull);
-        expect(selfStyles.selfStretchWidth, isTrue);
-        expect(selfStyles.selfStretchHeight, isTrue);
-      });
-
-      test('self-auto matches align-self-auto and sets nothing', () {
-        final selfStyles = parser.parse(WindStyle(), ['self-auto'], context);
-        final aliasStyles = parser.parse(WindStyle(), [
-          'align-self-auto',
-        ], context);
-        expect(selfStyles, aliasStyles);
-        expect(selfStyles, WindStyle());
-      });
-
-      test('a later self-auto cancels an earlier self-*', () {
+      test('a later self-auto resets an earlier self-*', () {
         final styles = parser.parse(WindStyle(), [
           'self-end',
           'self-auto',
         ], context);
-        expect(styles, WindStyle());
+        expect(styles.alignSelf, WindSelfPlacement.auto);
       });
 
       test('self-baseline matches align-self-baseline (both unmapped)', () {
@@ -322,35 +294,22 @@ void main() {
         final aliasStyles = parser.parse(WindStyle(), [
           'align-self-baseline',
         ], context);
-        expect(selfStyles.alignment, aliasStyles.alignment);
-        expect(selfStyles.alignment, isNull);
-      });
-
-      test('self-* alias does not break align-self-*', () {
-        final styles = parser.parse(WindStyle(), [
-          'align-self-center',
-        ], context);
-        expect(styles.alignment, AlignmentDirectional.center);
+        expect(selfStyles, aliasStyles);
+        expect(selfStyles.alignSelf, isNull);
       });
     });
 
     group('justify-self-* and place-self-*', () {
-      test('justify-self-* sets the horizontal component only', () {
+      test('justify-self-* sets the horizontal axis only', () {
         final styles = parser.parse(WindStyle(), ['justify-self-end'], context);
-        expect(styles.alignment, AlignmentDirectional.centerEnd);
+        expect(styles.justifySelf, WindSelfPlacement.end);
+        expect(styles.alignSelf, isNull);
       });
 
-      test('place-self-* sets both components', () {
+      test('place-self-* sets both axes', () {
         final styles = parser.parse(WindStyle(), ['place-self-end'], context);
-        expect(styles.alignment, AlignmentDirectional.bottomEnd);
-      });
-
-      test('self-* and justify-self-* combine', () {
-        final styles = parser.parse(WindStyle(), [
-          'justify-self-start',
-          'self-end',
-        ], context);
-        expect(styles.alignment, AlignmentDirectional.bottomStart);
+        expect(styles.alignSelf, WindSelfPlacement.end);
+        expect(styles.justifySelf, WindSelfPlacement.end);
       });
 
       test('the last class wins per axis', () {
@@ -358,17 +317,35 @@ void main() {
           'place-self-end',
           'justify-self-start',
         ], context);
-        expect(styles.alignment, AlignmentDirectional.bottomStart);
+        expect(styles.alignSelf, WindSelfPlacement.end);
+        expect(styles.justifySelf, WindSelfPlacement.start);
       });
 
-      test('a stretched axis drops out of the alignment', () {
-        final styles = parser.parse(WindStyle(), [
-          'self-stretch',
-          'justify-self-end',
+      test('justify-self-auto keeps its reset after place-self-*', () {
+        // An explicit `auto` is kept, so the horizontal axis cannot fall back
+        // to the `self-*` value when the box is placed.
+        final end = parser.parse(WindStyle(), [
+          'place-self-end',
+          'justify-self-auto',
         ], context);
-        expect(styles.alignment, AlignmentDirectional.centerEnd);
-        expect(styles.selfStretchWidth, isFalse);
-        expect(styles.selfStretchHeight, isTrue);
+        expect(end.alignSelf, WindSelfPlacement.end);
+        expect(end.justifySelf, WindSelfPlacement.auto);
+
+        final stretch = parser.parse(WindStyle(), [
+          'place-self-stretch',
+          'justify-self-auto',
+        ], context);
+        expect(stretch.alignSelf, WindSelfPlacement.stretch);
+        expect(stretch.justifySelf, WindSelfPlacement.auto);
+      });
+
+      test('self-auto keeps its reset after place-self-*', () {
+        final styles = parser.parse(WindStyle(), [
+          'place-self-end',
+          'self-auto',
+        ], context);
+        expect(styles.alignSelf, WindSelfPlacement.auto);
+        expect(styles.justifySelf, WindSelfPlacement.end);
       });
 
       test('an unknown value is not claimed', () {

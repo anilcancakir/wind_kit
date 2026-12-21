@@ -368,6 +368,175 @@ void main() {
     });
   });
 
+  group('an explicit auto resets its axis', () {
+    Future<Rect> place(WidgetTester tester, String className) async {
+      WindParser.clearCache();
+      await tester.pumpWidget(
+        _looseSlot(WDiv(className: className, child: _tenByTen)),
+      );
+      return tester.getRect(find.byKey(_box));
+    }
+
+    testWidgets('justify-self-auto after place-self-end', (tester) async {
+      expect(
+        await place(tester, 'place-self-end justify-self-auto'),
+        const Rect.fromLTWH(0, 90, 10, 10),
+      );
+    });
+
+    testWidgets('justify-self-auto after place-self-stretch', (tester) async {
+      expect(
+        await place(tester, 'place-self-stretch justify-self-auto'),
+        const Rect.fromLTWH(0, 0, 10, 100),
+      );
+    });
+
+    testWidgets('self-auto after place-self-end', (tester) async {
+      expect(
+        await place(tester, 'place-self-end self-auto'),
+        const Rect.fromLTWH(290, 45, 10, 10),
+      );
+    });
+  });
+
+  group('self-* in a right-to-left column', () {
+    Future<double> leftOf(WidgetTester tester, String className) async {
+      WindParser.clearCache();
+      await tester.pumpWidget(
+        _slot(
+          textDirection: TextDirection.rtl,
+          WDiv(
+            className: 'flex flex-col items-center',
+            children: [WDiv(className: className, child: _tenByTen)],
+          ),
+        ),
+      );
+      return tester.getTopLeft(find.byKey(_box)).dx;
+    }
+
+    testWidgets('self-start sits at the right edge', (tester) async {
+      expect(await leftOf(tester, 'self-start'), 290);
+    });
+
+    testWidgets('self-end sits at the left edge', (tester) async {
+      expect(await leftOf(tester, 'self-end'), 0);
+    });
+  });
+
+  group('self-* never moves a child along the main axis', () {
+    const Widget a = SizedBox(width: 10, height: 10);
+    const Widget c = SizedBox(width: 10, height: 10);
+
+    Future<Rect> placeIn(
+      WidgetTester tester,
+      String parent,
+      String child, {
+      List<Widget> before = const [],
+      List<Widget> after = const [],
+    }) async {
+      WindParser.clearCache();
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          WDiv(
+            className: parent,
+            children: [
+              ...before,
+              WDiv(className: child, child: _tenByTen),
+              ...after,
+            ],
+          ),
+        ),
+      );
+      return tester.getRect(find.byKey(_box));
+    }
+
+    testWidgets('a justify-between row keeps the main-axis position', (
+      tester,
+    ) async {
+      const String row = 'flex flex-row justify-between';
+      expect(
+        await placeIn(tester, row, 'self-start', before: [a], after: [c]),
+        const Rect.fromLTWH(145, 0, 10, 10),
+      );
+      expect(
+        await placeIn(tester, row, 'self-end', before: [a], after: [c]),
+        const Rect.fromLTWH(145, 90, 10, 10),
+      );
+      expect(
+        await placeIn(tester, row, 'self-stretch', before: [a], after: [c]),
+        const Rect.fromLTWH(145, 0, 10, 100),
+      );
+    });
+
+    testWidgets('an overflow-hidden row keeps the main-axis position', (
+      tester,
+    ) async {
+      expect(
+        await placeIn(tester, 'flex flex-row overflow-hidden', 'self-end'),
+        const Rect.fromLTWH(0, 90, 10, 10),
+      );
+    });
+
+    testWidgets('a growing child fills its main-axis share', (tester) async {
+      expect(
+        await placeIn(tester, 'flex flex-row', 'flex-1 self-end'),
+        const Rect.fromLTWH(0, 90, 300, 10),
+      );
+    });
+
+    testWidgets('a wrap run keeps the child in line', (tester) async {
+      expect(
+        await placeIn(tester, 'wrap', 'self-end', after: [c]),
+        const Rect.fromLTWH(0, 0, 10, 10),
+      );
+    });
+
+    testWidgets('a grid cell keeps its width under self-*', (tester) async {
+      // The cell hands its child a tight width, so the box fills the cell
+      // with or without a self-* class; only the vertical axis is the
+      // child's to place.
+      expect(
+        await placeIn(tester, 'grid grid-cols-2', 'self-end', after: [c]),
+        const Rect.fromLTWH(0, 0, 150, 10),
+      );
+      expect(
+        await placeIn(tester, 'grid grid-cols-2', 'self-start', after: [c]),
+        const Rect.fromLTWH(0, 0, 150, 10),
+      );
+    });
+
+    testWidgets('justify-self-* places horizontally in a grid cell', (
+      tester,
+    ) async {
+      expect(
+        await placeIn(
+          tester,
+          'grid grid-cols-2',
+          'justify-self-end',
+          after: [c],
+        ),
+        const Rect.fromLTWH(140, 0, 10, 10),
+      );
+    });
+
+    testWidgets('justify-self-* leaves a row child to items-*', (tester) async {
+      expect(
+        await placeIn(tester, 'flex flex-row items-end', 'justify-self-end'),
+        const Rect.fromLTWH(0, 90, 10, 10),
+      );
+    });
+
+    testWidgets('place-self-* takes only its cross component in a column', (
+      tester,
+    ) async {
+      expect(
+        await placeIn(tester, 'flex flex-col', 'place-self-end'),
+        const Rect.fromLTWH(290, 0, 10, 10),
+      );
+    });
+  });
+
   group('the other widgets that read self-*', () {
     testWidgets('WText self-end sits at the end of a column', (tester) async {
       await tester.pumpWidget(
@@ -402,6 +571,106 @@ void main() {
 
       expect(tester.getSize(find.byType(WAnchor)), const Size(26, 10));
       expect(tester.getTopLeft(find.byType(WAnchor)), Offset.zero);
+    });
+
+    testWidgets('WButton self-stretch fills the cross axis', (tester) async {
+      Widget button() => WButton(
+        onTap: () {},
+        className: 'self-stretch px-2',
+        child: _tenByTen,
+      );
+
+      await tester.pumpWidget(
+        _slot(
+          WDiv(className: 'flex flex-col items-center', children: [button()]),
+        ),
+      );
+      expect(
+        tester.getRect(find.byType(WAnchor)),
+        const Rect.fromLTWH(0, 0, 300, 10),
+      );
+
+      WindParser.clearCache();
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          WDiv(className: 'flex flex-row', children: [button()]),
+        ),
+      );
+      expect(
+        tester.getRect(find.byType(WAnchor)),
+        const Rect.fromLTWH(0, 0, 26, 100),
+      );
+    });
+
+    testWidgets('WButton places itself by an alias that expands to self-*', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(aliases: {'btn-trailing': 'self-end px-2'}),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 300,
+                child: WDiv(
+                  className: 'flex flex-col',
+                  children: [
+                    WButton(
+                      onTap: () {},
+                      className: 'btn-trailing',
+                      child: _tenByTen,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byType(WAnchor)),
+        const Rect.fromLTWH(274, 0, 26, 10),
+      );
+    });
+
+    testWidgets('WButton reads disabled:self-* while disabled', (tester) async {
+      await tester.pumpWidget(
+        _slot(
+          WDiv(
+            className: 'flex flex-col',
+            children: [
+              WButton(
+                onTap: () {},
+                disabled: true,
+                className: 'px-2 disabled:self-end',
+                child: _tenByTen,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byType(WAnchor)),
+        const Rect.fromLTWH(274, 0, 26, 10),
+      );
+    });
+
+    testWidgets('WButton justify-self-stretch fills the width', (tester) async {
+      await tester.pumpWidget(
+        _looseSlot(
+          WButton(
+            onTap: () {},
+            className: 'justify-self-stretch px-2',
+            child: _tenByTen,
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(WAnchor)).width, 300);
     });
 
     testWidgets('WButton place-items-center centres its label', (tester) async {

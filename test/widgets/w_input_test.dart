@@ -1082,6 +1082,32 @@ void main() {
         final Border border = decoration.border! as Border;
         expect(border.top.width, 1.0);
       });
+
+      testWidgets('a dashed border class keeps its dashed border', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WInput(
+              className:
+                  'p-3 border-2 border-dashed border-gray-300 rounded-lg',
+            ),
+          ),
+        );
+
+        final DecoratedBox decoratedBox = tester.firstWidget<DecoratedBox>(
+          find.descendant(
+            of: find.byType(WInput),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        final BoxBorder border =
+            (decoratedBox.decoration as BoxDecoration).border!;
+
+        // Not the grey 1 px default the field falls back to.
+        expect(border, isNot(isA<Border>()));
+        expect(border.top.width, 2.0);
+      });
     });
 
     // -------------------------------------------------------------------------

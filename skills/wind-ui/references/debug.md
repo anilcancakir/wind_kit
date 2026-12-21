@@ -96,7 +96,7 @@ The parser caches every resolved `WindStyle` keyed by:
 expandedClassName + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
 ```
 
-`expandedClassName` is the className after `WindThemeData.aliases` expansion. A call that passes a `baseStyle` skips the cache entirely.
+`expandedClassName` is the className after `WindThemeData.aliases` expansion. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. A call that passes a `baseStyle` skips the cache entirely.
 
 Once warm, nearly every parse is a cache hit. The same className renders the same `WindStyle` regardless of how many times it's used. The cache survives hot reload (className edits during hot reload pick up the new value on the next frame because the key changes).
 

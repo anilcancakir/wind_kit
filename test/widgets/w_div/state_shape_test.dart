@@ -800,6 +800,21 @@ void main() {
       });
     }
 
+    testWidgets('switches at once when a base style and a state both size it', (
+      tester,
+    ) async {
+      final (_ProbeState before, _ProbeState after) = await flipWith(
+        tester,
+        'selected:w-full selected:duration-200',
+        style: const WindStyle(
+          constraints: BoxConstraints(minWidth: 40),
+          heightFactor: 1,
+        ),
+      );
+
+      expect(after, same(before));
+    });
+
     testWidgets('still tweens bounds every state sets on the same axes', (
       tester,
     ) async {

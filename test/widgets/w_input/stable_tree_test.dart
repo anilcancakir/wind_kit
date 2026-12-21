@@ -208,26 +208,114 @@ void main() {
       );
     });
 
-    for (final String focusLayout in [
-      'focus:m-2',
-      'focus:w-64',
-      'focus:h-20',
-    ]) {
-      testWidgets('$focusLayout keeps the suffix mounted across focus', (
+    // Each case: the className under test, what it must render as while
+    // unfocused (the className without its focus token) and while focused
+    // (the focus token applied as a plain class).
+    final List<({String full, String rest, String focused, bool inColumn})>
+    cases = [
+      (
+        full: 'p-3 rounded-lg focus:m-2',
+        rest: 'p-3 rounded-lg',
+        focused: 'p-3 rounded-lg m-2',
+        inColumn: false,
+      ),
+      (
+        full: 'p-3 rounded-lg focus:w-64',
+        rest: 'p-3 rounded-lg',
+        focused: 'p-3 rounded-lg w-64',
+        inColumn: false,
+      ),
+      (
+        full: 'p-3 rounded-lg focus:h-20',
+        rest: 'p-3 rounded-lg',
+        focused: 'p-3 rounded-lg h-20',
+        inColumn: false,
+      ),
+      (
+        full: 'p-3 rounded-lg focus:flex-1',
+        rest: 'p-3 rounded-lg',
+        focused: 'p-3 rounded-lg flex-1',
+        inColumn: true,
+      ),
+      (
+        full: 'p-3 rounded-lg focus:flex-auto',
+        rest: 'p-3 rounded-lg',
+        focused: 'p-3 rounded-lg flex-auto',
+        inColumn: true,
+      ),
+      (
+        full: 'p-3 rounded-lg flex-auto focus:flex-1',
+        rest: 'p-3 rounded-lg flex-auto',
+        focused: 'p-3 rounded-lg flex-1',
+        inColumn: true,
+      ),
+      (
+        full: 'p-3 rounded-lg flex-auto focus:flex-none',
+        rest: 'p-3 rounded-lg flex-auto',
+        focused: 'p-3 rounded-lg flex-none',
+        inColumn: true,
+      ),
+    ];
+
+    const Key siblingKey = ValueKey('flex sibling');
+
+    // The column carries an `Expanded` sibling: how much of the 600px it gets
+    // shows the field's flex factor even when the field is loose and sized to
+    // its text, so a wrong factor cannot hide behind an unchanged field size.
+    Widget host(Widget field, {required bool inColumn}) {
+      return wrapWithTheme(
+        inColumn
+            ? Column(
+                children: [
+                  const Expanded(child: SizedBox.expand(key: siblingKey)),
+                  field,
+                ],
+              )
+            : Align(alignment: Alignment.topLeft, child: field),
+      );
+    }
+
+    for (final c in cases) {
+      testWidgets('${c.full} renders as its states say and keeps the suffix', (
         tester,
       ) async {
         final FocusNode field = makeNode('field');
         final FocusNode suffix = makeNode('suffix');
-        await tester.pumpWidget(
-          wrapWithTheme(
-            Align(
-              alignment: Alignment.topLeft,
-              child: input(
-                field: field,
-                suffix: suffix,
-                className: 'p-3 rounded-lg $focusLayout',
-              ),
+
+        Future<(Size, double)> measure(
+          String className, {
+          bool focus = false,
+        }) async {
+          final FocusNode node = makeNode('probe');
+          // A fresh mount each time, so no state carries over from a probe.
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            host(
+              WInput(focusNode: node, className: className),
+              inColumn: c.inColumn,
             ),
+          );
+          if (focus) {
+            node.requestFocus();
+            await tester.pump();
+          }
+          return (
+            tester.getSize(find.byType(WInput)),
+            c.inColumn ? tester.getSize(find.byKey(siblingKey)).height : 0.0,
+          );
+        }
+
+        final rest = await measure(c.rest);
+        final focused = await measure(c.focused);
+        expect(focused, isNot(rest), reason: 'the focus token must matter');
+        expect(await measure(c.full), rest);
+        expect(await measure(c.full, focus: true), focused);
+
+        // The same className with a focusable suffix: never remounted.
+        await tester.pumpWidget(
+          host(
+            input(field: field, suffix: suffix, className: c.full),
+            inColumn: c.inColumn,
           ),
         );
         final State<_FocusableSuffix> before = tester.state(
@@ -246,21 +334,22 @@ void main() {
       });
     }
 
-    testWidgets('focus:flex-1 keeps the suffix mounted across focus', (
+    testWidgets('a focus class inside an alias used as alias/N still applies', (
       tester,
     ) async {
       final FocusNode field = makeNode('field');
       final FocusNode suffix = makeNode('suffix');
       await tester.pumpWidget(
-        wrapWithTheme(
-          Row(
-            children: [
-              input(
-                field: field,
-                suffix: suffix,
-                className: 'p-3 w-64 rounded-lg focus:flex-1',
-              ),
-            ],
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(
+              aliases: {
+                'field': 'p-3 bg-white focus:ring-2 focus:ring-blue-500',
+              },
+            ),
+            child: Scaffold(
+              body: input(field: field, suffix: suffix, className: 'field/80'),
+            ),
           ),
         ),
       );
@@ -268,12 +357,19 @@ void main() {
         find.byType(_FocusableSuffix),
       );
 
+      expect(foregroundBoxes(tester), hasLength(1));
+
       field.requestFocus();
       await tester.pump();
+
+      final Border outline =
+          (foregroundBoxes(tester).single.decoration as BoxDecoration).border!
+              as Border;
+      expect(outline.top.width, 2);
+
       suffix.requestFocus();
       await tester.pump();
 
-      expect(suffix.hasPrimaryFocus, isTrue);
       expect(tester.state(find.byType(_FocusableSuffix)), same(before));
     });
   });

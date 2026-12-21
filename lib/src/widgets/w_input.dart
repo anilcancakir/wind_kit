@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart' show RenderEditable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../parser/alias_expander.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../theme/wind_theme.dart';
@@ -737,13 +736,16 @@ class _WInputState extends State<WInput>
     };
     final Set<String> focusStates = {...restStates, 'focus'};
 
+    // One lookup for the whole build: the aliases below, the brightness and
+    // the remote navigation further down.
+    final WindThemeData? windTheme = WindTheme.maybeDataOf(context);
     final String? className = widget.className;
     final bool focusAware =
         className != null &&
-        expandAliases(
-          className,
-          WindTheme.maybeDataOf(context)?.aliases ?? const {},
-        ).contains('focus:');
+        (windTheme == null
+                ? className
+                : WindParser.expandThemeAliases(className, windTheme))
+            .contains('focus:');
     final WindStyle restStyles = className != null
         ? WindParser.parse(className, context, states: restStates)
         : const WindStyle();
@@ -786,7 +788,6 @@ class _WInputState extends State<WInput>
     // Prefer Wind's effective brightness (the source `dark:` classes resolve
     // against) so the default color matches the rendered background; fall back
     // to the platform brightness only when no WindTheme is present.
-    final WindThemeData? windTheme = WindTheme.maybeDataOf(context);
     final Brightness? windBrightness = windTheme?.brightness;
     WindPerfCounters.recordInheritedRead(WindInheritedRead.windTheme);
     Brightness? platformBrightness;
@@ -1147,10 +1148,12 @@ class _WInputState extends State<WInput>
     if (_flexShape(restStyles) != _flexShape(focusStyles)) {
       // A `focus:flex-1` is a flex child only while focused. `Flexible` with a
       // zero flex and loose fit is how a plain child already sits in a flex, so
-      // the wrapper stays and only the flex it carries changes.
+      // the wrapper stays and only the flex it carries changes. `flex-auto`,
+      // `flex-initial` and `shrink` set a fit and no factor, which `Flexible`
+      // reads as 1, the same as the unwrapped branch below.
       WindPerfCounters.recordWrapperEmission('Flexible');
       result = Flexible(
-        flex: styles.flex ?? 0,
+        flex: styles.flex ?? (styles.flexFit != null ? 1 : 0),
         fit: styles.flex != null
             ? FlexFit.tight
             : styles.flexFit ?? FlexFit.loose,

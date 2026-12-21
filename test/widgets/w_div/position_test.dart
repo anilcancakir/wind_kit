@@ -379,6 +379,40 @@ void main() {
       expect(offsetOf(tester), const Offset(200, 0));
     });
 
+    testWidgets('an alias holding a percentage offset keeps the child state', (
+      tester,
+    ) async {
+      Widget app(double screenWidth) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(screenWidth, 600)),
+          child: WindTheme(
+            data: WindThemeData(aliases: const {'mid': 'left-[50%]'}),
+            child: const Center(
+              child: WDiv(
+                key: parent,
+                className: 'relative w-[400px] h-[200px]',
+                children: [
+                  WDiv(
+                    className: 'absolute left-4 md:mid',
+                    child: _StateProbe(key: target),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(600));
+      final State before = tester.state(find.byKey(target));
+      expect(offsetOf(tester), const Offset(16, 0));
+
+      await tester.pumpWidget(app(1000));
+
+      expect(tester.state(find.byKey(target)), same(before));
+      expect(offsetOf(tester), const Offset(200, 0));
+    });
+
     testWidgets('no horizontal offset follows the stack start in LTR', (
       tester,
     ) async {

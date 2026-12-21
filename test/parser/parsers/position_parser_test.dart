@@ -243,20 +243,19 @@ void main() {
           expect(PositionParser.hasPercentToken('h-[50%]'), isFalse);
         });
 
-        test(
-          'hasPercentToken expands aliases and skips a malformed number',
-          () {
-            expect(
-              PositionParser.hasPercentToken(
-                'md:mid',
-                aliases: const {'mid': 'left-[50%]'},
-              ),
-              isTrue,
-            );
-            expect(PositionParser.hasPercentToken('md:mid'), isFalse);
-            expect(PositionParser.hasPercentToken('left-[5.0.1%]'), isFalse);
-          },
-        );
+        test('hasPercentToken and the parser read the same number grammar', () {
+          expect(PositionParser.hasPercentToken('md:mid'), isFalse);
+          expect(PositionParser.hasPercentToken('left-[5.0.1%]'), isFalse);
+          expect(PositionParser.hasPercentToken('left-[5.%]'), isFalse);
+
+          final result = parser.parse(WindStyle(), [
+            'left-[5.%]',
+            'top-[8.px]',
+          ], context);
+          expect(result.positionLeft, isNull);
+          expect(result.positionLeftFraction, isNull);
+          expect(result.positionTop, isNull);
+        });
 
         test('inset-[5%] sets every side as a fraction', () {
           final result = parser.parse(WindStyle(), ['inset-[5%]'], context);

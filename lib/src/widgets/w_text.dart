@@ -5,6 +5,7 @@ import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_flex_overflow_scope.dart';
 import '../theme/wind_theme.dart';
+import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -160,7 +161,7 @@ class WText extends StatelessWidget {
       styles: styles,
       content: coreContent,
       logger: logger,
-      aliases: WindTheme.maybeDataOf(context)?.aliases ?? const {},
+      context: context,
       skipFlexWrap: skipFlexWrap,
     );
 
@@ -312,7 +313,7 @@ class WText extends StatelessWidget {
     required WindStyle styles,
     required Widget content,
     required WindLogger logger,
-    required Map<String, String> aliases,
+    required BuildContext context,
     bool skipFlexWrap = false,
   }) {
     Widget widgetToBuild = content;
@@ -354,8 +355,7 @@ class WText extends StatelessWidget {
     // LayoutBuilder, outside the margin as in WDiv. An unbounded width takes
     // the screen's.
     final Widget box = widgetToBuild;
-    if (styles.paddingFraction == null &&
-        !PaddingParser.hasPercentToken(className, aliases: aliases)) {
+    if (styles.paddingFraction == null && !_namesPercentPadding(context)) {
       widgetToBuild = _wrapSpacing(box, styles, logger);
     } else {
       logger.wrapWith(
@@ -418,6 +418,18 @@ class WText extends StatelessWidget {
     }
 
     return widgetToBuild;
+  }
+
+  /// Whether the className, its theme aliases expanded, names a percentage
+  /// padding under any prefix. The theme is read only for a non-null
+  /// className, so a `WText` without one takes no theme dependency.
+  bool _namesPercentPadding(BuildContext context) {
+    final String? classes = className;
+    if (classes == null) return false;
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    return PaddingParser.hasPercentToken(
+      theme == null ? classes : WindParser.expandThemeAliases(classes, theme),
+    );
   }
 
   /// Wraps [box] in the padding of [styles], then its margin.

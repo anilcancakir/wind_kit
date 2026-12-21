@@ -207,18 +207,16 @@ class WindParser {
     // same raw className produce distinct keys, and every W-widget plus
     // WDynamic shares this central expansion. The expander returns the input
     // unchanged when no aliases are configured, so the hot path is untouched.
-    final aliases = windContext.theme.aliases;
-    final expanded = expandAliases(
+    final expanded = expandThemeAliases(
       className,
-      aliases,
+      windContext.theme,
       // The pure expander stays Flutter-free; the kDebugMode gate and the
       // warn-once dedup live here, in the caller.
       onWarn: kDebugMode ? (message) => _warnAlias(className, message) : null,
-      isColorClass: (bareClass) => _isColorClass(bareClass, windContext.theme),
     );
 
     if (kDebugMode) {
-      _warnOnShadowedAliases(aliases);
+      _warnOnShadowedAliases(windContext.theme.aliases);
     }
 
     final cacheKey = windContext.cacheKey(expanded);
@@ -235,6 +233,24 @@ class WindParser {
     }
 
     return _parseAndCache(expanded, windContext, cacheKey, baseStyle);
+  }
+
+  /// [className] with [theme]'s aliases expanded exactly as [parse] expands
+  /// them, an opacity modifier (`card/50`) on a colour alias included.
+  ///
+  /// For a widget that reads the className text itself, so what it sees is
+  /// what the parsers will see; [onWarn] receives the expander's diagnostics.
+  static String expandThemeAliases(
+    String className,
+    WindThemeData theme, {
+    void Function(String message)? onWarn,
+  }) {
+    return expandAliases(
+      className,
+      theme.aliases,
+      onWarn: onWarn,
+      isColorClass: (bareClass) => _isColorClass(bareClass, theme),
+    );
   }
 
   /// The colour-bearing families (background, text, border, ring, shadow, svg

@@ -203,6 +203,30 @@ void main() {
     });
   });
 
+  group('WindParser.expandThemeAliases', () {
+    test('expands an opacity-modified alias as parse does', () {
+      final WindThemeData theme = WindThemeData(
+        aliases: const {'card': 'bg-white p-[5%]'},
+      );
+
+      final String expanded = WindParser.expandThemeAliases(
+        'p-4 md:card/50',
+        theme,
+      );
+
+      expect(expanded, contains('md:p-[5%]'));
+      expect(expanded, contains('md:bg-white/50'));
+      expect(expanded, isNot(contains('card')));
+    });
+
+    test('returns the className untouched without aliases', () {
+      expect(
+        WindParser.expandThemeAliases('p-4 md:p-[5%]', WindThemeData()),
+        'p-4 md:p-[5%]',
+      );
+    });
+  });
+
   group('WindParser alias opacity modifier', () {
     /// Pumps a theme carrying [aliases] and parses each of [classNames] in
     /// order through the real `parse()` path, returning the styles.

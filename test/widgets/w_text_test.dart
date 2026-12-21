@@ -274,6 +274,55 @@ void main() {
       expect(WindPerfCounters.wrapperEmissions, afterBuild);
     });
 
+    testWidgets('an alias holding a percentage keeps the text mounted', (
+      tester,
+    ) async {
+      Widget app(double screenWidth) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(screenWidth, 600)),
+          child: WindTheme(
+            data: WindThemeData(aliases: const {'safe': 'p-[10%]'}),
+            child: const Center(
+              child: SizedBox(
+                width: 400,
+                child: WText('alias', className: 'p-2 md:safe'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(600));
+      final RenderObject before = tester.renderObject(find.text('alias'));
+
+      await tester.pumpWidget(app(1000));
+
+      expect(tester.renderObject(find.text('alias')), same(before));
+    });
+
+    testWidgets('a className-less WText takes no theme dependency', (
+      tester,
+    ) async {
+      WindPerfCounters.enabled = true;
+      addTearDown(() {
+        WindPerfCounters.enabled = false;
+        WindPerfCounters.reset();
+      });
+      Widget app(Brightness brightness) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(brightness: brightness),
+          child: const WText('plain'),
+        ),
+      );
+
+      await tester.pumpWidget(app(Brightness.light));
+      final int builds = WindPerfCounters.wTextBuilds;
+
+      await tester.pumpWidget(app(Brightness.dark));
+
+      expect(WindPerfCounters.wTextBuilds, builds);
+    });
+
     testWidgets('a dark: flip to a percentage keeps the text mounted', (
       tester,
     ) async {

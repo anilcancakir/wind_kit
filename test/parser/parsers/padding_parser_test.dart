@@ -129,17 +129,28 @@ void main() {
         expect(PaddingParser.hasPercentToken(null), isFalse);
       });
 
-      test('hasPercentToken expands aliases and skips a malformed number', () {
-        expect(
-          PaddingParser.hasPercentToken(
-            'md:safe',
-            aliases: const {'safe': 'p-[3.55%]'},
-          ),
-          isTrue,
-        );
+      test('hasPercentToken skips a malformed number', () {
         expect(PaddingParser.hasPercentToken('md:safe'), isFalse);
         expect(PaddingParser.hasPercentToken('p-[1.2.3%]'), isFalse);
+        expect(PaddingParser.hasPercentToken('p-[5.%]'), isFalse);
         expect(PaddingParser.hasPercentToken('p-[.5%]'), isTrue);
+      });
+
+      test('the parser reads a number the token check reads, no other', () {
+        final WindStyle trailingDot = parser.parse(WindStyle(), [
+          'p-4',
+          'pl-[5.%]',
+          'pr-[5.px]',
+        ], context);
+        final WindStyle leadingDot = parser.parse(WindStyle(), [
+          'pl-[.5%]',
+          'pr-[.5]',
+        ], context);
+
+        expect(trailingDot.padding, const EdgeInsets.all(16));
+        expect(trailingDot.paddingFraction, isNull);
+        expect(leadingDot.paddingFraction!.left, 0.005);
+        expect(leadingDot.padding!.right, 0.5);
       });
 
       test('no percentage leaves paddingFraction null', () {

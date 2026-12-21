@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../alias_expander.dart';
 import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
@@ -37,29 +36,36 @@ class PaddingParser implements WindParserInterface {
     r'^(?<root>p|pt|pr|pb|pl|px|py)-(?<value>[a-zA-Z0-9./]+)$',
   );
 
+  /// The one number grammar of a bracketed value: `5`, `3.55` or `.5`, never
+  /// `5.` or `1.2.3`. Both regexes below use it, so the parser and
+  /// [hasPercentToken] always agree on which classes carry a percentage.
+  static const String _number = r'(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)';
+
   /// Regex for arbitrary padding classes
   /// e.g., p-[10px], px-[3.5], p-[3.55%]
   static final _arbitraryPaddingRegex = RegExp(
-    r'^(?<root>p|pt|pr|pb|pl|px|py)-\[(?<value>[0-9.]+)(?<unit>px|%)?\]$',
+    r'^(?<root>p|pt|pr|pb|pl|px|py)-\[(?<value>' +
+        _number +
+        r')(?<unit>px|%)?\]$',
   );
 
-  /// A percentage padding class behind any prefixes, e.g. `md:pl-[5%]`.
+  /// A non-zero percentage padding class behind any prefixes, e.g.
+  /// `md:pl-[5%]`.
   static final _percentTokenRegex = RegExp(
-    r'(?:^|\s|:)(?:p|pt|pr|pb|pl|px|py)-\[(?![0.]+%)(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%\](?=\s|$)',
+    r'(?:^|\s|:)(?:p|pt|pr|pb|pl|px|py)-\[(?![0.]+%)' +
+        _number +
+        r'%\](?=\s|$)',
   );
 
-  /// Whether [className], after [aliases] expand, names a percentage padding
-  /// under any prefix, active or not.
+  /// Whether [className] names a non-zero percentage padding under any
+  /// prefix, active or not. Pass it through `WindParser.expandThemeAliases`
+  /// first, so an alias holding one counts.
   ///
-  /// Widgets read it to decide their tree from the raw text: deciding it from
+  /// Widgets read it to decide their tree from the text: deciding it from
   /// the resolved style would add or drop the `LayoutBuilder` when a `md:`,
   /// `dark:` or `focus:` flips, which remounts everything under it.
-  static bool hasPercentToken(
-    String? className, {
-    Map<String, String> aliases = const {},
-  }) =>
-      className != null &&
-      _percentTokenRegex.hasMatch(expandAliases(className, aliases));
+  static bool hasPercentToken(String? className) =>
+      className != null && _percentTokenRegex.hasMatch(className);
 
   /// Parses padding-related classes and returns updated WindStyle
   ///

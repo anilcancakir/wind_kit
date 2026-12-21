@@ -129,7 +129,7 @@ WDiv(className: 'mt-[50px]')
 
 ### Percentage Padding
 
-Padding also takes a percentage (`p-[3.55%]`, `px-[5%]`, `pl-[10%]`). As in CSS, every side, top and bottom included, is that share of the containing block's **width**: the width `WDiv` or `WText` is offered by its parent, before its own margin. A percentage side mixes with a token or pixel side, the last class for a side wins, and `p-[0%]` is a plain zero.
+Padding also takes a percentage (`p-[3.55%]`, `px-[5%]`, `pl-[10%]`). As in CSS, every side, top and bottom included, is that share of the containing block's **width**: the width `WDiv` or `WText` is offered by its parent, before its own margin. A percentage side mixes with a token or pixel side, the last class for a side wins, and `p-[0%]` is a plain zero. A bracketed number is written `5`, `3.55` or `.5`; `p-[5.%]` is not read.
 
 ```dart
 // A television safe area of 3.55% per side, on the page root

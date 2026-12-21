@@ -444,6 +444,20 @@ class WDiv extends StatelessWidget {
     return finalWidget;
   }
 
+  /// [classes] with the theme's aliases expanded as the parsers see them, for
+  /// a decision read from the className text.
+  ///
+  /// The theme is read only for a non-null className, so a div styled
+  /// through `style` alone takes no theme dependency, the rule
+  /// [_liveClassName] follows.
+  static String? _withThemeAliases(BuildContext context, String? classes) {
+    if (classes == null) return null;
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    return theme == null
+        ? classes
+        : WindParser.expandThemeAliases(classes, theme);
+  }
+
   /// What this div does under `WindThemeData.focusScale`: whether it claims
   /// the lift for the divs under it, and the scale it is drawn at (null when
   /// it draws no lift itself).
@@ -1419,12 +1433,11 @@ class WDiv extends StatelessWidget {
     final childStyles = childClassName != null
         ? WindParser.parse(childClassName, context, states: childStates)
         : const WindStyle();
-    // Decided from the raw text too, so `md:left-[50%]` keeps one wrapper on
+    // Decided from the text too, so `md:left-[50%]` keeps one wrapper on
     // both sides of the breakpoint instead of remounting the child.
     if (childStyles.hasPositionFraction ||
         PositionParser.hasPercentToken(
-          childClassName,
-          aliases: WindTheme.maybeDataOf(context)?.aliases ?? const {},
+          _withThemeAliases(context, childClassName),
         )) {
       return Positioned.fill(
         child: CustomSingleChildLayout(
@@ -1818,10 +1831,7 @@ class WDiv extends StatelessWidget {
   }) {
     Widget? widgetToBuild;
     if (styles.paddingFraction == null &&
-        !PaddingParser.hasPercentToken(
-          className,
-          aliases: WindTheme.maybeDataOf(context)?.aliases ?? const {},
-        )) {
+        !PaddingParser.hasPercentToken(_withThemeAliases(context, className))) {
       widgetToBuild = _buildBoxLayers(
         styles: styles,
         content: content,

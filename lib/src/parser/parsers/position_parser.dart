@@ -1,4 +1,3 @@
-import '../alias_expander.dart';
 import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
@@ -41,26 +40,33 @@ class PositionParser implements WindParserInterface {
     r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-(?<value>[a-zA-Z0-9./]+)$',
   );
 
+  /// The one number grammar of a bracketed value: `5`, `3.55` or `.5`, never
+  /// `5.` or `1.2.3`. Both regexes below use it, so the parser and
+  /// [hasPercentToken] always agree on which classes carry a percentage.
+  static const String _number = r'(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)';
+
   /// Regex for arbitrary offset classes
   /// e.g., top-[24px], left-[12px], -inset-[10px], left-[50%]
   static final _arbitraryOffsetRegex = RegExp(
-    r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-\[(?<value>[0-9.]+)(?<unit>px|%)?\]$',
+    r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-\[(?<value>' +
+        _number +
+        r')(?<unit>px|%)?\]$',
   );
 
-  /// A percentage offset class behind any prefixes, e.g. `md:-left-[50%]`.
+  /// A non-zero percentage offset class behind any prefixes, e.g.
+  /// `md:-left-[50%]`.
   static final _percentTokenRegex = RegExp(
-    r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%\](?=\s|$)',
+    r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)' +
+        _number +
+        r'%\](?=\s|$)',
   );
 
-  /// Whether [className], after [aliases] expand, names a percentage offset
-  /// under any prefix, active or not, so the positioned wrapper stays the
-  /// same across a prefix flip.
-  static bool hasPercentToken(
-    String? className, {
-    Map<String, String> aliases = const {},
-  }) =>
-      className != null &&
-      _percentTokenRegex.hasMatch(expandAliases(className, aliases));
+  /// Whether [className] names a non-zero percentage offset under any prefix,
+  /// active or not, so the positioned wrapper stays the same across a prefix
+  /// flip. Pass it through `WindParser.expandThemeAliases` first, so an alias
+  /// holding one counts.
+  static bool hasPercentToken(String? className) =>
+      className != null && _percentTokenRegex.hasMatch(className);
 
   @override
   WindStyle parse(

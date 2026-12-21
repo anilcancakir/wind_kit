@@ -56,7 +56,9 @@ class WFocusRegion extends StatefulWidget {
   ///
   /// The position is stored in the nearest [PageStorage] as the index of the
   /// focused descendant among the region's traversal descendants, in tree
-  /// order, and is used only when the remembered node itself is gone. When
+  /// order, and is used only when the remembered node itself is gone or a
+  /// route pushed in a [Navigator] inside the region has covered it. A covered
+  /// route's controls are not counted. When
   /// that index does not exist any more, traversal's choice stands. Give each
   /// region an id unique within its route. Every route owns its storage, so a
   /// page popped and pushed again starts empty unless a [PageStorage] inside
@@ -269,7 +271,8 @@ class _WFocusRegionState extends State<WFocusRegion> {
     // go of can keep a stale parent link while the region no longer lists it.
     if (live != null &&
         live.canRequestFocus &&
-        _regionNode.descendants.contains(live)) {
+        _regionNode.descendants.contains(live) &&
+        !_isCovered(live)) {
       return live;
     }
     _remembered = null;
@@ -290,6 +293,7 @@ class _WFocusRegionState extends State<WFocusRegion> {
   List<FocusNode> _stopsInTreeOrder() {
     final Map<BuildContext?, List<FocusNode>> byContext = {};
     for (final FocusNode node in _regionNode.traversalDescendants) {
+      if (_isCovered(node)) continue;
       byContext.putIfAbsent(node.context, () => []).add(node);
     }
 
@@ -302,6 +306,21 @@ class _WFocusRegionState extends State<WFocusRegion> {
     (context as Element).visitChildren(visit);
 
     return ordered;
+  }
+
+  /// Whether [node] sits on a route a push covered, inside a [Navigator] the
+  /// region holds.
+  ///
+  /// The route sets `skipTraversal` on its own scope only and leaves its
+  /// controls focusable, so `traversalDescendants` keeps them. Only the scopes
+  /// below the region count: the region's own node skips traversal by design.
+  bool _isCovered(FocusNode node) {
+    return node.ancestors
+        .takeWhile((FocusNode ancestor) => !identical(ancestor, _regionNode))
+        .any(
+          (FocusNode ancestor) =>
+              ancestor is FocusScopeNode && ancestor.skipTraversal,
+        );
   }
 
   void _remember(FocusNode primary) {

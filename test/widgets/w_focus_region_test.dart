@@ -149,6 +149,88 @@ Widget nestedHarness(FocusNode menuNode, {bool bodyRemember = true}) {
   );
 }
 
+/// A column of [count] 100 px anchors keyed `<prefix>1`, `<prefix>2` and so
+/// on; an anchor named in [nodes] takes that caller-owned node.
+Widget page(String prefix, int count, Map<String, FocusNode> nodes) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (int i = 1; i <= count; i++)
+        WAnchor(
+          key: ValueKey<String>('$prefix$i'),
+          focusNode: nodes['$prefix$i'],
+          onTap: () {},
+          child: const SizedBox(width: 100, height: 50),
+        ),
+    ],
+  );
+}
+
+/// A `top` anchor above a region around a nested [Navigator], the content
+/// area of a shell. The navigator's first page is `h1` to `h<homeCount>`;
+/// a test pushes the detail page over it with [pushDetail].
+Widget shellHarness({
+  required GlobalKey<NavigatorState> navigatorKey,
+  required ValueNotifier<int> homeCount,
+  required FocusNode topNode,
+  Map<String, FocusNode> nodes = const {},
+  Key? regionKey,
+  bool requestFocus = true,
+}) {
+  return MaterialApp(
+    home: WindTheme(
+      data: WindThemeData(),
+      child: Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WAnchor(
+              key: const ValueKey<String>('top'),
+              focusNode: topNode,
+              onTap: () {},
+              child: const SizedBox(width: 100, height: 50),
+            ),
+            WFocusRegion(
+              key: regionKey,
+              restoreId: 'shell/content',
+              child: SizedBox(
+                width: 300,
+                height: 200,
+                child: Navigator(
+                  key: navigatorKey,
+                  requestFocus: requestFocus,
+                  onGenerateRoute: (settings) => PageRouteBuilder<void>(
+                    pageBuilder: (context, animation, secondary) {
+                      return ValueListenableBuilder<int>(
+                        valueListenable: homeCount,
+                        builder: (context, count, _) => page('h', count, nodes),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Pushes the `d1` to `d3` page over the shell's home page and lets it land.
+Future<void> pushDetail(
+  WidgetTester tester,
+  GlobalKey<NavigatorState> navigatorKey,
+  Map<String, FocusNode> nodes,
+) async {
+  navigatorKey.currentState!.push(
+    PageRouteBuilder<void>(
+      pageBuilder: (context, animation, secondary) => page('d', 3, nodes),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// The key of the anchor holding primary focus, or null when none does.
 String? focusedKey() {
   final BuildContext? context = FocusManager.instance.primaryFocus?.context;
@@ -477,6 +559,75 @@ void main() {
         await press(tester, LogicalKeyboardKey.arrowDown);
 
         expect(focusedKey(), 'item4');
+      });
+
+      testWidgets('counts no control of a route a push covered when it '
+          'restores the stored index', (tester) async {
+        final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+        final ValueNotifier<int> homeCount = ValueNotifier<int>(3);
+        addTearDown(homeCount.dispose);
+        final FocusNode topNode = FocusNode();
+        addTearDown(topNode.dispose);
+        final FocusNode detailNode = FocusNode();
+        addTearDown(detailNode.dispose);
+        final Map<String, FocusNode> nodes = {'d2': detailNode};
+        Widget shell(String regionKey) => shellHarness(
+          navigatorKey: navigatorKey,
+          homeCount: homeCount,
+          topNode: topNode,
+          nodes: nodes,
+          regionKey: ValueKey<String>(regionKey),
+        );
+
+        await tester.pumpWidget(shell('first'));
+        await pushDetail(tester, navigatorKey, nodes);
+        detailNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(focusedKey(), 'd2');
+        topNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        // A new region State over the same stack has only the stored index,
+        // and the covered home page now builds one control fewer.
+        homeCount.value = 2;
+        await tester.pumpWidget(shell('second'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'd2');
+      });
+
+      testWidgets('restores no remembered control a push has since covered', (
+        tester,
+      ) async {
+        final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+        final ValueNotifier<int> homeCount = ValueNotifier<int>(3);
+        addTearDown(homeCount.dispose);
+        final FocusNode topNode = FocusNode();
+        addTearDown(topNode.dispose);
+        final FocusNode homeNode = FocusNode();
+        addTearDown(homeNode.dispose);
+        final Map<String, FocusNode> nodes = {'h2': homeNode};
+        await tester.pumpWidget(
+          shellHarness(
+            navigatorKey: navigatorKey,
+            homeCount: homeCount,
+            topNode: topNode,
+            nodes: nodes,
+            requestFocus: false,
+          ),
+        );
+        homeNode.requestFocus();
+        await tester.pumpAndSettle();
+        topNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        // The navigator leaves focus on `top`, so the region still remembers
+        // h2, now on the covered page; the index (1) names d2 instead.
+        await pushDetail(tester, navigatorKey, nodes);
+        expect(focusedKey(), 'top');
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'd2');
       });
     });
 

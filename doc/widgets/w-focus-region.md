@@ -123,6 +123,8 @@ WFocusRegion(
 
 Each route owns its storage, so a page popped and pushed again starts empty. To keep the place across that, wrap the region in a `PageStorage` whose bucket your app holds on to. A `restoreId` that changes on a mounted region empties its memory until focus moves again.
 
+A region around a nested `Navigator` (a shell's content area) counts only the top route's controls and never restores to a page a push has covered: the remembered control on a covered page gives way to the index, counted among the visible page's controls.
+
 The index counts the descendants built at that moment. A lazy list that has disposed the items before the remembered one shifts the count, so a long row is best restored with the item it still holds built.
 
 <a name="reveal"></a>

@@ -281,7 +281,9 @@ class WButton extends StatelessWidget {
                 : styles.height,
             constraints:
                 styles.constraints ??
-                ((shape?.constraints ?? false) ? const BoxConstraints() : null),
+                ((shape?.constraints ?? false) || (shape?.fraction ?? false)
+                    ? const BoxConstraints()
+                    : null),
             padding:
                 styles.padding ??
                 ((shape?.padding ?? false) ? EdgeInsets.zero : null),
@@ -322,7 +324,11 @@ class WButton extends StatelessWidget {
           final double? opacity =
               styles.opacity ?? ((shape?.opacity ?? false) ? 1.0 : null);
           if (opacity != null) {
-            final Duration? duration = styles.transitionDuration;
+            // A state-scoped `duration-*` holds the animated wrapper at every
+            // state, at zero while the state is off (#389).
+            final Duration? duration =
+                styles.transitionDuration ??
+                ((shape?.transition ?? false) ? Duration.zero : null);
             if (duration != null) {
               WindPerfCounters.recordWrapperEmission('AnimatedOpacity');
               styledButton = AnimatedOpacity(

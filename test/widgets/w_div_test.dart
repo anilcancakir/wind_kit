@@ -996,7 +996,6 @@ void main() {
             (Widget widget) =>
                 widget is DecoratedBox &&
                 widget.position == DecorationPosition.foreground &&
-                // The ring box is held empty while unfocused (#389).
                 (widget.decoration as BoxDecoration).border != null,
           ),
         );

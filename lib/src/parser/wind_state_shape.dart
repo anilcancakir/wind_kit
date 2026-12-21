@@ -14,9 +14,9 @@ import 'wind_style.dart';
 /// `EdgeInsets.zero`, an opacity of 1) while the state that needs it is off.
 ///
 /// Resolved once per className and context by `WindParser.stateShape`, from
-/// the union of the styles the className takes with no state, with each of
-/// its states alone and with all of them on. A className without a state
-/// variant has no shape, and its widget keeps the elided tree.
+/// the union of the styles the className takes in every combination of its
+/// states. A className without a state variant has no shape, and its widget
+/// keeps the elided tree.
 @immutable
 class WindStateShape {
   /// Creates a shape from its flags; [WindStateShape.union] is the usual way.
@@ -31,6 +31,8 @@ class WindStateShape {
     this.text = false,
     this.opacity = false,
     this.cursor = false,
+    this.transition = false,
+    this.fraction = false,
   });
 
   /// Some state builds the box: a decoration, a shadow, a ring or a size.
@@ -63,6 +65,14 @@ class WindStateShape {
   /// Some state sets a mouse cursor.
   final bool cursor;
 
+  /// Some state sets a `duration-*`, which swaps each static wrapper for its
+  /// animated twin.
+  final bool transition;
+
+  /// Some state sets a fractional size (`w-full`, `h-1/2`), which a button
+  /// turns into a `ConstrainedBox`.
+  final bool fraction;
+
   /// The decoration a held `DecoratedBox` carries while its state is off.
   ///
   /// It paints nothing and never claims a pointer: a plain empty
@@ -83,6 +93,8 @@ class WindStateShape {
     bool text = false;
     bool opacity = false;
     bool cursor = false;
+    bool transition = false;
+    bool fraction = false;
     bool ringShadow = false;
 
     for (final WindStyle style in styles) {
@@ -93,7 +105,12 @@ class WindStateShape {
           style.width != null ||
           style.height != null ||
           style.constraints != null;
-      padding |= _insets(style.padding) || _insets(style.decoration?.padding);
+      // A percentage padding resolves into the padding at layout, so it pads
+      // the box as a pixel one does.
+      padding |=
+          _insets(style.padding) ||
+          _insets(style.paddingFraction) ||
+          _insets(style.decoration?.padding);
       ring |= style.ringOutline != null;
       size |= style.width != null || style.height != null;
       margin |= _insets(style.margin);
@@ -105,6 +122,8 @@ class WindStateShape {
           style.maxLines != null;
       opacity |= style.opacity != null;
       cursor |= style.mouseCursor != null;
+      transition |= style.transitionDuration != null;
+      fraction |= style.widthFactor != null || style.heightFactor != null;
     }
 
     return WindStateShape(
@@ -118,6 +137,8 @@ class WindStateShape {
       text: text,
       opacity: opacity,
       cursor: cursor,
+      transition: transition,
+      fraction: fraction,
     );
   }
 

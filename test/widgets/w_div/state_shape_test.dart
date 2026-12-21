@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
@@ -300,6 +301,149 @@ void main() {
         _backgrounds(tester).any((BoxDecoration? b) => b?.color != null),
         isTrue,
       );
+    });
+
+    testWidgets('keeps a focused child mounted under focus:p-[10%]', (
+      tester,
+    ) async {
+      await expectFocusKeepsChild(
+        tester,
+        'focus:p-[10%]',
+        paints: (bool focused) {
+          // 10% of the 800 px wide containing block.
+          expect(_inset(tester), focused ? const Offset(80, 80) : Offset.zero);
+        },
+      );
+    });
+
+    /// Pumps a div styled by custom [states] around the probe, then flips to
+    /// [live], and returns the probe's State before and after the flip.
+    Future<(_ProbeState, _ProbeState)> flipStates(
+      WidgetTester tester,
+      String className,
+      Set<String> live,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+      Widget build(Set<String> states) => wrapWithTheme(
+        WDiv(
+          className: className,
+          states: states,
+          child: _Probe(focusNode: node),
+        ),
+      );
+
+      await tester.pumpWidget(build(const {}));
+      final _ProbeState before = tester.state<_ProbeState>(find.byType(_Probe));
+      await tester.pumpWidget(build(live));
+
+      return (before, tester.state<_ProbeState>(find.byType(_Probe)));
+    }
+
+    bool ringed(WidgetTester tester) =>
+        _foregrounds(tester).any((BoxDecoration? ring) => ring?.border != null);
+
+    testWidgets('holds a stacked-state ring beside a state that hides', (
+      tester,
+    ) async {
+      final (_ProbeState before, _ProbeState after) = await flipStates(
+        tester,
+        'gone:hidden selected:lit:ring-2 selected:lit:ring-red-500',
+        const {'selected', 'lit'},
+      );
+
+      expect(after, same(before));
+      expect(ringed(tester), isTrue);
+    });
+
+    testWidgets('holds a stacked-state ring beside a stacked hide', (
+      tester,
+    ) async {
+      final (_ProbeState before, _ProbeState after) = await flipStates(
+        tester,
+        'selected:lit:hidden selected:dim:ring-2 selected:dim:ring-red-500',
+        const {'selected', 'dim'},
+      );
+
+      expect(after, same(before));
+      expect(ringed(tester), isTrue);
+    });
+
+    testWidgets('holds a stacked-state ring past the exhaustive state limit', (
+      tester,
+    ) async {
+      // Seven states: pairs and the non-hiding all-on member replace the
+      // full power set.
+      final (_ProbeState before, _ProbeState after) = await flipStates(
+        tester,
+        'a:m-1 b:m-1 c:m-1 d:m-1 gone:hidden '
+        'selected:lit:ring-2 selected:lit:ring-red-500',
+        const {'selected', 'lit'},
+      );
+
+      expect(after, same(before));
+      expect(ringed(tester), isTrue);
+    });
+
+    testWidgets('holds the animated box under a state-scoped duration', (
+      tester,
+    ) async {
+      final (_ProbeState before, _ProbeState after) = await flipStates(
+        tester,
+        'bg-white selected:duration-300 selected:bg-[#ff0000]',
+        const {'selected'},
+      );
+
+      expect(after, same(before));
+    });
+
+    testWidgets('animates into a state-scoped duration and lands out of it', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+      Widget build(Set<String> states) => wrapWithTheme(
+        WDiv(
+          className: 'selected:duration-300 selected:opacity-50',
+          states: states,
+          child: _Probe(focusNode: node),
+        ),
+      );
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(WDiv),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      double painted() => tester
+          .renderObject<RenderAnimatedOpacity>(
+            find.descendant(
+              of: find.byType(WDiv),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity
+          .value;
+
+      await tester.pumpWidget(build(const {}));
+      final _ProbeState before = tester.state<_ProbeState>(find.byType(_Probe));
+      expect(opacity(), 1.0);
+
+      // Into the state: its duration applies, so the fade tweens.
+      await tester.pumpWidget(build(const {'selected'}));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.state<_ProbeState>(find.byType(_Probe)), same(before));
+      expect(painted(), inExclusiveRange(0.5, 1.0));
+      await tester.pumpAndSettle();
+      expect(painted(), 0.5);
+
+      // Out of it: no duration is live, so the opacity lands at once.
+      await tester.pumpWidget(build(const {}));
+      await tester.pump();
+      expect(tester.state<_ProbeState>(find.byType(_Probe)), same(before));
+      expect(painted(), 1.0);
     });
 
     testWidgets('elides the wrappers of a className with no state variant', (

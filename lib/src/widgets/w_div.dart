@@ -408,12 +408,13 @@ class WDiv extends StatelessWidget {
     // Held at full opacity while a state that fades the div is off.
     final double? opacity =
         styles.opacity ?? ((shape?.opacity ?? false) ? 1.0 : null);
+    final Duration? transition = _heldTransition(styles, shape);
     if (opacity != null) {
-      if (styles.transitionDuration != null) {
+      if (transition != null) {
         logger.wrapWith("AnimatedOpacity", "opacity: $opacity");
         WindPerfCounters.recordWrapperEmission('AnimatedOpacity');
         finalWidget = AnimatedOpacity(
-          duration: styles.transitionDuration!,
+          duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,
           opacity: opacity,
           child: finalWidget,
@@ -463,6 +464,17 @@ class WDiv extends StatelessWidget {
     logger.printFinalCode();
     return finalWidget;
   }
+
+  /// The duration the animated wrappers run at, or null for the static ones.
+  ///
+  /// A className whose `duration-*` lives in a state holds the animated
+  /// wrappers at every state, at [Duration.zero] while that state is off, so
+  /// switching the state never swaps `Opacity` for `AnimatedOpacity` or the
+  /// box for `AnimatedContainer` (#389). Entering the state animates at its
+  /// duration; leaving it lands at once, as CSS does when the duration goes.
+  static Duration? _heldTransition(WindStyle styles, WindStateShape? shape) =>
+      styles.transitionDuration ??
+      ((shape?.transition ?? false) ? Duration.zero : null);
 
   /// [classes] with the theme's aliases expanded as the parsers see them, for
   /// a decision read from the className text.
@@ -2166,7 +2178,7 @@ class WDiv extends StatelessWidget {
           // Under `duration-*` the padding and alignment keep tweening: they
           // leave `AnimatedContainer` for the clip, so they take its duration
           // and curve with them.
-          final Duration? duration = styles.transitionDuration;
+          final Duration? duration = _heldTransition(styles, shape);
           final Curve curve = styles.transitionCurve ?? Curves.linear;
           Widget clipped = widgetToBuild;
           if (containerAlignment != null) {
@@ -2215,14 +2227,15 @@ class WDiv extends StatelessWidget {
       }
 
       // Use AnimatedContainer if transition duration is set
-      if (styles.transitionDuration != null) {
+      final Duration? transition = _heldTransition(styles, shape);
+      if (transition != null) {
         logger.wrapWith(
           "AnimatedContainer",
-          "duration: ${styles.transitionDuration!.inMilliseconds}ms",
+          "duration: ${transition.inMilliseconds}ms",
         );
         WindPerfCounters.recordWrapperEmission('AnimatedContainer');
         widgetToBuild = AnimatedContainer(
-          duration: styles.transitionDuration!,
+          duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,
           width: wantFullWidth ? double.infinity : null,
           height: wantFullHeight ? double.infinity : null,

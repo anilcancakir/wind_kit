@@ -280,11 +280,11 @@ class WindParser {
   /// the shape flags at every state, so a state change never changes the
   /// depth of its tree and its children keep their `State` and their focus
   /// (see [WindStateShape]). The shape is the union of the styles the
-  /// className takes with no state, with each of its states alone and with all
-  /// of them on, parsed in this context's breakpoint, brightness and platform
-  /// and blind to the states an enclosing anchor holds right now, so it does
-  /// not change as they do. It is cached beside the styles unless [baseStyle]
-  /// is given or the className reads the screen size.
+  /// className takes in every combination of its states (see
+  /// [_stateCombinations]), parsed in this context's breakpoint, brightness
+  /// and platform and blind to the states an enclosing anchor holds right
+  /// now, so it does not change as they do. It is cached beside the styles
+  /// unless [baseStyle] is given or the className reads the screen size.
   ///
   /// The parses it runs are bookkeeping for the widget's own parse, so they
   /// stay out of [WindPerfCounters].
@@ -322,19 +322,59 @@ class WindParser {
         if (cached != null) return cached;
       }
 
-      // 3. The union over no state, each state alone and every state on.
+      // 3. The union over every combination of the states the className
+      //    names, so a stacked prefix (`hover:focus:ring-2`) counts however
+      //    another state hides the div.
       final WindStateShape shape = WindStateShape.union([
-        for (final Set<String> active in [
-          const <String>{},
-          for (final String state in states) {state},
+        for (final Set<String> active in _stateCombinations(
           states,
-        ])
+          (Set<String> active) =>
+              _parseIn(expanded, withStates(active), baseStyle).isHidden,
+        ))
           _parseIn(expanded, withStates(active), baseStyle),
       ]);
       if (cacheable) _shapeCache[shapeKey] = shape;
 
       return shape;
     });
+  }
+
+  /// The most states [_stateCombinations] takes every combination of.
+  static const int _exhaustiveStateLimit = 5;
+
+  /// The state sets [stateShape] parses a className in.
+  ///
+  /// Every subset of [states] up to [_exhaustiveStateLimit] of them (32
+  /// parses, each cached). Past that, no state, each state alone, each pair,
+  /// and every state on except those that [hides] on their own: a hidden
+  /// parse stops early and would drop the wrappers its stacked prefixes add.
+  static List<Set<String>> _stateCombinations(
+    Set<String> states,
+    bool Function(Set<String> active) hides,
+  ) {
+    final List<String> names = states.toList();
+    if (names.length <= _exhaustiveStateLimit) {
+      return [
+        for (int mask = 0; mask < 1 << names.length; mask++)
+          {
+            for (int bit = 0; bit < names.length; bit++)
+              if (mask & (1 << bit) != 0) names[bit],
+          },
+      ];
+    }
+
+    return [
+      const <String>{},
+      for (int first = 0; first < names.length; first++) ...[
+        {names[first]},
+        for (int second = first + 1; second < names.length; second++)
+          {names[first], names[second]},
+      ],
+      {
+        for (final String state in names)
+          if (!hides({state})) state,
+      },
+    ];
   }
 
   /// The prefixes of [expanded] that [resolveClasses] reads as states.

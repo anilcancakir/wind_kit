@@ -2298,6 +2298,48 @@ void main() {
         expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
       });
 
+      for (final String className in [
+        'selected:duration-300 selected:opacity-50',
+        'selected:w-full',
+        'selected:p-[10%]',
+      ]) {
+        testWidgets('keeps the child mounted when $className flips on', (
+          tester,
+        ) async {
+          final FocusNode node = FocusNode();
+          addTearDown(node.dispose);
+          Widget build(Set<String> states) => wrapWithTheme(
+            WButton(
+              onTap: () {},
+              className: className,
+              states: states,
+              child: _FocusProbe(focusNode: node),
+            ),
+          );
+
+          await tester.pumpWidget(build(const {}));
+          final _FocusProbeState before = tester.state<_FocusProbeState>(
+            find.byType(_FocusProbe),
+          );
+          final Size idle = tester.getSize(find.byType(WButton));
+
+          await tester.pumpWidget(build(const {'selected'}));
+          await tester.pumpAndSettle();
+          expect(
+            tester.state<_FocusProbeState>(find.byType(_FocusProbe)),
+            same(before),
+          );
+
+          await tester.pumpWidget(build(const {}));
+          await tester.pumpAndSettle();
+          expect(
+            tester.state<_FocusProbeState>(find.byType(_FocusProbe)),
+            same(before),
+          );
+          expect(tester.getSize(find.byType(WButton)), idle);
+        });
+      }
+
       testWidgets('builds no ring or opacity box without a state variant', (
         tester,
       ) async {

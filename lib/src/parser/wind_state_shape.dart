@@ -45,10 +45,10 @@ class WindStateShape {
   /// Some state constrains the box (`w-*`, `h-*`, `min-*`, `max-*`).
   final bool constraints;
 
-  /// Every state constrains the box with the same bounded axes, so an
-  /// animated box can tween its constraints. Otherwise the tween would meet
-  /// unbounded and finite bounds on one axis, which `BoxConstraints.lerp`
-  /// refuses, and the bounds switch at once instead.
+  /// Every state hands the box constraints whose minimum and maximum are
+  /// finite on the same sides, so an animated box can tween them. Otherwise
+  /// the tween would meet an infinite and a finite bound, which
+  /// `BoxConstraints.lerp` refuses, and the bounds switch at once instead.
   final bool constraintsTween;
 
   /// Some state insets the content: a padding or a border width.
@@ -110,14 +110,13 @@ class WindStateShape {
       decoration |=
           style.decoration != null || (style.boxShadow?.isNotEmpty ?? false);
       ringShadow |= style.ringShadow?.isNotEmpty ?? false;
-      final bool constrained =
+      constraints |=
           style.width != null ||
           style.height != null ||
           style.constraints != null;
-      constraints |= constrained;
-      final String axes = _boundedAxes(style);
-      constraintsTween &= constrained && (bounds ?? axes) == axes;
-      bounds ??= axes;
+      final String finite = _finiteBounds(style);
+      constraintsTween &= (bounds ?? finite) == finite;
+      bounds ??= finite;
       // A percentage padding resolves into the padding at layout, so it pads
       // the box as a pixel one does.
       padding |=
@@ -161,15 +160,18 @@ class WindStateShape {
   /// A base field holds its wrapper in every state, since a className can
   /// override its value but never remove it, so its own flags join this
   /// shape's without a reparse. Only the constraints tween is lost when both
-  /// constrain the box, because which axes the mix bounds is not known.
+  /// size the box, because which bounds the mix makes finite is not known.
   WindStateShape withBase(WindStyle base) {
     final WindStateShape own = WindStateShape.union([base]);
+    final bool baseSizes = own.constraints || own.fraction;
 
     return WindStateShape(
       box: box || own.box,
       decoration: decoration || own.decoration,
       constraints: constraints || own.constraints,
-      constraintsTween: own.constraints ? !constraints : constraintsTween,
+      constraintsTween: baseSizes
+          ? !(constraints || fraction)
+          : constraintsTween,
       padding: padding || own.padding,
       ring: ring || own.ring,
       size: size || own.size,
@@ -182,15 +184,39 @@ class WindStateShape {
     );
   }
 
-  /// Which axes [style] bounds the box on, as `WDiv` combines its size and
-  /// its `min-*` and `max-*` constraints.
-  static String _boundedAxes(WindStyle style) {
+  /// Which of the minimum and maximum width and height of the constraints a
+  /// `WDiv` box receives under [style] are finite.
+  ///
+  /// It combines the size with the `min-*` and `max-*` bounds as `WDiv`
+  /// does, and a held box without either receives an empty
+  /// `BoxConstraints`. A full factor (`w-full`) tightens its axis to an
+  /// infinite size, which clamps both bounds to the maximum.
+  static String _finiteBounds(WindStyle style) {
     final BoxConstraints? limits = style.constraints;
-    bool bounded(double? size, double? max) =>
-        (max?.isFinite ?? false) || (size?.isFinite ?? false);
+    String axis(double? size, double? min, double? max, double? factor) {
+      final bool finiteMax =
+          (max?.isFinite ?? false) || (size?.isFinite ?? false);
+      final bool finiteMin = factor == 1.0
+          ? finiteMax
+          : (size ?? min ?? 0).isFinite;
 
-    return '${bounded(style.width, limits?.maxWidth)}:'
-        '${bounded(style.height, limits?.maxHeight)}';
+      return '$finiteMin:$finiteMax';
+    }
+
+    final String width = axis(
+      style.width,
+      limits?.minWidth,
+      limits?.maxWidth,
+      style.widthFactor,
+    );
+    final String height = axis(
+      style.height,
+      limits?.minHeight,
+      limits?.maxHeight,
+      style.heightFactor,
+    );
+
+    return '$width:$height';
   }
 
   static bool _insets(EdgeInsetsGeometry? insets) =>

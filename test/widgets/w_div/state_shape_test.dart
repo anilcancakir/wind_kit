@@ -673,6 +673,133 @@ void main() {
       });
     }
 
+    // Every idle and selected size on one axis, with and without a full size
+    // on the other, under an always-on and a state-scoped `duration-*`. A
+    // full factor tightens its axis to an infinite size, so it may never
+    // tween against a finite bound (`min-w-10 h-full selected:w-full`, and
+    // `w-full selected:w-1/2 h-full` on master too). `w-screen` and the
+    // `min-*-full` sizes are left out: against `max-w-sm` they build bounds
+    // whose minimum passes the maximum, which throws with no state at all.
+    testWidgets('tweens no infinite bound against a finite one', (
+      tester,
+    ) async {
+      const List<String> widths = [
+        '',
+        'w-10',
+        'w-full',
+        'w-1/2',
+        'min-w-10',
+        'max-w-sm',
+      ];
+      const List<String> heights = [
+        '',
+        'h-10',
+        'h-full',
+        'h-1/2',
+        'min-h-10',
+        'max-h-20',
+      ];
+      final List<String> thrown = [];
+      final List<String> tweened = [];
+
+      for (final (List<String> sizes, String other) in [
+        (widths, 'h-full'),
+        (heights, 'w-full'),
+      ]) {
+        for (final String idle in sizes) {
+          for (final String active in sizes) {
+            for (final String extra in ['', other]) {
+              for (final String duration in [
+                'duration-200',
+                'selected:duration-200',
+              ]) {
+                final String className = [
+                  'bg-white',
+                  duration,
+                  idle,
+                  if (active.isNotEmpty) 'selected:$active',
+                  extra,
+                ].where((String token) => token.isNotEmpty).join(' ');
+                final Key key = UniqueKey();
+                Widget build(Set<String> states) => wrapWithTheme(
+                  SizedBox(
+                    width: 400,
+                    height: 300,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: WDiv(
+                        key: key,
+                        className: className,
+                        states: states,
+                        child: const SizedBox(width: 10, height: 10),
+                      ),
+                    ),
+                  ),
+                );
+                bool threw = false;
+                bool moved = false;
+                Future<void> flip(Set<String> states) async {
+                  final Size from = tester.getSize(find.byKey(key));
+                  await tester.pumpWidget(build(states));
+                  threw |= tester.takeException() != null;
+                  await tester.pump(const Duration(milliseconds: 100));
+                  threw |= tester.takeException() != null;
+                  final Size mid = tester.getSize(find.byKey(key));
+                  await tester.pump(const Duration(milliseconds: 300));
+                  threw |= tester.takeException() != null;
+                  final Size to = tester.getSize(find.byKey(key));
+                  moved |=
+                      (from.width != to.width &&
+                          mid.width != from.width &&
+                          mid.width != to.width) ||
+                      (from.height != to.height &&
+                          mid.height != from.height &&
+                          mid.height != to.height);
+                }
+
+                await tester.pumpWidget(build(const {}));
+                threw |= tester.takeException() != null;
+                await flip(const {'selected'});
+                await flip(const {});
+                if (threw) thrown.add(className);
+                if (moved) tweened.add(className);
+              }
+            }
+          }
+        }
+      }
+
+      expect(thrown, isEmpty);
+      // Finite bounds that tween on master still tween.
+      expect(
+        tweened,
+        containsAll([
+          'bg-white duration-200 max-w-sm selected:min-w-10',
+          'bg-white duration-200 max-w-sm selected:min-w-10 h-full',
+          'bg-white duration-200 max-w-sm selected:w-full h-full',
+          'bg-white duration-200 selected:min-w-10 h-full',
+          'bg-white duration-200 max-h-20 selected:min-h-10',
+          'bg-white duration-200 max-h-20 selected:min-h-10 w-full',
+          'bg-white duration-200 selected:min-h-10 w-full',
+        ]),
+      );
+    });
+
+    for (final String className in [
+      'min-w-10 h-full selected:duration-200 selected:w-full',
+      'bg-white duration-200 min-w-10 h-full selected:w-full',
+      'bg-white duration-200 h-full w-full selected:w-1/2',
+    ]) {
+      testWidgets('switches the bounds of $className at once', (tester) async {
+        final (_ProbeState before, _ProbeState after) = await flipWith(
+          tester,
+          className,
+        );
+
+        expect(after, same(before));
+      });
+    }
+
     testWidgets('still tweens bounds every state sets on the same axes', (
       tester,
     ) async {

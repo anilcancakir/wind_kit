@@ -2270,14 +2270,13 @@ class WDiv extends StatelessWidget {
           "duration: ${transition.inMilliseconds}ms",
         );
         WindPerfCounters.recordWrapperEmission('AnimatedContainer');
-        // Constraints only some states set, or that bound different axes per
-        // state, would tween unbounded bounds against finite ones, which
-        // `BoxConstraints.lerp` refuses: they go on a plain `ConstrainedBox`
-        // around the container instead, where `Container` puts them, and
-        // switch at once, as CSS does between `auto` and a length.
-        final bool heldBounds =
-            (shape?.constraints ?? false) &&
-            !(shape?.constraintsTween ?? false);
+        // Bounds that are finite in one state and infinite in another
+        // (`selected:w-20`, `min-w-10 selected:w-full`) would tween across
+        // infinity, which `BoxConstraints.lerp` refuses: they go on a plain
+        // `ConstrainedBox` around the container instead, where `Container`
+        // puts them, and switch at once, as CSS does between `auto` and a
+        // length.
+        final bool heldBounds = !(shape?.constraintsTween ?? true);
         widgetToBuild = AnimatedContainer(
           duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,

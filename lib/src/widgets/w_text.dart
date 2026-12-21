@@ -204,7 +204,8 @@ class WText extends StatelessWidget {
     // so does the `Text` against its `DefaultTextStyle`. The numeric tokens
     // compose by tag instead: what the ancestors set stays, the className's
     // groups replace theirs, and a `textStyle` feature wins for its own tag.
-    if (sizedStyles.needsInheritedFontFeatures) {
+    if (sizedStyles.needsInheritedFontFeatures ||
+        textStyle?.fontFeatures != null) {
       finalTextStyle = finalTextStyle.copyWith(
         fontFeatures: sizedStyles.resolveFontFeatures(
           inherited: wInheritedFontFeatures(context),

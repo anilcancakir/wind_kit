@@ -231,5 +231,52 @@ void main() {
 
       expect(featuresOf(tester), [const FontFeature.disable('tnum')]);
     });
+
+    testWidgets(
+      'a textStyle feature composes with inherited ones without a numeric class',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WDiv(
+              className: 'tabular-nums',
+              child: WText(
+                '12:05',
+                textStyle: TextStyle(fontFeatures: [FontFeature('ss02')]),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          featuresOf(tester),
+          unorderedEquals([
+            const FontFeature.tabularFigures(),
+            const FontFeature('ss02'),
+          ]),
+        );
+      },
+    );
+
+    testWidgets('a placeholder composes its features with the input ones', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WInput(
+            placeholder: '0000',
+            className: 'tabular-nums',
+            placeholderClassName: 'slashed-zero',
+          ),
+        ),
+      );
+
+      expect(
+        tester.widget<Text>(find.text('0000')).style?.fontFeatures,
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature.slashedZero(),
+        ]),
+      );
+    });
   });
 }

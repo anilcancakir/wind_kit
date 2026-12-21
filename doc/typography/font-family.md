@@ -97,7 +97,9 @@ The features a text draws with are composed by tag, never replaced as a list, wh
 
 1. The features inherited from the enclosing `WDiv`, `WButton` or `DefaultTextStyle`, and those on the `WindStyle` you pass as `style:`, are the start. A `slashed-zero` inside a `tabular-nums` element draws both.
 2. The numeric groups the className sets replace the inherited features of the same group (`proportional-nums` replaces an inherited `tabular-nums`); `normal-nums` replaces all of the numeric ones. An unrelated feature such as `ss01` is kept either way.
-3. The features of an explicit `WText(textStyle:)` are applied last, tag by tag: its `ss02` is added, and its `FontFeature.disable('tnum')` wins over the className's `tabular-nums`.
+3. The features of an explicit `WText(textStyle:)` are applied last, tag by tag, with or without a numeric class: its `ss02` is added, and its `FontFeature.disable('tnum')` wins over the className's `tabular-nums`.
+
+A `WInput` placeholder composes the same way against the field: `placeholderClassName: 'slashed-zero'` on a `tabular-nums` field draws both.
 
 > [!NOTE]
 > The typeface has to carry the feature. A face without `tnum` draws the same figures with or without `tabular-nums`, as it does in a browser.

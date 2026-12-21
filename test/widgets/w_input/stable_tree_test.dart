@@ -67,6 +67,58 @@ Iterable<DecoratedBox> foregroundBoxes(WidgetTester tester) {
 void main() {
   setUp(WindParser.clearCache);
 
+  group('WInput focus node swap', () {
+    const String ringed = 'p-3 rounded-lg focus:ring-2 focus:ring-blue-500';
+
+    bool ringPaints(WidgetTester tester) =>
+        foregroundBoxes(tester)
+            .any((box) => (box.decoration as BoxDecoration).border != null);
+
+    testWidgets('a swapped-in node decides whether the ring paints', (
+      tester,
+    ) async {
+      final FocusNode focused = makeNode('focused');
+      final FocusNode idle = makeNode('idle');
+      Widget field(FocusNode node) =>
+          wrapWithTheme(WInput(focusNode: node, className: ringed));
+
+      await tester.pumpWidget(field(focused));
+      focused.requestFocus();
+      await tester.pump();
+      expect(ringPaints(tester), isTrue);
+
+      await tester.pumpWidget(field(idle));
+      expect(idle.hasFocus, isFalse);
+      expect(ringPaints(tester), isFalse);
+    });
+
+    testWidgets('a node that already holds focus paints the ring at once', (
+      tester,
+    ) async {
+      final FocusNode elsewhere = makeNode('elsewhere');
+      final FocusNode idle = makeNode('idle');
+      // The node keeps its focus as the field takes it over from the Focus.
+      Widget page(FocusNode node) => wrapWithTheme(
+        Column(
+          children: [
+            WInput(focusNode: node, className: ringed),
+            if (node == idle)
+              Focus(focusNode: elsewhere, child: const SizedBox(height: 10)),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(page(idle));
+      elsewhere.requestFocus();
+      await tester.pump();
+      expect(ringPaints(tester), isFalse);
+
+      await tester.pumpWidget(page(elsewhere));
+      expect(elsewhere.hasFocus, isTrue);
+      expect(ringPaints(tester), isTrue);
+    });
+  });
+
   group('WInput stable tree', () {
     const String ringed = 'p-3 rounded-lg focus:ring-2 focus:ring-blue-500';
 

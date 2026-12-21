@@ -463,6 +463,9 @@ class _WInputState extends State<WInput>
       _ownsFocusNode = true;
     }
     _focusNode.addListener(_onFocusChange);
+    // The listener reports changes only, so a node swapped in by a rebuild
+    // brings the focus it already has or lacks.
+    _isFocused = _focusNode.hasFocus;
   }
 
   void _onFocusChange() {

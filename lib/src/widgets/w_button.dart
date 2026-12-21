@@ -203,17 +203,20 @@ class WButton extends StatelessWidget {
             if (anchorState?.isFocused ?? false) 'focus',
           };
 
-          // Parse styles with current states
-          final WindStyle styles = className != null
-              ? WindParser.parse(className!, innerContext, states: activeStates)
-              : const WindStyle();
-
-          // The wrappers some state of the className emits, held at every
-          // state with a no-op value so a hover or focus change never
-          // remounts the child (#389). Null without a state variant.
-          final WindStateShape? shape = className != null
-              ? WindParser.stateShape(className!, innerContext)
-              : null;
+          // Parse styles with current states. The shape names the wrappers
+          // some state of the className emits, held at every state with a
+          // no-op value so a hover or focus change never remounts the child
+          // (#389); null without a state variant.
+          final ({WindStyle style, WindStateShape? shape}) parsed =
+              className != null
+              ? WindParser.parseWithShape(
+                  className!,
+                  innerContext,
+                  states: activeStates,
+                )
+              : (style: const WindStyle(), shape: null);
+          final WindStyle styles = parsed.style;
+          final WindStateShape? shape = parsed.shape;
 
           // Build content
           Widget content = isLoading ? _buildLoadingContent(styles) : child;
@@ -284,9 +287,11 @@ class WButton extends StatelessWidget {
                 ((shape?.constraints ?? false) || (shape?.fraction ?? false)
                     ? const BoxConstraints()
                     : null),
-            padding:
-                styles.padding ??
-                ((shape?.padding ?? false) ? EdgeInsets.zero : null),
+            // Under a shape a zero padding (`selected:p-[0%]`) counts as none,
+            // as in `WDiv`, so only the shape decides whether it is held.
+            padding: shape == null
+                ? styles.padding
+                : (shape.padding ? styles.padding ?? EdgeInsets.zero : null),
             decoration: decoration,
             alignment: containerAlignment,
             child: DefaultTextStyle.merge(

@@ -272,15 +272,20 @@ class WDiv extends StatelessWidget {
     };
 
     // We delegate parsing to the WindParser "Orchestrator".
-    // It handles caching, precedence, and state resolution internally.
-    final WindStyle styles = className != null
-        ? WindParser.parse(
+    // It handles caching, precedence, and state resolution internally. The
+    // shape names the wrappers some state of the className emits, held at
+    // every state so a state change never remounts the children (#389); null
+    // without a state variant, which keeps the elided tree.
+    final ({WindStyle style, WindStateShape? shape}) parsed = className != null
+        ? WindParser.parseWithShape(
             className!,
             context,
             baseStyle: style,
             states: activeStates,
           )
-        : style ?? const WindStyle();
+        : (style: style ?? const WindStyle(), shape: null);
+    final WindStyle styles = parsed.style;
+    final WindStateShape? shape = parsed.shape;
 
     // 2. DEBUGGING (The Developer Experience)
     // If debug mode is active via the `debug` utility class,
@@ -303,13 +308,6 @@ class WDiv extends StatelessWidget {
       logger.printFinalCode();
       return const SizedBox.shrink();
     }
-
-    // The wrappers some state of the className emits, held at every state so
-    // a state change never remounts the children (#389). Null without a state
-    // variant, which keeps the elided tree.
-    final WindStateShape? shape = className != null
-        ? WindParser.stateShape(className!, context, baseStyle: style)
-        : null;
 
     // 4. BUILD CONTENT (The View Layer)
     // We construct the core structural widget (Row, Column, Grid) based
@@ -2234,17 +2232,39 @@ class WDiv extends StatelessWidget {
           "duration: ${transition.inMilliseconds}ms",
         );
         WindPerfCounters.recordWrapperEmission('AnimatedContainer');
+        // Constraints only some states set, or that bound different axes per
+        // state, would tween unbounded bounds against finite ones, which
+        // `BoxConstraints.lerp` refuses: they go on a plain `ConstrainedBox`
+        // around the container instead, where `Container` puts them, and
+        // switch at once, as CSS does between `auto` and a length.
+        final bool heldBounds =
+            (shape?.constraints ?? false) &&
+            !(shape?.constraintsTween ?? false);
         widgetToBuild = AnimatedContainer(
           duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,
-          width: wantFullWidth ? double.infinity : null,
-          height: wantFullHeight ? double.infinity : null,
-          constraints: innerConstraints,
+          width: !heldBounds && wantFullWidth ? double.infinity : null,
+          height: !heldBounds && wantFullHeight ? double.infinity : null,
+          constraints: heldBounds ? null : innerConstraints,
           decoration: finalDecoration,
           padding: containerPadding,
           alignment: containerAlignment,
           child: widgetToBuild,
         );
+        if (heldBounds) {
+          WindPerfCounters.recordWrapperEmission('ConstrainedBox');
+          final BoxConstraints bounds =
+              innerConstraints ?? const BoxConstraints();
+          widgetToBuild = ConstrainedBox(
+            constraints: wantFullWidth || wantFullHeight
+                ? bounds.tighten(
+                    width: wantFullWidth ? double.infinity : null,
+                    height: wantFullHeight ? double.infinity : null,
+                  )
+                : bounds,
+            child: widgetToBuild,
+          );
+        }
       } else {
         widgetToBuild = _buildBox(
           child: widgetToBuild,

@@ -534,6 +534,258 @@ void main() {
     });
   });
 
+  group('WDiv state shape resolution', () {
+    Future<(_ProbeState, _ProbeState)> flipWith(
+      WidgetTester tester,
+      String className, {
+      Set<String> live = const {'selected'},
+      WindStyle? style,
+      WindThemeData? theme,
+    }) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+      Widget build(Set<String> states) => MaterialApp(
+        home: WindTheme(
+          data: theme ?? WindThemeData(),
+          child: Scaffold(
+            body: Center(
+              child: WDiv(
+                className: className,
+                style: style,
+                states: states,
+                child: _Probe(focusNode: node),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(build(const {}));
+      final _ProbeState before = tester.state<_ProbeState>(find.byType(_Probe));
+      // Pumped through the whole animation both ways: a tween that cannot
+      // interpolate throws mid-flight, not on the first frame.
+      await tester.pumpWidget(build(live));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final _ProbeState after = tester.state<_ProbeState>(find.byType(_Probe));
+      await tester.pumpWidget(build(const {}));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.state<_ProbeState>(find.byType(_Probe)), same(before));
+
+      return (before, after);
+    }
+
+    testWidgets('holds a base padding a state zeroes', (tester) async {
+      final (_ProbeState before, _ProbeState after) = await flipWith(
+        tester,
+        'selected:p-0',
+        style: const WindStyle(padding: EdgeInsets.all(8)),
+      );
+
+      expect(after, same(before));
+      expect(_inset(tester), const Offset(8, 8));
+    });
+
+    testWidgets('holds a base margin a state zeroes', (tester) async {
+      final (_ProbeState before, _ProbeState after) = await flipWith(
+        tester,
+        'selected:m-0',
+        style: const WindStyle(margin: EdgeInsets.all(8)),
+      );
+
+      expect(after, same(before));
+      expect(_inset(tester), const Offset(8, 8));
+    });
+
+    testWidgets('holds a base decoration a state recolours', (tester) async {
+      final (_ProbeState before, _ProbeState after) = await flipWith(
+        tester,
+        'selected:bg-[#ff0000]',
+        style: const WindStyle(
+          decoration: BoxDecoration(color: Color(0xFF00FF00)),
+        ),
+      );
+
+      expect(after, same(before));
+      expect(_backgrounds(tester).single?.color, const Color(0xFF00FF00));
+    });
+
+    testWidgets('keeps a state-only width out of the box tween', (
+      tester,
+    ) async {
+      final (_ProbeState before, _ProbeState after) = await flipWith(
+        tester,
+        'duration-200 bg-white selected:w-20',
+      );
+
+      // An unbounded idle box tweened to a finite one would assert.
+      expect(tester.takeException(), isNull);
+      expect(after, same(before));
+      expect(tester.getSize(find.byType(WDiv)), const Size(40, 20));
+    });
+
+    testWidgets('reads focus: as a state under a screen named focus', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(screens: const {'focus': 4000}),
+            child: Scaffold(
+              body: Center(
+                child: WDiv(
+                  className: 'focus:p-4',
+                  child: _Probe(focusNode: node),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final _ProbeState before = tester.state<_ProbeState>(find.byType(_Probe));
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(tester.state<_ProbeState>(find.byType(_Probe)), same(before));
+      expect(_inset(tester), const Offset(16, 16));
+    });
+
+    for (final String className in [
+      'selected:duration-300 selected:w-20',
+      'duration-200 selected:w-10',
+      'bg-white duration-200 selected:w-10',
+      'selected:duration-200 selected:max-w-sm',
+      'duration-200 selected:h-10',
+      'duration-200 selected:max-h-20',
+      'w-10 duration-200 selected:max-w-sm selected:w-auto',
+    ]) {
+      testWidgets('tweens no unbounded size under $className', (tester) async {
+        final (_ProbeState before, _ProbeState after) = await flipWith(
+          tester,
+          className,
+        );
+
+        expect(after, same(before));
+      });
+    }
+
+    testWidgets('still tweens bounds every state sets on the same axes', (
+      tester,
+    ) async {
+      Widget build(Set<String> states) => wrapWithTheme(
+        WDiv(
+          className: 'w-10 h-10 bg-white duration-200 selected:w-20',
+          states: states,
+          child: const SizedBox(width: 8, height: 8),
+        ),
+      );
+      BoxConstraints? tweened() => tester
+          .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+          .constraints;
+
+      // The constraints stay on the `AnimatedContainer`, as on master, so
+      // they tween from 40 to 80 wide.
+      await tester.pumpWidget(build(const {}));
+      expect(tweened()?.maxWidth, 40);
+      await tester.pumpWidget(build(const {'selected'}));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tweened()?.maxWidth, 80);
+      expect(tester.getSize(find.byType(WDiv)).width, 80);
+    });
+
+    for (final (String className, Set<String> live) in [
+      ('a:b:ring-2 c:ring-0', const {'a', 'b'}),
+      ('a:ring-red-500 b:ring-4', const {'a', 'b'}),
+      ('a:border-2 b:border-red-500', const {'a', 'b'}),
+      ('border-0 a:border-2 b:p-1', const {'a', 'b'}),
+      ('ios:ring-2', const {'ios'}),
+    ]) {
+      testWidgets('holds what $className draws under $live', (tester) async {
+        final (_ProbeState before, _ProbeState after) = await flipWith(
+          tester,
+          className,
+          live: live,
+        );
+
+        expect(after, same(before));
+      });
+    }
+
+    testWidgets('writes no shape parse into the style cache', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'p-2 hover:bg-gray-100 focus:ring-2 a:b:p-4',
+            child: SizedBox(width: 10, height: 10),
+          ),
+        ),
+      );
+
+      // The div's own style is the one entry.
+      expect(WindParser.cacheSize, 1);
+      expect(WindParser.debugShapeParseCount, 4);
+    });
+
+    testWidgets('runs no shape parse on a warm build', (tester) async {
+      const String className =
+          'p-2 hover:bg-gray-100 focus:ring-2 '
+          'disabled:opacity-50 selected:bg-blue-500';
+      Widget build(WindStyle? style, Set<String> states) => wrapWithTheme(
+        WDiv(
+          className: className,
+          style: style,
+          states: states,
+          child: const SizedBox(width: 10, height: 10),
+        ),
+      );
+
+      await tester.pumpWidget(build(null, const {}));
+      final int cold = WindParser.debugShapeParseCount;
+      expect(cold, greaterThan(0));
+
+      await tester.pumpWidget(build(null, const {'selected'}));
+      await tester.pumpWidget(build(null, const {}));
+      await tester.pumpWidget(
+        build(const WindStyle(padding: EdgeInsets.all(4)), const {}),
+      );
+      await tester.pumpWidget(
+        build(const WindStyle(margin: EdgeInsets.all(4)), const {'selected'}),
+      );
+
+      expect(WindParser.debugShapeParseCount, cold);
+    });
+
+    testWidgets('runs no shape parse when a screen className resizes', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      Widget build() => wrapWithTheme(
+        const WDiv(
+          className: 'h-screen hover:bg-gray-100 focus:ring-2',
+          child: SizedBox(width: 10, height: 10),
+        ),
+      );
+
+      await tester.pumpWidget(build());
+      final int cold = WindParser.debugShapeParseCount;
+      expect(cold, greaterThan(0));
+
+      await tester.pumpWidget(build());
+      // Two sizes inside the default view's breakpoint: only the size moves.
+      tester.view.physicalSize = const Size(2340, 1700);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(2370, 1650);
+      await tester.pumpAndSettle();
+
+      expect(WindParser.debugShapeParseCount, cold);
+    });
+  });
+
   group('WDiv state shape hit testing', () {
     /// Taps [at] (relative to the div's top-left) on a div laid over a
     /// tappable backdrop, and reports whether the backdrop received it.

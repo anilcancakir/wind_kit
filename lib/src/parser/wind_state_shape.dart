@@ -13,8 +13,8 @@ import 'wind_style.dart';
 /// state instead, with a no-op value (an empty `BoxDecoration`,
 /// `EdgeInsets.zero`, an opacity of 1) while the state that needs it is off.
 ///
-/// Resolved once per className and context by `WindParser.stateShape`, from
-/// the union of the styles the className takes in every combination of its
+/// Resolved once per className and context by `WindParser.parseWithShape`,
+/// beside the style, so it covers every combination of the className's
 /// states. A className without a state variant has no shape, and its widget
 /// keeps the elided tree.
 @immutable
@@ -24,6 +24,7 @@ class WindStateShape {
     this.box = false,
     this.decoration = false,
     this.constraints = false,
+    this.constraintsTween = false,
     this.padding = false,
     this.ring = false,
     this.size = false,
@@ -43,6 +44,12 @@ class WindStateShape {
 
   /// Some state constrains the box (`w-*`, `h-*`, `min-*`, `max-*`).
   final bool constraints;
+
+  /// Every state constrains the box with the same bounded axes, so an
+  /// animated box can tween its constraints. Otherwise the tween would meet
+  /// unbounded and finite bounds on one axis, which `BoxConstraints.lerp`
+  /// refuses, and the bounds switch at once instead.
+  final bool constraintsTween;
 
   /// Some state insets the content: a padding or a border width.
   final bool padding;
@@ -86,6 +93,8 @@ class WindStateShape {
   factory WindStateShape.union(Iterable<WindStyle> styles) {
     bool decoration = false;
     bool constraints = false;
+    bool constraintsTween = styles.isNotEmpty;
+    String? bounds;
     bool padding = false;
     bool ring = false;
     bool size = false;
@@ -101,10 +110,14 @@ class WindStateShape {
       decoration |=
           style.decoration != null || (style.boxShadow?.isNotEmpty ?? false);
       ringShadow |= style.ringShadow?.isNotEmpty ?? false;
-      constraints |=
+      final bool constrained =
           style.width != null ||
           style.height != null ||
           style.constraints != null;
+      constraints |= constrained;
+      final String axes = _boundedAxes(style);
+      constraintsTween &= constrained && (bounds ?? axes) == axes;
+      bounds ??= axes;
       // A percentage padding resolves into the padding at layout, so it pads
       // the box as a pixel one does.
       padding |=
@@ -130,6 +143,7 @@ class WindStateShape {
       box: decoration || ringShadow || constraints || ring,
       decoration: decoration,
       constraints: constraints,
+      constraintsTween: constraintsTween,
       padding: padding,
       ring: ring,
       size: size,
@@ -140,6 +154,43 @@ class WindStateShape {
       transition: transition,
       fraction: fraction,
     );
+  }
+
+  /// This shape for a widget that also carries [base] under its className.
+  ///
+  /// A base field holds its wrapper in every state, since a className can
+  /// override its value but never remove it, so its own flags join this
+  /// shape's without a reparse. Only the constraints tween is lost when both
+  /// constrain the box, because which axes the mix bounds is not known.
+  WindStateShape withBase(WindStyle base) {
+    final WindStateShape own = WindStateShape.union([base]);
+
+    return WindStateShape(
+      box: box || own.box,
+      decoration: decoration || own.decoration,
+      constraints: constraints || own.constraints,
+      constraintsTween: own.constraints ? !constraints : constraintsTween,
+      padding: padding || own.padding,
+      ring: ring || own.ring,
+      size: size || own.size,
+      margin: margin || own.margin,
+      text: text || own.text,
+      opacity: opacity || own.opacity,
+      cursor: cursor || own.cursor,
+      transition: transition || own.transition,
+      fraction: fraction || own.fraction,
+    );
+  }
+
+  /// Which axes [style] bounds the box on, as `WDiv` combines its size and
+  /// its `min-*` and `max-*` constraints.
+  static String _boundedAxes(WindStyle style) {
+    final BoxConstraints? limits = style.constraints;
+    bool bounded(double? size, double? max) =>
+        (max?.isFinite ?? false) || (size?.isFinite ?? false);
+
+    return '${bounded(style.width, limits?.maxWidth)}:'
+        '${bounded(style.height, limits?.maxHeight)}';
   }
 
   static bool _insets(EdgeInsetsGeometry? insets) =>

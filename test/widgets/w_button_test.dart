@@ -2302,6 +2302,7 @@ void main() {
         'selected:duration-300 selected:opacity-50',
         'selected:w-full',
         'selected:p-[10%]',
+        'selected:p-[0%]',
       ]) {
         testWidgets('keeps the child mounted when $className flips on', (
           tester,

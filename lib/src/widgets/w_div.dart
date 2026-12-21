@@ -1422,7 +1422,10 @@ class WDiv extends StatelessWidget {
     // Decided from the raw text too, so `md:left-[50%]` keeps one wrapper on
     // both sides of the breakpoint instead of remounting the child.
     if (childStyles.hasPositionFraction ||
-        PositionParser.hasPercentToken(childClassName)) {
+        PositionParser.hasPercentToken(
+          childClassName,
+          aliases: WindTheme.maybeDataOf(context)?.aliases ?? const {},
+        )) {
       return Positioned.fill(
         child: CustomSingleChildLayout(
           delegate: _PercentInsetDelegate(
@@ -1815,7 +1818,10 @@ class WDiv extends StatelessWidget {
   }) {
     Widget? widgetToBuild;
     if (styles.paddingFraction == null &&
-        !PaddingParser.hasPercentToken(className)) {
+        !PaddingParser.hasPercentToken(
+          className,
+          aliases: WindTheme.maybeDataOf(context)?.aliases ?? const {},
+        )) {
       widgetToBuild = _buildBoxLayers(
         styles: styles,
         content: content,

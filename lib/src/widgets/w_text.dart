@@ -4,6 +4,7 @@ import '../parser/parsers/padding_parser.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_flex_overflow_scope.dart';
+import '../theme/wind_theme.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -159,6 +160,7 @@ class WText extends StatelessWidget {
       styles: styles,
       content: coreContent,
       logger: logger,
+      aliases: WindTheme.maybeDataOf(context)?.aliases ?? const {},
       skipFlexWrap: skipFlexWrap,
     );
 
@@ -310,6 +312,7 @@ class WText extends StatelessWidget {
     required WindStyle styles,
     required Widget content,
     required WindLogger logger,
+    required Map<String, String> aliases,
     bool skipFlexWrap = false,
   }) {
     Widget widgetToBuild = content;
@@ -352,7 +355,7 @@ class WText extends StatelessWidget {
     // the screen's.
     final Widget box = widgetToBuild;
     if (styles.paddingFraction == null &&
-        !PaddingParser.hasPercentToken(className)) {
+        !PaddingParser.hasPercentToken(className, aliases: aliases)) {
       widgetToBuild = _wrapSpacing(box, styles, logger);
     } else {
       logger.wrapWith(

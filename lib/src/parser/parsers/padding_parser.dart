@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../alias_expander.dart';
 import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
@@ -44,17 +45,21 @@ class PaddingParser implements WindParserInterface {
 
   /// A percentage padding class behind any prefixes, e.g. `md:pl-[5%]`.
   static final _percentTokenRegex = RegExp(
-    r'(?:^|\s|:)(?:p|pt|pr|pb|pl|px|py)-\[(?![0.]+%)[0-9.]+%\](?=\s|$)',
+    r'(?:^|\s|:)(?:p|pt|pr|pb|pl|px|py)-\[(?![0.]+%)(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%\](?=\s|$)',
   );
 
-  /// Whether [className] names a percentage padding under any prefix,
-  /// active or not.
+  /// Whether [className], after [aliases] expand, names a percentage padding
+  /// under any prefix, active or not.
   ///
   /// Widgets read it to decide their tree from the raw text: deciding it from
   /// the resolved style would add or drop the `LayoutBuilder` when a `md:`,
   /// `dark:` or `focus:` flips, which remounts everything under it.
-  static bool hasPercentToken(String? className) =>
-      className != null && _percentTokenRegex.hasMatch(className);
+  static bool hasPercentToken(
+    String? className, {
+    Map<String, String> aliases = const {},
+  }) =>
+      className != null &&
+      _percentTokenRegex.hasMatch(expandAliases(className, aliases));
 
   /// Parses padding-related classes and returns updated WindStyle
   ///

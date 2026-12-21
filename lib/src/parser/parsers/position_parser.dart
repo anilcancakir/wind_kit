@@ -1,3 +1,4 @@
+import '../alias_expander.dart';
 import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
@@ -48,13 +49,18 @@ class PositionParser implements WindParserInterface {
 
   /// A percentage offset class behind any prefixes, e.g. `md:-left-[50%]`.
   static final _percentTokenRegex = RegExp(
-    r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)[0-9.]+%\](?=\s|$)',
+    r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%\](?=\s|$)',
   );
 
-  /// Whether [className] names a percentage offset under any prefix, active
-  /// or not, so the positioned wrapper stays the same across a prefix flip.
-  static bool hasPercentToken(String? className) =>
-      className != null && _percentTokenRegex.hasMatch(className);
+  /// Whether [className], after [aliases] expand, names a percentage offset
+  /// under any prefix, active or not, so the positioned wrapper stays the
+  /// same across a prefix flip.
+  static bool hasPercentToken(
+    String? className, {
+    Map<String, String> aliases = const {},
+  }) =>
+      className != null &&
+      _percentTokenRegex.hasMatch(expandAliases(className, aliases));
 
   @override
   WindStyle parse(

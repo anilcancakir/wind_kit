@@ -273,6 +273,39 @@ void main() {
       expect(insetsOf(tester), const EdgeInsets.all(20));
     });
 
+    testWidgets('an alias holding a percentage keeps the state across a flip', (
+      tester,
+    ) async {
+      Widget app(double screenWidth) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(screenWidth, 600)),
+          child: WindTheme(
+            data: WindThemeData(aliases: const {'safe': 'p-[5%]'}),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 400,
+                height: 300,
+                child: WDiv(
+                  className: 'p-4 md:safe',
+                  child: _StateProbe(key: content),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(600));
+      final State before = tester.state(find.byKey(content));
+      expect(insetsOf(tester), const EdgeInsets.all(16));
+
+      await tester.pumpWidget(app(1000));
+
+      expect(tester.state(find.byKey(content)), same(before));
+      expect(insetsOf(tester), const EdgeInsets.all(20));
+    });
+
     testWidgets('a dark: percentage resolves only in dark mode', (
       tester,
     ) async {

@@ -129,6 +129,19 @@ void main() {
         expect(PaddingParser.hasPercentToken(null), isFalse);
       });
 
+      test('hasPercentToken expands aliases and skips a malformed number', () {
+        expect(
+          PaddingParser.hasPercentToken(
+            'md:safe',
+            aliases: const {'safe': 'p-[3.55%]'},
+          ),
+          isTrue,
+        );
+        expect(PaddingParser.hasPercentToken('md:safe'), isFalse);
+        expect(PaddingParser.hasPercentToken('p-[1.2.3%]'), isFalse);
+        expect(PaddingParser.hasPercentToken('p-[.5%]'), isTrue);
+      });
+
       test('no percentage leaves paddingFraction null', () {
         final updatedStyles = parser.parse(WindStyle(), [
           'pl-[5%]',

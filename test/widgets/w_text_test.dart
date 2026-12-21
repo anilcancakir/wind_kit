@@ -247,6 +247,7 @@ void main() {
     testWidgets('a relayout re-resolves the padding without counting it', (
       tester,
     ) async {
+      WindPerfCounters.reset();
       WindPerfCounters.enabled = true;
       addTearDown(() {
         WindPerfCounters.enabled = false;

@@ -986,12 +986,15 @@ void main() {
           ),
         );
 
+        // The input keeps an unpainted foreground wrapper at all times; only a
+        // decoration with a border is a ring.
         final Finder ring = find.descendant(
           of: find.byType(WDiv),
           matching: find.byWidgetPredicate(
             (Widget widget) =>
                 widget is DecoratedBox &&
-                widget.position == DecorationPosition.foreground,
+                widget.position == DecorationPosition.foreground &&
+                (widget.decoration as BoxDecoration).border != null,
           ),
         );
 

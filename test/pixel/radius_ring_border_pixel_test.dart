@@ -136,4 +136,67 @@ void main() {
       expect(_decorationOf(tester).boxShadow, isNull);
     });
   });
+
+  group('Border style (painted)', () {
+    RenderDecoratedBox boxOf(WidgetTester tester) {
+      return tester.renderObject<RenderDecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(WDiv),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+    }
+
+    testWidgets('border-2 border-dashed rounded-lg strokes dashes, no ring', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className:
+                'w-32 h-20 border-2 border-dashed border-gray-400 rounded-lg',
+          ),
+        ),
+      );
+
+      expect(
+        boxOf(tester),
+        paints..path(style: PaintingStyle.stroke, strokeWidth: 2.0),
+      );
+      expect(boxOf(tester), isNot(paints..drrect()));
+      expect(_decorationOf(tester).padding, const EdgeInsets.all(2));
+    });
+
+    testWidgets('border-2 rounded-lg alone still draws the solid ring', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'w-32 h-20 border-2 border-gray-400 rounded-lg',
+          ),
+        ),
+      );
+
+      expect(_decorationOf(tester).border.runtimeType, Border);
+      expect(boxOf(tester), paints..drrect());
+    });
+
+    testWidgets('a state can switch a dashed border back to solid', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'w-32 h-20 border-2 border-dashed selected:border-solid',
+            states: {'selected'},
+          ),
+        ),
+      );
+
+      expect(_decorationOf(tester).border.runtimeType, Border);
+    });
+  });
 }

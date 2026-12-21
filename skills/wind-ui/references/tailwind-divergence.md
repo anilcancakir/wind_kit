@@ -88,7 +88,7 @@ When a className inherited from a web project includes any of these, expect sile
 - `fixed` / `sticky` (recognised, no visual effect; use Material `SliverAppBar` for sticky behaviour)
 
 ### Border
-- `border-dashed` / `border-dotted` (recognised, not rendered)
+- `border-dashed` / `border-dotted` with differing side widths (`border-t border-b-4`): each side is a straight run, so the rounded corners of such a border are not drawn. Equal sides follow the rounded outline as in CSS.
 - `divide-x-N` / `divide-y-N` (use explicit borders)
 
 ### Effects (entire families absent)

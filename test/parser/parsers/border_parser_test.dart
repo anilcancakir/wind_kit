@@ -1,3 +1,5 @@
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/parser/parsers/border_parser.dart';
@@ -249,6 +251,229 @@ void main() {
             topRight: Radius.circular(2.0),
           ),
         );
+      });
+    });
+
+    group('border style', () {
+      const Rect box = Rect.fromLTWH(0, 0, 120, 80);
+
+      BoxBorder borderOf(List<String> classes) {
+        return parser
+            .parse(const WindStyle(), classes, context)
+            .decoration!
+            .border!;
+      }
+
+      List<Invocation> paintCalls(
+        BoxBorder border, {
+        Rect rect = box,
+        BoxShape shape = BoxShape.rectangle,
+        BorderRadius? borderRadius,
+      }) {
+        final canvas = TestRecordingCanvas();
+        border.paint(
+          canvas,
+          rect,
+          textDirection: TextDirection.ltr,
+          shape: shape,
+          borderRadius: borderRadius,
+        );
+
+        return canvas.invocations
+            .map((RecordedInvocation call) => call.invocation)
+            .toList();
+      }
+
+      Iterable<PathMetric> contoursOf(Invocation drawPath) {
+        return (drawPath.positionalArguments[0] as Path).computeMetrics();
+      }
+
+      Paint paintOf(Invocation drawPath) {
+        return drawPath.positionalArguments[1] as Paint;
+      }
+
+      test('border alone stays a solid Border', () {
+        expect(borderOf(['border']).runtimeType, Border);
+        expect(borderOf(['border-2', 'rounded-lg']).runtimeType, Border);
+      });
+
+      test('border-solid after border-dashed switches back to Border', () {
+        final border = borderOf(['border-2', 'border-dashed', 'border-solid']);
+
+        expect(border.runtimeType, Border);
+        expect(border.top.width, 2.0);
+      });
+
+      test('border-dashed keeps the width, colour and insets', () {
+        final border = borderOf([
+          'border-2',
+          'border-dashed',
+          'border-red-500',
+          'rounded-lg',
+        ]);
+
+        expect(border, isNot(isA<Border>()));
+        expect(border.isUniform, isTrue);
+        expect(border.top.width, 2.0);
+        expect(border.top.color, context.theme.getColor('red', 500));
+        expect(border.dimensions, const EdgeInsets.all(2));
+      });
+
+      test('border-dashed on border-2 rounded-lg is not drawn solid', () {
+        final result = parser.parse(const WindStyle(), [
+          'border-2',
+          'border-dashed',
+          'rounded-lg',
+        ], context);
+        final calls = paintCalls(
+          result.decoration!.border!,
+          borderRadius: result.decoration!.borderRadius as BorderRadius,
+        );
+
+        expect(calls.map((Invocation call) => call.memberName), [#drawPath]);
+        final paint = paintOf(calls.single);
+        expect(paint.style, PaintingStyle.stroke);
+        expect(paint.strokeWidth, 2.0);
+        expect(paint.strokeCap, StrokeCap.butt);
+        // A 120x80 box at width 2 dashes every 12 px: about 30 dashes.
+        final dashes = contoursOf(calls.single).toList();
+        expect(dashes.length, inInclusiveRange(25, 35));
+        for (final PathMetric dash in dashes) {
+          expect(dash.length, closeTo(6, 1));
+        }
+      });
+
+      test('border-dashed follows the rounded outline', () {
+        final calls = paintCalls(
+          borderOf(['border-2', 'border-dashed']),
+          borderRadius: BorderRadius.circular(16),
+        );
+        final Rect bounds = (calls.single.positionalArguments[0] as Path)
+            .getBounds();
+
+        // The stroke centre runs one half width inside the box.
+        expect(bounds.left, closeTo(1, 0.5));
+        expect(bounds.top, closeTo(1, 0.5));
+        expect(bounds.right, closeTo(119, 0.5));
+        expect(bounds.bottom, closeTo(79, 0.5));
+        // No dash reaches the corner the radius cuts off.
+        final Path dashes = calls.single.positionalArguments[0] as Path;
+        expect(dashes.contains(const Offset(1.5, 1.5)), isFalse);
+      });
+
+      test('border-dotted draws round dots one width apart', () {
+        final calls = paintCalls(borderOf(['border-4', 'border-dotted']));
+
+        expect(calls.map((Invocation call) => call.memberName), [#drawPath]);
+        expect(paintOf(calls.single).style, PaintingStyle.fill);
+        final dots = contoursOf(calls.single).toList();
+        // Perimeter of the centre line 2 * (116 + 76) = 384, one dot every 8.
+        expect(dots.length, 48);
+        for (final PathMetric dot in dots) {
+          final Rect bounds = dot.extractPath(0, dot.length).getBounds();
+          expect(dot.isClosed, isTrue);
+          expect(bounds.width, closeTo(4, 0.05));
+          expect(bounds.height, closeTo(4, 0.05));
+        }
+      });
+
+      test('a later border-dotted wins over border-dashed', () {
+        final dotted = borderOf(['border', 'border-dashed', 'border-dotted']);
+        final calls = paintCalls(dotted);
+
+        expect(paintOf(calls.single).style, PaintingStyle.fill);
+      });
+
+      test('border-none after border-dashed draws nothing', () {
+        final border = borderOf(['border-2', 'border-dashed', 'border-none']);
+
+        expect(border.runtimeType, Border);
+        expect(paintCalls(border), isEmpty);
+      });
+
+      test('a circle shape dashes the circle', () {
+        final calls = paintCalls(
+          borderOf(['border-2', 'border-dashed']),
+          rect: const Rect.fromLTWH(0, 0, 80, 80),
+          shape: BoxShape.circle,
+        );
+        final Rect bounds = (calls.single.positionalArguments[0] as Path)
+            .getBounds();
+
+        expect(bounds.width, closeTo(78, 0.5));
+        expect(bounds.height, closeTo(78, 0.5));
+      });
+
+      test('per-side widths dash each side with its own width', () {
+        final border = borderOf(['border-b-4', 'border-t', 'border-dashed']);
+
+        expect(border.isUniform, isFalse);
+        expect(border.dimensions, const EdgeInsets.fromLTRB(0, 1, 0, 4));
+        final calls = paintCalls(border);
+        final widths = calls
+            .map((Invocation call) => paintOf(call).strokeWidth)
+            .toList();
+        expect(widths, [1.0, 4.0]);
+      });
+
+      test('a rounded per-side border leaves the corners to the radius', () {
+        final calls = paintCalls(
+          borderOf(['border-b-2', 'border-dashed']),
+          borderRadius: BorderRadius.circular(10),
+        );
+        final Rect bounds = (calls.single.positionalArguments[0] as Path)
+            .getBounds();
+
+        expect(bounds.left, closeTo(10, 0.01));
+        expect(bounds.right, closeTo(110, 0.01));
+      });
+
+      test('a per-side dotted border draws dots on that side only', () {
+        final calls = paintCalls(borderOf(['border-l-2', 'border-dotted']));
+        final Rect bounds = (calls.single.positionalArguments[0] as Path)
+            .getBounds();
+
+        expect(paintOf(calls.single).style, PaintingStyle.fill);
+        expect(bounds.left, closeTo(0, 0.01));
+        expect(bounds.right, closeTo(2, 0.01));
+      });
+
+      test('a zero width dashed border draws nothing', () {
+        expect(paintCalls(borderOf(['border-0', 'border-dashed'])), isEmpty);
+      });
+
+      test('a transition between two dashed borders stays dashed', () {
+        final from = borderOf(['border', 'border-dashed', 'border-red-500']);
+        final to = borderOf(['border-4', 'border-dashed', 'border-blue-500']);
+
+        final mid = BoxBorder.lerp(from, to, 0.5)!;
+        expect(mid, isNot(isA<Border>()));
+        expect(mid.top.width, 2.5);
+        expect(BoxBorder.lerp(null, to, 0.5)!.top.width, 2.0);
+        expect(BoxBorder.lerp(from, null, 0.5)!.top.width, 0.5);
+        expect(to.scale(0.5), BoxBorder.lerp(null, to, 0.5));
+      });
+
+      test('a dashed to dotted transition swaps at the midpoint', () {
+        final dashed = borderOf(['border-2', 'border-dashed']);
+        final dotted = borderOf(['border-2', 'border-dotted']);
+
+        expect(BoxBorder.lerp(dashed, dotted, 0.4), dashed);
+        expect(BoxBorder.lerp(dashed, dotted, 0.6), dotted);
+        expect(
+          BoxBorder.lerp(dashed, borderOf(['border-2']), 0.6).runtimeType,
+          Border,
+        );
+      });
+
+      test('equal classes give equal borders', () {
+        final a = borderOf(['border-2', 'border-dashed']);
+        final b = borderOf(['border-2', 'border-dashed']);
+
+        expect(a, b);
+        expect(a.hashCode, b.hashCode);
+        expect(a, isNot(borderOf(['border-2', 'border-dotted'])));
+        expect(a.toString(), contains('dashed'));
       });
     });
 

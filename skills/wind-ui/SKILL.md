@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.42.0
+version: 2.44.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.18.x | Skill v2.42.0 (2026-12-21) -->
+<!-- wind_kit 1.18.x | Skill v2.44.0 (2026-12-21) -->
 
 # Wind UI
 
@@ -178,7 +178,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Layout**: `flex` `flex-row` `flex-col` `flex-row-reverse` `flex-col-reverse` `wrap` `grid` `grid-cols-N` `block` `hidden`. `justify-start` `-center` `-end` `-between` `-around` `-evenly`. `items-start` `-center` `-end` `-baseline` `-stretch`. `axis-min` `axis-max` (Wind-only, sets `MainAxisSize`). On a `grid`, `items-stretch` opts into equal-height rows (cells match the tallest per row); the default grid sizes each cell to its own content. A grid child spans with `col-span-N` or `col-span-full` (breakpoint prefixes such as `md:col-span-2` work; the span is read from the direct child only, so a child with a `className` (`WDiv`, `WText`, `WButton`) or a `style: WindStyle(gridColSpan: n)` spans, while a `WAnchor` or a plain `Text` keeps one column even when a descendant carries `col-span-*`: wrap it in a `WDiv`; a `hover:` or `focus:` span on the child's own anchor is unsupported; an `overflow-x-auto` grid ignores spans; no `row-span-*`).
 
-**Flex child**: `flex-1` `flex-auto` `flex-none` `flex-N` (numeric). `shrink-0` `grow` `grow-0`; `flex-initial` and `flex-auto` both parse to a loose `Flexible`, but only `flex-auto` claims a grow share in a row (`flex-initial` never grows). `flex-shrink-0` and `flex-grow-0` are not wired and drop silently: write `shrink-0` / `grow-0`. `self-start` / `-end` / `-center` / `-auto` (align-self shorthand; `align-self-*` long form also works). `self-stretch` currently centres the child instead of stretching it (it maps to the same alignment as `self-center`); set the height explicitly. `order-0` through `order-12`, `order-first` / `order-last` / `order-none`, arbitrary `order-[-5]`.
+**Flex child**: `flex-1` `flex-auto` `flex-none` `flex-N` (numeric). `shrink-0` `grow` `grow-0`; `flex-initial` and `flex-auto` both parse to a loose `Flexible`, but only `flex-auto` claims a grow share in a row (`flex-initial` never grows). `flex-shrink-0` and `flex-grow-0` are not wired and drop silently: write `shrink-0` / `grow-0`. `self-start` / `-end` / `-center` / `-stretch` / `-auto` (align-self shorthand; `align-self-*` long form also works) place the child on the parent's cross axis, vertically in a row and horizontally in a column; `-stretch` fills a bounded cross axis, `-auto` defers to `items-*`. `order-0` through `order-12`, `order-first` / `order-last` / `order-none`, arbitrary `order-[-5]`.
 
 **Spacing**: `p-N` `px-N` `py-N` `pt-N` `pr-N` `pb-N` `pl-N` (no `ps-`/`pe-`). `m-N` and axes (no negative margin, no `ms-`/`me-`, `mx-auto` for horizontal centring). `gap-N` `gap-x-N` `gap-y-N`; `space-x-N` / `space-y-N` parse to the same gap as `gap-x-N` / `gap-y-N`. Arbitrary `p-[18px]`, `gap-[3.5]`; padding also takes `%` on `WDiv` and `WText` (`p-[3.55%]`, every side a share of the containing width, a `flex-1` item's own share), never margin or gap. Default unit: 4 px per step. `p-4` = 16 px. `p-px` and `w-px` are silent no-ops.
 
@@ -377,6 +377,8 @@ Run `dart analyze` on the touched files and visually verify the change in light 
 | Pattern | Recipe |
 |:---|:---|
 | Centred card | `WDiv(className: 'mx-auto max-w-md p-6 bg-white dark:bg-gray-800 rounded-lg shadow-sm', child: ...)` |
+| Child to an edge or corner (not `Align`) | `WDiv(className: 'justify-self-start', child: ...)` is `Align(centerStart)`; `self-center justify-self-end`, `place-self-end` (bottom-end corner); start/end follow the text direction |
+| Content of a box placed (not `Stack(alignment:)`) | `WDiv(className: 'relative w-full h-40 place-items-center', children: [label, WDiv(className: 'absolute top-2 right-2', child: badge)])`; on a non-relative box `place-items-*` is `Container.alignment` |
 | Vertical stack | `WDiv(className: 'flex flex-col gap-4', children: [...])` |
 | Horizontal stack | `WDiv(className: 'flex flex-row items-center gap-3', children: [...])` |
 | Responsive grid 1→2→3 | `WDiv(className: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4', children: cards)` |
@@ -416,7 +418,7 @@ Compact catalogue of consistent footguns. Each entry: what's wrong, why, the cor
 | `BoxDecoration(color: ...)` / `TextStyle(fontSize: ...)` / `EdgeInsets.all(...)` inline | Wind has tokens for these | use the className tokens |
 | `Container(child: ...)` instead of `WDiv` | Loses className surface | use `WDiv` |
 | A sub-barrel import such as `package:wind_kit/widgets.dart` | Only the main barrel exists | `import 'package:wind_kit/wind_kit.dart'` |
-| `group-hover:` / `peer-focus:` / `@container` / `@apply` / `!important` / `divide-*` / `filter` / `backdrop-blur` / `place-*` (claimed by the flex parser, no handler) / `ps-*` / `pe-*` / `ms-*` / `me-*` / `-m-N` / `w-auto` | Not implemented in Wind | see `tailwind-divergence.md` for substitutes |
+| `group-hover:` / `peer-focus:` / `@container` / `@apply` / `!important` / `divide-*` / `filter` / `backdrop-blur` / `place-content-*` / `place-items-stretch` / `ps-*` / `pe-*` / `ms-*` / `me-*` / `-m-N` / `w-auto` | Not implemented in Wind | see `tailwind-divergence.md` for substitutes |
 | `className: 'absolute top-0'` without `relative` ancestor | `Stack` requires sibling `relative` to anchor | wrap parent in `relative` |
 | `WText` with `truncate` inside Row without bounded width | Overflow | wrap in `WDiv(className: 'flex-1')` |
 | Putting `dark:` peers at the bottom of a long className | Hard to audit; missing pairs slip through | group beside the light variant on the same line |

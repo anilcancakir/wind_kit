@@ -117,8 +117,8 @@ void main() {
         ),
       );
 
-      // place-content isn't fully mapped to Flutter props in the current parser code (just added regex)
-      // but it shouldn't crash.
+      // `place-content-*` is not implemented and no parser claims it (#379),
+      // so the debug build reports it as unknown; it must not crash.
       expect(find.text('Center'), findsOneWidget);
     });
     testWidgets('respects responsive prefixes (md:flex)', (tester) async {

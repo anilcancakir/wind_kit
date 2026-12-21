@@ -21,6 +21,28 @@ enum WindPositionType { relative, absolute }
 /// (`tracking-[1px]` and a bare `tracking-[1]`).
 enum WindLetterSpacingUnit { px, em }
 
+/// Where a box sits on one axis of the slot its parent gives it, from
+/// `self-*`, `justify-self-*` and `place-self-*`.
+enum WindSelfPlacement {
+  start(-1),
+  center(0),
+  end(1),
+
+  /// Fills a bounded axis.
+  stretch(0),
+
+  /// Leaves the axis to the parent. Kept rather than dropped, so a later
+  /// `justify-self-auto` resets the horizontal axis a `place-self-*` set
+  /// instead of letting it fall back to the `self-*` value.
+  auto(0);
+
+  const WindSelfPlacement(this.offset);
+
+  /// The `AlignmentDirectional` component this value places at; moot for
+  /// [stretch] and [auto], which never align.
+  final double offset;
+}
+
 /// **The Immutable Style Object**
 ///
 /// `WindStyle` represents a resolved set of style properties derived from
@@ -116,8 +138,21 @@ class WindStyle {
   /// ignores grow/shrink interplay.
   final double? basisSize;
 
-  /// Alignment for flex or grid display type e.g., align-self-center, align-self-start
-  final Alignment? alignment;
+  /// Where the box sits on its parent's cross axis, from `self-*`,
+  /// `align-self-*` and `place-self-*`: vertical in a row and a grid cell,
+  /// horizontal in a column. Outside a flex parent or a grid it is the
+  /// vertical axis, and the horizontal one too unless [justifySelf] is set.
+  final WindSelfPlacement? alignSelf;
+
+  /// Where the box sits horizontally, from `justify-self-*` and
+  /// `place-self-*`. Read in a grid cell and outside a flex parent; a flex
+  /// parent ignores it, as CSS does.
+  final WindSelfPlacement? justifySelf;
+
+  /// Where the content of the box sits inside it, from `place-items-*`: the
+  /// `Stack.alignment` of a `relative` box, the `Container.alignment` of any
+  /// other.
+  final AlignmentGeometry? contentAlignment;
 
   /// Text baseline for baseline alignment (required when using items-baseline)
   final TextBaseline? textBaseline;
@@ -342,7 +377,9 @@ class WindStyle {
     this.flexFit,
     this.basisFactor,
     this.basisSize,
-    this.alignment,
+    this.alignSelf,
+    this.justifySelf,
+    this.contentAlignment,
     this.textBaseline,
     this.gridCols,
     this.gridColSpan,
@@ -430,7 +467,9 @@ class WindStyle {
     FlexFit? flexFit,
     double? basisFactor,
     double? basisSize,
-    Alignment? alignment,
+    WindSelfPlacement? alignSelf,
+    WindSelfPlacement? justifySelf,
+    AlignmentGeometry? contentAlignment,
     TextBaseline? textBaseline,
     int? gridCols,
     int? gridColSpan,
@@ -539,7 +578,9 @@ class WindStyle {
       flexFit: flexFit ?? this.flexFit,
       basisFactor: basisFactor ?? this.basisFactor,
       basisSize: basisSize ?? this.basisSize,
-      alignment: alignment ?? this.alignment,
+      alignSelf: alignSelf ?? this.alignSelf,
+      justifySelf: justifySelf ?? this.justifySelf,
+      contentAlignment: contentAlignment ?? this.contentAlignment,
       textBaseline: textBaseline ?? this.textBaseline,
       gridCols: gridCols ?? this.gridCols,
       gridColSpan: gridColSpan ?? this.gridColSpan,
@@ -655,7 +696,9 @@ class WindStyle {
           flexFit == other.flexFit &&
           basisFactor == other.basisFactor &&
           basisSize == other.basisSize &&
-          alignment == other.alignment &&
+          alignSelf == other.alignSelf &&
+          justifySelf == other.justifySelf &&
+          contentAlignment == other.contentAlignment &&
           textBaseline == other.textBaseline &&
           gridCols == other.gridCols &&
           gridColSpan == other.gridColSpan &&
@@ -738,7 +781,9 @@ class WindStyle {
       flexFit.hashCode ^
       basisFactor.hashCode ^
       basisSize.hashCode ^
-      alignment.hashCode ^
+      alignSelf.hashCode ^
+      justifySelf.hashCode ^
+      contentAlignment.hashCode ^
       textBaseline.hashCode ^
       gridCols.hashCode ^
       gridColSpan.hashCode ^
@@ -971,7 +1016,9 @@ class WindStyle {
         'flexFit: $flexFit, '
         'basisFactor: $basisFactor, '
         'basisSize: $basisSize, '
-        'alignment: $alignment, '
+        'alignSelf: $alignSelf, '
+        'justifySelf: $justifySelf, '
+        'contentAlignment: $contentAlignment, '
         'textBaseline: $textBaseline, '
         'gridCols: $gridCols, '
         'gridColSpan: $gridColSpan, '

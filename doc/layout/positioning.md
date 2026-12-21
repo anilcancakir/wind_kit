@@ -38,6 +38,8 @@ Wind maps CSS `position` values to Flutter's `Stack` widget. A `relative` parent
 > [!NOTE]
 > An `absolute` child must live inside a `relative` parent. Wind will wrap the `relative` container in a `Stack` and each `absolute` child in a `Positioned` widget automatically.
 
+The in-flow children of a `relative` box sit at its top-start corner, the `Stack` default. `place-items-center` or `place-items-end` moves them, as `Stack.alignment` does, while `absolute` children keep resolving against the whole box. See [Placing the Content of a Box](./flexbox.md#placing-the-content-of-a-box).
+
 ```dart
 WDiv(
   className: 'relative w-32 h-32 bg-gray-100',

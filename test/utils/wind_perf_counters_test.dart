@@ -478,9 +478,8 @@ void main() {
       expect(WindPerfCounters.wrapperEmissions['Padding'], 2);
     });
 
-    testWidgets('WText align-self and flex emit Align, Expanded and Flexible', (
-      tester,
-    ) async {
+    testWidgets('WText self-* and flex emit their placement, Expanded and '
+        'Flexible', (tester) async {
       await measure(
         tester,
         wrapWithTheme(
@@ -495,7 +494,10 @@ void main() {
         ),
       );
 
-      expect(WindPerfCounters.wrapperEmissions['Align'], greaterThan(0));
+      // In a row `self-center` places on the cross axis only, so the main
+      // axis passes through `WindSelfAlign` rather than an `Align`.
+      expect(WindPerfCounters.wrapperEmissions['WindSelfPlacementScope'], 1);
+      expect(WindPerfCounters.wrapperEmissions['WindSelfAlign'], 1);
       expect(WindPerfCounters.wrapperEmissions['Expanded'], 1);
       expect(WindPerfCounters.wrapperEmissions['Flexible'], 1);
     });

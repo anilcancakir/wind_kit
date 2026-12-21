@@ -169,13 +169,14 @@ void main() {
       await pumpCentered(
         tester,
         const WDiv(
-          className: 'self-center w-40 h-20 bg-white',
+          className: 'self-center place-items-center w-40 h-20 bg-white',
           child: SizedBox(key: childKey, width: 10, height: 10),
         ),
       );
 
       // The outer `Align` for `self-center` fills the screen; the decorated
-      // box inside it keeps its fixed size and centres the child.
+      // box inside it keeps its fixed size and `place-items-center` centres
+      // the child.
       final Finder decorated = find
           .descendant(
             of: find.byType(WDiv),

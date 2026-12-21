@@ -23,6 +23,8 @@ import 'wind_parser_interface.dart';
 /// - **Flex Sizing:** `shrink`, `shrink-0`, `flex-shrink`
 /// - **Align Self:** `align-self-start`, `align-self-end`, `align-self-center`, `align-self-stretch`, `align-self-auto`
 ///   plus the Tailwind shorthand `self-start`, `self-end`, `self-center`, `self-stretch`, `self-auto`
+/// - **Justify / Place Self:** `justify-self-*` and `place-self-*` with the same five values
+/// - **Place Items:** `place-items-start`, `place-items-center`, `place-items-end`
 /// - **Grid:** `grid-cols-*` (numeric values only), `col-span-N`, `col-span-full`
 /// - **Axis Size:** `axis-min`, `axis-max` (Custom Wind utilities)
 ///
@@ -177,13 +179,29 @@ class FlexboxGridParser implements WindParserInterface {
     'flex-shrink': FlexFit.loose,
   };
 
-  /// Maps align-self child properties to `Alignment`
-  static const _alignSelfMap = <String, Alignment>{
-    'align-self-start': Alignment.topCenter,
-    'align-self-end': Alignment.bottomCenter,
-    'align-self-center': Alignment.center,
-    'align-self-stretch': Alignment.center,
-    'align-self-auto': Alignment.center,
+  /// The self-placement families and the axes each one sets: `cross` is
+  /// [WindStyle.alignSelf], `inline` [WindStyle.justifySelf].
+  static const _selfPlacementPrefixes = <String, ({bool cross, bool inline})>{
+    'align-self-': (cross: true, inline: false),
+    'self-': (cross: true, inline: false),
+    'justify-self-': (cross: false, inline: true),
+    'place-self-': (cross: true, inline: true),
+  };
+
+  /// The values a self-placement class takes.
+  static const _selfPlacements = <String, WindSelfPlacement>{
+    'start': WindSelfPlacement.start,
+    'center': WindSelfPlacement.center,
+    'end': WindSelfPlacement.end,
+    'stretch': WindSelfPlacement.stretch,
+    'auto': WindSelfPlacement.auto,
+  };
+
+  /// Maps place-items classes to where the content of the box sits.
+  static const _placeItemsMap = <String, AlignmentGeometry>{
+    'place-items-start': AlignmentDirectional.topStart,
+    'place-items-center': AlignmentDirectional.center,
+    'place-items-end': AlignmentDirectional.bottomEnd,
   };
 
   /// Parses flexbox and grid related classes and returns updated WindStyle
@@ -221,7 +239,9 @@ class FlexboxGridParser implements WindParserInterface {
     bool flexFitResolved = false;
     double? basisFactor;
     double? basisSize;
-    Alignment? alignment;
+    WindSelfPlacement? crossPlacement;
+    WindSelfPlacement? inlinePlacement;
+    AlignmentGeometry? contentAlignment;
     TextBaseline? textBaseline;
     int? gridCols;
     int? gridColSpan;
@@ -302,14 +322,15 @@ class FlexboxGridParser implements WindParserInterface {
       } else if (!flexFitResolved && _flexFitMap.containsKey(className)) {
         flexFit = _flexFitMap[className];
         flexFitResolved = true;
-      } else if (alignment == null && _alignSelfMap.containsKey(className)) {
-        alignment = _alignSelfMap[className];
-      } else if (alignment == null && className.startsWith('self-')) {
-        // Tailwind's canonical shorthand `self-*` aliases `align-self-*`.
-        // Normalize to the long form so both routes share one mapping
-        // (an unmapped token like `self-baseline` resolves to null, exactly
-        // as `align-self-baseline` would).
-        alignment = _alignSelfMap['align-$className'];
+      } else if (_selfPlacement(className) case (
+        final ({bool cross, bool inline}) axes,
+        final WindSelfPlacement placement,
+      )) {
+        if (axes.cross) crossPlacement ??= placement;
+        if (axes.inline) inlinePlacement ??= placement;
+      } else if (contentAlignment == null &&
+          _placeItemsMap.containsKey(className)) {
+        contentAlignment = _placeItemsMap[className];
       } else {
         // No match or skipped.
       }
@@ -412,7 +433,9 @@ class FlexboxGridParser implements WindParserInterface {
         flexFit != null ||
         basisFactor != null ||
         basisSize != null ||
-        alignment != null ||
+        crossPlacement != null ||
+        inlinePlacement != null ||
+        contentAlignment != null ||
         textBaseline != null ||
         gridCols != null ||
         gridColSpan != null ||
@@ -437,7 +460,9 @@ class FlexboxGridParser implements WindParserInterface {
       flexFit: flexFit,
       basisFactor: basisFactor,
       basisSize: basisSize,
-      alignment: alignment,
+      alignSelf: crossPlacement,
+      justifySelf: inlinePlacement,
+      contentAlignment: contentAlignment,
       textBaseline: textBaseline,
       gridCols: gridCols,
       gridColSpan: gridColSpan,
@@ -470,6 +495,27 @@ class FlexboxGridParser implements WindParserInterface {
         className.startsWith('space-x-') ||
         className.startsWith('space-y-') ||
         className.startsWith('axis-') ||
-        className.startsWith('place-');
+        _placeItemsMap.containsKey(className) ||
+        (className.startsWith('place-self-') &&
+            _selfPlacement(className) != null);
+  }
+
+  /// The axes [className] places and the value it places them at, or null
+  /// when it is no self-placement class with a known value.
+  static (({bool cross, bool inline}), WindSelfPlacement)? _selfPlacement(
+    String className,
+  ) {
+    for (final MapEntry(key: prefix, value: axes)
+        in _selfPlacementPrefixes.entries) {
+      if (!className.startsWith(prefix)) continue;
+
+      final String value = className.substring(prefix.length);
+      final WindSelfPlacement? placement = _selfPlacements[value];
+      if (placement == null) return null;
+
+      return (axes, placement);
+    }
+
+    return null;
   }
 }

@@ -9,6 +9,7 @@ import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'wind_self_placement.dart';
 
 /// **The Utility-First Text Component**
 ///
@@ -158,6 +159,7 @@ class WText extends StatelessWidget {
         WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false;
 
     final Widget finalWidget = _buildCompositionPipeline(
+      context: context,
       styles: styles,
       content: coreContent,
       logger: logger,
@@ -310,6 +312,7 @@ class WText extends StatelessWidget {
   /// Wraps the core Text widget with layout and decoration widgets.
   /// Order: Padding > Container (Bg) > Margin > Alignment > Flex.
   Widget _buildCompositionPipeline({
+    required BuildContext context,
     required WindStyle styles,
     required Widget content,
     required WindLogger logger,
@@ -397,12 +400,14 @@ class WText extends StatelessWidget {
       );
     }
 
-    // Step D: Alignment (align-self)
-    if (styles.alignment != null) {
-      logger.wrapWith("Align", "alignment: ${styles.alignment}");
-      WindPerfCounters.recordWrapperEmission('Align');
-      widgetToBuild = Align(alignment: styles.alignment!, child: widgetToBuild);
-    }
+    // Step D: Self placement (`self-*`, `justify-self-*`, `place-self-*`)
+    widgetToBuild = wPlaceSelf(
+      context,
+      owner: this,
+      styles: styles,
+      child: widgetToBuild,
+      logger: logger,
+    );
 
     // Step E: Flex (Expanded/Flexible), skipped inside a scrollable main axis.
     if (!skipFlexWrap) {

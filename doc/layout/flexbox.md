@@ -12,6 +12,8 @@ Utilities for controlling flex containers, direction, alignment, wrapping, and s
 - [Align Items](#align-items)
 - [Align Content](#align-content)
 - [Align Self](#align-self)
+- [Placing a Single Child](#placing-a-single-child)
+- [Placing the Content of a Box](#placing-the-content-of-a-box)
 - [Flex, Grow & Shrink](#flex-grow--shrink)
 - [Gap & Spacing](#gap--spacing)
 - [Responsive Design](#responsive-design)
@@ -251,28 +253,92 @@ Only applicable when using `wrap`. Controls how lines of wrapped content are ali
 <a name="align-self"></a>
 ## Align Self
 
-Control alignment of an individual flex item, overriding the container's `items-*` setting.
+Place an individual flex item on the container's cross axis, overriding its `items-*` setting: vertically in a row, horizontally in a column. The main axis is never touched, as in CSS: the child keeps its place in a `justify-between` or `overflow-hidden` row, in a wrap run and in its `flex-1` share.
 
-| Class | Flutter `Alignment` |
-|:------|:--------------------|
-| `align-self-start` | `topCenter` |
-| `align-self-end` | `bottomCenter` |
-| `align-self-center` | `center` |
-| `align-self-stretch` | `center` |
-| `align-self-auto` | `center` |
+| Class | In a row | In a column |
+|:------|:---------|:------------|
+| `self-start` | top | start |
+| `self-center` | middle | middle |
+| `self-end` | bottom | end |
+| `self-stretch` | fills the height | fills the width |
+| `self-auto` | the `items-*` position | the `items-*` position |
 
-Tailwind's shorthand `self-start` / `self-end` / `self-center` / `self-stretch` / `self-auto` is accepted as an alias for the matching `align-self-*` class, so either form works.
+The long form `align-self-*` is an alias for each. A `WDiv` flex or wrap tells the children that carry a `self-*` class which axis is its main one (`WindSelfPlacementScope`, only published when a child asks), and the child places itself on the other axis through `WindSelfAlign`, which passes the main-axis constraints through. In a flex parent `justify-self-*` is ignored, as in CSS, and `place-self-*` acts as its `self-*` half. In a `grid` cell `self-*` places vertically and `justify-self-*` horizontally.
 
 ```dart
 WDiv(
-  className: 'flex items-start h-20',
+  className: 'flex flex-col gap-2',
   children: [
-    WDiv(className: '...'),
-    // This item centers itself (self-center is shorthand for align-self-center)
-    WDiv(className: 'self-center ...'),
+    WText('Title'),
+    // Keeps its own width at the end of the column instead of stretching
+    WButton(
+      onTap: save,
+      className: 'self-end px-4 py-2 rounded-lg bg-blue-600',
+      child: WText('Save', className: 'text-white'),
+    ),
   ],
 )
 ```
+
+The cross axis has to be bounded: a row inside a vertical scroll or a column has no height for `self-center`, `self-end` or `self-stretch` to work in, the same limit `items-stretch` has. Give the row a height (`h-*`, `h-full`) or use `items-*` on it.
+
+`self-*`, `justify-self-*` and `place-self-*`, stretch included, also place a `WText` and a `WButton`.
+
+<a name="placing-a-single-child"></a>
+## Placing a Single Child
+
+Outside a flex parent or a grid, `justify-self-*` places a `WDiv` horizontally in the slot its parent gives it and `self-*` vertically, so the pair reaches every edge and corner. `place-self-*` sets both at once.
+
+| Class | Horizontal | Vertical |
+|:------|:-----------|:---------|
+| `justify-self-start` / `-center` / `-end` | start / middle / end | middle |
+| `self-start` / `-center` / `-end` | start / middle / end | start / middle / end |
+| `self-* justify-self-*` | from `justify-self-*` | from `self-*` |
+| `place-self-start` / `-center` / `-end` | start / middle / end | start / middle / end |
+| `*-stretch` | fills a bounded width | fills a bounded height |
+| `*-auto` | resets the axis, even after `place-self-*` | resets the axis |
+
+```dart
+// Flutter: Align(alignment: AlignmentDirectional.centerStart, child: ...)
+WDiv(className: 'justify-self-start', child: WText('Left'))
+
+// A badge in the bottom-end corner of its slot
+WDiv(className: 'place-self-end', child: badge)
+
+// Vertically centred, pushed to the end
+WDiv(className: 'self-center justify-self-end', child: chevron)
+```
+
+Start and end follow the text direction. The box keeps its own size and moves, so a decorated box stays as large as its content.
+
+Wind departs from Tailwind in two places: `justify-self-*` works on any box outside a flex parent, where CSS reads it only in a grid, and a lone `self-*` there sets the horizontal axis too, so `self-end` alone lands in the bottom-end corner (it also keeps a lone `self-*` working under a plain Flutter `Row` or `Column`). Add `justify-self-*` to set the horizontal axis on its own, or `justify-self-auto` to leave it alone.
+
+<a name="placing-the-content-of-a-box"></a>
+## Placing the Content of a Box
+
+`place-items-*` sets where the content of a `WDiv` sits inside it, as Flutter's `Container.alignment` does. On a `relative` box it is the `Stack.alignment`: the in-flow children move, while `absolute` children still resolve against the whole box.
+
+| Class | Flutter |
+|:------|:--------|
+| `place-items-start` | `AlignmentDirectional.topStart` |
+| `place-items-center` | `AlignmentDirectional.center` |
+| `place-items-end` | `AlignmentDirectional.bottomEnd` |
+
+```dart
+// Centre the icon in a fixed tile
+WDiv(className: 'w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 place-items-center', child: icon)
+
+// Centre the label; the badge still pins to the corner of the whole box
+WDiv(
+  className: 'relative w-full h-40 place-items-center',
+  children: [
+    WText('Now playing'),
+    WDiv(className: 'absolute top-2 right-2', child: badge),
+  ],
+)
+```
+
+The box needs room to place its content in: a fixed size, `w-full`, or a parent that sizes it. On a flex box use `justify-*` and `items-*`. In CSS, `place-items` applies only to a grid; `place-items-stretch`, `place-items-baseline` and `place-content-*` are not implemented, and Wind reports them as unknown classes.
 
 <a name="flex-grow--shrink"></a>
 ## Flex, Grow & Shrink

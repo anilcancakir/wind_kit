@@ -56,12 +56,11 @@ class WFocusRegion extends StatefulWidget {
   ///
   /// The position is stored in the nearest [PageStorage] as the index of the
   /// focused descendant among the region's traversal descendants, in tree
-  /// order, and is used only when the remembered node itself is gone or a
-  /// [FocusScope] inside the region that skips traversal now holds it (a route
-  /// a push covered in a nested [Navigator]). Controls under such a scope are
-  /// not counted. When that index does not exist any more, traversal's choice
-  /// stands. Give each
-  /// region an id unique within its route. Every route owns its storage, so a
+  /// order, and is used only when the remembered node itself is gone or sits
+  /// on a route a push covered in a [Navigator] inside the region. Controls on
+  /// a covered route are not counted. When that index does not exist any
+  /// more, traversal's choice stands. Give each region an id unique within
+  /// its route. Every route owns its storage, so a
   /// page popped and pushed again starts empty unless a [PageStorage] inside
   /// the page names a bucket that outlives it. When null the memory lives as
   /// long as the State. Changing the id empties the memory until focus moves
@@ -313,17 +312,27 @@ class _WFocusRegionState extends State<WFocusRegion> {
   /// region holds.
   ///
   /// The route sets `skipTraversal` on its own scope only and leaves its
-  /// controls focusable, so `traversalDescendants` keeps them. Only the scopes
-  /// below the region count: a scope above it (the region's own page while a
-  /// push covers it, an enclosing menu panel) says nothing about which of the
-  /// region's controls are visible.
+  /// controls focusable, so `traversalDescendants` keeps them. A route's scope
+  /// is the one whose parent is its [Navigator]'s focus node; any other scope
+  /// that skips traversal skips only itself, and Flutter's traversal still
+  /// visits its children. Only the scopes below the region count: a scope
+  /// above it (the region's own page while a push covers it) says nothing
+  /// about which of the region's controls are visible.
   bool _isCovered(FocusNode node) {
     return node.ancestors
         .takeWhile((FocusNode ancestor) => !identical(ancestor, _regionNode))
-        .any(
-          (FocusNode ancestor) =>
-              ancestor is FocusScopeNode && ancestor.skipTraversal,
-        );
+        .any(_isCoveredRoute);
+  }
+
+  static bool _isCoveredRoute(FocusNode node) {
+    if (node is! FocusScopeNode || !node.skipTraversal) return false;
+
+    final BuildContext? context = node.context;
+    final NavigatorState? navigator = context == null
+        ? null
+        : Navigator.maybeOf(context);
+
+    return navigator != null && identical(node.parent, navigator.focusNode);
   }
 
   void _remember(FocusNode primary) {

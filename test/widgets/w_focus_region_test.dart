@@ -629,6 +629,46 @@ void main() {
 
         expect(focusedKey(), 'd2');
       });
+
+      testWidgets('restores a control inside a scope that only skips itself', (
+        tester,
+      ) async {
+        final FocusNode topNode = FocusNode();
+        addTearDown(topNode.dispose);
+        final FocusNode thirdNode = FocusNode();
+        addTearDown(thirdNode.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                WAnchor(
+                  key: const ValueKey<String>('top'),
+                  focusNode: topNode,
+                  onTap: () {},
+                  child: const SizedBox(width: 100, height: 50),
+                ),
+                WFocusRegion(
+                  // Flutter skips only the scope node itself here; its
+                  // children stay traversable, unlike a covered route's.
+                  child: FocusScope(
+                    skipTraversal: true,
+                    child: page('s', 3, {'s3': thirdNode}),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        thirdNode.requestFocus();
+        await tester.pumpAndSettle();
+        topNode.requestFocus();
+        await tester.pumpAndSettle();
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 's3');
+      });
     });
 
     group('Without memory', () {

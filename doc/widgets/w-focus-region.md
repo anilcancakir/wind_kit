@@ -123,7 +123,7 @@ WFocusRegion(
 
 Each route owns its storage, so a page popped and pushed again starts empty. To keep the place across that, wrap the region in a `PageStorage` whose bucket your app holds on to. A `restoreId` that changes on a mounted region empties its memory until focus moves again.
 
-A control under a `FocusScope` that skips traversal, inside the region, is neither counted nor restored. The common case is a region around a nested `Navigator` (a shell's content area): it counts only the top route's controls and never restores to a page a push has covered, because the remembered control on a covered page gives way to the index, counted among the visible page's controls. An open menu panel scope inside the region is excluded the same way.
+A region around a nested `Navigator` (a shell's content area) counts only the top route's controls and never restores to a page a push has covered: the remembered control on a covered page gives way to the index, counted among the visible page's controls. A route's scope is told apart by its parent, the navigator's own focus node. Any other `FocusScope(skipTraversal: true)` inside the region skips only itself, as in Flutter's traversal, so its controls are counted and restored as usual.
 
 The index counts the descendants built at that moment. A lazy list that has disposed the items before the remembered one shifts the count, so a long row is best restored with the item it still holds built.
 

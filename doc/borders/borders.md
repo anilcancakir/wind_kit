@@ -48,7 +48,24 @@ WDiv(className: 'border-b-2 border-red-500')
 | Class | CSS Equivalent | Description |
 |:--- |:--- |:--- |
 | `border-solid` | `border-style: solid` | Solid border (default) |
+| `border-dashed` | `border-style: dashed` | Dashed border |
+| `border-dotted` | `border-style: dotted` | Dotted border |
 | `border-none` | `border-style: none` | No border |
+
+A dashed or dotted border takes the same width, colour and radius classes as a solid one and follows the rounded outline. Its lengths follow the browsers, relative to the border width: a dash is three widths long with an equal gap, and a dot is one width across with one width between dots. Both stretch slightly so the outline ends on a whole dash or dot.
+
+```dart
+// A dashed add tile
+WDiv(
+  className: 'p-6 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg',
+  child: WText('Add source'),
+)
+
+// Dotted, and solid again on hover
+WDiv(className: 'border border-dotted border-gray-400 dark:border-gray-500 hover:border-solid')
+```
+
+When the sides have different widths (`border-t border-b-4 border-dashed`), each side is dashed as a straight run with its own width, between the corner radii, so the rounded corners of such a border are not drawn.
 
 ### Border Radius
 

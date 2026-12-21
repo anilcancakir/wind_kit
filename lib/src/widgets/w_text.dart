@@ -163,7 +163,6 @@ class WText extends StatelessWidget {
       styles: styles,
       content: coreContent,
       logger: logger,
-      context: context,
       skipFlexWrap: skipFlexWrap,
     );
 
@@ -316,7 +315,6 @@ class WText extends StatelessWidget {
     required WindStyle styles,
     required Widget content,
     required WindLogger logger,
-    required BuildContext context,
     bool skipFlexWrap = false,
   }) {
     Widget widgetToBuild = content;

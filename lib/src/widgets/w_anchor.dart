@@ -314,8 +314,10 @@ class _WAnchorState extends State<WAnchor> {
     // the ring on a sibling of the field the user was typing in.
     //
     // A third one for the labelled node's semantics: whether the node can take
-    // focus at all, which an ancestor's `descendantsAreFocusable` changes and
-    // which a `FocusNode` announces to its listeners the way `Focus` relies on.
+    // focus at all, which an ancestor's `descendantsAreFocusable` also decides.
+    // Flutter notifies this node only on its own focus events, not when an
+    // ancestor flips that flag, so the value refreshes on the next event, the
+    // same as `Focus` publishes its own semantics.
     if (_focusNode.hasFocus != _isFocused ||
         _focusNode.hasPrimaryFocus != _hasPrimaryFocus ||
         (widget.semanticLabel != null &&

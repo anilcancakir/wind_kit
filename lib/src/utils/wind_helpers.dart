@@ -93,9 +93,11 @@ double wInheritedFontSize(BuildContext context) {
 /// The OpenType features the ambient [DefaultTextStyle] carries, which a
 /// className's numeric tokens compose with instead of replacing.
 ///
-/// Read it only when [WindStyle.needsInheritedFontFeatures] says the style
-/// sets or clears features, and pass it as `inheritedFontFeatures` to
-/// [WindStyle.toTextStyle].
+/// Read it only when something composes with it: the style sets or clears
+/// features ([WindStyle.needsInheritedFontFeatures]) or an explicit
+/// `TextStyle` carries its own. Pass it as `inheritedFontFeatures` to
+/// [WindStyle.toTextStyle] or as `inherited` to
+/// [WindStyle.resolveFontFeatures].
 List<FontFeature>? wInheritedFontFeatures(BuildContext context) {
   final List<FontFeature>? ambient = DefaultTextStyle.of(context)
       .style

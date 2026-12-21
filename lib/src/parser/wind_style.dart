@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 enum WindDisplayType { block, flex, grid, wrap }
@@ -189,6 +190,12 @@ class WindStyle {
   /// Font family e.g., font-sans, font-serif
   final String? fontFamily;
 
+  /// OpenType features of the text e.g., tabular-nums, slashed-zero.
+  ///
+  /// Null leaves the inherited features alone; an empty list (`normal-nums`)
+  /// switches the inherited ones off.
+  final List<FontFeature>? fontFeatures;
+
   /// Box shadow e.g., shadow-sm, shadow-xl
   final List<BoxShadow>? boxShadow;
 
@@ -328,6 +335,7 @@ class WindStyle {
     this.softWrap,
     this.textTransform,
     this.fontFamily,
+    this.fontFeatures,
     this.boxShadow,
     this.shadowColor,
     this.debug = false,
@@ -404,6 +412,7 @@ class WindStyle {
     bool? softWrap,
     WindTextTransform? textTransform,
     String? fontFamily,
+    List<FontFeature>? fontFeatures,
     List<BoxShadow>? boxShadow,
     Color? shadowColor,
     bool? debug,
@@ -498,6 +507,7 @@ class WindStyle {
       softWrap: softWrap ?? this.softWrap,
       textTransform: textTransform ?? this.textTransform,
       fontFamily: fontFamily ?? this.fontFamily,
+      fontFeatures: fontFeatures ?? this.fontFeatures,
       boxShadow: boxShadow ?? this.boxShadow,
       shadowColor: shadowColor ?? this.shadowColor,
       debug: debug ?? this.debug,
@@ -579,6 +589,7 @@ class WindStyle {
           softWrap == other.softWrap &&
           textTransform == other.textTransform &&
           fontFamily == other.fontFamily &&
+          listEquals(fontFeatures, other.fontFeatures) &&
           boxShadow == other.boxShadow &&
           shadowColor == other.shadowColor &&
           debug == other.debug &&
@@ -655,6 +666,7 @@ class WindStyle {
       softWrap.hashCode ^
       textTransform.hashCode ^
       fontFamily.hashCode ^
+      (fontFeatures == null ? 0 : Object.hashAll(fontFeatures!)) ^
       boxShadow.hashCode ^
       shadowColor.hashCode ^
       debug.hashCode ^
@@ -782,6 +794,7 @@ class WindStyle {
       decorationStyle: textDecorationStyle,
       decorationThickness: textDecorationThickness,
       fontFamily: fontFamily,
+      fontFeatures: fontFeatures,
     );
   }
 
@@ -834,6 +847,7 @@ class WindStyle {
         'softWrap: $softWrap, '
         'textTransform: $textTransform, '
         'fontFamily: $fontFamily, '
+        'fontFeatures: $fontFeatures, '
         'boxShadow: $boxShadow, '
         'shadowColor: $shadowColor, '
         'debug: $debug, '

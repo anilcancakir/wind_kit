@@ -1,0 +1,118 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/wind_kit.dart';
+
+Widget wrapWithTheme(Widget child, {Brightness brightness = Brightness.light}) {
+  return MaterialApp(
+    home: WindTheme(
+      data: WindThemeData(brightness: brightness),
+      child: child,
+    ),
+  );
+}
+
+/// The `fontFeatures` of the [Text] a [WText] renders.
+List<FontFeature>? featuresOf(WidgetTester tester) {
+  return tester.widget<Text>(find.byType(Text)).style?.fontFeatures;
+}
+
+void main() {
+  setUp(WindParser.clearCache);
+
+  group('WText font-variant-numeric (#378)', () {
+    testWidgets('tabular-nums draws tabular figures', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(const WText('12:05', className: 'tabular-nums')),
+      );
+
+      expect(featuresOf(tester), [const FontFeature.tabularFigures()]);
+    });
+
+    testWidgets('two tokens combine', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WText('0O', className: 'tabular-nums slashed-zero'),
+        ),
+      );
+
+      expect(
+        featuresOf(tester),
+        unorderedEquals([
+          const FontFeature.tabularFigures(),
+          const FontFeature.slashedZero(),
+        ]),
+      );
+    });
+
+    testWidgets('normal-nums clears the tokens before it', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WText('12:05', className: 'tabular-nums normal-nums'),
+        ),
+      );
+
+      expect(featuresOf(tester), isEmpty);
+    });
+
+    testWidgets('a base style feature merges with the token', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WText(
+            '12:05',
+            className: 'tabular-nums',
+            style: WindStyle(fontFeatures: [FontFeature('ss01')]),
+          ),
+        ),
+      );
+
+      expect(featuresOf(tester), [
+        const FontFeature('ss01'),
+        const FontFeature.tabularFigures(),
+      ]);
+    });
+
+    testWidgets('dark:tabular-nums applies in dark mode only', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(const WText('12:05', className: 'dark:tabular-nums')),
+      );
+      expect(featuresOf(tester), isNull);
+
+      WindParser.clearCache();
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WText('12:05', className: 'dark:tabular-nums'),
+          brightness: Brightness.dark,
+        ),
+      );
+      expect(featuresOf(tester), [const FontFeature.tabularFigures()]);
+    });
+
+    testWidgets('md:tabular-nums follows the breakpoint', (tester) async {
+      tester.view.physicalSize = const Size(600, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        wrapWithTheme(const WText('12:05', className: 'md:tabular-nums')),
+      );
+      expect(featuresOf(tester), isNull);
+
+      tester.view.physicalSize = const Size(1000, 800);
+      await tester.pump();
+      expect(featuresOf(tester), [const FontFeature.tabularFigures()]);
+    });
+
+    testWidgets('a WDiv hands the features down to its text', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(className: 'tabular-nums', child: WText('12:05')),
+        ),
+      );
+
+      final TextStyle style = DefaultTextStyle.of(
+        tester.element(find.byType(Text)),
+      ).style;
+      expect(style.fontFeatures, [const FontFeature.tabularFigures()]);
+    });
+  });
+}

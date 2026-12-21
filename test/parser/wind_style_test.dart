@@ -89,6 +89,41 @@ void main() {
     });
   });
 
+  group('WindStyle fontFeatures (#378)', () {
+    test('toTextStyle carries the features', () {
+      const style = WindStyle(fontFeatures: [FontFeature.tabularFigures()]);
+
+      expect(style.toTextStyle().fontFeatures, [
+        const FontFeature.tabularFigures(),
+      ]);
+      expect(const WindStyle().toTextStyle().fontFeatures, isNull);
+    });
+
+    test('takes part in equality and hashCode by content', () {
+      const a = WindStyle(fontFeatures: [FontFeature.tabularFigures()]);
+      final b = WindStyle(fontFeatures: [const FontFeature.tabularFigures()]);
+      const c = WindStyle(fontFeatures: [FontFeature.slashedZero()]);
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a == c, isFalse);
+      expect(a == const WindStyle(), isFalse);
+    });
+
+    test(
+      'copyWith keeps and replaces the features and toString shows them',
+      () {
+        const base = WindStyle(fontFeatures: [FontFeature.tabularFigures()]);
+
+        expect(base.copyWith(fontSize: 12).fontFeatures, [
+          const FontFeature.tabularFigures(),
+        ]);
+        expect(base.copyWith(fontFeatures: const []).fontFeatures, isEmpty);
+        expect(base.toString(), contains('fontFeatures'));
+      },
+    );
+  });
+
   group('WindStyle letter spacing resolution', () {
     test('passes px letter spacing through unchanged', () {
       const style = WindStyle(fontSize: 30, letterSpacing: 1.5);

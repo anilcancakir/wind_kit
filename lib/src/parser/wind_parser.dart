@@ -99,11 +99,10 @@ class WindParser {
   ///   still flows through here.
   /// - Deliberately inert compat tokens that Wind accepts as no-ops and that
   ///   Wind's own widget docstrings / the documented consumer contract emit
-  ///   (e.g. `transition-colors` in `WButton`, `tabular-nums` in a metric
-  ///   column). Warning "ignored" on these is a false positive: they are valid
-  ///   Tailwind tokens, not typos, so silencing them keeps the warning aimed at
-  ///   genuine typos. Whole families are listed (not cherry-picked members) so
-  ///   the set stays coherent.
+  ///   (e.g. `transition-colors` in `WButton`). Warning "ignored" on these is
+  ///   a false positive: they are valid Tailwind tokens, not typos, so
+  ///   silencing them keeps the warning aimed at genuine typos. Whole families
+  ///   are listed (not cherry-picked members) so the set stays coherent.
   static const Set<String> _knownUnparsedTokens = {
     // object-fit (consumed by WImage)
     'object-cover', 'object-contain', 'object-fill', 'object-none',
@@ -123,10 +122,6 @@ class WindParser {
     'antialiased', 'subpixel-antialiased',
     // screen-reader visibility (inert)
     'sr-only', 'not-sr-only',
-    // font-variant-numeric (inert; tabular-nums is in the consumer contract)
-    'normal-nums', 'ordinal', 'slashed-zero', 'lining-nums', 'oldstyle-nums',
-    'proportional-nums', 'tabular-nums', 'diagonal-fractions',
-    'stacked-fractions',
   };
 
   /// Map of property names to their respective parsers

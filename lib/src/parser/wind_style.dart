@@ -85,6 +85,14 @@ class WindStyle {
   /// `padding` property e.g., p-4, px-2, py-3
   final EdgeInsets? padding;
 
+  /// The percentage part of the padding, as fractions of the containing
+  /// block's WIDTH on every side (0.1 for `p-[10%]`), as CSS resolves both
+  /// axes. A side set by a percentage is 0 in [padding] and a side set by a
+  /// length is 0 here, so the resolved padding is their sum. Null when no
+  /// side is a percentage, which keeps the `LayoutBuilder` off the common
+  /// path; resolve it with [resolvePercentPadding].
+  final EdgeInsets? paddingFraction;
+
   /// `margin` property e.g., m-4, mx-2, my-3
   final EdgeInsets? margin;
 
@@ -332,6 +340,19 @@ class WindStyle {
   /// Left offset for positioned elements e.g., left-4, left-[10px]
   final double? positionLeft;
 
+  /// Top offset as a fraction of the `relative` box's height, e.g.
+  /// `top-[25%]` is 0.25. A side carries either this or [positionTop].
+  final double? positionTopFraction;
+
+  /// Right offset as a fraction of the `relative` box's width.
+  final double? positionRightFraction;
+
+  /// Bottom offset as a fraction of the `relative` box's height.
+  final double? positionBottomFraction;
+
+  /// Left offset as a fraction of the `relative` box's width.
+  final double? positionLeftFraction;
+
   const WindStyle({
     this.isHidden = false,
     this.displayType = WindDisplayType.block,
@@ -342,6 +363,7 @@ class WindStyle {
     this.heightFactor,
     this.constraints,
     this.padding,
+    this.paddingFraction,
     this.margin,
     this.marginXAuto = false,
     this.flexDirection,
@@ -410,8 +432,17 @@ class WindStyle {
     this.positionRight,
     this.positionBottom,
     this.positionLeft,
+    this.positionTopFraction,
+    this.positionRightFraction,
+    this.positionBottomFraction,
+    this.positionLeftFraction,
   });
 
+  /// Copies this style; a null argument keeps the current value.
+  ///
+  /// [padding] and [paddingFraction] are one value split in two, so passing
+  /// either replaces both: `p-4` over a `p-[10%]` base drops the percentage.
+  /// Each side's length and fraction pair the same way.
   WindStyle copyWith({
     bool? isHidden,
     WindDisplayType? displayType,
@@ -422,6 +453,7 @@ class WindStyle {
     double? heightFactor,
     BoxConstraints? constraints,
     EdgeInsets? padding,
+    EdgeInsets? paddingFraction,
     EdgeInsets? margin,
     bool? marginXAuto,
     Axis? flexDirection,
@@ -490,7 +522,20 @@ class WindStyle {
     double? positionRight,
     double? positionBottom,
     double? positionLeft,
+    double? positionTopFraction,
+    double? positionRightFraction,
+    double? positionBottomFraction,
+    double? positionLeftFraction,
   }) {
+    final bool replacesPadding = padding != null || paddingFraction != null;
+    final bool replacesTop = positionTop != null || positionTopFraction != null;
+    final bool replacesRight =
+        positionRight != null || positionRightFraction != null;
+    final bool replacesBottom =
+        positionBottom != null || positionBottomFraction != null;
+    final bool replacesLeft =
+        positionLeft != null || positionLeftFraction != null;
+
     // Preserve null when neither side carries a decoration. Fabricating an
     // empty BoxDecoration here would flip the `decoration != null` gate that
     // widgets use to decide whether to wrap a Container, so a padding-only or
@@ -518,7 +563,8 @@ class WindStyle {
       widthFactor: widthFactor ?? this.widthFactor,
       heightFactor: heightFactor ?? this.heightFactor,
       constraints: constraints ?? this.constraints,
-      padding: padding ?? this.padding,
+      padding: replacesPadding ? padding : this.padding,
+      paddingFraction: replacesPadding ? paddingFraction : this.paddingFraction,
       margin: margin ?? this.margin,
       marginXAuto: marginXAuto ?? this.marginXAuto,
       flexDirection: flexDirection ?? this.flexDirection,
@@ -588,11 +634,38 @@ class WindStyle {
       preserveColors: preserveColors ?? this.preserveColors,
       mouseCursor: mouseCursor ?? this.mouseCursor,
       positionType: positionType ?? this.positionType,
-      positionTop: positionTop ?? this.positionTop,
-      positionRight: positionRight ?? this.positionRight,
-      positionBottom: positionBottom ?? this.positionBottom,
-      positionLeft: positionLeft ?? this.positionLeft,
+      positionTop: replacesTop ? positionTop : this.positionTop,
+      positionRight: replacesRight ? positionRight : this.positionRight,
+      positionBottom: replacesBottom ? positionBottom : this.positionBottom,
+      positionLeft: replacesLeft ? positionLeft : this.positionLeft,
+      positionTopFraction: replacesTop
+          ? positionTopFraction
+          : this.positionTopFraction,
+      positionRightFraction: replacesRight
+          ? positionRightFraction
+          : this.positionRightFraction,
+      positionBottomFraction: replacesBottom
+          ? positionBottomFraction
+          : this.positionBottomFraction,
+      positionLeftFraction: replacesLeft
+          ? positionLeftFraction
+          : this.positionLeftFraction,
     );
+  }
+
+  /// Whether any offset is a percentage, which only the size of the
+  /// `relative` box can resolve.
+  bool get hasPositionFraction =>
+      positionTopFraction != null ||
+      positionRightFraction != null ||
+      positionBottomFraction != null ||
+      positionLeftFraction != null;
+
+  /// This style with [paddingFraction] resolved against [width], the
+  /// containing block's width in logical pixels, and folded into [padding].
+  WindStyle resolvePercentPadding(double width) {
+    final EdgeInsets fraction = paddingFraction ?? EdgeInsets.zero;
+    return copyWith(padding: (padding ?? EdgeInsets.zero) + fraction * width);
   }
 
   @override
@@ -609,6 +682,7 @@ class WindStyle {
           heightFactor == other.heightFactor &&
           constraints == other.constraints &&
           padding == other.padding &&
+          paddingFraction == other.paddingFraction &&
           margin == other.margin &&
           marginXAuto == other.marginXAuto &&
           flexDirection == other.flexDirection &&
@@ -676,7 +750,11 @@ class WindStyle {
           positionTop == other.positionTop &&
           positionRight == other.positionRight &&
           positionBottom == other.positionBottom &&
-          positionLeft == other.positionLeft;
+          positionLeft == other.positionLeft &&
+          positionTopFraction == other.positionTopFraction &&
+          positionRightFraction == other.positionRightFraction &&
+          positionBottomFraction == other.positionBottomFraction &&
+          positionLeftFraction == other.positionLeftFraction;
 
   @override
   int get hashCode =>
@@ -689,6 +767,7 @@ class WindStyle {
       heightFactor.hashCode ^
       constraints.hashCode ^
       padding.hashCode ^
+      paddingFraction.hashCode ^
       margin.hashCode ^
       marginXAuto.hashCode ^
       flexDirection.hashCode ^
@@ -758,7 +837,11 @@ class WindStyle {
       positionTop.hashCode ^
       positionRight.hashCode ^
       positionBottom.hashCode ^
-      positionLeft.hashCode;
+      positionLeft.hashCode ^
+      positionTopFraction.hashCode ^
+      positionRightFraction.hashCode ^
+      positionBottomFraction.hashCode ^
+      positionLeftFraction.hashCode;
 
   /// Calculates the effective line height as a multiplier for TextStyle.height.
   ///
@@ -919,6 +1002,7 @@ class WindStyle {
         'heightFactor: $heightFactor, '
         'constraints: $constraints, '
         'padding: $padding, '
+        'paddingFraction: $paddingFraction, '
         'margin: $margin, '
         'marginXAuto: $marginXAuto, '
         'flexDirection: $flexDirection, '
@@ -986,7 +1070,11 @@ class WindStyle {
         'positionTop: $positionTop, '
         'positionRight: $positionRight, '
         'positionBottom: $positionBottom, '
-        'positionLeft: $positionLeft'
+        'positionLeft: $positionLeft, '
+        'positionTopFraction: $positionTopFraction, '
+        'positionRightFraction: $positionRightFraction, '
+        'positionBottomFraction: $positionBottomFraction, '
+        'positionLeftFraction: $positionLeftFraction'
         '}';
   }
 }

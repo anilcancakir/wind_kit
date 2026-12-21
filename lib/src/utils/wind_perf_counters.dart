@@ -165,6 +165,23 @@ class WindPerfCounters {
     _inheritedReads[key] = (_inheritedReads[key] ?? 0) + 1;
   }
 
+  /// Runs [body] with counting off and returns its result, restoring
+  /// [enabled] afterwards even when [body] throws.
+  ///
+  /// A `LayoutBuilder` rebuilds what it holds on every relayout, which is no
+  /// widget build: its first pass after a build counts, later passes run
+  /// here, so the wrappers stay counted once per build as everywhere else.
+  @internal
+  static T untracked<T>(T Function() body) {
+    final bool wasEnabled = enabled;
+    enabled = false;
+    try {
+      return body();
+    } finally {
+      enabled = wasEnabled;
+    }
+  }
+
   /// Zeroes every counter, leaving [enabled] alone.
   ///
   /// Public, unlike the recorders: a measurement session opens by zeroing the

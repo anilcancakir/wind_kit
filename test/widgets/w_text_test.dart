@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/parser/wind_parser.dart';
 import 'package:wind_kit/src/theme/wind_theme.dart';
 import 'package:wind_kit/src/theme/wind_theme_data.dart';
+import 'package:wind_kit/src/utils/wind_perf_counters.dart';
 import 'package:wind_kit/src/widgets/w_text.dart';
 
 void main() {
@@ -157,6 +158,230 @@ void main() {
         matching: find.byType(Padding),
       );
       expect(paddingFinder, findsWidgets);
+    });
+  });
+
+  group('WText percentage padding (#380)', () {
+    setUp(() {
+      WindParser.clearCache();
+    });
+
+    testWidgets('p-[10%] pads by a tenth of the incoming width', (
+      tester,
+    ) async {
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 400,
+                child: WText('percent', className: 'p-[10%] pl-2'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Offset origin = tester.getTopLeft(find.byKey(box));
+      expect(
+        tester.getTopLeft(find.text('percent')) - origin,
+        const Offset(8, 40),
+      );
+    });
+
+    testWidgets('the margin is not taken out of the containing width', (
+      tester,
+    ) async {
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 400,
+                child: WText('margin', className: 'm-[20px] p-[10%]'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Offset origin = tester.getTopLeft(find.byKey(box));
+      expect(
+        tester.getTopLeft(find.text('margin')) - origin,
+        const Offset(60, 60),
+      );
+    });
+
+    testWidgets('a parent narrower than the margin still measures its width', (
+      tester,
+    ) async {
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 30,
+                child: WText('narrow', className: 'm-[20px] p-[10%]'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Offset origin = tester.getTopLeft(find.byKey(box));
+      expect(
+        tester.getTopLeft(find.text('narrow')) - origin,
+        const Offset(23, 23),
+      );
+    });
+
+    testWidgets('a relayout re-resolves the padding without counting it', (
+      tester,
+    ) async {
+      WindPerfCounters.reset();
+      WindPerfCounters.enabled = true;
+      addTearDown(() {
+        WindPerfCounters.enabled = false;
+        WindPerfCounters.reset();
+      });
+      Widget app(double width) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const WText('relayout', className: 'pl-[10%]'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(400));
+      final Map<String, int> afterBuild = WindPerfCounters.wrapperEmissions;
+      await tester.pumpWidget(app(200));
+
+      expect(tester.getTopLeft(find.text('relayout')).dx, 20);
+      expect(WindPerfCounters.wrapperEmissions, afterBuild);
+    });
+
+    testWidgets('an alias holding a percentage keeps the text mounted', (
+      tester,
+    ) async {
+      Widget app(double screenWidth) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(screenWidth, 600)),
+          child: WindTheme(
+            data: WindThemeData(aliases: const {'safe': 'p-[10%]'}),
+            child: const Center(
+              child: SizedBox(
+                width: 400,
+                child: WText('alias', className: 'p-2 md:safe'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(600));
+      final RenderObject before = tester.renderObject(find.text('alias'));
+
+      await tester.pumpWidget(app(1000));
+
+      expect(tester.renderObject(find.text('alias')), same(before));
+    });
+
+    testWidgets('a className-less WText takes no theme dependency', (
+      tester,
+    ) async {
+      WindPerfCounters.enabled = true;
+      addTearDown(() {
+        WindPerfCounters.enabled = false;
+        WindPerfCounters.reset();
+      });
+      Widget app(Brightness brightness) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(brightness: brightness),
+          child: const WText('plain'),
+        ),
+      );
+
+      await tester.pumpWidget(app(Brightness.light));
+      final int builds = WindPerfCounters.wTextBuilds;
+
+      await tester.pumpWidget(app(Brightness.dark));
+
+      expect(WindPerfCounters.wTextBuilds, builds);
+    });
+
+    testWidgets('a dark: flip to a percentage keeps the text mounted', (
+      tester,
+    ) async {
+      Widget app(Brightness brightness) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(brightness: brightness),
+          child: const Center(
+            child: SizedBox(
+              width: 400,
+              child: WText('flip', className: 'p-2 dark:p-[10%]'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(Brightness.light));
+      final RenderObject before = tester.renderObject(find.text('flip'));
+
+      await tester.pumpWidget(app(Brightness.dark));
+
+      expect(tester.renderObject(find.text('flip')), same(before));
+    });
+
+    testWidgets('an unbounded width resolves against the screen width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Row(children: [WText('row', className: 'pl-[10%]')]),
+          ),
+        ),
+      );
+
+      final double screenWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(tester.getTopLeft(find.text('row')).dx, screenWidth * 0.1);
+    });
+
+    testWidgets('a padding with no percentage adds no LayoutBuilder', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const WText('plain', className: 'p-4'),
+          ),
+        ),
+      );
+
+      expect(
+        find.ancestor(
+          of: find.text('plain'),
+          matching: find.byType(LayoutBuilder),
+        ),
+        findsNothing,
+      );
     });
   });
 

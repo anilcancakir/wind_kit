@@ -198,15 +198,72 @@ void main() {
           expect(result.positionTop, 24.0);
         });
 
-        test(
-          'left-[50%] is ignored when percentage offsets are unsupported',
-          () {
-            final styles = WindStyle();
-            final result = parser.parse(styles, ['left-[50%]'], context);
+        test('left-[50%] is a fraction of the width, not a length', () {
+          final result = parser.parse(WindStyle(), ['left-[50%]'], context);
 
-            expect(result.positionLeft, isNull);
-          },
-        );
+          expect(result.positionLeft, isNull);
+          expect(result.positionLeftFraction, 0.5);
+        });
+
+        test('-inset-x-[10%] sets both horizontal fractions negative', () {
+          final result = parser.parse(WindStyle(), ['-inset-x-[10%]'], context);
+
+          expect(result.positionLeftFraction, -0.1);
+          expect(result.positionRightFraction, -0.1);
+          expect(result.positionTopFraction, isNull);
+        });
+
+        test('the last class wins between a length and a percentage', () {
+          final percentLast = parser.parse(WindStyle(), [
+            'top-4',
+            'top-[25%]',
+          ], context);
+          final lengthLast = parser.parse(WindStyle(), [
+            'top-[25%]',
+            'top-4',
+          ], context);
+
+          expect(percentLast.positionTop, isNull);
+          expect(percentLast.positionTopFraction, 0.25);
+          expect(lengthLast.positionTop, 16.0);
+          expect(lengthLast.positionTopFraction, isNull);
+        });
+
+        test('a zero percentage is a zero length, not a fraction', () {
+          final result = parser.parse(WindStyle(), ['left-[0%]'], context);
+
+          expect(result.positionLeft, 0.0);
+          expect(result.hasPositionFraction, isFalse);
+        });
+
+        test('hasPercentToken reads the raw text under any prefix', () {
+          expect(PositionParser.hasPercentToken('md:-left-[50%]'), isTrue);
+          expect(PositionParser.hasPercentToken('inset-x-[10%]'), isTrue);
+          expect(PositionParser.hasPercentToken('left-[0%] top-4'), isFalse);
+          expect(PositionParser.hasPercentToken('h-[50%]'), isFalse);
+        });
+
+        test('hasPercentToken and the parser read the same number grammar', () {
+          expect(PositionParser.hasPercentToken('md:mid'), isFalse);
+          expect(PositionParser.hasPercentToken('left-[5.0.1%]'), isFalse);
+          expect(PositionParser.hasPercentToken('left-[5.%]'), isFalse);
+
+          final result = parser.parse(WindStyle(), [
+            'left-[5.%]',
+            'top-[8.px]',
+          ], context);
+          expect(result.positionLeft, isNull);
+          expect(result.positionLeftFraction, isNull);
+          expect(result.positionTop, isNull);
+        });
+
+        test('inset-[5%] sets every side as a fraction', () {
+          final result = parser.parse(WindStyle(), ['inset-[5%]'], context);
+
+          expect(result.hasPositionFraction, isTrue);
+          expect(result.positionBottomFraction, 0.05);
+          expect(result.positionBottom, isNull);
+        });
       });
 
       group('negative offsets', () {

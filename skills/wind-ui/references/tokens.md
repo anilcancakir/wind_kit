@@ -111,12 +111,12 @@ Base unit: `4 px` per step (`WindThemeData.baseSpacingUnit`). `p-4` = 16 px.
 
 `N` is any number (`p-0.5`, `p-13` is 52 px) or a container key (`p-md` is 448 px); fractions drop silently; never `p-full` (infinite padding).
 
-Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. **No `%` for padding or margin.**
+Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. Padding takes `%` on `WDiv` and `WText` (`p-[3.55%]`, `pl-[5%]`): every side is that share of the containing block's WIDTH (a `flex-1` item's own share, unlike CSS), an unbounded width uses the screen's, and only a `%` builds a `LayoutBuilder` (keep it out of `IntrinsicHeight`). **No `%` for margin.**
 
 Not supported (silently no-op):
 - `ps-*` / `pe-*` / `ms-*` / `me-*` (logical inline-start/end)
 - Negative margins (`-m-N`, `-mt-N`, etc.)
-- Percentage padding / margin
+- Percentage margin
 
 ---
 
@@ -129,7 +129,7 @@ Not supported (silently no-op):
 | `w-1/2` / `w-1/3` / `w-2/3` / `w-1/4` / `w-3/4` | Fractional (any numerator/denominator) |
 | `w-full` / `h-full` | `widthFactor: 1.0` / `heightFactor: 1.0` |
 | `w-screen` / `h-screen` | Viewport dimensions |
-| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; `%` works only on `w-`, `h-` and `size-`) |
+| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; among sizing tokens `%` works only on `w-`, `h-` and `size-`) |
 | `min-w-0` / `min-w-full` / `min-w-screen` | Min width |
 | `max-w-xs` / `max-w-sm` / `max-w-md` / `max-w-lg` / `max-w-xl` / `max-w-2xl` ... `max-w-7xl` | Named max-widths from a fixed table in the parser (320 / 384 / 448 / 512 / 576 / 672 / ... 1280 px). `max-w-3xs` / `max-w-2xs` parse to nothing; the theme's `containers` is not read here |
 | `max-w-prose` | 512 px |
@@ -157,10 +157,10 @@ Wind translates `relative` + child `absolute` into a Flutter `Stack` + `Position
 | `inset-x-N` / `inset-y-N` | Axis pair |
 | `-top-N` / `-right-N` / `-bottom-N` / `-left-N` / `-inset-N` / `-inset-x-N` / `-inset-y-N` | Negative offsets (overhang) |
 | `top-[24px]` / `left-[12px]` / `-inset-[10px]` | Arbitrary px |
+| `left-[50%]` / `top-[25%]` / `-inset-x-[10%]` | Percent of the `relative` box: `top`/`bottom` of its height, `left`/`right` of its width |
 
 Not supported:
 - `fixed` / `sticky` (parser recognises but no visual effect; reserved for future versions)
-- `%` arbitrary for offsets (`left-[50%]` silently ignored)
 
 ---
 
@@ -427,11 +427,11 @@ Bracket syntax `[VALUE]` for one-off pixel-exact values where the theme scale do
 
 | Family | Bracket syntax | Examples |
 |:---|:---|:---|
-| Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`. No `%`. `p-[13]` is 13 px, while `p-13` is 52 px. |
+| Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`, `p-[3.55%]` (of the width). `p-[13]` is 13 px, while `p-13` is 52 px. |
 | Margin | `m-[N]` `mt-[N]` `mx-[N]` | Same shape. No `%`. No negatives. |
 | Gap | `gap-[N]` `gap-x-[N]` `space-y-[N]` | Same shape. |
-| Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` take px only. |
-| Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`. No `%`. Negative prefix `-` works. |
+| Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. Among sizing tokens `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` take px only. |
+| Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`, `left-[50%]` (of the `relative` box). Negative prefix `-` works. |
 | Aspect ratio | `aspect-[N/M]` | `aspect-[4/3]`, `aspect-[21/9]` |
 | Colours | `bg-[#hex]` `text-[#hex]` `border-[#hex]` `shadow-[#hex]` `ring-[#hex]` `fill-[#hex]` `stroke-[#hex]` | 3, 4, 6, or 8 hex digits with `#` |
 | Colour opacity | `{token}/{N}` | `bg-red-500/50`, `text-blue-300/75`. N is 0-100. |
@@ -494,7 +494,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 **Spacing:**
 - `ps-N` / `pe-N` / `ms-N` / `me-N` (logical inline-start/end)
 - `-m-N` / `-mt-N` etc. (negative margins)
-- `p-[10%]` or any `%` for padding / margin
+- `m-[10%]` or any `%` for margin or gap (padding takes `%` on `WDiv` and `WText`)
 
 **Sizing:**
 - `w-auto` / `h-auto`
@@ -503,7 +503,6 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 
 **Position:**
 - `fixed` / `sticky` (parser recognises but no visual effect)
-- `top-[50%]` and any `%` for positioning
 
 **Border:**
 - `border-x` / `border-y` (axis shortcuts not wired; only `border-t` / `border-r` / `border-b` / `border-l` directional, plus bare `border` uniform). Set the two physical sides explicitly.

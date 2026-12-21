@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../parser/parsers/padding_parser.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_flex_overflow_scope.dart';
+import '../theme/wind_theme.dart';
+import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -347,18 +350,52 @@ class WText extends StatelessWidget {
       );
     }
 
-    // Step B: Padding
-    if (styles.padding != null && styles.padding != EdgeInsets.zero) {
-      logger.wrapWith("Padding", "padding: ${styles.padding}");
-      WindPerfCounters.recordWrapperEmission('Padding');
-      widgetToBuild = Padding(padding: styles.padding!, child: widgetToBuild);
-    }
+    // Step B + C: Padding and margin. A percentage padding needs the
+    // containing block's width, so only a className naming one (under any
+    // prefix, so a `dark:` or `md:` flip keeps the tree) builds both under a
+    // LayoutBuilder, outside the margin as in WDiv. An unbounded width takes
+    // the screen's.
+    final Widget box = widgetToBuild;
+    if (styles.paddingFraction == null && !_namesPercentPadding(context)) {
+      widgetToBuild = _wrapSpacing(box, styles, logger);
+    } else {
+      logger.wrapWith(
+        "LayoutBuilder",
+        "padding ${styles.padding} + ${styles.paddingFraction} of the width",
+      );
+      WindPerfCounters.recordWrapperEmission('LayoutBuilder');
+      // The builder runs at layout, after the trace was printed, and on every
+      // relayout, so the wrappers inside it log nowhere, and only its first
+      // pass after this build counts toward the perf counters.
+      final WindLogger layoutLogger = WindLogger(
+        debug: false,
+        widgetName: runtimeType.toString(),
+      );
+      bool counted = false;
+      widgetToBuild = LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          Widget spacing() {
+            final double width;
+            if (constraints.hasBoundedWidth) {
+              width = constraints.maxWidth;
+            } else {
+              width = MediaQuery.sizeOf(context).width;
+              WindPerfCounters.recordInheritedRead(
+                WindInheritedRead.mediaQuerySize,
+              );
+            }
+            return _wrapSpacing(
+              box,
+              styles.resolvePercentPadding(width),
+              layoutLogger,
+            );
+          }
 
-    // Step C: Margin
-    if (styles.margin != null && styles.margin != EdgeInsets.zero) {
-      logger.wrapWith("Padding (Margin)", "padding: ${styles.margin}");
-      WindPerfCounters.recordWrapperEmission('Padding');
-      widgetToBuild = Padding(padding: styles.margin!, child: widgetToBuild);
+          if (counted) return WindPerfCounters.untracked(spacing);
+          counted = true;
+          return spacing();
+        },
+      );
     }
 
     // Step D: Self placement (`self-*`, `justify-self-*`, `place-self-*`)
@@ -381,6 +418,36 @@ class WText extends StatelessWidget {
         WindPerfCounters.recordWrapperEmission('Flexible');
         widgetToBuild = Flexible(fit: styles.flexFit!, child: widgetToBuild);
       }
+    }
+
+    return widgetToBuild;
+  }
+
+  /// Whether the className, its theme aliases expanded, names a percentage
+  /// padding under any prefix. The theme is read only for a non-null
+  /// className, so a `WText` without one takes no theme dependency.
+  bool _namesPercentPadding(BuildContext context) {
+    final String? classes = className;
+    if (classes == null) return false;
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    return PaddingParser.hasPercentToken(
+      theme == null ? classes : WindParser.expandThemeAliases(classes, theme),
+    );
+  }
+
+  /// Wraps [box] in the padding of [styles], then its margin.
+  Widget _wrapSpacing(Widget box, WindStyle styles, WindLogger logger) {
+    Widget widgetToBuild = box;
+    if (styles.padding != null && styles.padding != EdgeInsets.zero) {
+      logger.wrapWith("Padding", "padding: ${styles.padding}");
+      WindPerfCounters.recordWrapperEmission('Padding');
+      widgetToBuild = Padding(padding: styles.padding!, child: widgetToBuild);
+    }
+
+    if (styles.margin != null && styles.margin != EdgeInsets.zero) {
+      logger.wrapWith("Padding (Margin)", "padding: ${styles.margin}");
+      WindPerfCounters.recordWrapperEmission('Padding');
+      widgetToBuild = Padding(padding: styles.margin!, child: widgetToBuild);
     }
 
     return widgetToBuild;

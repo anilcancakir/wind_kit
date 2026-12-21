@@ -257,4 +257,56 @@ void main() {
       );
     });
   });
+
+  group('WindStyle percentage padding and offsets (#380)', () {
+    const WindStyle percent = WindStyle(
+      padding: EdgeInsets.only(top: 16),
+      paddingFraction: EdgeInsets.only(left: 0.1, right: 0.05),
+      positionLeftFraction: 0.5,
+    );
+
+    test('resolvePercentPadding folds the fractions of the width in', () {
+      final WindStyle resolved = percent.resolvePercentPadding(400);
+
+      expect(
+        resolved.padding,
+        const EdgeInsets.only(top: 16, left: 40, right: 20),
+      );
+      expect(resolved.paddingFraction, isNull);
+    });
+
+    test('a new padding replaces the percentage part too', () {
+      final WindStyle updated = percent.copyWith(
+        padding: const EdgeInsets.all(8),
+      );
+
+      expect(updated.padding, const EdgeInsets.all(8));
+      expect(updated.paddingFraction, isNull);
+      expect(percent.copyWith(width: 1).paddingFraction, isNotNull);
+    });
+
+    test('a side takes either a length or a fraction', () {
+      final WindStyle length = percent.copyWith(positionLeft: 4);
+      final WindStyle fraction = length.copyWith(positionLeftFraction: 0.2);
+
+      expect(length.positionLeftFraction, isNull);
+      expect(length.hasPositionFraction, isFalse);
+      expect(fraction.positionLeft, isNull);
+      expect(fraction.positionLeftFraction, 0.2);
+    });
+
+    test('equality, hashCode and toString carry the fractions', () {
+      const WindStyle same = WindStyle(
+        padding: EdgeInsets.only(top: 16),
+        paddingFraction: EdgeInsets.only(left: 0.1, right: 0.05),
+        positionLeftFraction: 0.5,
+      );
+
+      expect(percent, same);
+      expect(percent.hashCode, same.hashCode);
+      expect(percent == const WindStyle(positionTopFraction: 0.5), isFalse);
+      expect(percent.toString(), contains('positionLeftFraction: 0.5'));
+      expect(percent.toString(), contains('paddingFraction:'));
+    });
+  });
 }

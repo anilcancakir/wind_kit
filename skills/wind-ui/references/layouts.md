@@ -328,7 +328,7 @@ WDiv(
 );
 ```
 
-Negative offsets work (`-top-2`, `-inset-1`). Percentage offsets (`top-[50%]`) do not work.
+Negative offsets work (`-top-2`, `-inset-1`). Percentage offsets work as in CSS: `top-[50%]` / `bottom-` of the `relative` box's height, `left-[50%]` / `right-` of its width, measured on the stack's laid-out size.
 
 `fixed` and `sticky` position types are recognised by the parser but produce no visual effect; reach for Material `SliverAppBar` or `Scaffold(persistentFooterButtons:)` for scroll-relative positioning.
 

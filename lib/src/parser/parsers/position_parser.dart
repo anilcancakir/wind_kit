@@ -2,6 +2,9 @@ import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
 
+/// One side's offset: logical pixels, or a percentage when [isPercent].
+typedef _Offset = ({double value, bool isPercent});
+
 /// **The Position Parser**
 ///
 /// Handles CSS positioning utility classes. Prefixes (like `hover:`, `md:`, `dark:`)
@@ -19,7 +22,10 @@ import 'wind_parser_interface.dart';
 ///
 /// ### Values:
 /// - **Theme Scale:** `top-4`, `inset-x-2` (resolves via `WindThemeData.getSpacing`)
-/// - **Arbitrary Values:** `top-[24px]`, `left-[12px]` (supports px suffix only; `%` is unsupported)
+/// - **Arbitrary Values:** `top-[24px]`, `left-[12px]`
+/// - **Percentages:** `left-[50%]`, `-top-[10%]`: `top`/`bottom` of the
+///   `relative` box's height, `left`/`right` of its width, as in CSS; carried
+///   in the `position*Fraction` fields of [WindStyle]
 ///
 /// Returns a [WindStyle] with resolved position properties using "Last Class Wins" logic.
 class PositionParser implements WindParserInterface {
@@ -34,13 +40,33 @@ class PositionParser implements WindParserInterface {
     r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-(?<value>[a-zA-Z0-9./]+)$',
   );
 
+  /// The one number grammar of a bracketed value: `5`, `3.55` or `.5`, never
+  /// `5.` or `1.2.3`. Both regexes below use it, so the parser and
+  /// [hasPercentToken] always agree on which classes carry a percentage.
+  static const String _number = r'(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)';
+
   /// Regex for arbitrary offset classes
-  /// e.g., top-[24px], left-[12px], -inset-[10px]
-  /// Note: percentage values (e.g., left-[50%]) are intentionally unsupported:
-  /// Flutter's Positioned uses logical pixels, not percentages.
+  /// e.g., top-[24px], left-[12px], -inset-[10px], left-[50%]
   static final _arbitraryOffsetRegex = RegExp(
-    r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-\[(?<value>[0-9.]+(?:px)?)\]$',
+    r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-\[(?<value>' +
+        _number +
+        r')(?<unit>px|%)?\]$',
   );
+
+  /// A non-zero percentage offset class behind any prefixes, e.g.
+  /// `md:-left-[50%]`.
+  static final _percentTokenRegex = RegExp(
+    r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)' +
+        _number +
+        r'%\](?=\s|$)',
+  );
+
+  /// Whether [className] names a non-zero percentage offset under any prefix,
+  /// active or not, so the positioned wrapper stays the same across a prefix
+  /// flip. Pass it through `WindParser.expandThemeAliases` first, so an alias
+  /// holding one counts.
+  static bool hasPercentToken(String? className) =>
+      className != null && _percentTokenRegex.hasMatch(className);
 
   @override
   WindStyle parse(
@@ -55,10 +81,10 @@ class PositionParser implements WindParserInterface {
     // "Last Class Wins" (reverse iteration) requires us to track
     // which values have been set.
     WindPositionType? positionType;
-    double? pTop;
-    double? pRight;
-    double? pBottom;
-    double? pLeft;
+    _Offset? pTop;
+    _Offset? pRight;
+    _Offset? pBottom;
+    _Offset? pLeft;
 
     for (var i = classes.length - 1; i >= 0; i--) {
       final className = classes[i];
@@ -82,13 +108,15 @@ class PositionParser implements WindParserInterface {
 
       double? value;
       String? root;
+      bool isPercent = false;
 
-      // 2. Arbitrary Values (e.g., top-[24px], left-[12px])
+      // 2. Arbitrary Values (e.g., top-[24px], left-[50%])
       final arbitraryMatch = _arbitraryOffsetRegex.firstMatch(className);
       if (arbitraryMatch != null) {
         root = arbitraryMatch.namedGroup('root')!;
-        final valueStr = arbitraryMatch.namedGroup('value')!;
-        value = double.tryParse(valueStr.replaceAll('px', ''));
+        value = double.tryParse(arbitraryMatch.namedGroup('value')!);
+        // `[0%]` is 0 at any size, so it stays a plain `Positioned` length.
+        isPercent = arbitraryMatch.namedGroup('unit') == '%' && value != 0;
       }
 
       // 3. Theme Values (e.g., top-4, inset-x-2)
@@ -105,38 +133,38 @@ class PositionParser implements WindParserInterface {
 
       if (value == null || root == null) continue;
 
-      // Apply negative sign
-      if (isNegative) {
-        value = -value;
-      }
+      final _Offset offset = (
+        value: isNegative ? -value : value,
+        isPercent: isPercent,
+      );
 
       // Apply "Last Class Wins" logic (only set if null)
       switch (root) {
         case 'top':
-          pTop ??= value;
+          pTop ??= offset;
           break;
         case 'bottom':
-          pBottom ??= value;
+          pBottom ??= offset;
           break;
         case 'left':
-          pLeft ??= value;
+          pLeft ??= offset;
           break;
         case 'right':
-          pRight ??= value;
+          pRight ??= offset;
           break;
         case 'inset':
-          pTop ??= value;
-          pRight ??= value;
-          pBottom ??= value;
-          pLeft ??= value;
+          pTop ??= offset;
+          pRight ??= offset;
+          pBottom ??= offset;
+          pLeft ??= offset;
           break;
         case 'inset-x':
-          pLeft ??= value;
-          pRight ??= value;
+          pLeft ??= offset;
+          pRight ??= offset;
           break;
         case 'inset-y':
-          pTop ??= value;
-          pBottom ??= value;
+          pTop ??= offset;
+          pBottom ??= offset;
           break;
       }
     }
@@ -154,12 +182,22 @@ class PositionParser implements WindParserInterface {
 
     return styles.copyWith(
       positionType: positionType,
-      positionTop: pTop,
-      positionRight: pRight,
-      positionBottom: pBottom,
-      positionLeft: pLeft,
+      positionTop: _length(pTop),
+      positionRight: _length(pRight),
+      positionBottom: _length(pBottom),
+      positionLeft: _length(pLeft),
+      positionTopFraction: _fraction(pTop),
+      positionRightFraction: _fraction(pRight),
+      positionBottomFraction: _fraction(pBottom),
+      positionLeftFraction: _fraction(pLeft),
     );
   }
+
+  static double? _length(_Offset? offset) =>
+      offset == null || offset.isPercent ? null : offset.value;
+
+  static double? _fraction(_Offset? offset) =>
+      offset != null && offset.isPercent ? offset.value / 100 : null;
 
   @override
   bool canParse(String className) {

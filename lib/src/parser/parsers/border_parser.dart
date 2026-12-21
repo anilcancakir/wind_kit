@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/wind_theme_data.dart';
@@ -14,11 +17,13 @@ import 'wind_parser_interface.dart';
 /// - **Width (Uniform):** `border`, `border-{value}`, `border-[{value}]`
 /// - **Width (Directional):** `border-{t|r|b|l}`, `border-{t|r|b|l}-{value}`
 /// - **Color:** `border-{color}-{shade}`, `border-[#hex]`, `border-{color}/{opacity}`
-/// - **Style:** `border-solid`, `border-none`
+/// - **Style:** `border-solid`, `border-none`, `border-dashed`, `border-dotted`
 /// - **Radius (Uniform):** `rounded`, `rounded-{preset}`, `rounded-full`, `rounded-none`
 /// - **Radius (Directional):** `rounded-{t|r|b|l|tl|tr|bl|br}`, `rounded-{t|r|b|l|tl|tr|bl|br}-{preset}`
 ///
 /// Returns a [WindStyle] with resolved `BoxDecoration` border and borderRadius.
+/// A solid border is a plain [Border]; a dashed or dotted one is a
+/// [BoxBorder] of its own that strokes the same sides in that pattern.
 class BorderParser implements WindParserInterface {
   const BorderParser();
 
@@ -26,6 +31,12 @@ class BorderParser implements WindParserInterface {
   static const Map<String, BorderStyle> _borderStyleMap = {
     'border-solid': BorderStyle.solid,
     'border-none': BorderStyle.none,
+  };
+
+  /// The border styles Flutter's [BorderStyle] cannot express.
+  static const Map<String, _BorderPattern> _borderPatternMap = {
+    'border-dashed': _BorderPattern.dashed,
+    'border-dotted': _BorderPattern.dotted,
   };
 
   /// Regex for border width with direction: border-t-2, border-r-4, etc.
@@ -108,10 +119,11 @@ class BorderParser implements WindParserInterface {
   }
 
   /// Parse border width, color, and style from classes
-  Border? _parseBorder(List<String> classes, WindThemeData theme) {
+  BoxBorder? _parseBorder(List<String> classes, WindThemeData theme) {
     double? width;
     Color? color;
     BorderStyle style = BorderStyle.solid;
+    _BorderPattern? pattern;
 
     // Directional widths
     double? topWidth, rightWidth, bottomWidth, leftWidth;
@@ -126,6 +138,13 @@ class BorderParser implements WindParserInterface {
       // Check border style
       if (_borderStyleMap.containsKey(effectiveClassName)) {
         style = _borderStyleMap[effectiveClassName]!;
+        pattern = null;
+        continue;
+      }
+
+      if (_borderPatternMap.containsKey(effectiveClassName)) {
+        style = BorderStyle.solid;
+        pattern = _borderPatternMap[effectiveClassName];
         continue;
       }
 
@@ -225,33 +244,60 @@ class BorderParser implements WindParserInterface {
         rightWidth != null ||
         bottomWidth != null ||
         leftWidth != null) {
-      return Border(
-        top: topWidth != null && topWidth > 0
-            ? BorderSide(width: topWidth, color: defaultColor, style: style)
-            : BorderSide.none,
-        right: rightWidth != null && rightWidth > 0
-            ? BorderSide(width: rightWidth, color: defaultColor, style: style)
-            : BorderSide.none,
-        bottom: bottomWidth != null && bottomWidth > 0
-            ? BorderSide(width: bottomWidth, color: defaultColor, style: style)
-            : BorderSide.none,
-        left: leftWidth != null && leftWidth > 0
-            ? BorderSide(width: leftWidth, color: defaultColor, style: style)
-            : BorderSide.none,
+      return _withPattern(
+        Border(
+          top: topWidth != null && topWidth > 0
+              ? BorderSide(width: topWidth, color: defaultColor, style: style)
+              : BorderSide.none,
+          right: rightWidth != null && rightWidth > 0
+              ? BorderSide(width: rightWidth, color: defaultColor, style: style)
+              : BorderSide.none,
+          bottom: bottomWidth != null && bottomWidth > 0
+              ? BorderSide(
+                  width: bottomWidth,
+                  color: defaultColor,
+                  style: style,
+                )
+              : BorderSide.none,
+          left: leftWidth != null && leftWidth > 0
+              ? BorderSide(width: leftWidth, color: defaultColor, style: style)
+              : BorderSide.none,
+        ),
+        pattern,
       );
     }
 
     // Uniform border - including border-0 case (width == 0)
     if (width != null) {
-      return Border.all(width: width, color: defaultColor, style: style);
+      return _withPattern(
+        Border.all(width: width, color: defaultColor, style: style),
+        pattern,
+      );
     }
 
     // Only color was specified, use default width
     if (color != null) {
-      return Border.all(width: 1.0, color: color, style: style);
+      return _withPattern(
+        Border.all(width: 1.0, color: color, style: style),
+        pattern,
+      );
     }
 
     return null;
+  }
+
+  /// [border] as it is when [pattern] is null (solid), else its sides drawn
+  /// in [pattern].
+  BoxBorder _withPattern(Border border, _BorderPattern? pattern) {
+    if (pattern == null) return border;
+
+    return _PatternedBorder(
+      top: border.top,
+      right: border.right,
+      bottom: border.bottom,
+      left: border.left,
+      pattern: pattern,
+    );
   }
 
   /// Parse border radius from classes
@@ -334,5 +380,282 @@ class BorderParser implements WindParserInterface {
     }
 
     return null;
+  }
+}
+
+/// The border styles a `border-*` class draws that [BorderStyle] lacks.
+enum _BorderPattern {
+  /// Dashes three side widths long, with gaps as long as the dashes.
+  dashed,
+
+  /// Round dots one side width across, one width apart.
+  dotted,
+}
+
+/// A border whose sides are drawn as dashes or dots (`border-dashed`,
+/// `border-dotted`).
+///
+/// It carries the sides a solid [Border] would, so its [dimensions], and with
+/// them the padding box, the `overflow-hidden` inner clip and the layout, are
+/// the solid border's; only the painting differs. It extends [BoxBorder]
+/// rather than [Border] because [BoxBorder.lerp] tweens any two [Border]s with
+/// [Border.lerp], which would draw a `duration-*` transition between two
+/// dashed borders solid.
+///
+/// Lengths follow the browsers, relative to the side width `w`: a dash is `3w`
+/// with a `3w` gap, a dot is `w` across with a `w` gap. Both stretch slightly
+/// so a closed outline ends on a whole period and an open run starts and ends
+/// on a dash or a dot.
+///
+/// When all four sides are equal, the pattern follows the whole outline, the
+/// rounded corners and a circle included. When they differ (`border-b-2`,
+/// `border-t border-b-4`), each side is a straight run along its edge with its
+/// own width and colour, between the adjoining corner radii, so the rounded
+/// corners of such a border are not drawn.
+@immutable
+class _PatternedBorder extends BoxBorder {
+  const _PatternedBorder({
+    required this.top,
+    required this.right,
+    required this.bottom,
+    required this.left,
+    required this.pattern,
+  });
+
+  @override
+  final BorderSide top;
+
+  /// The right side.
+  final BorderSide right;
+
+  @override
+  final BorderSide bottom;
+
+  /// The left side.
+  final BorderSide left;
+
+  /// Whether the sides are dashed or dotted.
+  final _BorderPattern pattern;
+
+  @override
+  EdgeInsetsGeometry get dimensions {
+    return EdgeInsets.fromLTRB(
+      left.strokeInset,
+      top.strokeInset,
+      right.strokeInset,
+      bottom.strokeInset,
+    );
+  }
+
+  @override
+  bool get isUniform => top == right && top == bottom && top == left;
+
+  @override
+  _PatternedBorder scale(double t) {
+    return _PatternedBorder(
+      top: top.scale(t),
+      right: right.scale(t),
+      bottom: bottom.scale(t),
+      left: left.scale(t),
+      pattern: pattern,
+    );
+  }
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
+    if (a is _PatternedBorder && a.pattern == pattern) {
+      return _PatternedBorder(
+        top: BorderSide.lerp(a.top, top, t),
+        right: BorderSide.lerp(a.right, right, t),
+        bottom: BorderSide.lerp(a.bottom, bottom, t),
+        left: BorderSide.lerp(a.left, left, t),
+        pattern: pattern,
+      );
+    }
+
+    // A null `a` scales this border in; any other border has no tween to
+    // this pattern, so BoxBorder.lerp swaps the two at the midpoint.
+    return super.lerpFrom(a, t);
+  }
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    TextDirection? textDirection,
+    BoxShape shape = BoxShape.rectangle,
+    BorderRadius? borderRadius,
+  }) {
+    if (isUniform) {
+      if (!_isVisible(top)) return;
+
+      final double inset = _centreInset(top);
+      final Path outline = switch (shape) {
+        BoxShape.circle =>
+          Path()..addOval(
+            Rect.fromCircle(
+              center: rect.center,
+              radius: rect.shortestSide / 2 - inset,
+            ),
+          ),
+        BoxShape.rectangle =>
+          Path()..addRRect(
+            (borderRadius ?? BorderRadius.zero).toRRect(rect).deflate(inset),
+          ),
+      };
+      final Path marks = Path();
+      for (final PathMetric contour in outline.computeMetrics()) {
+        _addMarks(marks, contour, top.width, closed: true);
+      }
+      canvas.drawPath(marks, _paintFor(top));
+
+      return;
+    }
+
+    // Radii larger than the box (`rounded-full` is 9999) shrink to fit, as
+    // the uniform outline's RRect does, so a run never starts past its end.
+    final RRect corners = (borderRadius ?? BorderRadius.zero)
+        .toRRect(rect)
+        .scaleRadii();
+    final double topY = rect.top + _centreInset(top);
+    final double rightX = rect.right - _centreInset(right);
+    final double bottomY = rect.bottom - _centreInset(bottom);
+    final double leftX = rect.left + _centreInset(left);
+
+    _paintRun(
+      canvas,
+      top,
+      Offset(rect.left + corners.tlRadiusX, topY),
+      Offset(rect.right - corners.trRadiusX, topY),
+    );
+    _paintRun(
+      canvas,
+      right,
+      Offset(rightX, rect.top + corners.trRadiusY),
+      Offset(rightX, rect.bottom - corners.brRadiusY),
+    );
+    _paintRun(
+      canvas,
+      bottom,
+      Offset(rect.left + corners.blRadiusX, bottomY),
+      Offset(rect.right - corners.brRadiusX, bottomY),
+    );
+    _paintRun(
+      canvas,
+      left,
+      Offset(leftX, rect.top + corners.tlRadiusY),
+      Offset(leftX, rect.bottom - corners.blRadiusY),
+    );
+  }
+
+  /// Draws [side] along the straight run from [start] to [end], which runs
+  /// left to right or top to bottom; a run with no length draws nothing.
+  void _paintRun(Canvas canvas, BorderSide side, Offset start, Offset end) {
+    if (!_isVisible(side) ||
+        start == end ||
+        end.dx < start.dx ||
+        end.dy < start.dy) {
+      return;
+    }
+
+    final Path line = Path()
+      ..moveTo(start.dx, start.dy)
+      ..lineTo(end.dx, end.dy);
+    final Path marks = Path();
+    // A run below the path measure's precision has no contour at all.
+    for (final PathMetric contour in line.computeMetrics()) {
+      _addMarks(marks, contour, side.width, closed: false);
+    }
+    canvas.drawPath(marks, _paintFor(side));
+  }
+
+  /// Adds the dashes or dots of a side [width] wide along [contour] to
+  /// [marks].
+  ///
+  /// A [closed] contour is divided into whole periods. An open one starts and
+  /// ends on a mark, so the run reaches both of its corners.
+  void _addMarks(
+    Path marks,
+    PathMetric contour,
+    double width, {
+    required bool closed,
+  }) {
+    final double length = contour.length;
+
+    switch (pattern) {
+      case _BorderPattern.dashed:
+        // n dashes and as many gaps (n - 1 on an open run), all equal.
+        final double nominal = width * 3;
+        final int count = closed
+            ? math.max(1, (length / (2 * nominal)).round())
+            : math.max(1, ((length / nominal + 1) / 2).round());
+        final double dash = length / (closed ? 2 * count : 2 * count - 1);
+        for (int i = 0; i < count; i++) {
+          final double start = i * 2 * dash;
+          marks.addPath(contour.extractPath(start, start + dash), Offset.zero);
+        }
+      case _BorderPattern.dotted:
+        // Dot centres one diameter apart; an open run keeps its end dots
+        // inside the run.
+        final double span = closed ? length : length - width;
+        final int count = closed
+            ? math.max(1, (span / (2 * width)).round())
+            : (span / (2 * width)).round() + 1;
+        for (int i = 0; i < count; i++) {
+          final double offset = switch ((closed, count)) {
+            (true, _) => i * span / count,
+            (false, 1) => length / 2,
+            (false, _) => width / 2 + i * span / (count - 1),
+          };
+          marks.addOval(
+            Rect.fromCircle(
+              center: contour.getTangentForOffset(offset)!.position,
+              radius: width / 2,
+            ),
+          );
+        }
+    }
+  }
+
+  /// The paint for [side]'s marks: dashes are stroked, dots are filled discs.
+  Paint _paintFor(BorderSide side) {
+    final Paint paint = Paint()..color = side.color;
+    if (pattern == _BorderPattern.dotted) return paint;
+
+    return paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = side.width
+      ..strokeCap = StrokeCap.butt;
+  }
+
+  /// How far inside the box edge the centre line of [side]'s stroke runs.
+  static double _centreInset(BorderSide side) {
+    return (side.strokeInset - side.strokeOutset) / 2;
+  }
+
+  /// Whether [side] draws anything: a zero width has no length to dash.
+  static bool _isVisible(BorderSide side) {
+    return side.style != BorderStyle.none && side.width > 0;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+
+    return other is _PatternedBorder &&
+        other.pattern == pattern &&
+        other.top == top &&
+        other.right == right &&
+        other.bottom == bottom &&
+        other.left == left;
+  }
+
+  @override
+  int get hashCode => Object.hash(pattern, top, right, bottom, left);
+
+  @override
+  String toString() {
+    return '_PatternedBorder(${pattern.name}, top: $top, right: $right, '
+        'bottom: $bottom, left: $left)';
   }
 }

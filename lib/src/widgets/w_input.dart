@@ -1146,9 +1146,10 @@ class _WInputState extends State<WInput>
 
     // Resolve the resting border: className-provided or the grey default.
     // A border width of 0 (border-0) means no border.
+    // Any BoxBorder counts: `border-dashed` and `border-dotted` are not a
+    // [Border].
     BoxBorder? border;
-    if (parsed?.border is Border) {
-      final Border b = parsed!.border as Border;
+    if (parsed?.border case final BoxBorder b) {
       border = b.top.width == 0 ? null : b;
     } else {
       border = Border.all(

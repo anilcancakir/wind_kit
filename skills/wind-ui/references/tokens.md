@@ -202,7 +202,7 @@ Custom families via `WindThemeData.colors`: `{'brand': MaterialColor(...)}` make
 | `border-t` / `border-r` / `border-b` / `border-l` | Directional default-width |
 | `border-t-N` / `border-r-N` / `border-b-N` / `border-l-N` | Directional with width |
 | `border-{family}-{shade}` / `border-[#hex]` / `border-{family}-{shade}/{N}` | Colour (with `dark:` peer required) |
-| `border-solid` / `border-none` | Border style (only these two wired; `border-dashed` / `border-dotted` recognised but not rendered) |
+| `border-solid` / `border-dashed` / `border-dotted` / `border-none` | Border style; dashed and dotted keep the width, colour and `rounded-*` classes (dash 3 widths with an equal gap, dots 1 width apart); `border-solid` switches a variant back (`border-dashed hover:border-solid`) |
 
 Border radius:
 
@@ -504,7 +504,6 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 
 **Border:**
 - `border-x` / `border-y` (axis shortcuts not wired; only `border-t` / `border-r` / `border-b` / `border-l` directional, plus bare `border` uniform). Set the two physical sides explicitly.
-- `border-dashed` / `border-dotted` (parser recognises, no visual)
 - `divide-x-N` / `divide-y-N` (use explicit spacing instead)
 
 **Effects:**

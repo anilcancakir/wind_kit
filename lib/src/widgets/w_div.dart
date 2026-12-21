@@ -890,7 +890,10 @@ class WDiv extends StatelessWidget {
                   child is WindFractionBasis) {
                 return child;
               }
-              if (!_shouldStretchColumnChild(child)) return child;
+              final bool stretches = child is WText
+                  ? _shouldStretchText(child, styles, context)
+                  : _shouldStretchColumnChild(child);
+              if (!stretches) return child;
               return WindCrossStretch(child: child);
             }).toList()
           : basisChildren;
@@ -1163,11 +1166,7 @@ class WDiv extends StatelessWidget {
   /// and CSS `align-items: stretch` does fill a `flex: none` item's cross size
   /// when it has no explicit width.
   ///
-  /// `WText` is deliberately excluded: a text leaf carries no cross-axis box of
-  /// its own, so a full-width wrap changes the widget tree without a visual
-  /// effect, while breaking trees that locate sibling `SizedBox`es positionally
-  /// (e.g. a `WSpacer` next to bare `WText`). Container children (`WDiv`) are
-  /// the meaningful stretch targets.
+  /// `WText` has its own rule, [_shouldStretchText].
   ///
   /// Interaction wrappers count too. A clickable row is authored as
   /// `WAnchor(onTap: ...) > WDiv(...)` (WDiv carries no `onTap`), and a
@@ -1210,19 +1209,58 @@ class WDiv extends StatelessWidget {
         return true;
       }
     } else {
-      // Non-Wind children (raw Flutter widgets, WText leaves) are untouched.
+      // Non-Wind children (raw Flutter widgets) are untouched.
       return false;
     }
 
+    return _leavesCrossWidthOpen(className);
+  }
+
+  /// Whether [className] neither sets its own cross-axis width, nor self-wraps
+  /// in `Expanded`/`Flexible`, nor leaves the flow.
+  static bool _leavesCrossWidthOpen(String? className) {
     if (_selfWrapsInFlex(className)) return false;
     if (_hasExplicitCrossWidth(className)) return false;
-    if (className != null &&
-        className.isNotEmpty &&
-        className.contains('absolute')) {
-      return false;
-    }
-    return true;
+
+    return className == null || !className.contains('absolute');
   }
+
+  /// Whether a column styled [column] stretches its text leaf [text].
+  ///
+  /// Only a text aligned away from the start: it needs the column's width to
+  /// align in, where a box as narrow as its one line leaves it at the start
+  /// (#392). The alignment is the text's own, in any state or breakpoint
+  /// variant, or the column's when the text names none. A text aligned to the
+  /// start looks the same either way, so it keeps the bare tree, which some
+  /// trees read by position (a `WSpacer` next to a `WText`).
+  static bool _shouldStretchText(
+    WText text,
+    WindStyle column,
+    BuildContext context,
+  ) {
+    final String? className = _withThemeAliases(context, text.className);
+    if (!_leavesCrossWidthOpen(className)) return false;
+
+    bool named = false;
+    for (final String raw in (className ?? '').split(_whitespaceRegex)) {
+      final String token = raw.split(':').last;
+      if (_endAlignTokens.contains(token)) return true;
+      named |= token == 'text-left' || token == 'text-start';
+    }
+    if (named) return false;
+
+    final TextAlign? align = text.style?.textAlign ?? column.textAlign;
+
+    return align != null && align != TextAlign.left && align != TextAlign.start;
+  }
+
+  /// The `text-*` alignments that need a box wider than the text's own line.
+  static const Set<String> _endAlignTokens = {
+    'text-center',
+    'text-right',
+    'text-end',
+    'text-justify',
+  };
 
   /// Matches a numeric flex token (`flex-1`, `flex-2`, ...) after any prefix
   /// has been stripped.

@@ -1,5 +1,7 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_equal_height_row.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// Tests for the column-only smart cross-axis stretch.
@@ -447,6 +449,103 @@ void main() {
         isNull,
         reason: 'self-flexing WButton must not be stretch-wrapped',
       );
+    });
+
+    /// Where the only line of [text] is painted, against a 300 wide column.
+    Future<Rect> lineIn(
+      WidgetTester tester,
+      WText text, {
+      String column = 'flex flex-col',
+      Map<String, String> aliases = const {},
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(aliases: aliases),
+            child: Scaffold(
+              body: SizedBox(
+                width: 300,
+                child: WDiv(className: column, children: [text]),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+
+      final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+        find.byType(RichText),
+      );
+      final Rect line = paragraph
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 2),
+          )
+          .first
+          .toRect();
+
+      return line.shift(paragraph.localToGlobal(Offset.zero));
+    }
+
+    for (final (String name, String column, String text)
+        in <(String, String, String)>[
+          ('by default', 'flex flex-col', 'text-center'),
+          ('under items-stretch', 'flex flex-col items-stretch', 'text-center'),
+          ('behind a breakpoint', 'flex flex-col', 'md:text-center'),
+          ('from an alias', 'flex flex-col', 'middle'),
+          ('from the column', 'flex flex-col text-center', 'font-bold'),
+        ]) {
+      testWidgets('a centred one-line WText centres in the column $name', (
+        tester,
+      ) async {
+        final Rect line = await lineIn(
+          tester,
+          WText('ab', className: text),
+          column: column,
+          aliases: const {'middle': 'text-center'},
+        );
+
+        expect(line.center.dx, 150);
+      });
+    }
+
+    testWidgets('a text-right or text-end one-line WText ends the column', (
+      tester,
+    ) async {
+      for (final String align in ['text-right', 'text-end']) {
+        final Rect line = await lineIn(tester, WText('ab', className: align));
+
+        expect(line.right, 300, reason: align);
+      }
+    });
+
+    testWidgets('an aligned WText keeps its own width and the items-* of the '
+        'column', (tester) async {
+      // w-32 = 128px, the text centred inside it.
+      final Rect fixed = await lineIn(
+        tester,
+        const WText('ab', className: 'w-32 text-center'),
+      );
+      expect(fixed.center.dx, 64);
+
+      final Rect ended = await lineIn(
+        tester,
+        const WText('ab', className: 'text-center'),
+        column: 'flex flex-col items-end',
+      );
+      expect(ended.right, 300);
+    });
+
+    testWidgets('a start alignment on the WText beats the column and keeps '
+        'the bare tree', (tester) async {
+      final Rect line = await lineIn(
+        tester,
+        const WText('ab', className: 'text-left'),
+        column: 'flex flex-col text-center',
+      );
+
+      // Material's letter spacing sets the glyph box a fraction in.
+      expect(line.left, closeTo(0, 1));
+      expect(find.byType(WindCrossStretch), findsNothing);
     });
 
     testWidgets('bare WText direct column child is still NOT stretched', (

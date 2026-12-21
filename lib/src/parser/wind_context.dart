@@ -135,17 +135,26 @@ class WindContext {
     r'(?<![^\s:])(?:(?:w|h|size|min-w|max-w|min-h|max-h)-screen|min-[wh]-full)(?!\S)',
   );
 
+  /// Whether [className] holds a class that reads the screen size.
+  ///
+  /// The match ignores whether a variant prefix is active (`lg:h-screen` at
+  /// `base`): evaluating prefixes here would duplicate the parser's work, and
+  /// the price of a false positive is only a cache miss on a resize.
+  bool readsScreenSize(String? className) =>
+      className != null && _screenClassRegex.hasMatch(className);
+
   /// Generates a unique cache key based on the current context and class name.
   ///
   /// The screen size joins the key only for a [className] with a class that
-  /// reads it. The breakpoint alone does not say how tall or wide the window
-  /// is, so `h-screen` would keep the first height seen inside a breakpoint,
-  /// while a size in every key would miss the cache for every widget on each
-  /// resize.
-  String cacheKey(String? className) {
+  /// reads it ([readsScreenSize]); [screenSize] false leaves it out, giving
+  /// the key shared by every size. The breakpoint alone does not say how tall
+  /// or wide the window is, so `h-screen` would keep the first height seen
+  /// inside a breakpoint, while a size in every key would miss the cache for
+  /// every widget on each resize.
+  String cacheKey(String? className, {bool screenSize = true}) {
     final sortedStates = activeStates.toList()..sort();
     final statesKey = sortedStates.isEmpty ? '' : ':${sortedStates.join(',')}';
-    final screenKey = className != null && _screenClassRegex.hasMatch(className)
+    final screenKey = screenSize && readsScreenSize(className)
         ? ':${screenWidth}x$screenHeight'
         : '';
     return "$className:$activeBreakpoint:${theme.brightness}:$platform:$isTelevision$statesKey$screenKey";

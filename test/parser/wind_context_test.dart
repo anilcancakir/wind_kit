@@ -319,14 +319,24 @@ void main() {
     });
 
     group('cacheKey and the screen size', () {
-      WindContext sized(double height) => WindContext(
+      WindContext sized(double height, {double width = 800}) => WindContext(
         theme: testTheme,
         activeBreakpoint: 'md',
         platform: 'macos',
         isMobile: false,
-        screenWidth: 800,
+        screenWidth: width,
         screenHeight: height,
       );
+
+      test('differs per screen width for a className that reads it', () {
+        for (final className in ['w-screen', 'min-w-full', 'size-screen']) {
+          expect(
+            sized(600).cacheKey(className),
+            isNot(sized(600, width: 900).cacheKey(className)),
+            reason: className,
+          );
+        }
+      });
 
       test('differs per screen size for a className that reads it', () {
         for (final className in [

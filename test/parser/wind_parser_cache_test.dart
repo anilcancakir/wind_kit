@@ -159,6 +159,58 @@ void main() {
       );
     }
 
+    for (final screenClass in <String>['w-screen', 'min-w-full']) {
+      testWidgets(
+        '$screenClass is parsed again after a width resize inside one breakpoint',
+        (tester) async {
+          addTearDown(tester.view.reset);
+          tester.view.devicePixelRatio = 1.0;
+          final widths = <double?>[];
+
+          Widget probe() => host(
+            Builder(
+              builder: (context) {
+                final style = WindParser.parse(screenClass, context);
+                final constraints = style.constraints;
+                widths.add(style.width ?? constraints?.minWidth);
+                return const SizedBox();
+              },
+            ),
+          );
+
+          tester.view.physicalSize = const Size(800, 600);
+          await tester.pumpWidget(probe());
+          tester.view.physicalSize = const Size(900, 600);
+          await tester.pumpWidget(probe());
+
+          expect(widths.first, 800);
+          expect(widths.last, 900);
+        },
+      );
+    }
+
+    testWidgets('a screen className keeps one cache entry across many sizes', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1.0;
+
+      Widget probe() => host(
+        Builder(
+          builder: (context) {
+            WindParser.parse('h-screen', context);
+            return const SizedBox();
+          },
+        ),
+      );
+
+      for (final height in <double>[600, 650, 700, 750, 800]) {
+        tester.view.physicalSize = Size(800, height);
+        await tester.pumpWidget(probe());
+        expect(WindParser.cacheSize, 1);
+      }
+    });
+
     testWidgets('a WDiv with h-screen follows a resize inside one breakpoint', (
       tester,
     ) async {

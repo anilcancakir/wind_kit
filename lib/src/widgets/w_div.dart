@@ -503,6 +503,9 @@ class WDiv extends StatelessWidget {
     required BuildContext context,
   }) {
     final bool isRelative = styles.positionType == WindPositionType.relative;
+    // `place-items-*`: where the in-flow content of a relative box sits.
+    final AlignmentGeometry stackAlignment =
+        styles.contentAlignment ?? AlignmentDirectional.topStart;
 
     // Case A: Single Child
     if (child != null) {
@@ -515,7 +518,11 @@ class WDiv extends StatelessWidget {
             children: [_buildPositionedChild(child!, context)],
           );
         }
-        return Stack(clipBehavior: Clip.none, children: [child!]);
+        return Stack(
+          alignment: stackAlignment,
+          clipBehavior: Clip.none,
+          children: [child!],
+        );
       }
 
       // If flex display is specified, wrap single child in Row/Column for alignment
@@ -638,6 +645,7 @@ class WDiv extends StatelessWidget {
         );
 
         return Stack(
+          alignment: stackAlignment,
           clipBehavior: Clip.none,
           children: [?normalLayout, ...positionedWidgets],
         );
@@ -1861,6 +1869,14 @@ class WDiv extends StatelessWidget {
     // painted outside the box, so it goes around the clip instead.
     BoxDecoration? ringAroundClip;
 
+    // `place-items-*`. A relative box hands it to its `Stack` instead: an
+    // `Align` around the `Stack` would shrink it to its in-flow content and
+    // move the box its absolute children resolve against.
+    final AlignmentGeometry? contentAlignment =
+        styles.positionType == WindPositionType.relative
+        ? null
+        : styles.contentAlignment;
+
     if (needsContainer) {
       // Merge decoration with shadows (boxShadow + ringShadow)
       BoxDecoration? finalDecoration = styles.decoration;
@@ -1904,7 +1920,7 @@ class WDiv extends StatelessWidget {
       EdgeInsetsGeometry? containerPadding = styles.padding;
       paddingConsumedByContainer =
           containerPadding != null && containerPadding != EdgeInsets.zero;
-      AlignmentGeometry? containerAlignment = styles.alignment;
+      AlignmentGeometry? containerAlignment = contentAlignment;
 
       // A rounded, bordered `overflow-hidden` clips at the PADDING box, as
       // CSS does, rather than at the outer border edge.
@@ -2026,6 +2042,12 @@ class WDiv extends StatelessWidget {
           child: widgetToBuild,
         );
       }
+    } else if (contentAlignment != null && widgetToBuild != null) {
+      // No box to carry the alignment, so it goes on directly, inside the
+      // padding applied below as `Container` would place it.
+      logger.wrapWith("Align", "$contentAlignment");
+      WindPerfCounters.recordWrapperEmission('Align');
+      widgetToBuild = Align(alignment: contentAlignment, child: widgetToBuild);
     }
 
     // 1c. EXPLICIT SIZING (w-*, h-* when not handled by overflow)
@@ -2463,7 +2485,22 @@ class WDiv extends StatelessWidget {
     // ---------------------------------------------------------
     // These must be the outermost widgets to communicate with parents (Row/Column).
 
-    // Apply Alignment (align-self-*)
+    // Apply self placement (`self-*`, `justify-self-*`, `place-self-*`).
+    // The stretch goes inside the `Align`, which loosens the axis it aligns
+    // on and passes the stretched one through.
+    if (styles.selfStretchWidth || styles.selfStretchHeight) {
+      logger.wrapWith(
+        "WindCrossStretch",
+        "width: ${styles.selfStretchWidth}, "
+            "height: ${styles.selfStretchHeight}",
+      );
+      WindPerfCounters.recordWrapperEmission('WindCrossStretch');
+      widgetToBuild = WindCrossStretch(
+        stretchWidth: styles.selfStretchWidth,
+        stretchHeight: styles.selfStretchHeight,
+        child: widgetToBuild,
+      );
+    }
     if (styles.alignment != null) {
       logger.wrapWith("Align", "${styles.alignment}");
       WindPerfCounters.recordWrapperEmission('Align');

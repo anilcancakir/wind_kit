@@ -147,14 +147,15 @@ void main() {
           find.descendant(of: find.byType(ClipRRect), matching: find.byType(T));
 
       await pumpClass(
-        'overflow-hidden rounded-lg border self-center w-32 h-32',
+        'overflow-hidden rounded-lg border place-items-center w-32 h-32',
       );
       expect(alignInClip<Align>(), findsWidgets);
       expect(alignInClip<AnimatedAlign>(), findsNothing);
 
       WindParser.clearCache();
       await pumpClass(
-        'overflow-hidden rounded-lg border self-center duration-300 w-32 h-32',
+        'overflow-hidden rounded-lg border place-items-center duration-300 '
+        'w-32 h-32',
       );
       expect(alignInClip<AnimatedAlign>(), findsOneWidget);
     });

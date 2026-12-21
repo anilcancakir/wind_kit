@@ -77,7 +77,10 @@ Inline colour escape hatches that bypass the cache key:
 | `justify-start` / `-end` / `-center` / `-between` / `-around` / `-evenly` | `MainAxisAlignment` |
 | `items-start` / `-end` / `-center` / `-baseline` / `-stretch` | `CrossAxisAlignment` |
 | `align-content-start` / `-end` / `-center` / `-between` / `-around` / `-evenly` / `-stretch` | Wrap-only, `WrapAlignment` for runs (`-stretch` maps to start) |
-| `align-self-start` / `-end` / `-center` / `-stretch` / `-auto` (or the `self-*` shorthand) | Per-child cross-axis override. `-stretch` and `-auto` currently map to centre: `self-stretch` centres the child instead of stretching it, so set the height explicitly |
+| `align-self-start` / `-end` / `-center` / `-stretch` / `-auto` (or the `self-*` shorthand) | Per-child cross-axis override: vertical in a row, horizontal in a column (`AlignmentDirectional` with both components equal; the main axis hugs the child, so only the cross one moves it). `-stretch` fills a bounded cross axis (`WindCrossStretch`, `WDiv` only), `-auto` defers to `items-*`. Needs a bounded cross axis, like `items-stretch`. Outside a flex parent a lone `self-*` also sets the horizontal axis (`self-end` is the bottom-end corner) |
+| `justify-self-start` / `-center` / `-end` / `-stretch` / `-auto` | Wind extension (CSS reads it only in a grid): the horizontal placement of a single `WDiv`, `WText` or `WButton` in its slot, vertically centred unless `self-*` sets that axis. `justify-self-start` is `Align(alignment: AlignmentDirectional.centerStart)` |
+| `place-self-start` / `-center` / `-end` / `-stretch` / `-auto` | Both axes at once: `place-self-end` is the bottom-end corner. A later `self-*` or `justify-self-*` overrides its own axis |
+| `place-items-start` / `-center` / `-end` | Where the content of a `WDiv` sits inside it: `Stack.alignment` on a `relative` box (in-flow children move, `absolute` ones still resolve against the whole box), `Container.alignment` otherwise. On `WButton`, the label alignment. `place-items-stretch` / `-baseline` and `place-content-*` are not wired |
 | `axis-min` / `axis-max` | Wind-only: `MainAxisSize.min` / `.max` on the parent flex |
 | `grid-cols-N` | N columns (any integer); renders as `Wrap` with computed column widths. Add `items-stretch` for equal-height rows: each row is a real-layout equal-height row (measures each cell, re-lays to at least the tallest via a MIN height, never a tight squeeze), not `IntrinsicHeight`, so cells containing a `flex flex-col`, `h-full`, or `basis-*` stretch without asserting or overflowing (#139, #141); none of those three carries a `LayoutBuilder` any more. A child takes `col-span-N` (or `col-span-full`, `md:col-span-2`): N columns plus the N-1 gaps, capped at the column count, sparse packing, read from the direct child only (a `WDiv`, `WText` or `WButton` with a `className`, or a `style` with `gridColSpan`; a `WAnchor` or plain widget keeps one column; a `hover:` or `focus:` span on the child's own anchor is unsupported, while the enclosing anchor's state applies), ignored under `overflow-x-auto\|scroll`; no `row-span-*` |
 | `order-0` through `order-12` | Child order index |
@@ -483,7 +486,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 **Layout / flex:**
 - `flex-nowrap` (default; omit `wrap`)
 - `flex-wrap-reverse`
-- `place-*` (the flex parser claims it but has no handler)
+- `place-content-*`, `place-items-stretch`, `place-items-baseline` (unclaimed, so the debug build reports them as unknown; `place-self-*` and `place-items-start|center|end` are wired)
 - `flex-shrink-0` / `flex-grow-0` and numeric `shrink-N` / `grow-N` with N above 0 (only `shrink`, `shrink-0`, `flex-shrink`, `grow`, `grow-0` and `flex-grow` are wired)
 
 (`flex-wrap` is not in this list: it is aliased to `wrap` and resolves, printing a one-time `kDebugMode` hint that points at the canonical `wrap`.)

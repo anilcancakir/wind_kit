@@ -57,6 +57,46 @@ void main() {
 
       expect(tester.getSize(find.byType(WindCrossStretch)).width, 42);
     });
+
+    testWidgets('fills a bounded height only when asked, and follows updates', (
+      tester,
+    ) async {
+      Future<Size> pumpStretch({
+        required bool stretchWidth,
+        required bool stretchHeight,
+      }) async {
+        await tester.pumpWidget(
+          host(
+            SizedBox(
+              width: 300,
+              height: 100,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: WindCrossStretch(
+                  stretchWidth: stretchWidth,
+                  stretchHeight: stretchHeight,
+                  child: const SizedBox(width: 20, height: 10),
+                ),
+              ),
+            ),
+          ),
+        );
+        return tester.getSize(find.byType(WindCrossStretch));
+      }
+
+      expect(
+        await pumpStretch(stretchWidth: false, stretchHeight: true),
+        const Size(20, 100),
+      );
+      expect(
+        await pumpStretch(stretchWidth: true, stretchHeight: false),
+        const Size(300, 10),
+      );
+      expect(
+        await pumpStretch(stretchWidth: true, stretchHeight: true),
+        const Size(300, 100),
+      );
+    });
   });
 
   group('column fractional basis (WindMainExtentProvider / WindFractionBasis)', () {

@@ -108,8 +108,30 @@ class WindStyle {
   /// ignores grow/shrink interplay.
   final double? basisSize;
 
-  /// Alignment for flex or grid display type e.g., align-self-center, align-self-start
-  final Alignment? alignment;
+  /// Where the box sits in the slot its parent gives it, from `self-*`,
+  /// `align-self-*`, `justify-self-*` and `place-self-*`.
+  ///
+  /// `justify-self-*` sets the horizontal component and `self-*` the vertical
+  /// one. A lone `self-*` sets both, so inside a flex parent, whose main axis
+  /// hugs the child, only the cross-axis component moves it, in a row or a
+  /// column alike. Null when no class places the box, or when both axes
+  /// stretch.
+  final AlignmentGeometry? alignment;
+
+  /// Whether the box fills the width its parent bounds (`justify-self-stretch`,
+  /// `place-self-stretch`, a lone `self-stretch`). An unbounded width, the
+  /// main axis of a row, is left alone.
+  final bool selfStretchWidth;
+
+  /// Whether the box fills the height its parent bounds (`self-stretch`,
+  /// `place-self-stretch`). An unbounded height, the main axis of a column, is
+  /// left alone.
+  final bool selfStretchHeight;
+
+  /// Where the content of the box sits inside it, from `place-items-*`: the
+  /// `Stack.alignment` of a `relative` box, the `Container.alignment` of any
+  /// other.
+  final AlignmentGeometry? contentAlignment;
 
   /// Text baseline for baseline alignment (required when using items-baseline)
   final TextBaseline? textBaseline;
@@ -321,6 +343,9 @@ class WindStyle {
     this.basisFactor,
     this.basisSize,
     this.alignment,
+    this.selfStretchWidth = false,
+    this.selfStretchHeight = false,
+    this.contentAlignment,
     this.textBaseline,
     this.gridCols,
     this.gridColSpan,
@@ -398,7 +423,10 @@ class WindStyle {
     FlexFit? flexFit,
     double? basisFactor,
     double? basisSize,
-    Alignment? alignment,
+    AlignmentGeometry? alignment,
+    bool? selfStretchWidth,
+    bool? selfStretchHeight,
+    AlignmentGeometry? contentAlignment,
     TextBaseline? textBaseline,
     int? gridCols,
     int? gridColSpan,
@@ -494,6 +522,9 @@ class WindStyle {
       basisFactor: basisFactor ?? this.basisFactor,
       basisSize: basisSize ?? this.basisSize,
       alignment: alignment ?? this.alignment,
+      selfStretchWidth: selfStretchWidth ?? this.selfStretchWidth,
+      selfStretchHeight: selfStretchHeight ?? this.selfStretchHeight,
+      contentAlignment: contentAlignment ?? this.contentAlignment,
       textBaseline: textBaseline ?? this.textBaseline,
       gridCols: gridCols ?? this.gridCols,
       gridColSpan: gridColSpan ?? this.gridColSpan,
@@ -582,6 +613,9 @@ class WindStyle {
           basisFactor == other.basisFactor &&
           basisSize == other.basisSize &&
           alignment == other.alignment &&
+          selfStretchWidth == other.selfStretchWidth &&
+          selfStretchHeight == other.selfStretchHeight &&
+          contentAlignment == other.contentAlignment &&
           textBaseline == other.textBaseline &&
           gridCols == other.gridCols &&
           gridColSpan == other.gridColSpan &&
@@ -660,6 +694,9 @@ class WindStyle {
       basisFactor.hashCode ^
       basisSize.hashCode ^
       alignment.hashCode ^
+      selfStretchWidth.hashCode ^
+      selfStretchHeight.hashCode ^
+      contentAlignment.hashCode ^
       textBaseline.hashCode ^
       gridCols.hashCode ^
       gridColSpan.hashCode ^
@@ -888,6 +925,9 @@ class WindStyle {
         'basisFactor: $basisFactor, '
         'basisSize: $basisSize, '
         'alignment: $alignment, '
+        'selfStretchWidth: $selfStretchWidth, '
+        'selfStretchHeight: $selfStretchHeight, '
+        'contentAlignment: $contentAlignment, '
         'textBaseline: $textBaseline, '
         'gridCols: $gridCols, '
         'gridColSpan: $gridColSpan, '

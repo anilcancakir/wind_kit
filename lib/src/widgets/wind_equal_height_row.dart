@@ -266,15 +266,56 @@ class _RenderEqualHeightRow extends RenderBox
 /// intrinsic dimensions` assert. When the incoming width is unbounded (a bare
 /// `Row` main-axis slot, `UnconstrainedBox`, a horizontal scroll) it degrades to
 /// the child's content width instead of forcing an infinite width.
+///
+/// [stretchHeight] does the same on the vertical axis, for `self-stretch`:
+/// a flex parent bounds only its cross axis, so filling every bounded axis
+/// fills the cross axis of a row and of a column alike.
 class WindCrossStretch extends SingleChildRenderObjectWidget {
-  const WindCrossStretch({super.key, required super.child});
+  const WindCrossStretch({
+    super.key,
+    this.stretchWidth = true,
+    this.stretchHeight = false,
+    required super.child,
+  });
+
+  /// Whether a bounded incoming width is filled.
+  final bool stretchWidth;
+
+  /// Whether a bounded incoming height is filled.
+  final bool stretchHeight;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderCrossStretch();
+      _RenderCrossStretch(stretchWidth, stretchHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    (renderObject as _RenderCrossStretch)
+      ..stretchWidth = stretchWidth
+      ..stretchHeight = stretchHeight;
+  }
 }
 
 class _RenderCrossStretch extends RenderProxyBox {
+  _RenderCrossStretch(this._stretchWidth, this._stretchHeight);
+
+  bool _stretchWidth;
+  set stretchWidth(bool value) {
+    if (value == _stretchWidth) return;
+    _stretchWidth = value;
+    markNeedsLayout();
+  }
+
+  bool _stretchHeight;
+  set stretchHeight(bool value) {
+    if (value == _stretchHeight) return;
+    _stretchHeight = value;
+    markNeedsLayout();
+  }
+
   @override
   void performLayout() {
     final RenderBox? child = this.child;
@@ -282,19 +323,17 @@ class _RenderCrossStretch extends RenderProxyBox {
       size = constraints.smallest;
       return;
     }
-    if (constraints.maxWidth.isFinite) {
-      child.layout(
-        BoxConstraints(
-          minWidth: constraints.maxWidth,
-          maxWidth: constraints.maxWidth,
-          minHeight: constraints.minHeight,
-          maxHeight: constraints.maxHeight,
-        ),
-        parentUsesSize: true,
-      );
-    } else {
-      child.layout(constraints, parentUsesSize: true);
-    }
+    child.layout(
+      constraints.tighten(
+        width: _stretchWidth && constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : null,
+        height: _stretchHeight && constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : null,
+      ),
+      parentUsesSize: true,
+    );
     size = child.size;
   }
 }

@@ -310,6 +310,9 @@ Label alignment:
 - Without `justify-center`, `items-center` / `items-end` align it on the cross axis only (vertical for a row, horizontal under `flex-col`) and keep it at the start of the main axis, so `inline-flex items-center px-4 h-14` paints its label vertically centred. The button keeps its content size unless a width or height is set.
 - Only the cross axis is loosened: the main axis passes its constraints through, so a `w-full` (or parent-tightened) button still gives a `text-center` child its full width and centres it.
 - No `items-*`, `items-start`, `items-stretch` or `items-baseline` leave the label at the top start.
+- `place-items-start` / `-center` / `-end` place the label on both axes, after `justify-center` and before `items-*`.
+
+Placement of the button itself: `self-*`, `justify-self-*` and `place-self-*` move the button in its slot through an `Align` outside its anchor, so the tap target, hover region and focus rect stay the button's own box. `self-start` in a `flex flex-col` keeps the button at its content width at the start instead of the column width. A `hover:` or `focus:` variant of these classes does not apply.
 
 Disabled state:
 - `disabled: true` blocks all taps and sets the cursor to `SystemMouseCursors.forbidden`.

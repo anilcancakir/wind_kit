@@ -202,7 +202,11 @@ WButton(
 <a name="all-supported-classes"></a>
 ## All Supported Classes
 
-`WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, `justify-center` / alignment and `items-center` / `items-end`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`.
+`WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, `justify-center`, `place-items-*` and `items-center` / `items-end`, and places itself by `self-*`, `justify-self-*` and `place-self-*`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`.
+
+`self-start` in a column keeps the button at its own width at the start instead of the column width, and `place-self-end` puts it in the bottom-end corner of its slot ([Placing a Single Child](../layout/flexbox.md#placing-a-single-child)). The `Align` goes outside the button's anchor, so the tap target and the focus rect stay the button's own box; a `hover:` or `focus:` variant of these classes does not apply.
+
+`place-items-start`, `place-items-center` and `place-items-end` place the label on both axes inside a button larger than it.
 
 `justify-center` centres the child on both axes. Without it, `items-center` and `items-end` place the child on the cross axis, as a flex row places its child (a column under `flex-col`), so `inline-flex items-center h-14` paints the label vertically centred at the start; the button still sizes to its content unless a width or height is set. Only the cross axis is loosened: on the main axis the child keeps the constraints the button gives it, so `w-full inline-flex items-center` with a `WText(..., className: 'text-center')` child still centres the label across the full width.
 

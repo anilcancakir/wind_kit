@@ -23,6 +23,8 @@ import 'wind_parser_interface.dart';
 /// - **Flex Sizing:** `shrink`, `shrink-0`, `flex-shrink`
 /// - **Align Self:** `align-self-start`, `align-self-end`, `align-self-center`, `align-self-stretch`, `align-self-auto`
 ///   plus the Tailwind shorthand `self-start`, `self-end`, `self-center`, `self-stretch`, `self-auto`
+/// - **Justify / Place Self:** `justify-self-*` and `place-self-*` with the same five values
+/// - **Place Items:** `place-items-start`, `place-items-center`, `place-items-end`
 /// - **Grid:** `grid-cols-*` (numeric values only), `col-span-N`, `col-span-full`
 /// - **Axis Size:** `axis-min`, `axis-max` (Custom Wind utilities)
 ///
@@ -177,13 +179,31 @@ class FlexboxGridParser implements WindParserInterface {
     'flex-shrink': FlexFit.loose,
   };
 
-  /// Maps align-self child properties to `Alignment`
-  static const _alignSelfMap = <String, Alignment>{
-    'align-self-start': Alignment.topCenter,
-    'align-self-end': Alignment.bottomCenter,
-    'align-self-center': Alignment.center,
-    'align-self-stretch': Alignment.center,
-    'align-self-auto': Alignment.center,
+  /// The self-placement families and the axes each one sets: `cross` is the
+  /// vertical axis, or the cross axis of a flex parent, `inline` the
+  /// horizontal one.
+  static const _selfPlacementPrefixes = <String, ({bool cross, bool inline})>{
+    'align-self-': (cross: true, inline: false),
+    'self-': (cross: true, inline: false),
+    'justify-self-': (cross: false, inline: true),
+    'place-self-': (cross: true, inline: true),
+  };
+
+  /// The values a self-placement class takes. `auto` maps to null: it defers
+  /// to the parent, and still wins last-class-wins over an earlier value.
+  static const _selfPlacements = <String, _SelfPlacement?>{
+    'start': _SelfPlacement.start,
+    'center': _SelfPlacement.center,
+    'end': _SelfPlacement.end,
+    'stretch': _SelfPlacement.stretch,
+    'auto': null,
+  };
+
+  /// Maps place-items classes to where the content of the box sits.
+  static const _placeItemsMap = <String, AlignmentGeometry>{
+    'place-items-start': AlignmentDirectional.topStart,
+    'place-items-center': AlignmentDirectional.center,
+    'place-items-end': AlignmentDirectional.bottomEnd,
   };
 
   /// Parses flexbox and grid related classes and returns updated WindStyle
@@ -221,7 +241,13 @@ class FlexboxGridParser implements WindParserInterface {
     bool flexFitResolved = false;
     double? basisFactor;
     double? basisSize;
-    Alignment? alignment;
+    // `auto` resolves an axis to null, so resolution is tracked apart from
+    // the value, as for the flex slots above.
+    _SelfPlacement? crossPlacement;
+    _SelfPlacement? inlinePlacement;
+    bool crossResolved = false;
+    bool inlineResolved = false;
+    AlignmentGeometry? contentAlignment;
     TextBaseline? textBaseline;
     int? gridCols;
     int? gridColSpan;
@@ -302,14 +328,21 @@ class FlexboxGridParser implements WindParserInterface {
       } else if (!flexFitResolved && _flexFitMap.containsKey(className)) {
         flexFit = _flexFitMap[className];
         flexFitResolved = true;
-      } else if (alignment == null && _alignSelfMap.containsKey(className)) {
-        alignment = _alignSelfMap[className];
-      } else if (alignment == null && className.startsWith('self-')) {
-        // Tailwind's canonical shorthand `self-*` aliases `align-self-*`.
-        // Normalize to the long form so both routes share one mapping
-        // (an unmapped token like `self-baseline` resolves to null, exactly
-        // as `align-self-baseline` would).
-        alignment = _alignSelfMap['align-$className'];
+      } else if (_selfPlacement(className) case (
+        final ({bool cross, bool inline}) axes,
+        final _SelfPlacement? placement,
+      )) {
+        if (axes.cross && !crossResolved) {
+          crossPlacement = placement;
+          crossResolved = true;
+        }
+        if (axes.inline && !inlineResolved) {
+          inlinePlacement = placement;
+          inlineResolved = true;
+        }
+      } else if (contentAlignment == null &&
+          _placeItemsMap.containsKey(className)) {
+        contentAlignment = _placeItemsMap[className];
       } else {
         // No match or skipped.
       }
@@ -398,6 +431,11 @@ class FlexboxGridParser implements WindParserInterface {
       }
     }
 
+    final self = _resolveSelfPlacement(
+      cross: crossPlacement,
+      inline: inlinePlacement,
+    );
+
     final bool didChange =
         displayType != null ||
         flexDirection != null ||
@@ -412,7 +450,10 @@ class FlexboxGridParser implements WindParserInterface {
         flexFit != null ||
         basisFactor != null ||
         basisSize != null ||
-        alignment != null ||
+        self.alignment != null ||
+        self.stretchWidth ||
+        self.stretchHeight ||
+        contentAlignment != null ||
         textBaseline != null ||
         gridCols != null ||
         gridColSpan != null ||
@@ -437,7 +478,10 @@ class FlexboxGridParser implements WindParserInterface {
       flexFit: flexFit,
       basisFactor: basisFactor,
       basisSize: basisSize,
-      alignment: alignment,
+      alignment: self.alignment,
+      selfStretchWidth: self.stretchWidth ? true : null,
+      selfStretchHeight: self.stretchHeight ? true : null,
+      contentAlignment: contentAlignment,
       textBaseline: textBaseline,
       gridCols: gridCols,
       gridColSpan: gridColSpan,
@@ -470,6 +514,74 @@ class FlexboxGridParser implements WindParserInterface {
         className.startsWith('space-x-') ||
         className.startsWith('space-y-') ||
         className.startsWith('axis-') ||
-        className.startsWith('place-');
+        _placeItemsMap.containsKey(className) ||
+        (className.startsWith('place-self-') &&
+            _selfPlacement(className) != null);
   }
+
+  /// The axes [className] places and the value it places them at, or null
+  /// when it is no self-placement class with a known value.
+  static (({bool cross, bool inline}), _SelfPlacement?)? _selfPlacement(
+    String className,
+  ) {
+    for (final MapEntry(key: prefix, value: axes)
+        in _selfPlacementPrefixes.entries) {
+      if (!className.startsWith(prefix)) continue;
+
+      final String value = className.substring(prefix.length);
+      if (!_selfPlacements.containsKey(value)) return null;
+
+      return (axes, _selfPlacements[value]);
+    }
+
+    return null;
+  }
+
+  /// Turns the per-axis placements into the box's alignment and the axes it
+  /// stretches on.
+  ///
+  /// A lone cross placement (`self-*`) also takes the horizontal axis: a flex
+  /// parent hands a non-flex child an unbounded main axis, along which an
+  /// `Align` hugs the child, so only the component on the parent's cross axis
+  /// moves it, whichever axis that is. A lone horizontal placement
+  /// (`justify-self-*`) centres vertically, as Flutter's `Align` does.
+  static ({AlignmentGeometry? alignment, bool stretchWidth, bool stretchHeight})
+  _resolveSelfPlacement({
+    required _SelfPlacement? cross,
+    required _SelfPlacement? inline,
+  }) {
+    final _SelfPlacement? horizontal = inline ?? cross;
+    final _SelfPlacement? vertical =
+        cross ?? (inline == null ? null : _SelfPlacement.center);
+
+    final bool stretchWidth = horizontal == _SelfPlacement.stretch;
+    final bool stretchHeight = vertical == _SelfPlacement.stretch;
+    final bool aligns =
+        (horizontal != null || vertical != null) &&
+        !(stretchWidth && stretchHeight);
+
+    return (
+      alignment: aligns
+          ? AlignmentDirectional(horizontal?.offset ?? 0, vertical?.offset ?? 0)
+          : null,
+      stretchWidth: stretchWidth,
+      stretchHeight: stretchHeight,
+    );
+  }
+}
+
+/// A value of a self-placement class on one axis.
+enum _SelfPlacement {
+  start(-1),
+  center(0),
+  end(1),
+
+  /// Fills the axis; its offset is moot, since the box is as long as the
+  /// slot.
+  stretch(0);
+
+  const _SelfPlacement(this.offset);
+
+  /// The `AlignmentDirectional` component for this value.
+  final double offset;
 }

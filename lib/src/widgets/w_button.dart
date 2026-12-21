@@ -238,11 +238,11 @@ class WButton extends StatelessWidget {
 
           // Determine alignment for content
           // justify-center in flex maps to centered content
-          Alignment? containerAlignment;
+          AlignmentGeometry? containerAlignment;
           if (styles.mainAxisAlignment == MainAxisAlignment.center) {
             containerAlignment = Alignment.center;
-          } else if (styles.alignment != null) {
-            containerAlignment = styles.alignment;
+          } else if (styles.contentAlignment != null) {
+            containerAlignment = styles.contentAlignment;
           } else {
             content = _alignOnCrossAxis(content, styles);
           }
@@ -327,7 +327,7 @@ class WButton extends StatelessWidget {
     );
 
     if (hasCallback) {
-      return anchor;
+      return _placeSelf(context, anchor);
     }
 
     // With no callback WAnchor is gestureless and publishes nothing, which is
@@ -336,15 +336,40 @@ class WButton extends StatelessWidget {
     // button publishes its own node, never enabled, since nothing can run.
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
     WindPerfCounters.recordWrapperEmission('Semantics');
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        enabled: false,
-        label: semanticLabel,
-        excludeSemantics: semanticLabel != null,
-        child: anchor,
+    return _placeSelf(
+      context,
+      MergeSemantics(
+        child: Semantics(
+          button: true,
+          enabled: false,
+          label: semanticLabel,
+          excludeSemantics: semanticLabel != null,
+          child: anchor,
+        ),
       ),
     );
+  }
+
+  /// Places [button] in its slot by `self-*`, `justify-self-*` or
+  /// `place-self-*`, as `WDiv` and `WText` place themselves.
+  ///
+  /// The `Align` goes outside the anchor, so the tap target, the hover region
+  /// and the focus rect stay the button's own box rather than the slot. The
+  /// className is read without the anchor's hover and focus states for that
+  /// reason, so a `hover:self-*` does not apply.
+  Widget _placeSelf(BuildContext context, Widget button) {
+    final String? classes = className;
+    if (classes == null || !classes.contains('self-')) return button;
+
+    final AlignmentGeometry? alignment = WindParser.parse(
+      classes,
+      context,
+      states: states,
+    ).alignment;
+    if (alignment == null) return button;
+
+    WindPerfCounters.recordWrapperEmission('Align');
+    return Align(alignment: alignment, child: button);
   }
 
   /// Whether [loadingText] has a readable caption to render.

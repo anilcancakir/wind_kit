@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../parser/alias_expander.dart';
 import '../parser/wind_parser.dart';
+import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../theme/wind_theme.dart';
@@ -202,10 +203,20 @@ class WButton extends StatelessWidget {
             if (anchorState?.isFocused ?? false) 'focus',
           };
 
-          // Parse styles with current states
-          final WindStyle styles = className != null
-              ? WindParser.parse(className!, innerContext, states: activeStates)
-              : const WindStyle();
+          // Parse styles with current states. The shape names the wrappers
+          // some state of the className emits, held at every state with a
+          // no-op value so a hover or focus change never remounts the child
+          // (#389); null without a state variant.
+          final ({WindStyle style, WindStateShape? shape}) parsed =
+              className != null
+              ? WindParser.parseWithShape(
+                  className!,
+                  innerContext,
+                  states: activeStates,
+                )
+              : (style: const WindStyle(), shape: null);
+          final WindStyle styles = parsed.style;
+          final WindStateShape? shape = parsed.shape;
 
           // Build content
           Widget content = isLoading ? _buildLoadingContent(styles) : child;
@@ -255,7 +266,10 @@ class WButton extends StatelessWidget {
           // every `shadow-*` on a button.
           final List<BoxShadow>? shadows = styles.boxShadow;
           final BoxDecoration? decoration = shadows == null || shadows.isEmpty
-              ? styles.decoration
+              ? styles.decoration ??
+                    ((shape?.decoration ?? false)
+                        ? WindStateShape.idleDecoration
+                        : null)
               : (styles.decoration ?? const BoxDecoration()).copyWith(
                   boxShadow: shadows,
                 );
@@ -268,8 +282,16 @@ class WButton extends StatelessWidget {
             height: styles.heightFactor != null
                 ? double.infinity
                 : styles.height,
-            constraints: styles.constraints,
-            padding: styles.padding,
+            constraints:
+                styles.constraints ??
+                ((shape?.constraints ?? false) || (shape?.fraction ?? false)
+                    ? const BoxConstraints()
+                    : null),
+            // Under a shape a zero padding (`selected:p-[0%]`) counts as none,
+            // as in `WDiv`, so only the shape decides whether it is held.
+            padding: shape == null
+                ? styles.padding
+                : (shape.padding ? styles.padding ?? EdgeInsets.zero : null),
             decoration: decoration,
             alignment: containerAlignment,
             child: DefaultTextStyle.merge(
@@ -288,7 +310,9 @@ class WButton extends StatelessWidget {
           // The ring, an outline around the box (`WindStyle.ringOutline`).
           // A button is the control most often focused from the keyboard, and
           // its `focus:ring-*` painted nothing until this.
-          final BoxDecoration? ring = styles.ringOutline;
+          final BoxDecoration? ring =
+              styles.ringOutline ??
+              ((shape?.ring ?? false) ? WindStateShape.idleDecoration : null);
           if (ring != null) {
             WindPerfCounters.recordWrapperEmission('DecoratedBox');
             styledButton = DecoratedBox(
@@ -301,9 +325,15 @@ class WButton extends StatelessWidget {
           // The opacity, as `WDiv` applies it: animated under a transition.
           // It is how a `disabled:` or `loading:` button usually fades, and it
           // painted nothing until this.
-          final double? opacity = styles.opacity;
+          // Held at full opacity while a state that fades the button is off.
+          final double? opacity =
+              styles.opacity ?? ((shape?.opacity ?? false) ? 1.0 : null);
           if (opacity != null) {
-            final Duration? duration = styles.transitionDuration;
+            // A state-scoped `duration-*` holds the animated wrapper at every
+            // state, at zero while the state is off (#389).
+            final Duration? duration =
+                styles.transitionDuration ??
+                ((shape?.transition ?? false) ? Duration.zero : null);
             if (duration != null) {
               WindPerfCounters.recordWrapperEmission('AnimatedOpacity');
               styledButton = AnimatedOpacity(

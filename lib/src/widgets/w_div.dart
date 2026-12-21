@@ -4,6 +4,7 @@ import '../parser/alias_expander.dart';
 import '../parser/parsers/padding_parser.dart';
 import '../parser/parsers/position_parser.dart';
 import '../parser/wind_parser.dart';
+import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
@@ -271,15 +272,20 @@ class WDiv extends StatelessWidget {
     };
 
     // We delegate parsing to the WindParser "Orchestrator".
-    // It handles caching, precedence, and state resolution internally.
-    final WindStyle styles = className != null
-        ? WindParser.parse(
+    // It handles caching, precedence, and state resolution internally. The
+    // shape names the wrappers some state of the className emits, held at
+    // every state so a state change never remounts the children (#389); null
+    // without a state variant, which keeps the elided tree.
+    final ({WindStyle style, WindStateShape? shape}) parsed = className != null
+        ? WindParser.parseWithShape(
             className!,
             context,
             baseStyle: style,
             states: activeStates,
           )
-        : style ?? const WindStyle();
+        : (style: style ?? const WindStyle(), shape: null);
+    final WindStyle styles = parsed.style;
+    final WindStateShape? shape = parsed.shape;
 
     // 2. DEBUGGING (The Developer Experience)
     // If debug mode is active via the `debug` utility class,
@@ -341,6 +347,7 @@ class WDiv extends StatelessWidget {
       context: context,
       skipFlexWrap: skipFlexWrap,
       focusLift: focusLift,
+      shape: shape,
     );
 
     /// 6. TEXT STYLES (If applicable)
@@ -368,7 +375,8 @@ class WDiv extends StatelessWidget {
         hasTextAlign ||
         hasSoftWrap ||
         hasTextOverflow ||
-        hasMaxLines) {
+        hasMaxLines ||
+        (shape?.text ?? false)) {
       logger.wrapWith("DefaultTextStyle.merge", "style: $textStyle");
       WindPerfCounters.recordWrapperEmission('DefaultTextStyle');
 
@@ -395,20 +403,24 @@ class WDiv extends StatelessWidget {
 
     // 8. OPACITY (Effects Layer)
     // Wrap with AnimatedOpacity if transition duration is set, else static Opacity.
-    if (styles.opacity != null) {
-      if (styles.transitionDuration != null) {
-        logger.wrapWith("AnimatedOpacity", "opacity: ${styles.opacity}");
+    // Held at full opacity while a state that fades the div is off.
+    final double? opacity =
+        styles.opacity ?? ((shape?.opacity ?? false) ? 1.0 : null);
+    final Duration? transition = _heldTransition(styles, shape);
+    if (opacity != null) {
+      if (transition != null) {
+        logger.wrapWith("AnimatedOpacity", "opacity: $opacity");
         WindPerfCounters.recordWrapperEmission('AnimatedOpacity');
         finalWidget = AnimatedOpacity(
-          duration: styles.transitionDuration!,
+          duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,
-          opacity: styles.opacity!,
+          opacity: opacity,
           child: finalWidget,
         );
       } else {
-        logger.wrapWith("Opacity", "opacity: ${styles.opacity}");
+        logger.wrapWith("Opacity", "opacity: $opacity");
         WindPerfCounters.recordWrapperEmission('Opacity');
-        finalWidget = Opacity(opacity: styles.opacity!, child: finalWidget);
+        finalWidget = Opacity(opacity: opacity, child: finalWidget);
       }
     }
 
@@ -419,12 +431,15 @@ class WDiv extends StatelessWidget {
     // MouseRegion uses click when the anchor has gesture callbacks, basic when
     // it is disabled, and defers otherwise); either way this inner cursor
     // MouseRegion is deeper in the tree,
-    // so its cursor wins for the area it covers.
-    if (styles.mouseCursor != null) {
+    // so its cursor wins for the area it covers. While a state that sets the
+    // cursor is off, the region defers and lets the pointer through to the
+    // regions behind it, as if it were absent.
+    if (styles.mouseCursor != null || (shape?.cursor ?? false)) {
       logger.wrapWith("MouseRegion", "cursor: ${styles.mouseCursor}");
       WindPerfCounters.recordWrapperEmission('MouseRegion');
       finalWidget = MouseRegion(
-        cursor: styles.mouseCursor!,
+        cursor: styles.mouseCursor ?? MouseCursor.defer,
+        opaque: styles.mouseCursor != null,
         child: finalWidget,
       );
     }
@@ -447,6 +462,17 @@ class WDiv extends StatelessWidget {
     logger.printFinalCode();
     return finalWidget;
   }
+
+  /// The duration the animated wrappers run at, or null for the static ones.
+  ///
+  /// A className whose `duration-*` lives in a state holds the animated
+  /// wrappers at every state, at [Duration.zero] while that state is off, so
+  /// switching the state never swaps `Opacity` for `AnimatedOpacity` or the
+  /// box for `AnimatedContainer` (#389). Entering the state animates at its
+  /// duration; leaving it lands at once, as CSS does when the duration goes.
+  static Duration? _heldTransition(WindStyle styles, WindStateShape? shape) =>
+      styles.transitionDuration ??
+      ((shape?.transition ?? false) ? Duration.zero : null);
 
   /// [classes] with the theme's aliases expanded as the parsers see them, for
   /// a decision read from the className text.
@@ -1753,7 +1779,9 @@ class WDiv extends StatelessWidget {
   ///    which is what lets `w-full` be clamped by `max-w-*`.
   ///
   /// A zero padding is skipped where `Container` would emit it: it neither
-  /// moves nor resizes anything.
+  /// moves nor resizes anything. [keepZeroPadding] keeps it for a className
+  /// some state of which pads or borders the box, so the state change does not
+  /// add or drop the `Padding` (see [WindStateShape]).
   Widget _buildBox({
     required Widget? child,
     required double? width,
@@ -1763,6 +1791,7 @@ class WDiv extends StatelessWidget {
     required EdgeInsetsGeometry? padding,
     required AlignmentGeometry? alignment,
     required WindLogger logger,
+    bool keepZeroPadding = false,
   }) {
     final BoxConstraints? effectiveConstraints =
         (width != null || height != null)
@@ -1796,10 +1825,14 @@ class WDiv extends StatelessWidget {
         inset,
       ),
     };
-    if (effectivePadding != null && effectivePadding != EdgeInsets.zero) {
+    if (keepZeroPadding ||
+        (effectivePadding != null && effectivePadding != EdgeInsets.zero)) {
       logger.wrapWith("Padding", "$effectivePadding");
       WindPerfCounters.recordWrapperEmission('Padding');
-      current = Padding(padding: effectivePadding, child: current);
+      current = Padding(
+        padding: effectivePadding ?? EdgeInsets.zero,
+        child: current,
+      );
     }
 
     if (decoration != null) {
@@ -1840,6 +1873,7 @@ class WDiv extends StatelessWidget {
     required BuildContext context,
     bool skipFlexWrap = false,
     double? focusLift,
+    WindStateShape? shape,
   }) {
     Widget? widgetToBuild;
     if (styles.paddingFraction == null &&
@@ -1850,6 +1884,7 @@ class WDiv extends StatelessWidget {
         logger: logger,
         context: context,
         focusLift: focusLift,
+        shape: shape,
       );
     } else {
       logger.wrapWith(
@@ -1885,6 +1920,7 @@ class WDiv extends StatelessWidget {
                   logger: layoutLogger,
                   context: context,
                   focusLift: focusLift,
+                  shape: shape,
                 ) ??
                 const SizedBox.shrink();
           }
@@ -1954,12 +1990,19 @@ class WDiv extends StatelessWidget {
   /// The box layers of the pipeline, from the decoration out to the margin:
   /// everything the padding reaches, so a percentage padding resolved into
   /// [styles] reaches all of it.
+  ///
+  /// With a [shape], each layer some state of the className emits is emitted
+  /// at every state with a no-op value while that state is off, so a state
+  /// change keeps the depth of the tree (#389). The layers keyed to the
+  /// layout (the overflow clip and scroll, the fractional sizes, `place-items`)
+  /// still follow the live style.
   Widget? _buildBoxLayers({
     required WindStyle styles,
     required Widget? content,
     required WindLogger logger,
     required BuildContext context,
     double? focusLift,
+    WindStateShape? shape,
   }) {
     Widget? widgetToBuild = content;
 
@@ -2003,7 +2046,10 @@ class WDiv extends StatelessWidget {
 
     // For overflow, we DON'T want to constrain children
     // Instead, we'll apply constraints to an outer SizedBox
-    final BoxConstraints? innerConstraints = hasOverflow ? null : constraints;
+    final BoxConstraints? innerConstraints = hasOverflow
+        ? null
+        : constraints ??
+              ((shape?.constraints ?? false) ? const BoxConstraints() : null);
     final BoxConstraints? outerConstraints = hasOverflow ? constraints : null;
 
     // For full-size (w-full/h-full), Container should expand to fill parent
@@ -2025,7 +2071,12 @@ class WDiv extends StatelessWidget {
         innerConstraints != null ||
         (styles.boxShadow?.isNotEmpty ?? false) ||
         (styles.ringShadow?.isNotEmpty ?? false) ||
-        backgroundColor != null;
+        backgroundColor != null ||
+        (shape?.box ?? false);
+
+    // Whether some state pads or borders the box, so its padding wrapper is
+    // held at zero in the states that do not.
+    final bool keepPadding = shape?.padding ?? false;
 
     // Track if padding is consumed by Container (so we don't apply it again)
     bool paddingConsumedByContainer = false;
@@ -2085,10 +2136,18 @@ class WDiv extends StatelessWidget {
         }
       }
 
+      // The idle decoration paints nothing and takes no pointer, and holds the
+      // `DecoratedBox` for the state that fills or strokes the box.
+      if (finalDecoration == null && (shape?.decoration ?? false)) {
+        finalDecoration = WindStateShape.idleDecoration;
+      }
+
       // Padding should be INSIDE the container (Tailwind behavior)
-      EdgeInsetsGeometry? containerPadding = styles.padding;
+      EdgeInsetsGeometry? containerPadding =
+          styles.padding ?? (keepPadding ? EdgeInsets.zero : null);
       paddingConsumedByContainer =
-          containerPadding != null && containerPadding != EdgeInsets.zero;
+          keepPadding ||
+          (containerPadding != null && containerPadding != EdgeInsets.zero);
       AlignmentGeometry? containerAlignment = contentAlignment;
 
       // A rounded, bordered `overflow-hidden` clips at the PADDING box, as
@@ -2117,7 +2176,7 @@ class WDiv extends StatelessWidget {
           // Under `duration-*` the padding and alignment keep tweening: they
           // leave `AnimatedContainer` for the clip, so they take its duration
           // and curve with them.
-          final Duration? duration = styles.transitionDuration;
+          final Duration? duration = _heldTransition(styles, shape);
           final Curve curve = styles.transitionCurve ?? Curves.linear;
           Widget clipped = widgetToBuild;
           if (containerAlignment != null) {
@@ -2166,23 +2225,45 @@ class WDiv extends StatelessWidget {
       }
 
       // Use AnimatedContainer if transition duration is set
-      if (styles.transitionDuration != null) {
+      final Duration? transition = _heldTransition(styles, shape);
+      if (transition != null) {
         logger.wrapWith(
           "AnimatedContainer",
-          "duration: ${styles.transitionDuration!.inMilliseconds}ms",
+          "duration: ${transition.inMilliseconds}ms",
         );
         WindPerfCounters.recordWrapperEmission('AnimatedContainer');
+        // Bounds that are finite in one state and infinite in another
+        // (`selected:w-20`, `min-w-10 selected:w-full`) would tween across
+        // infinity, which `BoxConstraints.lerp` refuses: they go on a plain
+        // `ConstrainedBox` around the container instead, where `Container`
+        // puts them, and switch at once, as CSS does between `auto` and a
+        // length.
+        final bool heldBounds = !(shape?.constraintsTween ?? true);
         widgetToBuild = AnimatedContainer(
-          duration: styles.transitionDuration!,
+          duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,
-          width: wantFullWidth ? double.infinity : null,
-          height: wantFullHeight ? double.infinity : null,
-          constraints: innerConstraints,
+          width: !heldBounds && wantFullWidth ? double.infinity : null,
+          height: !heldBounds && wantFullHeight ? double.infinity : null,
+          constraints: heldBounds ? null : innerConstraints,
           decoration: finalDecoration,
           padding: containerPadding,
           alignment: containerAlignment,
           child: widgetToBuild,
         );
+        if (heldBounds) {
+          WindPerfCounters.recordWrapperEmission('ConstrainedBox');
+          final BoxConstraints bounds =
+              innerConstraints ?? const BoxConstraints();
+          widgetToBuild = ConstrainedBox(
+            constraints: wantFullWidth || wantFullHeight
+                ? bounds.tighten(
+                    width: wantFullWidth ? double.infinity : null,
+                    height: wantFullHeight ? double.infinity : null,
+                  )
+                : bounds,
+            child: widgetToBuild,
+          );
+        }
       } else {
         widgetToBuild = _buildBox(
           child: widgetToBuild,
@@ -2193,10 +2274,13 @@ class WDiv extends StatelessWidget {
           padding: containerPadding,
           alignment: containerAlignment,
           logger: logger,
+          keepZeroPadding: keepPadding,
         );
       }
 
-      final BoxDecoration? ring = styles.ringOutline;
+      final BoxDecoration? ring =
+          styles.ringOutline ??
+          ((shape?.ring ?? false) ? WindStateShape.idleDecoration : null);
       if (ring != null &&
           hasOverflowClip &&
           !hasOverflowScroll &&
@@ -2224,7 +2308,10 @@ class WDiv extends StatelessWidget {
     // 1c. EXPLICIT SIZING (w-*, h-* when not handled by overflow)
     // Apply SizedBox for explicit width/height regardless of Container
     // This ensures Tailwind-like behavior where child respects explicit sizing
-    if (!hasOverflow && (styles.width != null || styles.height != null)) {
+    if (!hasOverflow &&
+        (styles.width != null ||
+            styles.height != null ||
+            (shape?.size ?? false))) {
       logger.wrapWith(
         "SizedBox",
         "width: ${styles.width}, height: ${styles.height}",
@@ -2600,11 +2687,14 @@ class WDiv extends StatelessWidget {
 
     // Apply Padding (p-*) - only if not already consumed by Container
     if (!paddingConsumedByContainer &&
-        styles.padding != null &&
-        styles.padding != EdgeInsets.zero) {
+        (keepPadding ||
+            (styles.padding != null && styles.padding != EdgeInsets.zero))) {
       logger.wrapWith("Padding", "${styles.padding}");
       WindPerfCounters.recordWrapperEmission('Padding');
-      widgetToBuild = Padding(padding: styles.padding!, child: widgetToBuild);
+      widgetToBuild = Padding(
+        padding: styles.padding ?? EdgeInsets.zero,
+        child: widgetToBuild,
+      );
     }
 
     // Apply semantics (`semanticLabel` / `excludeSemantics`).
@@ -2648,10 +2738,14 @@ class WDiv extends StatelessWidget {
 
     // Apply Margin (m-*)
     // Note: Margin wraps the element, but is inside layout wrappers like Expanded.
-    if (styles.margin != null && styles.margin != EdgeInsets.zero) {
+    if ((shape?.margin ?? false) ||
+        (styles.margin != null && styles.margin != EdgeInsets.zero)) {
       logger.wrapWith("Padding (Margin)", "${styles.margin}");
       WindPerfCounters.recordWrapperEmission('Padding');
-      widgetToBuild = Padding(padding: styles.margin!, child: widgetToBuild);
+      widgetToBuild = Padding(
+        padding: styles.margin ?? EdgeInsets.zero,
+        child: widgetToBuild,
+      );
     }
 
     return widgetToBuild;

@@ -16,6 +16,18 @@ Widget wrapWithTheme(Widget child) {
   );
 }
 
+/// The field's own box, below the always-present foreground ring wrapper.
+Finder fieldBox() {
+  return find.descendant(
+    of: find.byType(WInput),
+    matching: find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is DecoratedBox &&
+          widget.position == DecorationPosition.background,
+    ),
+  );
+}
+
 void main() {
   setUp(WindParser.clearCache);
 
@@ -973,10 +985,7 @@ void main() {
         // With border-0, the _buildDecoration logic sets border = null (no border).
         // Find the innermost DecoratedBox belonging to the WInput and verify.
         final DecoratedBox decoratedBox = tester.firstWidget<DecoratedBox>(
-          find.descendant(
-            of: find.byType(WInput),
-            matching: find.byType(DecoratedBox),
-          ),
+          fieldBox(),
         );
         final BoxDecoration decoration =
             decoratedBox.decoration as BoxDecoration;
@@ -998,10 +1007,7 @@ void main() {
 
         // Initially no border.
         final DecoratedBox before = tester.firstWidget<DecoratedBox>(
-          find.descendant(
-            of: find.byType(WInput),
-            matching: find.byType(DecoratedBox),
-          ),
+          fieldBox(),
         );
         expect((before.decoration as BoxDecoration).border, isNull);
 
@@ -1010,12 +1016,7 @@ void main() {
         await tester.pump();
 
         // After focus, the ring promotes to a border.
-        final DecoratedBox after = tester.firstWidget<DecoratedBox>(
-          find.descendant(
-            of: find.byType(WInput),
-            matching: find.byType(DecoratedBox),
-          ),
-        );
+        final DecoratedBox after = tester.firstWidget<DecoratedBox>(fieldBox());
         expect((after.decoration as BoxDecoration).border, isNotNull);
       });
 
@@ -1069,10 +1070,7 @@ void main() {
         );
 
         final DecoratedBox decoratedBox = tester.firstWidget<DecoratedBox>(
-          find.descendant(
-            of: find.byType(WInput),
-            matching: find.byType(DecoratedBox),
-          ),
+          fieldBox(),
         );
         final BoxDecoration decoration =
             decoratedBox.decoration as BoxDecoration;
@@ -1096,10 +1094,7 @@ void main() {
         );
 
         final DecoratedBox decoratedBox = tester.firstWidget<DecoratedBox>(
-          find.descendant(
-            of: find.byType(WInput),
-            matching: find.byType(DecoratedBox),
-          ),
+          fieldBox(),
         );
         final BoxBorder border =
             (decoratedBox.decoration as BoxDecoration).border!;

@@ -158,6 +158,96 @@ void main() {
       );
       expect(paddingFinder, findsWidgets);
     });
+
+    testWidgets('p-[10%] pads by a tenth of the incoming width', (
+      tester,
+    ) async {
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 400,
+                child: WText('percent', className: 'p-[10%] pl-2'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Offset origin = tester.getTopLeft(find.byKey(box));
+      expect(
+        tester.getTopLeft(find.text('percent')) - origin,
+        const Offset(8, 40),
+      );
+    });
+
+    testWidgets('the margin is not taken out of the containing width', (
+      tester,
+    ) async {
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Center(
+              child: SizedBox(
+                key: box,
+                width: 400,
+                child: WText('margin', className: 'm-[20px] p-[10%]'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Offset origin = tester.getTopLeft(find.byKey(box));
+      expect(
+        tester.getTopLeft(find.text('margin')) - origin,
+        const Offset(60, 60),
+      );
+    });
+
+    testWidgets('an unbounded width resolves against the screen width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const Row(children: [WText('row', className: 'pl-[10%]')]),
+          ),
+        ),
+      );
+
+      final double screenWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(tester.getTopLeft(find.text('row')).dx, screenWidth * 0.1);
+    });
+
+    testWidgets('a padding with no percentage adds no LayoutBuilder', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: const WText('plain', className: 'p-4'),
+          ),
+        ),
+      );
+
+      expect(
+        find.ancestor(
+          of: find.text('plain'),
+          matching: find.byType(LayoutBuilder),
+        ),
+        findsNothing,
+      );
+    });
   });
 
   group('WText semanticsLabel', () {

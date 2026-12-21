@@ -27,8 +27,8 @@ import 'wind_min_width_scroll.dart';
 ///
 /// Instead of blindly wrapping content in a `Container`, `WDiv` inspects
 /// the [className] and selectively applies specialized widgets like `Padding`,
-/// `Align`, `Row`, or a `Wrap` inside a `LayoutBuilder` (for grids) only when
-/// necessary.
+/// `Align`, `Row`, or a `Wrap` inside a `LayoutBuilder` (for grids and a
+/// percentage padding) only when necessary.
 ///
 /// ### Supported Features:
 /// - **Flexbox:** `flex`, `flex-row`, `items-center`, `justify-between`
@@ -1405,12 +1405,29 @@ class WDiv extends StatelessWidget {
 
   /// Wraps an absolute-positioned child in a [Positioned] widget
   /// by parsing the child's className for offset values.
+  ///
+  /// A percentage offset (`left-[50%]`) resolves against the `Stack`'s own
+  /// size, the `relative` box CSS measures it against, which is only known
+  /// once the stack has laid out its in-flow children. The child fills the
+  /// stack and places itself inside it as `Stack` would, so no
+  /// `LayoutBuilder` is needed and the offset never meets an unbounded axis.
   Widget _buildPositionedChild(Widget child, BuildContext context) {
     final childClassName = _extractChildClassName(child);
     final childStates = _extractChildStates(child);
     final childStyles = childClassName != null
         ? WindParser.parse(childClassName, context, states: childStates)
         : const WindStyle();
+    if (childStyles.hasPositionFraction) {
+      return Positioned.fill(
+        child: CustomSingleChildLayout(
+          delegate: _PercentInsetDelegate(
+            styles: childStyles,
+            textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+          ),
+          child: child,
+        ),
+      );
+    }
     return Positioned(
       top: childStyles.positionTop,
       right: childStyles.positionRight,
@@ -1776,12 +1793,116 @@ class WDiv extends StatelessWidget {
   ///
   /// Wraps the core content with styling widgets.
   /// The order of execution is critical: **Inner Styles -> Outer Layout**.
+  ///
+  /// A percentage padding (`p-[10%]`) needs the containing block's width, so
+  /// only then are the box layers built under a `LayoutBuilder`. It sits
+  /// outside the margin, where the incoming constraints are the containing
+  /// block's, and inside the parent-data wrappers, which must stay the direct
+  /// children of their `Flex`. An unbounded width (a `Row` child, a
+  /// horizontal scroll) resolves against the screen width, as `grid` does.
   Widget _buildCompositionPipeline({
     required WindStyle styles,
     required Widget? content,
     required WindLogger logger,
     required BuildContext context,
     bool skipFlexWrap = false,
+    double? focusLift,
+  }) {
+    Widget? widgetToBuild;
+    if (styles.paddingFraction == null) {
+      widgetToBuild = _buildBoxLayers(
+        styles: styles,
+        content: content,
+        logger: logger,
+        context: context,
+        focusLift: focusLift,
+      );
+    } else {
+      logger.wrapWith("LayoutBuilder", "padding: ${styles.paddingFraction}");
+      WindPerfCounters.recordWrapperEmission('LayoutBuilder');
+      widgetToBuild = LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double width;
+          if (constraints.hasBoundedWidth) {
+            width = constraints.maxWidth;
+          } else {
+            width = MediaQuery.sizeOf(context).width;
+            WindPerfCounters.recordInheritedRead(
+              WindInheritedRead.mediaQuerySize,
+            );
+          }
+
+          return _buildBoxLayers(
+                styles: styles.resolvePercentPadding(width),
+                content: content,
+                logger: logger,
+                context: context,
+                focusLift: focusLift,
+              ) ??
+              const SizedBox.shrink();
+        },
+      );
+    }
+
+    // 3. OUTER LAYER: Parent Data / Layout Instructions
+    // ---------------------------------------------------------
+    // These must be the outermost widgets to communicate with parents (Row/Column).
+
+    // Apply Alignment (align-self-*)
+    if (styles.alignment != null) {
+      logger.wrapWith("Align", "${styles.alignment}");
+      WindPerfCounters.recordWrapperEmission('Align');
+      widgetToBuild = Align(alignment: styles.alignment!, child: widgetToBuild);
+    }
+
+    // Apply mx-auto (horizontal centering like Tailwind)
+    if (styles.marginXAuto) {
+      logger.wrapWith("Align", "horizontal center (mx-auto)");
+      WindPerfCounters.recordWrapperEmission('Align');
+      widgetToBuild = Align(
+        alignment: Alignment.topCenter,
+        child: widgetToBuild,
+      );
+    }
+
+    // Absolute-positioned elements are out of normal flow:
+    // skip Expanded/Flexible wrapping (parent handles Positioned).
+    if (styles.positionType == WindPositionType.absolute) {
+      return widgetToBuild ?? const SizedBox.shrink();
+    }
+
+    // Apply Flex/Expanded (flex-*). Skipped when an ancestor signals that
+    // the flex main axis is scrollable: `Expanded`/`Flexible` inside an
+    // unbounded-width/height flex would assert.
+    if (!skipFlexWrap) {
+      if (styles.flex != null) {
+        logger.wrapWith("Expanded", "flex: ${styles.flex}");
+        WindPerfCounters.recordWrapperEmission('Expanded');
+        widgetToBuild = Expanded(
+          flex: styles.flex!,
+          child: widgetToBuild ?? const SizedBox.shrink(),
+        );
+      } else if (styles.flexFit != null) {
+        logger.wrapWith("Flexible", "fit: ${styles.flexFit}");
+        WindPerfCounters.recordWrapperEmission('Flexible');
+        widgetToBuild = Flexible(
+          fit: styles.flexFit!,
+          child: widgetToBuild ?? const SizedBox.shrink(),
+        );
+      }
+    }
+
+    return widgetToBuild ?? const SizedBox.shrink();
+  }
+
+  /// The box layers of the pipeline, from the decoration out to the margin:
+  /// everything the padding reaches, so a percentage padding resolved into
+  /// [styles] reaches all of it.
+  Widget? _buildBoxLayers({
+    required WindStyle styles,
+    required Widget? content,
+    required WindLogger logger,
+    required BuildContext context,
     double? focusLift,
   }) {
     Widget? widgetToBuild = content;
@@ -2217,7 +2338,9 @@ class WDiv extends StatelessWidget {
     //   _debugRelayoutBoundaryAlreadyMarkedNeedsLayout() is not true
     //
     // No path below carries one any more: `h-full` is the `WindFullHeightBox`
-    // render object. `grid` is the last LayoutBuilder in the widget.
+    // render object. `grid` and a percentage padding are the only
+    // LayoutBuilders in the widget; the latter is pinned against a text field
+    // rescale in `test/widgets/w_div/spacing_test.dart`.
     //
     // Strategy:
     //   - w-full: SizedBox(width: infinity), no LayoutBuilder needed
@@ -2459,55 +2582,7 @@ class WDiv extends StatelessWidget {
       widgetToBuild = Padding(padding: styles.margin!, child: widgetToBuild);
     }
 
-    // 3. OUTER LAYER: Parent Data / Layout Instructions
-    // ---------------------------------------------------------
-    // These must be the outermost widgets to communicate with parents (Row/Column).
-
-    // Apply Alignment (align-self-*)
-    if (styles.alignment != null) {
-      logger.wrapWith("Align", "${styles.alignment}");
-      WindPerfCounters.recordWrapperEmission('Align');
-      widgetToBuild = Align(alignment: styles.alignment!, child: widgetToBuild);
-    }
-
-    // Apply mx-auto (horizontal centering like Tailwind)
-    if (styles.marginXAuto) {
-      logger.wrapWith("Align", "horizontal center (mx-auto)");
-      WindPerfCounters.recordWrapperEmission('Align');
-      widgetToBuild = Align(
-        alignment: Alignment.topCenter,
-        child: widgetToBuild,
-      );
-    }
-
-    // Absolute-positioned elements are out of normal flow:
-    // skip Expanded/Flexible wrapping (parent handles Positioned).
-    if (styles.positionType == WindPositionType.absolute) {
-      return widgetToBuild ?? const SizedBox.shrink();
-    }
-
-    // Apply Flex/Expanded (flex-*). Skipped when an ancestor signals that
-    // the flex main axis is scrollable: `Expanded`/`Flexible` inside an
-    // unbounded-width/height flex would assert.
-    if (!skipFlexWrap) {
-      if (styles.flex != null) {
-        logger.wrapWith("Expanded", "flex: ${styles.flex}");
-        WindPerfCounters.recordWrapperEmission('Expanded');
-        widgetToBuild = Expanded(
-          flex: styles.flex!,
-          child: widgetToBuild ?? const SizedBox.shrink(),
-        );
-      } else if (styles.flexFit != null) {
-        logger.wrapWith("Flexible", "fit: ${styles.flexFit}");
-        WindPerfCounters.recordWrapperEmission('Flexible');
-        widgetToBuild = Flexible(
-          fit: styles.flexFit!,
-          child: widgetToBuild ?? const SizedBox.shrink(),
-        );
-      }
-    }
-
-    return widgetToBuild ?? const SizedBox.shrink();
+    return widgetToBuild;
   }
 
   /// Publishes [skipExpanded] only when it differs from the answer [context]
@@ -2606,6 +2681,89 @@ class WDiv extends StatelessWidget {
 
 /// Marks the subtree of a div that carries the focus lift, so a `focus:` div
 /// nested in it does not lift a second time.
+/// Places an `absolute` child whose offsets include a percentage inside the
+/// stack it fills, exactly as [RenderStack] places a [Positioned] child, with
+/// each percentage taken of the stack's width (left, right) or height (top,
+/// bottom).
+class _PercentInsetDelegate extends SingleChildLayoutDelegate {
+  _PercentInsetDelegate({required this.styles, required this.textDirection});
+
+  /// The child's parsed style, holding its lengths and fractions.
+  final WindStyle styles;
+
+  /// Resolves the stack's default `topStart` alignment on an axis with no
+  /// offset.
+  final TextDirection textDirection;
+
+  static double? _resolve(double? length, double? fraction, double extent) =>
+      fraction == null ? length : fraction * extent;
+
+  /// The four offsets in logical pixels inside a stack of [size].
+  ({double? top, double? right, double? bottom, double? left}) _offsets(
+    Size size,
+  ) {
+    return (
+      top: _resolve(
+        styles.positionTop,
+        styles.positionTopFraction,
+        size.height,
+      ),
+      right: _resolve(
+        styles.positionRight,
+        styles.positionRightFraction,
+        size.width,
+      ),
+      bottom: _resolve(
+        styles.positionBottom,
+        styles.positionBottomFraction,
+        size.height,
+      ),
+      left: _resolve(
+        styles.positionLeft,
+        styles.positionLeftFraction,
+        size.width,
+      ),
+    );
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final Size size = constraints.biggest;
+    final (:top, :right, :bottom, :left) = _offsets(size);
+
+    BoxConstraints child = const BoxConstraints();
+    if (left != null && right != null) {
+      child = child.tighten(width: size.width - right - left);
+    }
+    if (top != null && bottom != null) {
+      child = child.tighten(height: size.height - bottom - top);
+    }
+    return child;
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final (:top, :right, :bottom, :left) = _offsets(size);
+    final Offset aligned = AlignmentDirectional.topStart
+        .resolve(textDirection)
+        .alongOffset(size - childSize as Offset);
+
+    return Offset(
+      left ??
+          (right != null ? size.width - right - childSize.width : aligned.dx),
+      top ??
+          (bottom != null
+              ? size.height - bottom - childSize.height
+              : aligned.dy),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_PercentInsetDelegate oldDelegate) =>
+      styles != oldDelegate.styles ||
+      textDirection != oldDelegate.textDirection;
+}
+
 class _FocusLiftClaim extends InheritedWidget {
   const _FocusLiftClaim({required super.child});
 

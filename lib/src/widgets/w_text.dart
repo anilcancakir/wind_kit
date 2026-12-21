@@ -344,8 +344,31 @@ class WText extends StatelessWidget {
       );
     }
 
-    // Step B: Padding
-    if (styles.padding != null && styles.padding != EdgeInsets.zero) {
+    // Step B: Padding. A percentage needs the containing block's width, so
+    // only then is a LayoutBuilder paid for. It sits inside the margin, which
+    // is added back; an unbounded width takes the screen's, as in WDiv.
+    if (styles.paddingFraction != null) {
+      logger.wrapWith("LayoutBuilder", "padding: ${styles.paddingFraction}");
+      WindPerfCounters.recordWrapperEmission('LayoutBuilder');
+      final Widget inner = widgetToBuild;
+      widgetToBuild = LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double width;
+          if (constraints.hasBoundedWidth) {
+            width = constraints.maxWidth + (styles.margin?.horizontal ?? 0);
+          } else {
+            width = MediaQuery.sizeOf(context).width;
+            WindPerfCounters.recordInheritedRead(
+              WindInheritedRead.mediaQuerySize,
+            );
+          }
+          return Padding(
+            padding: styles.resolvePercentPadding(width).padding!,
+            child: inner,
+          );
+        },
+      );
+    } else if (styles.padding != null && styles.padding != EdgeInsets.zero) {
       logger.wrapWith("Padding", "padding: ${styles.padding}");
       WindPerfCounters.recordWrapperEmission('Padding');
       widgetToBuild = Padding(padding: styles.padding!, child: widgetToBuild);

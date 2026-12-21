@@ -209,4 +209,149 @@ void main() {
       },
     );
   });
+
+  group('WDiv Position: percentage insets', () {
+    const Key parent = Key('parent');
+    const Key target = Key('target');
+
+    Widget relativeBox(String childClassName) {
+      return wrapWithTheme(
+        Center(
+          child: WDiv(
+            key: parent,
+            className: 'relative w-[400px] h-[200px]',
+            children: [
+              WDiv(
+                className: childClassName,
+                child: const SizedBox(key: target, width: 20, height: 10),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Offset offsetOf(WidgetTester tester) =>
+        tester.getTopLeft(find.byKey(target)) -
+        tester.getTopLeft(find.byKey(parent));
+
+    testWidgets('left-[50%] positions at half the relative box width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(relativeBox('absolute left-[50%]'));
+
+      expect(tester.takeException(), isNull);
+      expect(offsetOf(tester), const Offset(200, 0));
+    });
+
+    testWidgets('top resolves against the height, right against the width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(relativeBox('absolute top-[25%] right-[10%]'));
+
+      // right edge at 400 - 40 = 360, so the 20 wide child starts at 340.
+      expect(offsetOf(tester), const Offset(340, 50));
+    });
+
+    testWidgets('bottom-[10%] measures up from the bottom edge', (
+      tester,
+    ) async {
+      await tester.pumpWidget(relativeBox('absolute bottom-[10%] left-4'));
+
+      // 200 - 20 - 10 = 170.
+      expect(offsetOf(tester), const Offset(16, 170));
+    });
+
+    testWidgets('a negative percentage pulls the child outside', (
+      tester,
+    ) async {
+      await tester.pumpWidget(relativeBox('absolute -left-[10%] -top-[5%]'));
+
+      expect(offsetOf(tester), const Offset(-40, -10));
+    });
+
+    testWidgets('inset-x-[10%] stretches between both percentages', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          Center(
+            child: WDiv(
+              key: parent,
+              className: 'relative w-[400px] h-[200px]',
+              children: const [
+                WDiv(
+                  className: 'absolute inset-x-[10%] inset-y-[25%]',
+                  child: SizedBox.expand(key: target),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final Rect rect = tester.getRect(find.byKey(target));
+      final Offset origin = tester.getTopLeft(find.byKey(parent));
+      expect(rect.shift(-origin), const Rect.fromLTRB(40, 50, 360, 150));
+    });
+
+    testWidgets(
+      'a percentage resolves against the stack, not its constraints',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Center(
+              child: WDiv(
+                key: parent,
+                className: 'relative',
+                children: const [
+                  SizedBox(width: 100, height: 60),
+                  WDiv(
+                    className: 'absolute left-[50%] top-[50%]',
+                    child: SizedBox(key: target, width: 10, height: 10),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(offsetOf(tester), const Offset(50, 30));
+      },
+    );
+
+    testWidgets('a single absolute child resolves its percentage too', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const Center(
+            child: SizedBox(
+              key: parent,
+              width: 400,
+              height: 200,
+              child: WDiv(
+                className: 'relative',
+                child: WDiv(
+                  className: 'absolute left-[25%]',
+                  child: SizedBox(key: target, width: 10, height: 10),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(offsetOf(tester), const Offset(100, 0));
+    });
+
+    testWidgets('a pixel-only child keeps its plain Positioned', (
+      tester,
+    ) async {
+      await tester.pumpWidget(relativeBox('absolute left-4'));
+
+      expect(find.byType(CustomSingleChildLayout), findsNothing);
+      expect(tester.widget<Positioned>(find.byType(Positioned)).left, 16);
+    });
+  });
 }

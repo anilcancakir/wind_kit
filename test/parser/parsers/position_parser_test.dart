@@ -198,15 +198,44 @@ void main() {
           expect(result.positionTop, 24.0);
         });
 
-        test(
-          'left-[50%] is ignored when percentage offsets are unsupported',
-          () {
-            final styles = WindStyle();
-            final result = parser.parse(styles, ['left-[50%]'], context);
+        test('left-[50%] is a fraction of the width, not a length', () {
+          final result = parser.parse(WindStyle(), ['left-[50%]'], context);
 
-            expect(result.positionLeft, isNull);
-          },
-        );
+          expect(result.positionLeft, isNull);
+          expect(result.positionLeftFraction, 0.5);
+        });
+
+        test('-inset-x-[10%] sets both horizontal fractions negative', () {
+          final result = parser.parse(WindStyle(), ['-inset-x-[10%]'], context);
+
+          expect(result.positionLeftFraction, -0.1);
+          expect(result.positionRightFraction, -0.1);
+          expect(result.positionTopFraction, isNull);
+        });
+
+        test('the last class wins between a length and a percentage', () {
+          final percentLast = parser.parse(WindStyle(), [
+            'top-4',
+            'top-[25%]',
+          ], context);
+          final lengthLast = parser.parse(WindStyle(), [
+            'top-[25%]',
+            'top-4',
+          ], context);
+
+          expect(percentLast.positionTop, isNull);
+          expect(percentLast.positionTopFraction, 0.25);
+          expect(lengthLast.positionTop, 16.0);
+          expect(lengthLast.positionTopFraction, isNull);
+        });
+
+        test('inset-[5%] sets every side as a fraction', () {
+          final result = parser.parse(WindStyle(), ['inset-[5%]'], context);
+
+          expect(result.hasPositionFraction, isTrue);
+          expect(result.positionBottomFraction, 0.05);
+          expect(result.positionBottom, isNull);
+        });
       });
 
       group('negative offsets', () {

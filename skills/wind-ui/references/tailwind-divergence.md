@@ -52,7 +52,7 @@ The base rule: Wind aims for syntactic familiarity, not semantic equivalence. Mo
 | `bg-red-500/50` | Colour with 50% opacity (v3.x+) | Same syntax, same semantics |
 | `dark:bg-gray-900` | Active only when dark mode is enabled | Active only when `WindThemeData.brightness == Brightness.dark`; required to pair every colour |
 | `divide-x-N` | Inserts borders between children | Not implemented; use explicit borders on children |
-| Spacing scale | 0, 0.5, 1, 1.5, ..., 96 with gaps; `0.25rem` per step | Same scale, but unit is 4 px (`baseSpacingUnit`); arbitrary values do not support percentages for padding / margin / positioning |
+| Spacing scale | 0, 0.5, 1, 1.5, ..., 96 with gaps; `0.25rem` per step | Same scale, but unit is 4 px (`baseSpacingUnit`); arbitrary `%` works for padding (`WDiv`, `WText`) and offsets, not for margin |
 | Colour shade scale | 50, 100, 200, ..., 950 (11 steps) | Same (50 through 950) |
 | Default breakpoints | sm 640, md 768, lg 1024, xl 1280, 2xl 1536 (px) | Identical |
 | `transition` / `transition-all` | Implicit transitions on all properties | Bare `transition` not wired; pair `duration-N` + `ease-*` instead |
@@ -76,7 +76,7 @@ When a className inherited from a web project includes any of these, expect sile
 ### Spacing
 - `ps-N` / `pe-N` / `ms-N` / `me-N` (logical inline-start/end); use `pl-` / `pr-` / `ml-` / `mr-` (physical) instead
 - `-m-N` / `-mt-N` etc. (negative margins); restructure layout
-- `p-[10%]` or any `%` arbitrary for padding / margin
+- `m-[10%]` or any `%` arbitrary for margin (padding takes `%` on `WDiv` and `WText`, not on `WButton` or `WInput`)
 
 ### Sizing
 - `w-auto` / `h-auto` (omit; Flutter defaults to intrinsic)
@@ -85,7 +85,6 @@ When a className inherited from a web project includes any of these, expect sile
 
 ### Position
 - `fixed` / `sticky` (recognised, no visual effect; use Material `SliverAppBar` for sticky behaviour)
-- `%` for offsets (`left-[50%]`)
 
 ### Border
 - `border-dashed` / `border-dotted` (recognised, not rendered)
@@ -263,7 +262,6 @@ ms-* / me-*            → ml-* / mr-*
 -m-N (negative margin) → restructure (Wind does not support)
 w-auto / h-auto        → drop
 fixed / sticky         → drop (use Material SliverAppBar / FAB / Drawer)
-top-[50%] (% offset)   → use a fractional positioned wrapper or restructure
 shadow-2xl / -xl /     → same name, same semantics (v3 scale)
   -lg / -md / -sm
 rounded-*              → same name, same semantics (v3 scale)

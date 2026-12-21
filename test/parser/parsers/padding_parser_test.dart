@@ -89,6 +89,38 @@ void main() {
         );
       });
 
+      test('a percentage side goes to paddingFraction, a length stays', () {
+        final updatedStyles = parser.parse(WindStyle(), [
+          'p-4',
+          'pl-[5%]',
+          'py-[2.5%]',
+        ], context);
+
+        expect(updatedStyles.padding, const EdgeInsets.only(right: 16.0));
+        expect(
+          updatedStyles.paddingFraction,
+          const EdgeInsets.only(left: 0.05, top: 0.025, bottom: 0.025),
+        );
+      });
+
+      test('p-[3.55%] sets every side as a fraction', () {
+        final updatedStyles = parser.parse(WindStyle(), ['p-[3.55%]'], context);
+
+        expect(updatedStyles.padding, EdgeInsets.zero);
+        expect(updatedStyles.paddingFraction!.left, closeTo(0.0355, 1e-9));
+        expect(updatedStyles.paddingFraction!.bottom, closeTo(0.0355, 1e-9));
+      });
+
+      test('no percentage leaves paddingFraction null', () {
+        final updatedStyles = parser.parse(WindStyle(), [
+          'pl-[5%]',
+          'p-4',
+        ], context);
+
+        expect(updatedStyles.padding, const EdgeInsets.all(16.0));
+        expect(updatedStyles.paddingFraction, isNull);
+      });
+
       test('returns original styles if no padding classes found', () {
         final styles = WindStyle();
         final classes = ['text-red-500', 'bg-blue-200'];

@@ -152,7 +152,7 @@ WDiv(
 <a name="arbitrary-values"></a>
 ## Arbitrary Values
 
-Use bracket notation when you need an exact pixel value not in the theme scale. Only `px` values are supported; percentage (`%`) offsets are not supported because Flutter's `Positioned` widget uses logical pixels, not relative units.
+Use bracket notation when you need an exact pixel value not in the theme scale, or a percentage of the `relative` box.
 
 ```dart
 // Exact pixel value
@@ -160,7 +160,12 @@ WDiv(className: 'absolute top-[24px] left-[12px]')
 
 // Mixed: precise multi-side offset
 WDiv(className: 'absolute top-[12px] right-[8px] bottom-[12px] left-[8px]')
+
+// Percentages: left edge at half the parent's width, a quarter down
+WDiv(className: 'absolute left-[50%] top-[25%]')
 ```
+
+As in CSS, `top-[N%]` and `bottom-[N%]` are a share of the `relative` box's height, `left-[N%]` and `right-[N%]` of its width, and `inset-[N%]`, `inset-x-[N%]` and `inset-y-[N%]` set their sides the same way; negatives (`-left-[10%]`) work. They resolve against the size the `Stack` takes once its in-flow children are laid out, so a `relative` box that shrinks to its content measures against that content, never against an unbounded axis. A percentage side mixes with a pixel side on the same child.
 
 <a name="common-patterns"></a>
 ## Common Patterns

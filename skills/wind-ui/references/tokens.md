@@ -108,12 +108,12 @@ Base unit: `4 px` per step (`WindThemeData.baseSpacingUnit`). `p-4` = 16 px.
 
 `N` is any number (`p-0.5`, `p-13` is 52 px) or a container key (`p-md` is 448 px); fractions drop silently; never `p-full` (infinite padding).
 
-Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. **No `%` for padding or margin.**
+Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. Padding takes `%` on `WDiv` and `WText` (`p-[3.55%]`, `pl-[5%]`): every side is that share of the containing block's WIDTH, as in CSS, an unbounded width uses the screen's, and only a `%` builds a `LayoutBuilder` (keep it out of `IntrinsicHeight`). **No `%` for margin.**
 
 Not supported (silently no-op):
 - `ps-*` / `pe-*` / `ms-*` / `me-*` (logical inline-start/end)
 - Negative margins (`-m-N`, `-mt-N`, etc.)
-- Percentage padding / margin
+- Percentage margin
 
 ---
 
@@ -154,10 +154,10 @@ Wind translates `relative` + child `absolute` into a Flutter `Stack` + `Position
 | `inset-x-N` / `inset-y-N` | Axis pair |
 | `-top-N` / `-right-N` / `-bottom-N` / `-left-N` / `-inset-N` / `-inset-x-N` / `-inset-y-N` | Negative offsets (overhang) |
 | `top-[24px]` / `left-[12px]` / `-inset-[10px]` | Arbitrary px |
+| `left-[50%]` / `top-[25%]` / `-inset-x-[10%]` | Percent of the `relative` box: `top`/`bottom` of its height, `left`/`right` of its width |
 
 Not supported:
 - `fixed` / `sticky` (parser recognises but no visual effect; reserved for future versions)
-- `%` arbitrary for offsets (`left-[50%]` silently ignored)
 
 ---
 
@@ -424,11 +424,11 @@ Bracket syntax `[VALUE]` for one-off pixel-exact values where the theme scale do
 
 | Family | Bracket syntax | Examples |
 |:---|:---|:---|
-| Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`. No `%`. `p-[13]` is 13 px, while `p-13` is 52 px. |
+| Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`, `p-[3.55%]` (of the width). `p-[13]` is 13 px, while `p-13` is 52 px. |
 | Margin | `m-[N]` `mt-[N]` `mx-[N]` | Same shape. No `%`. No negatives. |
 | Gap | `gap-[N]` `gap-x-[N]` `space-y-[N]` | Same shape. |
 | Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` take px only. |
-| Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`. No `%`. Negative prefix `-` works. |
+| Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`, `left-[50%]` (of the `relative` box). Negative prefix `-` works. |
 | Aspect ratio | `aspect-[N/M]` | `aspect-[4/3]`, `aspect-[21/9]` |
 | Colours | `bg-[#hex]` `text-[#hex]` `border-[#hex]` `shadow-[#hex]` `ring-[#hex]` `fill-[#hex]` `stroke-[#hex]` | 3, 4, 6, or 8 hex digits with `#` |
 | Colour opacity | `{token}/{N}` | `bg-red-500/50`, `text-blue-300/75`. N is 0-100. |

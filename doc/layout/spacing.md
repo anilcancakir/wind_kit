@@ -119,9 +119,6 @@ WDiv(className: 'p-4 dark:p-6')
 
 If the built-in scale doesn't meet your needs, use bracket notation to apply exact pixel values.
 
-> [!WARNING]
-> Wind parsers for padding and margin currently support **pixels** (`[10px]`, `[10]`) but do NOT support percentages (`[10%]`).
-
 ```dart
 // Exact 13px padding
 WDiv(className: 'p-[13px]')
@@ -129,6 +126,28 @@ WDiv(className: 'p-[13px]')
 // Exact 50px top margin
 WDiv(className: 'mt-[50px]')
 ```
+
+### Percentage Padding
+
+Padding also takes a percentage (`p-[3.55%]`, `px-[5%]`, `pl-[10%]`). As in CSS, every side, top and bottom included, is that share of the containing block's **width**: the width `WDiv` or `WText` is offered by its parent, before its own margin. A percentage side mixes with a token or pixel side, and the last class for a side wins.
+
+```dart
+// A television safe area of 3.55% per side, on the page root
+WDiv(
+  className: 'p-[3.55%] flex flex-col',
+  children: [...],
+)
+
+// 16px on three sides, 5% of the width on the left
+WDiv(className: 'p-4 pl-[5%]')
+```
+
+Only a percentage builds a `LayoutBuilder`, around the element and inside its `flex-*` wrapper; padding without one builds as before. Two consequences follow from it:
+
+- Where the width is unbounded (a child of a `flex-row` without `flex-1`, or inside a horizontal scroll), the percentage resolves against the screen width, as `grid` does.
+- A `LayoutBuilder` cannot report an intrinsic size, so keep a percentage-padded element out of `IntrinsicHeight` and `IntrinsicWidth`.
+
+`WButton` and `WInput` read only the pixel part of their padding, so a percentage side is 0 there. Margins take no percentage.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

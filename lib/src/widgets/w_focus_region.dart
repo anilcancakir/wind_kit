@@ -312,27 +312,41 @@ class _WFocusRegionState extends State<WFocusRegion> {
   /// region holds.
   ///
   /// The route sets `skipTraversal` on its own scope only and leaves its
-  /// controls focusable, so `traversalDescendants` keeps them. A route's scope
-  /// is the one whose parent is its [Navigator]'s focus node; any other scope
-  /// that skips traversal skips only itself, and Flutter's traversal still
-  /// visits its children. Only the scopes below the region count: a scope
-  /// above it (the region's own page while a push covers it) says nothing
-  /// about which of the region's controls are visible.
+  /// controls focusable, so `traversalDescendants` keeps them. Any other
+  /// scope that skips traversal skips only itself, and Flutter's traversal
+  /// still visits its children, so a scope counts only when it is the top
+  /// scope of a route of the [Navigator] directly above it and that route is
+  /// not current. Only the scopes below the region count: a scope above it
+  /// (the region's own page while a push covers it) says nothing about which
+  /// of the region's controls are visible.
   bool _isCovered(FocusNode node) {
     return node.ancestors
         .takeWhile((FocusNode ancestor) => !identical(ancestor, _regionNode))
-        .any(_isCoveredRoute);
+        .any(_isCoveredRouteScope);
   }
 
-  static bool _isCoveredRoute(FocusNode node) {
-    if (node is! FocusScopeNode || !node.skipTraversal) return false;
-
+  static bool _isCoveredRouteScope(FocusNode node) {
     final BuildContext? context = node.context;
-    final NavigatorState? navigator = context == null
-        ? null
-        : Navigator.maybeOf(context);
+    if (node is! FocusScopeNode || !node.skipTraversal || context == null) {
+      return false;
+    }
 
-    return navigator != null && identical(node.parent, navigator.focusNode);
+    // 1. A route's scope sits directly under its navigator's node; so does a
+    //    scope an overlay entry (a popover) builds, hence step 2.
+    final NavigatorState? navigator = Navigator.maybeOf(context);
+    if (navigator == null || !identical(node.parent, navigator.focusNode)) {
+      return false;
+    }
+
+    // 2. Only a route's own scope finds a route of that navigator above it;
+    //    an overlay entry finds the route hosting the navigator, if any. The
+    //    lookup registers the scope's element as a dependent of the route's
+    //    status, which the route rebuilds on every status change anyway.
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+
+    return route != null &&
+        identical(route.navigator, navigator) &&
+        !route.isCurrent;
   }
 
   void _remember(FocusNode primary) {

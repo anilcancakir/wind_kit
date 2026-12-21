@@ -669,6 +669,65 @@ void main() {
 
         expect(focusedKey(), 's3');
       });
+
+      testWidgets('restores a control in a skipped scope a nested navigator\'s '
+          'overlay holds', (tester) async {
+        final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+        final ValueNotifier<int> homeCount = ValueNotifier<int>(1);
+        addTearDown(homeCount.dispose);
+        final FocusNode topNode = FocusNode();
+        addTearDown(topNode.dispose);
+        final FocusNode thirdNode = FocusNode();
+        addTearDown(thirdNode.dispose);
+        await tester.pumpWidget(
+          shellHarness(
+            navigatorKey: navigatorKey,
+            homeCount: homeCount,
+            topNode: topNode,
+          ),
+        );
+
+        // A popover inserted into the nearest Overlay lands in the nested
+        // navigator's, so its scope's parent is the navigator's node too,
+        // yet it is no route and its controls stay traversable.
+        final OverlayEntry entry = OverlayEntry(
+          builder: (context) => Align(
+            alignment: Alignment.bottomLeft,
+            child: FocusScope(
+              skipTraversal: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 1; i <= 3; i++)
+                    WAnchor(
+                      key: ValueKey<String>('o$i'),
+                      focusNode: i == 3 ? thirdNode : null,
+                      onTap: () {},
+                      child: const SizedBox(width: 50, height: 50),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+        navigatorKey.currentState!.overlay!.insert(entry);
+        await tester.pumpAndSettle();
+
+        try {
+          thirdNode.requestFocus();
+          await tester.pumpAndSettle();
+          expect(focusedKey(), 'o3');
+          topNode.requestFocus();
+          await tester.pumpAndSettle();
+
+          await press(tester, LogicalKeyboardKey.arrowDown);
+
+          expect(focusedKey(), 'o3');
+        } finally {
+          entry.remove();
+          entry.dispose();
+        }
+      });
     });
 
     group('Without memory', () {

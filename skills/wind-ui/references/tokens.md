@@ -213,12 +213,12 @@ Border radius:
 | Token | Effect |
 |:---|:---|
 | `rounded` | Default radius (4 px) |
-| `rounded-{none|sm|md|lg|xl|2xl|3xl|full}` | Preset (none=0, sm=2, md=6, lg=8, xl=12, 2xl=16, 3xl=24, full=9999) |
-| `rounded-{t|r|b|l}` | Directional pair (`rounded-t-lg` rounds top corners) |
-| `rounded-{tl|tr|bl|br}` | Single corner |
-| `rounded-{t|r|b|l|tl|tr|bl|br}-{size}` | Directional/corner + size combos |
+| `rounded-{none\|sm\|md\|lg\|xl\|2xl\|3xl\|full}` | Preset (none=0, sm=2, md=6, lg=8, xl=12, 2xl=16, 3xl=24, full=9999) |
+| `rounded-{t\|r\|b\|l}` | Directional pair (`rounded-t-lg` rounds top corners) |
+| `rounded-{tl\|tr\|bl\|br}` | Single corner |
+| `rounded-{t\|r\|b\|l\|tl\|tr\|bl\|br}-{size}` | Directional/corner + size combos |
 | `rounded-[6px]` / `rounded-[4.5]` | Arbitrary pixel radius, `px` optional; `%`, `rem` and negatives drop silently |
-| `rounded-{t|r|b|l|tl|tr|bl|br}-[6px]` | Arbitrary radius on a side or corner |
+| `rounded-{t\|r\|b\|l\|tl\|tr\|bl\|br}-[6px]` | Arbitrary radius on a side or corner |
 
 Ring (Tailwind-style focus ring, implemented as `BoxShadow` with spread only):
 

@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.46.0
+version: 2.47.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.18.x | Skill v2.46.0 (2026-12-22) -->
+<!-- wind_kit 1.18.x | Skill v2.47.0 (2026-12-22) -->
 
 # Wind UI
 
@@ -33,7 +33,7 @@ Three quick checks. Each pays off across the whole session.
 
 After these, the agent has the project's colour landscape, breakpoint set, and className voice loaded.
 
-The parser cache is near-100% hit-rate in production. Do not worry about className parse overhead; the same className parses exactly once for its (breakpoint, brightness, platform, television, states) tuple; a className with a screen-reading class (the `-screen` sizes `w`, `h`, `size`, `min-*`, `max-*`, plus `min-w-full`, `min-h-full`) also keys on the screen size and holds only the latest size's entry. Prefer expressive className over inline `BoxDecoration` / `EdgeInsets` for "performance" reasons; the cache handles it. The key leaves out the theme's maps, so after `setTheme` / `updateTheme` changes anything but brightness or `television`, call `WindParser.clearCache()` (details in `${CLAUDE_SKILL_DIR}/references/theme.md`).
+The parser cache is near-100% hit-rate in production. Do not worry about className parse overhead; the same className parses exactly once for its (breakpoint, theme, platform, states) tuple; a className with a screen-reading class (the `-screen` sizes `w`, `h`, `size`, `min-*`, `max-*`, plus `min-w-full`, `min-h-full`) also keys on the screen size and holds only the latest size's entry. Prefer expressive className over inline `BoxDecoration` / `EdgeInsets` for "performance" reasons; the cache handles it. The key covers every value of the theme, so `setTheme` and `updateTheme` restyle at once and need no `WindParser.clearCache()` (details in `${CLAUDE_SKILL_DIR}/references/theme.md`).
 
 ## 1. Core Laws
 

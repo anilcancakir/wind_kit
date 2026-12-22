@@ -282,7 +282,7 @@ WDiv(
 
 The cross axis has to be bounded: a row inside a vertical scroll or a column has no height for `self-center`, `self-end` or `self-stretch` to work in, the same limit `items-stretch` has. Give the row a height (`h-*`, `h-full`) or use `items-*` on it.
 
-`self-*`, `justify-self-*` and `place-self-*`, stretch included, also place a `WText` and a `WButton`, and a widget whose root is a `WDiv` carrying the class: `WCard`, `WBadge`, `WCheckbox`, a tab of `WTabs`, or a `WDiv` inside a `WAnchor` or an `Expanded`. A box in between takes the child out of the flex: a `self-*` child inside another `WDiv`, a `WButton`, a `SizedBox`, a `Padding` or a Flutter `Row` or `Column` is placed in that box, as below.
+`self-*`, `justify-self-*` and `place-self-*`, stretch included, also place a `WText` and a `WButton`, and a widget that hands the class to a `WDiv` of its own with no box around it: `WCard`, `WBadge`, `WCheckbox`, a tab of `WTabs`, or a `WDiv` inside a `WAnchor` or an `Expanded`. A box in between takes the child out of the flex: a `self-*` child inside another `WDiv`, a `WButton`, a `SizedBox`, a `Padding`, an `AspectRatio` or a Flutter `Row` or `Column` is placed in that box, as below.
 
 <a name="placing-a-single-child"></a>
 ## Placing a Single Child

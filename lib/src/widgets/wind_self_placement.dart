@@ -59,7 +59,7 @@ class WindSelfPlacementScope extends InheritedWidget {
       }
       if (ancestor is RenderObjectElement) {
         final RenderObject box = ancestor.renderObject;
-        if (box is! RenderProxyBox || box is RenderConstrainedBox) return false;
+        if (box is! RenderProxyBox || _constrains(box)) return false;
       }
       matched = isChild(widget);
       return !matched;
@@ -67,6 +67,18 @@ class WindSelfPlacementScope extends InheritedWidget {
 
     return matched ? scope : null;
   }
+
+  /// Whether [box] hands its child other constraints than its own. Flutter
+  /// types these as proxy boxes too.
+  static bool _constrains(RenderProxyBox box) => switch (box) {
+    RenderConstrainedBox() ||
+    RenderLimitedBox() ||
+    RenderAspectRatio() ||
+    RenderIntrinsicWidth() ||
+    RenderIntrinsicHeight() ||
+    RenderFittedBox() => true,
+    _ => false,
+  };
 
   @override
   bool updateShouldNotify(WindSelfPlacementScope oldWidget) {

@@ -786,6 +786,12 @@ void main() {
         ),
         const Offset(30, 30),
       );
+      // Flutter types an AspectRatio as a proxy box, yet it lays its child
+      // out: here as a square of the row's 100.
+      expect(
+        await aloneIn((Widget it) => AspectRatio(aspectRatio: 1, child: it)),
+        const Offset(90, 90),
+      );
       // A plain Flutter column has its own axes.
       expect(
         await aloneIn(

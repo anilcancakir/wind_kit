@@ -48,6 +48,8 @@ void main() {
       'col-span-2': (facts) => facts.mentionsColSpan,
       'basis-1/2': (facts) => facts.mentionsBasis,
       'order-2': (facts) => facts.mentionsOrder,
+      'selectable': (facts) => facts.mentionsSelectable,
+      'p-[4%]': (facts) => facts.mentionsPercent,
     };
     mentions.forEach((String token, bool Function(WindClassFacts) mentioned) {
       for (final String other in mentions.keys) {
@@ -55,6 +57,13 @@ void main() {
         expect(mentioned(of('md:$other')), other == token, reason: other);
       }
     });
+  });
+
+  test('withoutTv drops what stands behind a tv: prefix, and only that', () {
+    expect(
+      of('p-4 tv:p-8 tv:focus:ring-2 dark:tv:m-2 focus:p-1 tv-x').withoutTv,
+      'p-4 focus:p-1 tv-x',
+    );
   });
 
   test('no-shrink tokens count under a prefix', () {

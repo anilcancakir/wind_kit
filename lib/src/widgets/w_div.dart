@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../parser/class_tokens.dart';
 import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
@@ -237,9 +236,9 @@ class WDiv extends StatelessWidget {
   /// dependency.
   String? _liveClassName(BuildContext context, {Set<String>? activeStates}) {
     final String? classes = className;
-    if (classes == null || !WindClassFacts.of(classes).mentionsTv) {
-      return classes;
-    }
+    if (classes == null) return null;
+    final WindClassFacts facts = WindClassFacts.of(classes);
+    if (!facts.mentionsTv) return classes;
     final WindThemeData? theme = WindTheme.maybeDataOf(context);
     if (((activeStates ?? states)?.contains('tv') ?? false) ||
         (theme?.television ?? false) ||
@@ -247,12 +246,7 @@ class WDiv extends StatelessWidget {
       return classes;
     }
 
-    return classTokens(classes)
-        .where((String token) {
-          final List<String> parts = token.split(':');
-          return !parts.sublist(0, parts.length - 1).contains('tv');
-        })
-        .join(' ');
+    return facts.withoutTv;
   }
 
   Widget _buildImpl(BuildContext context) {

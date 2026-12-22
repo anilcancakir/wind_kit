@@ -98,7 +98,7 @@ WindThemeData({
 })
 ```
 
-`television`, `remoteNavigation` and `focusScale` are TV switches, set from the app's own TV detection (Wind maps Android TV and Apple TV to `mobile` and detects no television itself). `television` is the form factor: it makes `tv:` an active prefix (`p-4 tv:p-10`), stacking with the rest (`tv:focus:ring-4`, `tv:dark:`, `tv:lg:`), and a className without `tv:` resolves exactly as before. With `remoteNavigation` a focused single-line `WInput` hands arrows to `focusInDirection` (unhandled at an edge, so a rail handler above still hears Left) and leaves on `goBack` or Escape without popping the route; a multi-line field keeps caret arrows. `focusScale` lifts only the outermost of nested `focus:` divs, inside the margin and around the box and ring; a div with `ring-inset` never lifts, so give a full-width list row in a clipping card `focus:ring-2 focus:ring-inset`.
+`television`, `remoteNavigation` and `focusScale` are TV switches, set from the app's own TV detection (Wind maps Android TV and Apple TV to `mobile` and detects no television itself). `television` is the form factor: it makes `tv:` an active prefix (`p-4 tv:p-10`), stacking with the rest (`tv:focus:ring-4`, `tv:dark:`, `tv:lg:`), and a className without `tv:` resolves exactly as before. With `remoteNavigation` a focused single-line `WInput` hands arrows to `focusInDirection` (unhandled at an edge, so a rail handler above still hears Left) and leaves on `goBack` or Escape without popping the route; a multi-line field keeps caret arrows. `focusScale` lifts only the outermost of nested `focus:` divs, inside the margin and around the box and ring; a div whose ring is inset never lifts, so give a full-width list row in a clipping card `focus:ring-2 focus:ring-inset`.
 
 ### Default key tables
 
@@ -248,7 +248,7 @@ className: '''
 | Border | `border-gray-200` | `dark:border-gray-700` |
 | Accent (primary) | `bg-blue-600` | `dark:bg-blue-500` (one shade lighter to maintain contrast) |
 | Hover surface | `hover:bg-gray-50` | `dark:hover:bg-gray-700` |
-| Focus ring | `focus:ring-blue-500` | `dark:focus:ring-blue-400` |
+| Focus ring | `focus:ring-2 focus:ring-blue-500` | `dark:focus:ring-blue-400` |
 
 **Don't use pure black.** `bg-black` / `dark:bg-black` is visually fatiguing. `gray-900` (#111827) or `slate-900` (#0F172A) read as black but soften the contrast slightly.
 

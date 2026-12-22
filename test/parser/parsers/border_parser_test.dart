@@ -203,6 +203,107 @@ void main() {
       });
     });
 
+    group('arbitrary radius', () {
+      BorderRadiusGeometry? radiusOf(List<String> classes) {
+        return parser
+            .parse(const WindStyle(), classes, context)
+            .decoration
+            ?.borderRadius;
+      }
+
+      test('reads pixels with or without the px suffix', () {
+        expect(radiusOf(['rounded-[6px]']), BorderRadius.circular(6));
+        expect(radiusOf(['rounded-[6]']), BorderRadius.circular(6));
+      });
+
+      test('reads decimals', () {
+        expect(radiusOf(['rounded-[4.5px]']), BorderRadius.circular(4.5));
+        expect(radiusOf(['rounded-[.5]']), BorderRadius.circular(0.5));
+      });
+
+      test('rounds the named side or corner only', () {
+        const Radius six = Radius.circular(6);
+        const Map<String, BorderRadius> expected = {
+          't': BorderRadius.only(topLeft: six, topRight: six),
+          'r': BorderRadius.only(topRight: six, bottomRight: six),
+          'b': BorderRadius.only(bottomLeft: six, bottomRight: six),
+          'l': BorderRadius.only(topLeft: six, bottomLeft: six),
+          'tl': BorderRadius.only(topLeft: six),
+          'tr': BorderRadius.only(topRight: six),
+          'bl': BorderRadius.only(bottomLeft: six),
+          'br': BorderRadius.only(bottomRight: six),
+        };
+
+        for (final MapEntry<String, BorderRadius> entry in expected.entries) {
+          expect(
+            radiusOf(['rounded-${entry.key}-[6px]']),
+            entry.value,
+            reason: 'rounded-${entry.key}-[6px]',
+          );
+          expect(
+            radiusOf(['rounded-${entry.key}-[6]']),
+            entry.value,
+            reason: 'rounded-${entry.key}-[6]',
+          );
+        }
+      });
+
+      test('the last of a preset and an arbitrary class wins', () {
+        expect(
+          radiusOf(['rounded-lg', 'rounded-[6px]']),
+          BorderRadius.circular(6),
+        );
+        expect(
+          radiusOf(['rounded-[6px]', 'rounded-lg']),
+          BorderRadius.circular(8),
+        );
+      });
+
+      test('a uniform and a directional class replace each other', () {
+        expect(
+          radiusOf(['rounded-lg', 'rounded-t-[6px]']),
+          const BorderRadius.only(
+            topLeft: Radius.circular(6),
+            topRight: Radius.circular(6),
+          ),
+        );
+        expect(
+          radiusOf(['rounded-t-lg', 'rounded-[6px]']),
+          BorderRadius.circular(6),
+        );
+        expect(
+          radiusOf(['rounded-tl-[6px]', 'rounded-br-lg']),
+          const BorderRadius.only(
+            topLeft: Radius.circular(6),
+            bottomRight: Radius.circular(8),
+          ),
+        );
+      });
+
+      test('drops a value that is not a pixel length', () {
+        const List<String> invalid = [
+          '[abc]',
+          '[50%]',
+          '[-4px]',
+          '[-4]',
+          '[]',
+          '[5.]',
+          '[1.2.3]',
+          '[4rem]',
+        ];
+
+        for (final String value in invalid) {
+          expect(radiusOf(['rounded-$value']), isNull, reason: value);
+          expect(radiusOf(['rounded-t-$value']), isNull, reason: value);
+          expect(
+            radiusOf(['rounded-lg', 'rounded-$value']),
+            BorderRadius.circular(8),
+            reason: value,
+          );
+        }
+      });
+    });
+
     group('last class wins', () {
       test('later border width overrides earlier', () {
         final result = parser.parse(const WindStyle(), [

@@ -350,7 +350,10 @@ void main() {
     ) async {
       final styles = await parseAll(
         tester,
-        const {'focus-ring': 'ring-brand-1000', 'bad-ring': 'ring-brand-1100'},
+        const {
+          'focus-ring': 'ring-2 ring-brand-1000',
+          'bad-ring': 'ring-2 ring-brand-1100',
+        },
         const ['focus-ring/50', 'bad-ring/50'],
         colors: {
           'brand': const MaterialColor(0xFF111111, {
@@ -362,8 +365,8 @@ void main() {
 
       expect(styles[0].ringColor, const Color(0x80222222));
       // A shade the theme does not define stays unclassified, so it gains
-      // nothing and the ring colour never resolves.
-      expect(styles[1].ringColor, isNull);
+      // nothing and the ring keeps the theme's own colour.
+      expect(styles[1].ringColor, WindThemeData().ringColor);
     });
 
     testWidgets('keeps a shadow preset that shares a colour name under /N '
@@ -387,7 +390,7 @@ void main() {
       (tester) async {
         final styles = await parseAll(
           tester,
-          const {'halo': 'ring-red', 'plain': 'ring-red-500'},
+          const {'halo': 'ring-red', 'plain': 'ring-2 ring-red-500'},
           const ['halo/50', 'plain/50'],
           ringWidths: const {'red': 6},
         );

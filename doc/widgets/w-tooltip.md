@@ -47,6 +47,7 @@ const WTooltip({
   PopoverAlignment alignment = PopoverAlignment.bottomCenter,
   Offset offset = const Offset(0, 4),
   Duration hoverDelay = const Duration(milliseconds: 500),
+  bool excludeFromSemantics = false,
 })
 ```
 
@@ -61,6 +62,7 @@ const WTooltip({
 | `alignment` | `PopoverAlignment` | `bottomCenter` | Where the tooltip sits relative to the child. |
 | `offset` | `Offset` | `Offset(0, 4)` | Gap between the child and the tooltip, in logical pixels. |
 | `hoverDelay` | `Duration` | `Duration(milliseconds: 500)` | How long a mouse pointer must hover the child before the tooltip shows. |
+| `excludeFromSemantics` | `bool` | `false` | Keeps `message` out of the semantics tree and unannounced, for a control that already carries the text itself. |
 
 <a name="behaviour"></a>
 ## Behaviour
@@ -70,7 +72,9 @@ const WTooltip({
 - **Long press**: on touch, a long press shows the tooltip, and it stays for 1.5 seconds after the finger lifts.
 - **Escape**: Escape dismisses every open tooltip. While no tooltip is open, Escape is left alone and reaches the app's own shortcuts.
 - **Never takes focus**: `WTooltip` is not a Tab stop and never becomes the primary focus, even when `className` carries a `focus:` class. The child keeps its own focus behaviour.
-- **Semantics**: `message` becomes the child's semantics tooltip, so screen readers announce it with the child.
+- **Semantics**: `message` becomes the child's semantics tooltip. When the child is one `WAnchor`, `WButton` or a widget built on them (an enabled `WCheckbox` or `WSwitch`, a `WPopover` whose trigger is a `WButton`), the message is on the node that carries the tap, so a screen reader meets it as part of that control. Plain content such as a `WText`, a `WIcon` or a `WInput` carries it on its own node too.
+- **Semantics around other children**: the message is on a node around the child when the child holds a row or a list, a `WSelect` or a `WDatePicker`, a `WPopover` with a plain trigger, or a tappable widget from another library. If such a control carries the text itself, for example as a `Semantics` hint, pass `excludeFromSemantics: true` so it is not read twice.
+- **One message for a button**: a `WTooltip` inside a button that has a `WTooltip` around it still shows, but only the outer message is in the semantics tree. Put the inner text in the button's own label or in the outer message.
 - **Empty message**: an empty `message` renders the bare child, with no overlay, no semantics tooltip and no hover or focus trigger.
 
 <a name="placement"></a>

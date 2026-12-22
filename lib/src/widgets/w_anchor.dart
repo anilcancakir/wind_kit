@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
+import '../state/wind_tooltip_semantics.dart';
 import '../utils/wind_perf_counters.dart';
 
 /// **The Foundational State Wrapper**
@@ -575,19 +576,22 @@ class _WAnchorState extends State<WAnchor> {
       _drewCanRequestFocus = _focusNode.canRequestFocus;
       final bool focusable =
           installsFocus && canRequestFocus && _drewCanRequestFocus;
-      return Semantics(
-        button: true,
-        enabled: !widget.isDisabled,
-        label: widget.semanticLabel,
-        focusable: focusable,
-        focused: focusable ? _hasPrimaryFocus : null,
-        onFocus: focusable && defaultTargetPlatform != TargetPlatform.iOS
-            ? _focusNode.requestFocus
-            : null,
-        onTap: widget.isDisabled ? null : widget.onTap,
-        onLongPress: widget.isDisabled ? null : widget.onLongPress,
-        excludeSemantics: true,
-        child: result,
+      return WindTooltipTarget.wrap(
+        context,
+        Semantics(
+          button: true,
+          enabled: !widget.isDisabled,
+          label: widget.semanticLabel,
+          focusable: focusable,
+          focused: focusable ? _hasPrimaryFocus : null,
+          onFocus: focusable && defaultTargetPlatform != TargetPlatform.iOS
+              ? _focusNode.requestFocus
+              : null,
+          onTap: widget.isDisabled ? null : widget.onTap,
+          onLongPress: widget.isDisabled ? null : widget.onLongPress,
+          excludeSemantics: true,
+          child: result,
+        ),
       );
     }
 
@@ -627,10 +631,9 @@ class _WAnchorState extends State<WAnchor> {
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
     WindPerfCounters.recordWrapperEmission('Semantics');
     return MergeSemantics(
-      child: Semantics(
-        button: true,
-        enabled: !widget.isDisabled,
-        child: result,
+      child: WindTooltipTarget.wrap(
+        context,
+        Semantics(button: true, enabled: !widget.isDisabled, child: result),
       ),
     );
   }

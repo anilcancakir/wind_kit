@@ -7,6 +7,7 @@ import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_motion_scope.dart';
+import '../state/wind_tooltip_semantics.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
@@ -391,12 +392,15 @@ class WButton extends StatelessWidget {
     return _placeSelf(
       context,
       MergeSemantics(
-        child: Semantics(
-          button: true,
-          enabled: false,
-          label: semanticLabel,
-          excludeSemantics: semanticLabel != null,
-          child: anchor,
+        child: WindTooltipTarget.wrap(
+          context,
+          Semantics(
+            button: true,
+            enabled: false,
+            label: semanticLabel,
+            excludeSemantics: semanticLabel != null,
+            child: anchor,
+          ),
         ),
       ),
     );

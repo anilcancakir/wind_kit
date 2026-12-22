@@ -263,7 +263,7 @@ Place an individual flex item on the container's cross axis, overriding its `ite
 | `self-stretch` | fills the height | fills the width |
 | `self-auto` | the `items-*` position | the `items-*` position |
 
-The long form `align-self-*` is an alias for each. A `WDiv` flex or wrap tells the children that carry a `self-*` class which axis is its main one (`WindSelfPlacementScope`, only published when a child asks), and the child places itself on the other axis through `WindSelfAlign`, which passes the main-axis constraints through. In a flex parent `justify-self-*` is ignored, as in CSS, and `place-self-*` acts as its `self-*` half. In a `grid` cell `self-*` places vertically and `justify-self-*` horizontally.
+The long form `align-self-*` is an alias for each. A `WDiv` flex, wrap or grid tells its children which axis is its main one (`WindSelfPlacementScope`), and a child that carries a `self-*` class places itself on the other axis through `WindSelfAlign`, which passes the main-axis constraints through. In a flex parent `justify-self-*` is ignored, as in CSS, and `place-self-*` acts as its `self-*` half. In a `grid` cell `self-*` places vertically and `justify-self-*` horizontally.
 
 ```dart
 WDiv(
@@ -282,7 +282,7 @@ WDiv(
 
 The cross axis has to be bounded: a row inside a vertical scroll or a column has no height for `self-center`, `self-end` or `self-stretch` to work in, the same limit `items-stretch` has. Give the row a height (`h-*`, `h-full`) or use `items-*` on it.
 
-`self-*`, `justify-self-*` and `place-self-*`, stretch included, also place a `WText` and a `WButton`.
+`self-*`, `justify-self-*` and `place-self-*`, stretch included, also place a `WText` and a `WButton`, and a widget whose root is a `WDiv` carrying the class: `WCard`, `WBadge`, `WCheckbox`, a tab of `WTabs`, or a `WDiv` inside a `WAnchor` or an `Expanded`. A box in between takes the child out of the flex: a `self-*` child inside another `WDiv`, a `WButton`, a `SizedBox`, a `Padding` or a Flutter `Row` or `Column` is placed in that box, as below.
 
 <a name="placing-a-single-child"></a>
 ## Placing a Single Child

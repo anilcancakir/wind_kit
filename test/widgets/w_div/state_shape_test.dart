@@ -508,6 +508,50 @@ void main() {
       });
     }
 
+    // With no content and no live box class there is nothing to draw, so the
+    // held box stays empty instead of filling its parent.
+    for (final (String className, Size live) in [
+      ('selected:w-2 selected:h-2 selected:bg-blue-500', const Size(8, 8)),
+      (
+        'duration-200 selected:w-2 selected:h-2 selected:bg-blue-500',
+        const Size(8, 8),
+      ),
+      ('selected:bg-blue-500', const Size(300, 300)),
+      ('duration-200 selected:bg-blue-500', const Size(300, 300)),
+      ('place-items-center selected:ring-2', const Size(300, 300)),
+    ]) {
+      testWidgets('sizes an idle childless $className at zero', (tester) async {
+        Widget build(Set<String> states) => wrapWithTheme(
+          SizedBox(
+            width: 300,
+            height: 300,
+            child: Center(
+              child: WDiv(className: className, states: states),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(const {}));
+        expect(tester.getSize(find.byType(WDiv)), Size.zero);
+
+        await tester.pumpWidget(build(const {'selected'}));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(WDiv)), live);
+
+        await tester.pumpWidget(build(const {}));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(WDiv)), Size.zero);
+      });
+    }
+
+    testWidgets('keeps the padding of an idle childless box', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(const WDiv(className: 'p-4 hover:bg-blue-500')),
+      );
+
+      expect(tester.getSize(find.byType(WDiv)), const Size(32, 32));
+    });
+
     testWidgets('tweens a transition out of the idle decoration', (
       tester,
     ) async {

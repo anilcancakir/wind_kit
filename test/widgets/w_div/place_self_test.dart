@@ -584,6 +584,221 @@ void main() {
     });
   });
 
+  group('a self-* child coming and going keeps its siblings', () {
+    testWidgets('a focused input keeps its text and its focus', (tester) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+      Widget form({required bool error}) => _slot(
+        WDiv(
+          className: 'flex flex-col',
+          children: [
+            WInput(focusNode: node),
+            if (error) const WText('bad', className: 'self-end'),
+          ],
+        ),
+      );
+      String typed() => tester
+          .widget<EditableText>(find.byType(EditableText))
+          .controller
+          .text;
+
+      await tester.pumpWidget(form(error: false));
+      await tester.enterText(find.byType(EditableText), 'typed');
+
+      for (final bool error in [true, false]) {
+        await tester.pumpWidget(form(error: error));
+        expect(typed(), 'typed');
+        expect(node.hasPrimaryFocus, isTrue);
+      }
+    });
+
+    for (final String parent in [
+      'flex flex-row',
+      'wrap',
+      'grid grid-cols-2',
+      'grid grid-cols-2 items-stretch',
+      'relative flex flex-col',
+    ]) {
+      testWidgets('the children of a "$parent" stay mounted', (tester) async {
+        Widget page({required bool placed}) => _slot(
+          height: 100,
+          WDiv(
+            className: parent,
+            children: [
+              const _StateProbe(),
+              if (placed) const WText('bad', className: 'self-end'),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(page(placed: false));
+        final State before = tester.state(find.byType(_StateProbe));
+
+        for (final bool placed in [true, false]) {
+          await tester.pumpWidget(page(placed: placed));
+          expect(tester.state(find.byType(_StateProbe)), same(before));
+        }
+      });
+    }
+  });
+
+  group('self-* on a widget that renders through a WDiv', () {
+    /// The x of [_tenByTen] in a row whose free space a both-axes `Align`
+    /// would fill and move it along.
+    Future<Offset> placeInRow(WidgetTester tester, Widget child) async {
+      WindParser.clearCache();
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          WDiv(
+            className: 'flex flex-row justify-between',
+            children: [child, const SizedBox(width: 10, height: 10)],
+          ),
+        ),
+      );
+      return tester.getTopLeft(find.byKey(_box));
+    }
+
+    const WDiv placed = WDiv(className: 'self-end', child: _tenByTen);
+    const Offset direct = Offset(0, 90);
+
+    testWidgets('places a direct WDiv on the cross axis only', (tester) async {
+      expect(await placeInRow(tester, placed), direct);
+    });
+
+    testWidgets('places a WCard as a direct WDiv', (tester) async {
+      expect(
+        await placeInRow(
+          tester,
+          const WCard(className: 'self-end', child: _tenByTen),
+        ),
+        direct,
+      );
+    });
+
+    testWidgets('places a WDiv inside a WAnchor as a direct one', (
+      tester,
+    ) async {
+      expect(
+        await placeInRow(tester, WAnchor(onTap: () {}, child: placed)),
+        direct,
+      );
+      expect(
+        await placeInRow(
+          tester,
+          const WDiv(className: 'self-end hover:bg-white', child: _tenByTen),
+        ),
+        direct,
+      );
+    });
+
+    testWidgets('places a WDiv inside an Expanded as a direct one', (
+      tester,
+    ) async {
+      expect((await placeInRow(tester, const Expanded(child: placed))).dy, 90);
+      expect(tester.getSize(find.byKey(_box)).width, 290);
+    });
+
+    testWidgets('places a WBadge at the main-axis start of its share', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          const WDiv(
+            className: 'flex flex-row justify-between',
+            children: [
+              WBadge('New', className: 'self-end'),
+              SizedBox(width: 10, height: 10),
+            ],
+          ),
+        ),
+      );
+
+      final Rect label = tester.getRect(find.text('New'));
+      expect(label.left, 8);
+      expect(label.bottom, greaterThan(90));
+    });
+
+    testWidgets('places a WCheckbox on the cross axis only', (tester) async {
+      await tester.pumpWidget(
+        _slot(
+          height: 100,
+          WDiv(
+            className: 'flex flex-row justify-between',
+            children: [
+              WCheckbox(value: false, onChanged: (_) {}, className: 'self-end'),
+              const SizedBox(width: 10, height: 10),
+            ],
+          ),
+        ),
+      );
+
+      final Finder box = find.descendant(
+        of: find.byType(WCheckbox),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(tester.getRect(box.first), const Rect.fromLTWH(0, 80, 20, 20));
+    });
+
+    testWidgets('places the tabs of a WTabs on the cross axis only', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _slot(
+          WTabs(
+            tabs: const ['A'],
+            selectedIndex: 0,
+            onChanged: (_) {},
+            listClassName: 'flex flex-row justify-between h-20',
+            tabClassName: 'self-end',
+            panelBuilder: (_) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+
+      expect(tester.getBottomLeft(find.text('A')), const Offset(0, 80));
+    });
+
+    testWidgets('leaves a WDiv inside another box to that box', (tester) async {
+      Future<Offset> aloneIn(Widget Function(Widget) box) =>
+          placeInRow(tester, box(placed));
+
+      // Each box is 40 by 40 at the row's top start; `self-end` outside a
+      // flex parent is its bottom-end corner.
+      expect(
+        await aloneIn((Widget it) => WDiv(className: 'w-10 h-10', child: it)),
+        const Offset(30, 30),
+      );
+      expect(
+        await aloneIn(
+          (Widget it) =>
+              WButton(onTap: () {}, className: 'w-10 h-10', child: it),
+        ),
+        const Offset(30, 30),
+      );
+      expect(
+        await aloneIn(
+          (Widget it) => WAnchor(
+            onTap: () {},
+            child: SizedBox(width: 40, height: 40, child: it),
+          ),
+        ),
+        const Offset(30, 30),
+      );
+      // A plain Flutter column has its own axes.
+      expect(
+        await aloneIn(
+          (Widget it) => WAnchor(
+            onTap: () {},
+            child: SizedBox(width: 40, child: Column(children: [it])),
+          ),
+        ),
+        const Offset(30, 0),
+      );
+    });
+  });
+
   group('the other widgets that read self-*', () {
     testWidgets('WText self-end sits at the end of a column', (tester) async {
       await tester.pumpWidget(
@@ -758,4 +973,17 @@ void main() {
       expect(tester.getTopLeft(find.byKey(_box)), const Offset(35, 15));
     });
   });
+}
+
+/// A child whose [State] identity shows whether it was remounted.
+class _StateProbe extends StatefulWidget {
+  const _StateProbe();
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 10, height: 10);
 }

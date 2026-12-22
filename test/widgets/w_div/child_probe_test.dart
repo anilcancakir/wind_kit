@@ -41,7 +41,10 @@ class _Broken extends _Classed {
 }
 
 void main() {
-  setUp(_misses.clear);
+  setUp(() {
+    _misses.clear();
+    WindParser.clearCache();
+  });
 
   for (final (String className, Widget child, Set<Symbol> missing) in [
     ('flex flex-row w-full', const _Plain(), {#className}),

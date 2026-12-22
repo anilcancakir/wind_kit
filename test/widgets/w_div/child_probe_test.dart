@@ -4,10 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
 
-int _misses = 0;
+/// How often each getter was asked for in vain.
+final Map<Symbol, int> _misses = <Symbol, int>{};
 
-/// A widget with neither `className` nor `style`: each dynamic read of one
-/// lands in [noSuchMethod], where the framework throws.
+/// A widget without the getters a flex or a grid reads: each dynamic read of
+/// one lands in [noSuchMethod], where the framework throws.
 class _Plain extends StatelessWidget {
   const _Plain();
 
@@ -16,51 +17,92 @@ class _Plain extends StatelessWidget {
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
-    _misses++;
+    _misses.update(
+      invocation.memberName,
+      (int count) => count + 1,
+      ifAbsent: () => 1,
+    );
     return super.noSuchMethod(invocation);
   }
 }
 
+/// A [_Plain] with a `className`, which is asked for its `states` too.
+class _Classed extends _Plain {
+  const _Classed();
+
+  String get className => 'w-4';
+}
+
+/// A widget whose `states` getter exists and fails.
+class _Broken extends _Classed {
+  const _Broken();
+
+  Set<String> get states => throw StateError('no states yet');
+}
+
 void main() {
-  for (final String className in [
-    'flex flex-row w-full',
-    'flex flex-col',
-    'grid grid-cols-2',
-    'relative',
+  setUp(_misses.clear);
+
+  for (final (String className, Widget child, Set<Symbol> missing) in [
+    ('flex flex-row w-full', const _Plain(), {#className}),
+    ('flex flex-col', const _Plain(), {#className}),
+    ('grid grid-cols-2', const _Plain(), {#className, #style}),
+    ('relative', const _Plain(), {#className}),
+    ('relative', const _Classed(), {#states}),
   ]) {
-    testWidgets('$className asks a foreign child for its classes once', (
-      tester,
-    ) async {
-      late StateSetter rebuild;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: WindTheme(
-            data: WindThemeData(),
-            child: StatefulBuilder(
-              builder: (context, setState) {
-                rebuild = setState;
-                return WDiv(
-                  className: className,
-                  children: const [_Plain(), _Plain()],
-                );
-              },
+    testWidgets(
+      '$className asks a ${child.runtimeType} for each missing getter once',
+      (tester) async {
+        late StateSetter rebuild;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  rebuild = setState;
+                  return WDiv(className: className, children: [child, child]);
+                },
+              ),
             ),
           ),
-        ),
-      );
-      final int afterMount = _misses;
+        );
+        // An earlier case may have asked the type already, so start from a
+        // reload, which forgets what is known.
+        _misses.clear();
+        unawaited(tester.binding.reassembleApplication());
+        await tester.pump();
+        final Map<Symbol, int> once = {
+          for (final Symbol getter in missing) getter: 1,
+        };
+        expect(_misses, once);
 
-      rebuild(() {});
-      await tester.pump();
+        rebuild(() {});
+        await tester.pump();
+        expect(_misses, once);
+        expect(find.byWidget(child), findsNWidgets(2));
 
-      expect(_misses, afterMount);
-      expect(find.byType(_Plain), findsNWidgets(2));
-
-      // A hot reload may have given the type the getter it lacked.
-      unawaited(tester.binding.reassembleApplication());
-      await tester.pump();
-
-      expect(_misses, greaterThan(afterMount));
-    });
+        // A hot reload may have given the type the getter it lacked.
+        _misses.clear();
+        unawaited(tester.binding.reassembleApplication());
+        await tester.pump();
+        expect(_misses, once);
+      },
+    );
   }
+
+  testWidgets('a child getter that fails is reported, not read as missing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: const WDiv(className: 'relative', children: [_Broken()]),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isStateError);
+  });
 }

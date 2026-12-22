@@ -338,7 +338,11 @@ WDiv(
 )
 ```
 
-The box needs room to place its content in: a fixed size, `w-full`, or a parent that sizes it. On a flex box use `justify-*` and `items-*`. In CSS, `place-items` applies only to a grid; `place-items-stretch`, `place-items-baseline` and `place-content-*` are not implemented, and Wind reports them as unknown classes.
+The box needs room to place its content in: a fixed size, `w-full`, or a parent that sizes it. On a flex box use `justify-*` and `items-*`.
+
+On a `grid` each item is placed in its own cell: across its column, and down the height of its row. A grid with no `grid-cols-*` keeps Wind's two columns, except that a single child takes the whole width, so `grid place-items-center` centres it in the box as it does in Tailwind. An `items-stretch` grid and an `overflow-x-scroll` one do not place items per cell. Do not put `place-items-*` behind a state prefix such as `selected:` on a grid whose items hold focus or `State`: the toggle remounts them.
+
+In CSS, `place-items` applies only to a grid; `place-items-stretch`, `place-items-baseline` and `place-content-*` are not implemented, and Wind reports them as unknown classes.
 
 <a name="flex-grow--shrink"></a>
 ## Flex, Grow & Shrink

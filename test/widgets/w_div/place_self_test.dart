@@ -37,6 +37,70 @@ Widget _looseSlot(Widget child) {
 void main() {
   setUp(WindParser.clearCache);
 
+  group('place-items-* on a grid places each item in its cell', () {
+    Future<Offset> placeIn(
+      WidgetTester tester,
+      String grid, {
+      int before = 0,
+    }) async {
+      await tester.pumpWidget(
+        _slot(
+          WDiv(
+            className: 'w-full h-full $grid',
+            children: [
+              for (var i = 0; i < before; i++)
+                const SizedBox(width: 10, height: 30),
+              _tenByTen,
+            ],
+          ),
+          height: 100,
+        ),
+      );
+      return tester.getTopLeft(find.byKey(_box));
+    }
+
+    testWidgets('a single child sits in the middle of the box', (tester) async {
+      expect(
+        await placeIn(tester, 'grid place-items-center'),
+        const Offset(145, 45),
+      );
+    });
+
+    testWidgets('a single child sits at the bottom end', (tester) async {
+      expect(
+        await placeIn(tester, 'grid place-items-end'),
+        const Offset(290, 90),
+      );
+    });
+
+    testWidgets('an item is centred in its column and row', (tester) async {
+      // Two columns of 150 and one row of 30, itself centred in the 100.
+      expect(
+        await placeIn(tester, 'grid grid-cols-2 place-items-center', before: 1),
+        const Offset(220, 45),
+      );
+    });
+
+    for (final box in ['', 'relative']) {
+      testWidgets('a short row keeps its columns ($box)', (tester) async {
+        // Three columns of 100, the third one empty.
+        expect(
+          await placeIn(
+            tester,
+            '$box grid grid-cols-3 place-items-center',
+            before: 1,
+          ),
+          const Offset(145, 45),
+        );
+      });
+    }
+
+    testWidgets('a grid without it keeps its two columns', (tester) async {
+      await placeIn(tester, 'grid', before: 1);
+      expect(tester.getSize(find.byKey(_box)).width, 150);
+    });
+  });
+
   group('self-* in a flex column moves along the horizontal cross axis', () {
     Future<Offset> placeIn(
       WidgetTester tester,

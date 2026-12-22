@@ -1564,7 +1564,12 @@ class WDiv extends StatelessWidget {
     // Clamp to >= 1: `grid-cols-0` (the parser regex allows 0) would divide by
     // zero in the Wrap itemWidth and never advance the items-stretch row loop
     // (`start += cols`), hanging the build. One column is the safe floor.
-    final rawCols = styles.gridCols ?? 2;
+    // `place-items-*` around a single child is the centring idiom, and half of
+    // a two-column row is not its middle.
+    final placeItems = styles.contentAlignment;
+    final rawCols =
+        styles.gridCols ??
+        (placeItems != null && children!.length == 1 ? 1 : 2);
     final cols = rawCols < 1 ? 1 : rawCols;
     final gapX = styles.gapX ?? 0;
     final gapY = styles.gapY ?? 0;
@@ -1624,9 +1629,14 @@ class WDiv extends StatelessWidget {
         }
         final itemWidth = (availableWidth - totalGapWidth) / cols;
 
-        return Wrap(
+        final grid = Wrap(
           spacing: gapX,
           runSpacing: gapY,
+          crossAxisAlignment: switch (placeItems) {
+            AlignmentDirectional.center => WrapCrossAlignment.center,
+            AlignmentDirectional.bottomEnd => WrapCrossAlignment.end,
+            _ => WrapCrossAlignment.start,
+          },
           children: [
             for (var i = 0; i < children!.length; i++)
               SizedBox(
@@ -1637,10 +1647,22 @@ class WDiv extends StatelessWidget {
                   gapX,
                   availableWidth,
                 ),
-                child: children![i],
+                // Only as tall as the item: the Wrap places it in the row.
+                child: placeItems == null
+                    ? children![i]
+                    : Align(
+                        alignment: placeItems,
+                        heightFactor: 1,
+                        child: children![i],
+                      ),
               ),
           ],
         );
+        if (placeItems == null) return grid;
+
+        // The alignment around the grid loosens its width, and a Wrap whose
+        // rows are all short would shrink and be moved off its columns.
+        return SizedBox(width: availableWidth, child: grid);
       },
     );
   }

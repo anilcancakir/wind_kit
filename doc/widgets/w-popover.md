@@ -91,7 +91,7 @@ const WPopover({
 | `offset` | `Offset` | `Offset(0, 4)` | Gap between the trigger and the popover. |
 | `maxHeight` | `double` | `400` | Maximum height for the overlay. Content taller than this does not scroll by itself: give the popover `overflow-y-auto` (or build the content on a scroll view). With `autoFlip` on, the overlay is also capped at the room left on its side of the trigger, so it never runs off the window. |
 | `width` | `double?` | `null` | Pins the overlay to a fixed width (like `WSelect`'s `menuWidth`). Overrides a `w-*` token in `className`. |
-| `maxWidth` | `double?` | `null` | Upper bound for the overlay width. Falls back to a `max-w-*` token, then to the screen width, so the overlay never stretches off-screen. Ignored when a fixed `width` (or `w-*`) is set. |
+| `maxWidth` | `double?` | `null` | Upper bound for the overlay width. Falls back to a `max-w-*` token, then to the width of the `Overlay` the panel opens in (the `MediaQuery` width with `autoFlip` off), so the overlay never stretches off-screen. Ignored when a fixed `width` (or `w-*`) is set. |
 | `enableTriggerOnTap` | `bool` | `true` | Whether tapping the trigger toggles the popover. |
 | `semanticLabel` | `String?` | `null` | Accessible name of the trigger, for a trigger with no visible text such as an icon-only bell or avatar. It is read in front of any visible trigger text. Applies only when `enableTriggerOnTap` is `true`; see [Event Handling](#event-handling). |
 | `closeOnContentTap` | `bool` | `false` | Whether tapping inside the content closes the popover. |
@@ -100,7 +100,7 @@ const WPopover({
 | `disabled` | `bool` | `false` | When true, the trigger will not respond to interactions and is not a Tab stop. |
 | `onOpen` | `VoidCallback?` | `null` | Callback fired when the popover is opened. |
 | `onClose` | `VoidCallback?` | `null` | Callback fired when the popover is closed. |
-| `autoFlip` | `bool` | `true` | When true, the popover flips its alignment to the opposite side if the natural position would render off-screen, and is held inside the viewport: pulled in horizontally, and capped vertically at the room on its side (the content needs `overflow-y-auto` or a scroll view to scroll). It never shrinks the panel: a fixed `width` (or `w-*`) wider than the screen still spills off it, so constrain fixed widths yourself. |
+| `autoFlip` | `bool` | `true` | When true, the popover flips its alignment to the opposite side if the natural position would render off-screen, and is held inside the viewport: pulled in horizontally, and capped vertically at the room on its side (the content needs `overflow-y-auto` or a scroll view to scroll). The viewport is the `Overlay` the panel opens in (the window, unless a nested `Overlay` or navigator is smaller), measured against the trigger, so a scaling ancestor does not move the panel. A nested `Overlay` therefore needs room for the panel: one barely larger than the trigger clips it. It never shrinks the panel: a fixed `width` (or `w-*`) wider than the screen still spills off it, so constrain fixed widths yourself. |
 
 <a name="layout-modes"></a>
 ## Layout Modes

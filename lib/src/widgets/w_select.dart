@@ -7,6 +7,7 @@ import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../utils/wind_extensions.dart';
 import '../utils/wind_logger.dart';
+import '../utils/wind_overlay_space.dart';
 import '../utils/wind_perf_counters.dart';
 import 'select_option.dart';
 import 'w_div.dart';
@@ -550,13 +551,12 @@ class _WSelectState<T> extends State<WSelect<T>> {
       final RenderBox? triggerBox =
           _triggerKey.currentContext?.findRenderObject() as RenderBox?;
       if (triggerBox != null) {
-        final triggerPosition = triggerBox.localToGlobal(Offset.zero);
-        final screenHeight = MediaQuery.sizeOf(context).height;
+        final space = measureInOverlay(context, triggerBox);
         final spaceBelow =
-            screenHeight - triggerPosition.dy - triggerBox.size.height;
+            space.bounds.height - space.position.dy - space.size.height;
         final menuMaxHeight = widget.maxMenuHeight;
         _openUpward =
-            spaceBelow < menuMaxHeight && triggerPosition.dy > spaceBelow;
+            spaceBelow < menuMaxHeight && space.position.dy > spaceBelow;
       }
     }
 
@@ -1132,7 +1132,12 @@ class _WSelectState<T> extends State<WSelect<T>> {
       onTap: widget.disabled ? null : _toggleMenu,
       child: OverlayPortal(
         controller: _overlayController,
-        overlayChildBuilder: _buildOverlay,
+        // Built during layout: in the build phase the overlay still has the
+        // size from before a resize or rotation.
+        overlayChildBuilder: (_) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints _) =>
+              _buildOverlay(context),
+        ),
         child: CompositedTransformTarget(
           link: _layerLink,
           child: Focus(
@@ -1437,21 +1442,23 @@ class _WSelectState<T> extends State<WSelect<T>> {
     }
 
     // The follower is anchored to the trigger's left edge, so a menu wider than
-    // the room to the right of the trigger would run off the window. The same
+    // the room to the right of the trigger would run off the overlay. The same
     // clamp WPopover applies pulls it back 8px inside the edge.
     final Offset baseOffset = Offset(0, _openUpward ? -4 : 4);
-    final double dx = triggerBox != null && triggerBox.hasSize
-        ? computeHorizontalClamp(
-            alignment: _openUpward
-                ? PopoverAlignment.topLeft
-                : PopoverAlignment.bottomLeft,
-            triggerPosition: triggerBox.localToGlobal(Offset.zero),
-            triggerSize: triggerBox.size,
-            popoverWidth: menuWidth,
-            screenSize: MediaQuery.sizeOf(context),
-            offset: baseOffset,
-          )
-        : 0;
+    double dx = 0;
+    if (triggerBox != null && triggerBox.hasSize) {
+      final space = measureInOverlay(context, triggerBox);
+      dx = computeHorizontalClamp(
+        alignment: _openUpward
+            ? PopoverAlignment.topLeft
+            : PopoverAlignment.bottomLeft,
+        triggerPosition: space.position,
+        triggerSize: space.size,
+        popoverWidth: menuWidth,
+        screenSize: space.bounds,
+        offset: baseOffset,
+      );
+    }
 
     return CompositedTransformFollower(
       link: _layerLink,

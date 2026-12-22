@@ -870,6 +870,7 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
+      late final bool alignsTextAway = _alignsTextAway(styles, context);
       final List<Widget> columnChildren = stretchActive
           ? basisChildren.map((child) {
               // Gaps, pre-wrapped flex widgets, and basis-sized children carry
@@ -881,7 +882,7 @@ class WDiv extends StatelessWidget {
                 return child;
               }
               final bool stretches = child is WText
-                  ? _shouldStretchText(child, styles, context)
+                  ? _stretchesText(child, context) ?? alignsTextAway
                   : _shouldStretchColumnChild(child);
               if (!stretches) return child;
               return WindCrossStretch(child: child);
@@ -1127,7 +1128,7 @@ class WDiv extends StatelessWidget {
   }
 
   /// Whether a className declares an explicit cross-axis width (`w-*` including
-  /// `w-full`, `min-w-*`, or `max-w-*`) in ANY state or breakpoint variant, so
+  /// `w-full`, `size-*`, `min-w-*`, or `max-w-*`) in ANY state or breakpoint variant, so
   /// a child that controls its own width is never re-wrapped in a stretch
   /// `SizedBox`. Prefix-agnostic token scan: `hover:w-32` and `md:max-w-sm`
   /// count too, because a state-conditional width must still disable the
@@ -1138,6 +1139,7 @@ class WDiv extends StatelessWidget {
       if (raw.isEmpty) continue;
       final token = raw.contains(':') ? raw.split(':').last : raw;
       if (token.startsWith('w-') ||
+          token.startsWith('size-') ||
           token.startsWith('min-w-') ||
           token.startsWith('max-w-')) {
         return true;
@@ -1156,7 +1158,7 @@ class WDiv extends StatelessWidget {
   /// and CSS `align-items: stretch` does fill a `flex: none` item's cross size
   /// when it has no explicit width.
   ///
-  /// `WText` has its own rule, [_shouldStretchText].
+  /// `WText` has its own rule, [_stretchesText].
   ///
   /// Interaction wrappers count too. A clickable row is authored as
   /// `WAnchor(onTap: ...) > WDiv(...)` (WDiv carries no `onTap`), and a
@@ -1215,41 +1217,102 @@ class WDiv extends StatelessWidget {
     return className == null || !className.contains('absolute');
   }
 
-  /// Whether a column styled [column] stretches its text leaf [text].
+  /// Whether the column stretches its text leaf [text], or null when the text
+  /// names no alignment and [_alignsTextAway] decides.
   ///
   /// Only a text aligned away from the start: it needs the column's width to
   /// align in, where a box as narrow as its one line leaves it at the start
-  /// (#392). The alignment is the text's own, in any state or breakpoint
-  /// variant, or the column's when the text names none. A text aligned to the
-  /// start looks the same either way, so it keeps the bare tree, which some
-  /// trees read by position (a `WSpacer` next to a `WText`).
-  static bool _shouldStretchText(
-    WText text,
-    WindStyle column,
-    BuildContext context,
-  ) {
+  /// (#392). A text aligned to the start looks the same either way, so it
+  /// keeps the bare tree, which some trees read by position (a `WSpacer` next
+  /// to a `WText`).
+  static bool? _stretchesText(WText text, BuildContext context) {
     final String? className = wExpandThemeAliases(context, text.className);
-    if (!_leavesCrossWidthOpen(className)) return false;
-
-    bool named = false;
-    for (final String raw in (className ?? '').split(_whitespaceRegex)) {
-      final String token = raw.split(':').last;
-      if (_endAlignTokens.contains(token)) return true;
-      named |= token == 'text-left' || token == 'text-start';
+    final WindStyle? style = text.style;
+    if (!_leavesCrossWidthOpen(className) ||
+        (style != null && _styleHoldsWidth(style))) {
+      return false;
     }
-    if (named) return false;
 
-    final TextAlign? align = text.style?.textAlign ?? column.textAlign;
+    final (:TextAlign? base, :bool away) = _textAlignIn(className, context);
+    if (away) return true;
 
-    return align != null && align != TextAlign.left && align != TextAlign.start;
+    final TextAlign? own = base ?? style?.textAlign;
+
+    return own == null ? null : _leavesTheStart(own, context);
   }
 
-  /// The `text-*` alignments that need a box wider than the text's own line.
-  static const Set<String> _endAlignTokens = {
-    'text-center',
-    'text-right',
-    'text-end',
-    'text-justify',
+  /// Whether this column aligns a text that names no alignment away from the
+  /// start: by its own className or style, or by the alignment it inherits.
+  bool _alignsTextAway(WindStyle styles, BuildContext context) {
+    final (:TextAlign? base, :bool away) = _textAlignIn(
+      wExpandThemeAliases(context, className),
+      context,
+    );
+
+    return away ||
+        _leavesTheStart(base, context) ||
+        _leavesTheStart(
+          styles.textAlign ?? DefaultTextStyle.of(context).textAlign,
+          context,
+        );
+  }
+
+  /// The alignment [classes] sets with no prefix, the last one winning as in
+  /// the text parser, and whether one behind a state or a breakpoint leaves
+  /// the start. The latter counts while its prefix is off too, so switching
+  /// it never changes the tree.
+  static ({TextAlign? base, bool away}) _textAlignIn(
+    String? classes,
+    BuildContext context,
+  ) {
+    TextAlign? base;
+    bool away = false;
+    for (final String token in (classes ?? '').split(_whitespaceRegex)) {
+      final int prefix = token.lastIndexOf(':');
+      final TextAlign? align = _textAlignTokens[token.substring(prefix + 1)];
+      if (align == null) continue;
+      if (prefix == -1) {
+        base = align;
+      } else {
+        away = away || _leavesTheStart(align, context);
+      }
+    }
+
+    return (base: base, away: away);
+  }
+
+  /// Whether a `style` sets the width, the flex or the position that
+  /// [_leavesCrossWidthOpen] reads from a className.
+  static bool _styleHoldsWidth(WindStyle style) {
+    final BoxConstraints? limits = style.constraints;
+
+    return style.width != null ||
+        style.widthFactor != null ||
+        (limits != null && (limits.minWidth > 0 || limits.hasBoundedWidth)) ||
+        style.flex != null ||
+        style.flexFit != null ||
+        style.positionType == WindPositionType.absolute;
+  }
+
+  /// Whether [align] moves a line off the start edge of a wider box.
+  static bool _leavesTheStart(TextAlign? align, BuildContext context) {
+    bool rtl() => Directionality.maybeOf(context) == TextDirection.rtl;
+
+    return switch (align) {
+      null || TextAlign.start => false,
+      TextAlign.left => rtl(),
+      TextAlign.right => !rtl(),
+      TextAlign.center || TextAlign.end || TextAlign.justify => true,
+    };
+  }
+
+  static const Map<String, TextAlign> _textAlignTokens = {
+    'text-left': TextAlign.left,
+    'text-start': TextAlign.start,
+    'text-center': TextAlign.center,
+    'text-right': TextAlign.right,
+    'text-end': TextAlign.end,
+    'text-justify': TextAlign.justify,
   };
 
   /// Matches a numeric flex token (`flex-1`, `flex-2`, ...) after any prefix

@@ -677,9 +677,9 @@ void main() {
     // on the other, under an always-on and a state-scoped `duration-*`. A
     // full factor tightens its axis to an infinite size, so it may never
     // tween against a finite bound (`min-w-10 h-full selected:w-full`, and
-    // `w-full selected:w-1/2 h-full` on master too). `w-screen` and the
-    // `min-*-full` sizes are left out: against `max-w-sm` they build bounds
-    // whose minimum passes the maximum, which throws with no state at all.
+    // `w-full selected:w-1/2 h-full` on master too). `w-screen` and
+    // `min-w-full` resolve to the finite screen width, so the one entry whose
+    // minimum passes its size stands for them.
     testWidgets('tweens no infinite bound against a finite one', (
       tester,
     ) async {

@@ -50,7 +50,7 @@ Wind supports several interactive states out of the box. These are automatically
 
 - **hover**: Triggered when a pointer enters the widget bounds.
 - **focus**: Triggered when the widget receives keyboard or input focus.
-- **active**: Reserved. It is not wired to the pointer: it applies only when you pass `states: {'active'}` to the widget that carries the `active:` classes (`WText`, `WDiv`, `WButton`). Passing it to a `WAnchor` does not reach a descendant `WText`, because the anchor's custom states are not part of the context a descendant resolves its styles from.
+- **active**: Triggered while a `WAnchor` or `WButton` with `onTap` or `onLongPress` is held, for everything inside it. It ends when the finger lifts, when a scroll takes the gesture over and when the control becomes disabled. Holding a control inside a tappable card presses the card too, as `:active` does in CSS. Where another gesture could still win (a scroll view, an `onLongPress` or `onDoubleTap` beside the `onTap`, a tappable card around the control) it starts after a wait of 100 ms, so a quicker tap shows it briefly or not at all, and beside an `onDoubleTap` it can outlast the release by up to 300 ms. A key or remote activation is not a press. `states: {'active'}` on the widget that carries the classes (`WText`, `WDiv`, `WButton`) keeps them on without a press; for a selected item prefer a state of its own, such as `selected:`, so a press and the selection stay apart.
 - **disabled**: Active when `WButton(disabled: true)` or `WAnchor(isDisabled: true)`; a null `onTap` does not disable. `WButton(isLoading: true)` activates `loading:` on the button's own `className`, not `disabled:`, so a class meant to cover both needs both prefixes (`disabled:opacity-50 loading:opacity-50`). A loading button's anchor is disabled, though, so a `WText` or `WIcon` inside it does resolve `disabled:`.
 
 <a name="quick-reference"></a>
@@ -60,7 +60,7 @@ Wind supports several interactive states out of the box. These are automatically
 |:-------|:--------|:-----------------|
 | `hover:` | Pointer entry | Changing background or elevation on desktop. |
 | `focus:` | Keyboard focus | Showing a ring or border on input fields. |
-| `active:` | `states: {'active'}` only | Press styling you drive yourself: track the press in your own state and pass `states: {'active'}` to the styled widget itself. |
+| `active:` | Held down | Press feedback: a darker background or `active:scale-[0.97]`. |
 | `disabled:` | `disabled: true` / `isDisabled: true` | Reducing opacity or greying out actions. `WButton(isLoading: true)` applies `loading:` to the button itself and `disabled:` only to descendants such as `WText`. |
 
 <a name="interactive-widgets"></a>

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
 import 'alias_expander.dart';
@@ -18,6 +19,7 @@ import 'parsers/overflow_parser.dart';
 import 'parsers/padding_parser.dart';
 import 'parsers/position_parser.dart';
 import 'parsers/ring_parser.dart';
+import 'parsers/scale_parser.dart';
 import 'parsers/shadow_parser.dart';
 import 'parsers/sizing_parser.dart';
 import 'parsers/svg_parser.dart';
@@ -170,6 +172,7 @@ class WindParser {
     'debug': const DebugParser(),
     'shadow': const ShadowParser(),
     'opacity': const OpacityParser(),
+    'scale': const ScaleParser(),
     'zindex': const ZIndexParser(),
     'overflow': const OverflowParser(),
     'aspectratio': const AspectRatioParser(),
@@ -226,6 +229,28 @@ class WindParser {
   /// render-time props do not create extra cache entries).
   static int get cacheSize => _styleCache.length;
 
+  /// Whether a class of [className], an alias included, follows a press: the
+  /// widgets it is false for sit a press of their anchor out.
+  @internal
+  static bool readsPress(String? className, BuildContext context) {
+    if (className == null) return false;
+    if (className.contains('active:')) return true;
+
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    if (theme == null) return false;
+
+    // The theme is asked once, so an app whose aliases name no `active:` pays
+    // no expansion here.
+    final bool aliased = _aliasesReadPress[theme.aliases] ??= theme
+        .aliases
+        .values
+        .any((String classes) => classes.contains('active:'));
+
+    return aliased && expandThemeAliases(className, theme).contains('active:');
+  }
+
+  static final Expando<bool> _aliasesReadPress = Expando<bool>();
+
   /// Parses a className string into a [WindStyle] object.
   ///
   /// This is the main entry point for style parsing. It builds a [WindContext]
@@ -256,7 +281,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(context, states: states);
+    final windContext = WindContext.build(
+      context,
+      states: states,
+      readsPress: readsPress(className, context),
+    );
 
     // Expand user-defined aliases BEFORE the cache key is computed so the key
     // reflects the resolved tokens: two themes whose alias maps differ for the
@@ -287,6 +316,33 @@ class WindParser {
     return _styleFor(expanded, windContext, cacheKey, null);
   }
 
+  /// [parse] with [states] as the only active ones, whatever an enclosing
+  /// anchor holds: for an answer that must not change with a press or a hover.
+  @internal
+  static WindStyle parseBlind(
+    String className,
+    BuildContext context, {
+    required Set<String> states,
+    WindStyle? baseStyle,
+  }) {
+    final WindContext windContext = WindContext.build(
+      context,
+      readsPress: false,
+    ).withStates(states);
+    final String expanded = expandThemeAliases(className, windContext.theme);
+    if (baseStyle != null) {
+      WindPerfCounters.recordCacheBypass();
+      return _parseClasses(expanded, windContext, baseStyle);
+    }
+
+    return _styleFor(
+      expanded,
+      windContext,
+      _keyFor(expanded, windContext),
+      null,
+    );
+  }
+
   /// [parse], plus the wrappers some state of [className] can emit: null
   /// when the className carries no state variant (`hover:`, `focus:`,
   /// `disabled:`, `active:` or a custom state such as `selected:`).
@@ -313,7 +369,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(context, states: states);
+    final windContext = WindContext.build(
+      context,
+      states: states,
+      readsPress: readsPress(className, context),
+    );
     final expanded = expandThemeAliases(
       className,
       windContext.theme,
@@ -408,16 +468,8 @@ class WindParser {
       // 1. The context with no state: an enclosing anchor's hover or focus
       //    must not leak into the base parse. The shape reads which wrappers
       //    exist, never a size, so one entry serves every window size.
-      WindContext withStates(Set<String> active) => WindContext(
-        theme: windContext.theme,
-        activeBreakpoint: windContext.activeBreakpoint,
-        screenWidth: windContext.screenWidth,
-        screenHeight: windContext.screenHeight,
-        platform: windContext.platform,
-        isMobile: windContext.isMobile,
-        activeStates: active,
-      );
-      final String shapeKey = withStates(const {})
+      final String shapeKey = windContext
+          .withStates(const {})
           .cacheKey(expanded, screenSize: false);
       final WindStateShape? cached = _shapeCache[shapeKey];
       if (cached != null) return identical(cached, _stateless) ? null : cached;
@@ -451,9 +503,12 @@ class WindParser {
           if (stackOf[i] == null || stackOf[i] == stack) tokens[i],
       ].join(' ');
       final WindStateShape shape = WindStateShape.union([
-        _parseForShape(classesOf(null), withStates(const {})),
+        _parseForShape(classesOf(null), windContext.withStates(const {})),
         for (final MapEntry<String, Set<String>> stack in stacks.entries)
-          _parseForShape(classesOf(stack.key), withStates(stack.value)),
+          _parseForShape(
+            classesOf(stack.key),
+            windContext.withStates(stack.value),
+          ),
       ]);
       _shapeCache[shapeKey] = shape;
 
@@ -470,7 +525,10 @@ class WindParser {
   /// `mobile` or `tv` that the device is not is a custom state, as
   /// `states: {'mobile'}` makes it.
   static bool _isStatePrefix(String prefix, WindContext context) {
-    if (prefix == 'hover' || prefix == 'focus' || prefix == 'disabled') {
+    if (prefix == 'hover' ||
+        prefix == 'focus' ||
+        prefix == 'active' ||
+        prefix == 'disabled') {
       return true;
     }
     if (_matchesDevice(prefix, context) || prefix == 'dark') return false;

@@ -59,6 +59,17 @@ void main() {
       expect(updated.toString(), contains('mouseCursor'));
     });
 
+    test('scale takes part in equality, copyWith and toString', () {
+      const a = WindStyle(scale: 0.95);
+      final b = const WindStyle().copyWith(scale: 0.95);
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a == const WindStyle(scale: 0.9), isFalse);
+      expect(a.copyWith().scale, 0.95);
+      expect(a.toString(), contains('scale: 0.95'));
+    });
+
     test('gridColSpan takes part in equality and hashCode (#328)', () {
       const a = WindStyle(gridColSpan: 2);
       const b = WindStyle(gridColSpan: 2);

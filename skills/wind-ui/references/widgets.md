@@ -64,7 +64,7 @@ const WDiv({
 ```
 
 Behaviour:
-- Auto-wraps in `WAnchor` when className contains the literal substrings `hover:`, `focus:`, or `active:`. (Note: `active:` prefix is not yet wired; the substring check is for forward-compatibility.)
+- Auto-wraps in `WAnchor` when className contains the literal substrings `hover:`, `focus:`, or `active:`.
 - Honours layout tokens (flex, grid, wrap, block), sizing, spacing (padding/margin/gap), positioning, borders, shadows, opacity, transitions, animations.
 - Composition pipeline (innermost → outermost): aspect ratio → opacity → animation → box (`Align` → `Padding` inset by the border → `DecoratedBox` → `ConstrainedBox`, the primitives `Container` would build, without the `Container`; `AnimatedContainer` under `duration-*`) → scroll/clip → outer sizing → fractional sizing → margin → alignment → flex/expanded.
 - `scrollPrimary: true` only applies when className contains `overflow-y-auto`, `overflow-y-scroll`, `overflow-x-auto`, `overflow-x-scroll`, or `overflow-scroll`.
@@ -234,7 +234,7 @@ Apply via `ColorFilter.mode(color, BlendMode.srcIn)`. The `preserve-colors` toke
 
 ### `WAnchor`
 
-Low-level state propagator. Tracks hover and focus; provides `WindAnchorStateProvider` to descendants. Emits `Semantics(button: true)` for accessibility / E2E **when it carries a gesture, or when `semanticLabel` is set**. A gestureless, unlabelled anchor (what `WDiv` auto-wraps into for `hover:` / `focus:` / `active:`) publishes no node of its own, so a hoverable card announces as its content instead of as a button with no tap action behind it. An explicit `semanticLabel` always publishes the node, which is how a disabled control still reports that it exists and is unavailable; set it on a control, never on decoration.
+Low-level state propagator. Tracks hover, focus and press; provides `WindAnchorStateProvider` to descendants. Emits `Semantics(button: true)` for accessibility / E2E **when it carries a gesture, or when `semanticLabel` is set**. A gestureless, unlabelled anchor (what `WDiv` auto-wraps into for `hover:` / `focus:` / `active:`) publishes no node of its own, so a hoverable card announces as its content instead of as a button with no tap action behind it. An explicit `semanticLabel` always publishes the node, which is how a disabled control still reports that it exists and is unavailable; set it on a control, never on decoration.
 
 ```dart
 const WAnchor({
@@ -259,19 +259,19 @@ Three accessibility paths, checked in this order:
 2. No label and no gesture: no node of its own.
 3. No label, with a gesture: `MergeSemantics` → `Semantics(button: true, enabled: !isDisabled)` → the rest below.
 
-The rest, in all three: `MouseRegion(onEnter/onExit)` → `WindAnchorStateProvider` (broadcasts hover/focus/disabled state) → optional `GestureDetector` and `Actions` (both only if any callback is non-null) → `Focus` (with a gesture, or when `trackFocus` is true, or when `focusNode` / `autofocus` is given) → `child`.
+The rest, in all three: `MouseRegion(onEnter/onExit)` → `WindAnchorStateProvider` (broadcasts hover/focus/press/disabled state) → optional `GestureDetector` and `Actions` (both only if any callback is non-null) → `Focus` (with a gesture, or when `trackFocus` is true, or when `focusNode` / `autofocus` is given) → `child`.
 
 State tracking:
 - Hover: `MouseRegion.onEnter` / `onExit` set `_isHovering`; calls `setState` only on change.
 - Focus: `FocusNode` listener reads `hasFocus` and calls `setState` on change.
-- Press tracking does not exist. `active:` prefix is reserved but not wired; `WAnchor` does not detect press duration via `onTapDown` / `onTapUp` today.
+- Press: the tap recognizer's down, up and cancel set `_isPressed` (`WindAnchorState.isPressed`, the `active:` prefix), and a long press keeps it on until the finger lifts. An anchor with only `onLongPress` tracks the press through that recognizer and adds no tap recognizer, which would take the tap of the row around it. `onDoubleTap` alone tracks none. The press starts after a 100 ms wait while another gesture could win: a scroll view, `onLongPress` or `onDoubleTap` beside `onTap`, a tappable anchor around it. `onDoubleTap` keeps it up to 300 ms past the release. A press rebuilds only widgets whose className (aliases expanded) contains `active:`. Key and remote activation set no press.
 
 Keyboard and remote activation:
-- `Actions` maps `ActivateIntent` and `ButtonActivateIntent` to `onTap`, and is installed only when `onTap != null && !isDisabled`. `WidgetsApp` raises those intents for `Enter`, `Space`, numpad `Enter`, gamepad A and `select` (the Android TV D-pad centre, the Apple TV remote click), so `WAnchor` binds no key itself and inherits whatever the platform adds. Only `onTap` is bound: `ActivateIntent` is the primary action and there is no second key for `onLongPress` / `onDoubleTap`.
+- `Actions` maps `ActivateIntent` and `ButtonActivateIntent` to `onTap`, and is installed only when `onTap != null`, with an empty map while disabled, so disabling never remounts the child. `WidgetsApp` raises those intents for `Enter`, `Space`, numpad `Enter`, gamepad A and `select` (the Android TV D-pad centre, the Apple TV remote click), so `WAnchor` binds no key itself and inherits whatever the platform adds. Only `onTap` is bound: `ActivateIntent` is the primary action and there is no second key for `onLongPress` / `onDoubleTap`.
 - The install gate is narrower than `hasGestures` on purpose. A `CallbackAction` is always enabled and `ShortcutManager` reports a key handled for any enabled action, so an always-installed map made a long-press-only or disabled anchor swallow the activation key belonging to its parent, and on web beat `Space`'s `PrioritizedIntents([ActivateIntent, ScrollIntent])` race so the page stopped scrolling. An early return inside the callback does not fix that: the action still reports enabled.
 - `Focus` is installed only when the anchor has a gesture, `trackFocus` is true, or a `focusNode` or `autofocus` is given (a given node is the caller's: the anchor listens to it and never disposes it, and `focus:` classes follow it). `WDiv` passes `trackFocus: className.contains('focus:')`, so a hover-only or active-only div has no node, is no Tab or D-pad stop, and publishes no `focusable` semantics. The provider and `MouseRegion` stay unconditional: every parse reads the provider, and hover needs the region. It also publishes no focus-within to its children: a `focus:` label beside a `WInput` under a hover-only row stays unlit, so give the row any `focus:` class when a sibling has to light.
 - `canRequestFocus: !isDisabled && (hasGestures || no ancestor anchor state || focusNode or autofocus given)`. A gestureless `WAnchor` under another anchor, with no `focusNode` and no `autofocus`, is a styling wrapper, not a traversal stop, so one control costs one press of the remote; given either, it requests focus like any control. Standalone (nothing to inherit from) it keeps its node, because that is how a consumer styles a custom control.
-- A gestureless wrapper inherits the ancestor's `hasPrimaryFocus` and `isDisabled`, not its `isFocused`, and it republishes `hasPrimaryFocus` with the inherited value ORed in so the signal chains: a wrapper's own node holds primary focus only when the caller requests it through a `focusNode` or `autofocus`, so stopping at it left a ring two wrappers deep dark, and any `hover:` / `active:` class on an intermediate div creates that second wrapper. `WindAnchorState.isFocused` is focus-within (it comes from `FocusNode.hasFocus`, true for an ancestor of the real holder), so inheriting it lit the ring on every wrapper under a tappable card while the user typed in a field inside that card, including wrappers sitting beside the field. The container case still works without inheritance: a ring-styled `WDiv` wrapping a `WInput` lights through its own node. `isHovering` is never inherited: hover is a pointer position and sibling divs inside one anchor highlight independently.
+- A gestureless wrapper inherits the ancestor's `hasPrimaryFocus`, `isPressed` and `isDisabled`, not its `isFocused`, and it republishes `hasPrimaryFocus` with the inherited value ORed in so the signal chains: a wrapper's own node holds primary focus only when the caller requests it through a `focusNode` or `autofocus`, so stopping at it left a ring two wrappers deep dark, and any `hover:` / `active:` class on an intermediate div creates that second wrapper. `WindAnchorState.isFocused` is focus-within (it comes from `FocusNode.hasFocus`, true for an ancestor of the real holder), so inheriting it lit the ring on every wrapper under a tappable card while the user typed in a field inside that card, including wrappers sitting beside the field. The container case still works without inheritance: a ring-styled `WDiv` wrapping a `WInput` lights through its own node. `isHovering` is never inherited: hover is a pointer position and sibling divs inside one anchor highlight independently.
 
 ### `WButton`
 
@@ -903,6 +903,8 @@ Animation mechanics per type:
 | `pulse` | Opacity oscillates 1.0 to 0.5, reversing. | `FadeTransition` + `repeat(reverse: true)` |
 | `bounce` | Vertical offset 0 to -5 px, reversing. | `AnimatedBuilder` + `Transform.translate` |
 | `none` | No-op; returns child unchanged. | Direct child pass-through |
+
+Under the user's reduced-motion setting `ping` and `bounce` show the child still; `spin` and `pulse` keep running.
 
 Lifecycle: `didUpdateWidget` stops and restarts the controller when `animationType` or `duration` changes. No manual controller
 management is needed by the caller.

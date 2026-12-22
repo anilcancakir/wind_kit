@@ -260,6 +260,10 @@ class WindStyle {
   /// Widget opacity e.g., opacity-50, opacity-[0.5]
   final double? opacity;
 
+  /// Factor the box is painted at around its centre, 1.0 being its own size,
+  /// e.g., scale-95, scale-[0.97]. Paint only: the layout size is unchanged.
+  final double? scale;
+
   /// Z-index for Stack ordering e.g., z-10, z-[100]
   final int? zIndex;
 
@@ -409,6 +413,7 @@ class WindStyle {
     this.shadowColor,
     this.debug = false,
     this.opacity,
+    this.scale,
     this.zIndex,
     this.overflow,
     this.overflowX,
@@ -499,6 +504,7 @@ class WindStyle {
     Color? shadowColor,
     bool? debug,
     double? opacity,
+    double? scale,
     int? zIndex,
     WindOverflow? overflow,
     WindOverflow? overflowX,
@@ -615,6 +621,7 @@ class WindStyle {
       shadowColor: shadowColor ?? this.shadowColor,
       debug: debug ?? this.debug,
       opacity: opacity ?? this.opacity,
+      scale: scale ?? this.scale,
       zIndex: zIndex ?? this.zIndex,
       overflow: overflow ?? this.overflow,
       overflowX: overflowX ?? this.overflowX,
@@ -728,6 +735,7 @@ class WindStyle {
           shadowColor == other.shadowColor &&
           debug == other.debug &&
           opacity == other.opacity &&
+          scale == other.scale &&
           zIndex == other.zIndex &&
           overflow == other.overflow &&
           overflowX == other.overflowX &&
@@ -815,6 +823,7 @@ class WindStyle {
       shadowColor.hashCode ^
       debug.hashCode ^
       opacity.hashCode ^
+      scale.hashCode ^
       zIndex.hashCode ^
       overflow.hashCode ^
       overflowX.hashCode ^
@@ -1048,6 +1057,7 @@ class WindStyle {
         'shadowColor: $shadowColor, '
         'debug: $debug, '
         'opacity: $opacity, '
+        'scale: $scale, '
         'zIndex: $zIndex, '
         'overflow: $overflow, '
         'overflowX: $overflowX, '

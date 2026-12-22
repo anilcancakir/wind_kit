@@ -1,10 +1,17 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:material_ui/material_ui.dart';
 
 import 'wind_anchor_state.dart';
 
+/// What a descendant reads when it does not follow the whole state.
+enum WindAnchorAspect {
+  /// Everything but the press.
+  resting,
+}
+
 /// **The State Propagator**
 ///
-/// `WindAnchorStateProvider` is an [InheritedWidget] that bubbles up the current
+/// `WindAnchorStateProvider` is an [InheritedModel] that bubbles up the current
 /// [WindAnchorState] to all its descendants.
 ///
 /// This allows widgets deep in the tree to know if they are being hovered or focused
@@ -15,7 +22,7 @@ import 'wind_anchor_state.dart';
 /// 1.  `WAnchor` detects a hover/focus event.
 /// 2.  It wraps its children in a `WindAnchorStateProvider` with new state.
 /// 3.  Descendants call `WindAnchorStateProvider.of(context)` to read the state.
-class WindAnchorStateProvider extends InheritedWidget {
+class WindAnchorStateProvider extends InheritedModel<WindAnchorAspect> {
   /// The current pressable state being provided to descendants.
   final WindAnchorState state;
 
@@ -47,6 +54,27 @@ class WindAnchorStateProvider extends InheritedWidget {
         ?.state;
   }
 
+  /// [of] for a descendant that shows no press: it is not rebuilt when one
+  /// starts or ends, and the state it gets never reports one.
+  ///
+  /// A press comes with every tap and every scroll that starts on the anchor,
+  /// so without this each of them rebuilt all the styled widgets inside.
+  @internal
+  static WindAnchorState? restingOf(BuildContext context) {
+    // By hand rather than `InheritedModel.inheritFrom`, which builds a list on
+    // every call: each styled widget comes through here on every build.
+    final InheritedElement? provider = context
+        .getElementForInheritedWidgetOfExactType<WindAnchorStateProvider>();
+    if (provider == null) return null;
+
+    final InheritedWidget widget = context.dependOnInheritedElement(
+      provider,
+      aspect: WindAnchorAspect.resting,
+    );
+
+    return (widget as WindAnchorStateProvider).state.resting;
+  }
+
   /// Determines whether the framework should notify widgets that inherit from this widget.
   ///
   /// This method is called when the `WindStateProvider` is rebuilt. It compares
@@ -55,5 +83,13 @@ class WindAnchorStateProvider extends InheritedWidget {
   @override
   bool updateShouldNotify(WindAnchorStateProvider oldWidget) {
     return oldWidget.state != state;
+  }
+
+  @override
+  bool updateShouldNotifyDependent(
+    WindAnchorStateProvider oldWidget,
+    Set<WindAnchorAspect> dependencies,
+  ) {
+    return oldWidget.state.resting != state.resting;
   }
 }

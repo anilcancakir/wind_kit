@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.48.0
+version: 2.49.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.18.x | Skill v2.48.0 (2026-12-22) -->
+<!-- wind_kit 1.18.x | Skill v2.49.0 (2026-12-22) -->
 
 # Wind UI
 
@@ -71,9 +71,9 @@ These hold for every line of Wind code. Apply each as a hard constraint, not a s
 
 9. **Wind composes with Flutter, not against it.** `Scaffold`, `AppBar`, `Dialog`, `BottomSheet`, `Drawer`, `SnackBar`, `Navigator`, `Hero`, `FutureBuilder`, `StreamBuilder`, `ValueListenableBuilder` remain canonical. `ListView` / `GridView.builder` / `CustomScrollView` are the right choice for virtualised lists; `WDiv` with `grid-cols-N` produces a static `Wrap` (or, with `items-stretch`, equal-height rows), not a virtualised grid. See [Wind ≠ Flutter rules of thumb](#9-wind--flutter-rules-of-thumb).
 
-10. **No widget tracks press, so `active:` applies only through `states: {'active'}`.** `WAnchor` tracks hover and focus only; there is no onTapDown/onTapUp tracking. Don't rely on `active:bg-blue-700` for press feedback from a tap. If you need it, keep a transient press flag in the consumer's state and pass `states: {'active'}`.
+10. **`active:` is the press, and only a tappable control has one.** It is on while a `WAnchor` or `WButton` with `onTap` or `onLongPress` is held, for the control and everything inside it; a `WDiv` with nothing to tap around it never gets it, and holding a button inside a tappable card presses the card too. `states: {'active'}` also turns it on, so mark a selected item with its own state (`selected:`) or the press and the selection look the same.
 
-11. **An `onTap` on `WAnchor` is reachable by keyboard and remote, and the styling wrapper inside another anchor is not a stop.** `onTap` runs on `ActivateIntent`, which covers `Enter`, `Space`, the gamepad A button and `select` (the D-pad centre on Android TV, the click on the Apple TV remote). An anchor that carries a gesture is always a traversal stop. A gestureless one is a stop too when you give it a `focusNode` or `autofocus`, or when no anchor encloses it and `trackFocus` is on (the default; `WDiv` turns it off when its className has no `focus:` class). The gestureless `WAnchor` that `WDiv` wraps itself in for `hover:` / `focus:` inside another anchor, with no `focusNode` or `autofocus`, is not a stop: it inherits the nearest anchor's primary focus and `disabled` instead of claiming a second stop, so `WAnchor(onTap:) > WDiv('focus:ring-2')` is one control the user tabs to once and the ring lands on the thing they activate. An anchor with only `onLongPress` binds no activation key. Do not add `Focus` or `Shortcuts` wrappers: to drive focus from code pass `focusNode` (yours, never disposed by the anchor) or `autofocus`; the detail is in `${CLAUDE_SKILL_DIR}/references/widgets.md`. On a TV build set `WindThemeData(television: true, remoteNavigation: true, focusScale: 1.05)`: `television` turns the `tv:` prefix on (`p-4 tv:p-10`, `tv:focus:ring-4`), text fields hand the remote's arrows to traversal and Back leaves a field, and a focused `WDiv` with a `focus:` class lifts (`WButton` and `WInput` do not; `references/theme.md` §2). Wrap each area (the menu, every card row) in `WFocusRegion` so the remote returns to the control it left and the focused card scrolls fully into view, instead of hand-building focus restore and reveal.
+11. **An `onTap` on `WAnchor` is reachable by keyboard and remote, and the styling wrapper inside another anchor is not a stop.** `onTap` runs on `ActivateIntent`, which covers `Enter`, `Space`, the gamepad A button and `select` (the D-pad centre on Android TV, the click on the Apple TV remote). An anchor that carries a gesture is always a traversal stop. A gestureless one is a stop too when you give it a `focusNode` or `autofocus`, or when no anchor encloses it and `trackFocus` is on (the default; `WDiv` turns it off when its className has no `focus:` class). The gestureless `WAnchor` that `WDiv` wraps itself in for `hover:` / `focus:` inside another anchor, with no `focusNode` or `autofocus`, is not a stop: it inherits the nearest anchor's primary focus, press and `disabled` instead of claiming a second stop, so `WAnchor(onTap:) > WDiv('focus:ring-2')` is one control the user tabs to once and the ring lands on the thing they activate. An anchor with only `onLongPress` binds no activation key. Do not add `Focus` or `Shortcuts` wrappers: to drive focus from code pass `focusNode` (yours, never disposed by the anchor) or `autofocus`; the detail is in `${CLAUDE_SKILL_DIR}/references/widgets.md`. On a TV build set `WindThemeData(television: true, remoteNavigation: true, focusScale: 1.05)`: `television` turns the `tv:` prefix on (`p-4 tv:p-10`, `tv:focus:ring-4`), text fields hand the remote's arrows to traversal and Back leaves a field, and a focused `WDiv` with a `focus:` class lifts (`WButton` and `WInput` do not; `references/theme.md` §2). Wrap each area (the menu, every card row) in `WFocusRegion` so the remote returns to the control it left and the focused card scrolls fully into view, instead of hand-building focus restore and reveal.
 
 ## 2. The 30 public widgets (+ WindRecipe) at a glance
 
@@ -198,7 +198,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Cursor** (web/desktop; `WDiv` adds a `MouseRegion`, inert on touch): `cursor-pointer` `cursor-default` `cursor-text` `cursor-wait` `cursor-progress` `cursor-help` `cursor-not-allowed` `cursor-none` `cursor-move` `cursor-grab` `cursor-grabbing` `cursor-zoom-in` `cursor-zoom-out` `cursor-col-resize` `cursor-row-resize` `cursor-{n,e,s,w,ne,nw,se,sw,ew,ns,nesw,nwse}-resize` plus `cursor-context-menu` `cursor-cell` `cursor-crosshair` `cursor-alias` `cursor-copy` `cursor-no-drop` `cursor-all-scroll`. Last token wins; unknown names no-op.
 
-**Transitions / animations**: `duration-{75|100|150|200|300|500|700|1000}` plus arbitrary `duration-[500ms]`. `ease-linear` `ease-in` `ease-out` `ease-in-out`. `animate-spin` `animate-pulse` `animate-ping` `animate-bounce` `animate-none`. The bare `transition` / `transition-all` / `transition-colors` tokens are recognised in docs but not wired in the parser; pair `duration-*` + `ease-*` to enable transitions on `opacity` and colour changes.
+**Transitions / animations**: `duration-{75|100|150|200|300|500|700|1000}` plus arbitrary `duration-[500ms]`. `ease-linear` `ease-in` `ease-out` `ease-in-out`. `scale-{0|50|75|90|95|100|105|110|125|150}` and `scale-[0.97]` on `WDiv` and `WButton`, paint only, behind any prefix (`active:scale-[0.97]` for a press). `animate-spin` `animate-pulse` `animate-ping` `animate-bounce` `animate-none`. The bare `transition` / `transition-all` / `transition-colors` tokens are recognised in docs but not wired in the parser; pair `duration-*` + `ease-*` to enable transitions on `opacity`, scale and colour changes. Under the user's reduced-motion setting only the opacity fade (a twentieth of its length on Android), `animate-spin` and `animate-pulse` still run.
 
 **Prefixes**: Responsive `sm:` `md:` `lg:` `xl:` `2xl:` (default 640 / 768 / 1024 / 1280 / 1536 px, customisable via `WindThemeData.screens`). Dark `dark:`. Platform `ios:` `android:` `macos:` `web:` `mobile:` `windows:` `linux:`. Form factor `tv:` (active when `WindThemeData.television` is true). State (Core Laws §3). Stackable freely.
 
@@ -221,7 +221,7 @@ A developer fluent in Tailwind v3 or v4 will default to assumptions Wind partial
 | `@apply`, `@layer`, `@variant`, `@theme`, theme directives | Do not exist. Wind has no CSS layer. |
 | `@container` / `@sm:` container queries | Do not exist. Viewport breakpoints only. |
 | `group-*` / `peer-*` sibling state selectors | Do not exist. Use `states:` for cross-widget state. |
-| `divide-*`, `filter`, `backdrop-blur`, 3D transforms | Do not exist. |
+| `divide-*`, `filter`, `backdrop-blur`, `rotate-*`, `translate-*`, `scale-x-*`, 3D transforms | Do not exist; the uniform `scale-N` does. |
 | `ps-*` / `pe-*` / `ms-*` / `me-*` logical inline | Do not exist. Use `pl-` / `pr-` / `ml-` / `mr-` (physical). |
 | Negative margins `-m-4` | Not supported. Restructure layout instead. |
 | `w-auto` / `h-auto` | Silently skipped. Omit the token (Flutter defaults to intrinsic sizing). |
@@ -414,7 +414,7 @@ Compact catalogue of consistent footguns. Each entry: what's wrong, why, the cor
 | `className: 'h-full'` inside a scrollable | Fills any bounded parent; an unbounded height takes the screen height (and reports in debug below a `WDiv` vertical scroll) | `'flex-1 overflow-y-auto'` + `scrollPrimary: true` on the constructor |
 | `className: 'overflow-y-auto'` without `scrollPrimary: true` | iOS tap-to-top broken | add the constructor prop |
 | `className: 'bg-white'` alone | Missing dark pair = bug | `'bg-white dark:bg-gray-800'` |
-| `className: '${isOn ? "bg-blue-500" : "bg-gray-100"}'` | Breaks parser cache; defeats prefix system | `states: isOn ? {'active'} : const {}` + static className with `active:bg-blue-500` |
+| `className: '${isOn ? "bg-blue-500" : "bg-gray-100"}'` | Breaks parser cache; defeats prefix system | `states: isOn ? {'selected'} : const {}` + static className with `selected:bg-blue-500` |
 | `BoxDecoration(color: ...)` / `TextStyle(fontSize: ...)` / `EdgeInsets.all(...)` inline | Wind has tokens for these | use the className tokens |
 | `Container(child: ...)` instead of `WDiv` | Loses className surface | use `WDiv` |
 | A sub-barrel import such as `package:wind_kit/widgets.dart` | Only the main barrel exists | `import 'package:wind_kit/wind_kit.dart'` |
@@ -422,7 +422,6 @@ Compact catalogue of consistent footguns. Each entry: what's wrong, why, the cor
 | `className: 'absolute top-0'` without `relative` ancestor | `Stack` requires sibling `relative` to anchor | wrap parent in `relative` |
 | `WText` with `truncate` inside Row without bounded width | Overflow | wrap in `WDiv(className: 'flex-1')` |
 | Putting `dark:` peers at the bottom of a long className | Hard to audit; missing pairs slip through | group beside the light variant on the same line |
-| `active:bg-blue-700` for press feedback | No widget tracks press (Core Law §10); `active:` applies only through `states: {'active'}` | track press in consumer state and pass `states: {'active'}` |
 | Adding a `Focus` or `Shortcuts` wrapper to make a `WAnchor` keyboard-reachable | Already wired (Core Law §11); `onTap` answers `ActivateIntent` | pass `onTap` and let `Enter` / `Space` / D-pad `select` reach it |
 | Expecting `focus:ring-*` on a `WDiv` inside a tappable `WAnchor` to need its own focus node | The gestureless wrapper inherits focus from the anchor (Core Law §11) | style the div, put the gesture on the anchor, leave the nodes alone |
 | Inline `Padding(padding: EdgeInsets.all(16))` around a `WDiv` | Duplicates work | move the padding into the `WDiv` className as `p-4` |

@@ -42,7 +42,7 @@ class WindContext {
 
   /// Unified state set containing all active states.
   ///
-  /// Built-in states: `hover`, `focus`, `disabled`
+  /// Built-in states: `hover`, `focus`, `active`, `disabled`
   /// Custom states: Any string passed via `states` parameter
   final Set<String> activeStates;
 
@@ -73,7 +73,16 @@ class WindContext {
   /// Checks if a custom state is active.
   bool hasState(String state) => activeStates.contains(state);
 
-  factory WindContext.build(BuildContext context, {Set<String>? states}) {
+  /// Reads the theme, the screen and the enclosing anchor from [context], and
+  /// subscribes it to them.
+  ///
+  /// With [readsPress] false a press of the anchor neither rebuilds [context]
+  /// nor shows in [activeStates]: for a caller whose classes name no `active:`.
+  factory WindContext.build(
+    BuildContext context, {
+    Set<String>? states,
+    bool readsPress = true,
+  }) {
     final theme = WindTheme.dataOf(context);
     WindPerfCounters.recordInheritedRead(WindInheritedRead.windTheme);
     // The size aspect only: breakpoints read the width and `w-screen` /
@@ -88,12 +97,16 @@ class WindContext {
     final platformService = WindPlatformService();
 
     final pressableState =
-        WindAnchorStateProvider.of(context) ?? WindAnchorState.none;
+        (readsPress
+            ? WindAnchorStateProvider.of(context)
+            : WindAnchorStateProvider.restingOf(context)) ??
+        WindAnchorState.none;
 
     // Build unified activeStates set
     final Set<String> builtStates = {
       if (pressableState.isHovering) 'hover',
       if (pressableState.isFocused) 'focus',
+      if (pressableState.isPressed) 'active',
       if (pressableState.isDisabled) 'disabled',
       ...?states, // Merge custom states
     };
@@ -108,6 +121,19 @@ class WindContext {
       activeStates: builtStates,
     );
   }
+
+  /// This context with [states] as the only active ones: what an enclosing
+  /// anchor holds right now is left out.
+  @internal
+  WindContext withStates(Set<String> states) => WindContext(
+    theme: theme,
+    activeBreakpoint: activeBreakpoint,
+    screenWidth: screenWidth,
+    screenHeight: screenHeight,
+    platform: platform,
+    isMobile: isMobile,
+    activeStates: states,
+  );
 
   static String _calculateActiveBreakpoint(
     double screenWidth,

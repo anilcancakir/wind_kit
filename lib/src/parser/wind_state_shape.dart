@@ -31,6 +31,7 @@ class WindStateShape {
     this.margin = false,
     this.text = false,
     this.opacity = false,
+    this.scale = false,
     this.cursor = false,
     this.transition = false,
     this.fraction = false,
@@ -69,6 +70,9 @@ class WindStateShape {
   /// Some state sets an opacity.
   final bool opacity;
 
+  /// Some state scales the box.
+  final bool scale;
+
   /// Some state sets a mouse cursor.
   final bool cursor;
 
@@ -101,6 +105,7 @@ class WindStateShape {
     bool margin = false;
     bool text = false;
     bool opacity = false;
+    bool scale = false;
     bool cursor = false;
     bool transition = false;
     bool fraction = false;
@@ -133,6 +138,7 @@ class WindStateShape {
           style.textOverflow != null ||
           style.maxLines != null;
       opacity |= style.opacity != null;
+      scale |= style.scale != null;
       cursor |= style.mouseCursor != null;
       transition |= style.transitionDuration != null;
       fraction |= style.widthFactor != null || style.heightFactor != null;
@@ -149,6 +155,7 @@ class WindStateShape {
       margin: margin,
       text: text,
       opacity: opacity,
+      scale: scale,
       cursor: cursor,
       transition: transition,
       fraction: fraction,
@@ -178,6 +185,7 @@ class WindStateShape {
       margin: margin || own.margin,
       text: text || own.text,
       opacity: opacity || own.opacity,
+      scale: scale || own.scale,
       cursor: cursor || own.cursor,
       transition: transition || own.transition,
       fraction: fraction || own.fraction,

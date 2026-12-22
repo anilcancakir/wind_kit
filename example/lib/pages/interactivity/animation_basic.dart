@@ -131,6 +131,26 @@ class InteractivityAnimationExamplePage extends StatelessWidget {
           ),
         ),
         ExampleSection(
+          title: 'Scale',
+          description: 'scale-{n} paints larger or smaller without moving the layout. Hover the card, toggle the chip.',
+          child: WDiv(
+            className: 'wrap gap-6 items-center py-6',
+            children: [
+              WDiv(
+                className: '''
+                  hover:scale-110 duration-200 ease-out
+                  px-4 py-3 rounded-lg bg-pink-500
+                ''',
+                child: const WText(
+                  'hover:scale-110',
+                  className: 'text-white font-mono text-sm',
+                ),
+              ),
+              const _ScaleToggle(),
+            ],
+          ),
+        ),
+        ExampleSection(
           title: 'Quick Reference',
           description: 'Five values cover every built-in animation.',
           child: WDiv(
@@ -171,6 +191,33 @@ class _PingDot extends StatelessWidget {
           ),
           WDiv(className: 'w-4 h-4 rounded-full bg-$color-500'),
         ],
+      ),
+    );
+  }
+}
+
+class _ScaleToggle extends StatefulWidget {
+  const _ScaleToggle();
+
+  @override
+  State<_ScaleToggle> createState() => _ScaleToggleState();
+}
+
+class _ScaleToggleState extends State<_ScaleToggle> {
+  bool _selected = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return WButton(
+      onTap: () => setState(() => _selected = !_selected),
+      states: _selected ? {'selected'} : const {},
+      className: '''
+        selected:scale-[0.9] duration-200 ease-out
+        px-4 py-3 rounded-lg bg-slate-700 dark:bg-slate-600
+      ''',
+      child: const WText(
+        'selected:scale-[0.9]',
+        className: 'text-white font-mono text-sm',
       ),
     );
   }

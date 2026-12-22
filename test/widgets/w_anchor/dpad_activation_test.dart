@@ -190,29 +190,61 @@ void main() {
       expect(outerTaps, 1);
     });
 
-    testWidgets('a disabled anchor installs no action map at all', (
+    testWidgets('a disabled anchor leaves the key to the row around it', (
       tester,
     ) async {
-      // Asserted structurally rather than by pressing a key, and the reason is
-      // worth writing down: a disabled anchor is already unfocusable
-      // (`canRequestFocus` gates on it), so a test that focuses one and presses
-      // a key exercises nothing. What is checkable is that the map is absent,
-      // which is what keeps the guard out of `_activate`. An early return there
-      // would look equivalent and is not: the action would still report itself
-      // enabled and the key would stop rather than travel on.
+      // A disabled anchor is unfocusable itself, so the key starts at a control
+      // inside it. The anchor keeps its action map, empty: an early return in
+      // `_activate` would look equivalent and is not, since the action would
+      // still report itself enabled and the key would stop there.
+      int outerTaps = 0;
+      int innerTaps = 0;
+      final FocusNode inside = FocusNode();
+      addTearDown(inside.dispose);
       await pump(
         tester,
-        WAnchor(onTap: () {}, isDisabled: true, child: const WText('Save')),
-      );
-
-      expect(
-        find.descendant(
-          of: find.byType(WAnchor),
-          matching: find.byType(Actions),
+        WAnchor(
+          onTap: () => outerTaps++,
+          child: WAnchor(
+            onTap: () => innerTaps++,
+            isDisabled: true,
+            child: Focus(focusNode: inside, child: const WText('Save')),
+          ),
         ),
-        findsNothing,
       );
+      inside.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(innerTaps, 0);
+      expect(outerTaps, 1);
     });
+
+    for (final bool button in [false, true]) {
+      testWidgets('disabling ${button ? 'a button' : 'an anchor'} keeps the '
+          'state inside it', (tester) async {
+        Widget build({required bool disabled}) {
+          const Widget field = TextField(key: Key('field'));
+
+          return button
+              ? WButton(onTap: () {}, disabled: disabled, child: field)
+              : WAnchor(onTap: () {}, isDisabled: disabled, child: field);
+        }
+
+        await pump(tester, build(disabled: false));
+        final State<StatefulWidget> before = tester.state(
+          find.byKey(const Key('field')),
+        );
+
+        await pump(tester, build(disabled: true));
+        expect(tester.state(find.byKey(const Key('field'))), same(before));
+
+        await pump(tester, build(disabled: false));
+        expect(tester.state(find.byKey(const Key('field'))), same(before));
+      });
+    }
   });
 
   group('one control, one traversal stop', () {

@@ -16,7 +16,9 @@ Utilities for controlling the duration and easing of state transitions in Wind.
 <a name="basic-usage"></a>
 ## Basic Usage
 
-Transitions allow you to change property values smoothly over a given duration. In Wind, these are typically paired with state modifiers like `hover:` or `focus:`. `active:` is not wired to the pointer; it applies only when the widget is given `states: {'active'}`.
+Transitions allow you to change property values smoothly over a given duration. In Wind, these are typically paired with state modifiers like `hover:`, `focus:` or `active:`.
+
+When the user asks for less motion, only an opacity transition still runs: see [Reduced Motion](./animation.md#reduced-motion).
 
 <x-preview path="interactivity/transition_basic" size="md" source="example/lib/pages/interactivity/transition_basic.dart"></x-preview>
 

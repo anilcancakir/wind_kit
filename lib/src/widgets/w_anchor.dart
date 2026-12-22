@@ -11,14 +11,18 @@ import '../utils/wind_perf_counters.dart';
 /// It detects user gestures (Hover, Focus, Press) and propagates that state
 /// down to all descendant widgets via `WindAnchorStateProvider`.
 ///
-/// Use `WAnchor` when you want to enable `hover:`, `focus:`, or `disabled:`
-/// styling on a `WDiv` or any custom widget.
+/// Use `WAnchor` when you want to enable `hover:`, `focus:`, `active:` or
+/// `disabled:` styling on a `WDiv` or any custom widget.
 ///
 /// ### Supported Features:
 /// - **Hover Detection:** Activates `hover:` class prefix
 /// - **Focus Management:** Activates `focus:` class prefix; pass `focusNode`
 ///   to drive focus from outside (the caller owns and disposes it) and
 ///   `autofocus` to take focus when nothing in scope has it
+/// - **Press Detection:** Activates `active:` class prefix while an anchor
+///   with `onTap` or `onLongPress` is held. Where another gesture could still
+///   win (a scroll, an `onLongPress` or `onDoubleTap` beside the `onTap`) it
+///   starts after a wait of 100 ms, so a quicker tap may show none
 /// - **Gestures:** `onTap`, `onLongPress`, `onDoubleTap`
 /// - **Disabling:** `isDisabled` prop prevents all interactions
 ///
@@ -69,8 +73,8 @@ class WAnchor extends StatefulWidget {
   ///
   /// Example:
   /// - If `states` contains `'error'`, then `error:border-red-500` will activate.
-  /// - If `states` contains `'active'`, then `active:bg-blue-600` will activate.
-  ///   No widget tracks a press, so `active` only appears when you pass it.
+  /// - If `states` contains `'active'`, then `active:bg-blue-600` stays on, as
+  ///   it does while the anchor is held.
   final Set<String>? states;
 
   /// The cursor to use when the mouse pointer is over the widget.
@@ -158,6 +162,7 @@ class WAnchor extends StatefulWidget {
 /// and handles the logic for updating these states based on user interaction.
 class _WAnchorState extends State<WAnchor> {
   bool _isHovering = false;
+  bool _isPressed = false;
   bool _isFocused = false;
   bool _hasPrimaryFocus = false;
 
@@ -260,6 +265,12 @@ class _WAnchorState extends State<WAnchor> {
       _isFocused = false;
       _hasPrimaryFocus = false;
     }
+    // A recognizer this rebuild drops reports no end of the press it began.
+    if (widget.isDisabled ||
+        (widget.onTap == null && oldWidget.onTap != null) ||
+        (widget.onLongPress == null && oldWidget.onLongPress != null)) {
+      _isPressed = false;
+    }
   }
 
   /// Cleans up the owned `FocusNode` and the listener to prevent memory leaks.
@@ -344,6 +355,12 @@ class _WAnchorState extends State<WAnchor> {
     }
   }
 
+  void _setPressed(bool isPressed) {
+    if (isPressed == _isPressed) return;
+
+    setState(() => _isPressed = isPressed);
+  }
+
   /// Builds the widget tree for `WAnchor`.
   ///
   /// This method constructs a `WindPressableState` from the current internal
@@ -380,7 +397,9 @@ class _WAnchorState extends State<WAnchor> {
     // node, because `hasFocus` covers descendants.
     //
     // Hover is not inherited at all. It is a pointer position, and two siblings
-    // inside one anchor legitimately highlight independently.
+    // inside one anchor legitimately highlight independently. A press is: what
+    // is held is the control, so everything that decorates it answers; a
+    // disabled control inside a held card does not.
     final WindAnchorState? inherited = hasGestures
         ? null
         : WindAnchorStateProvider.of(context);
@@ -400,6 +419,8 @@ class _WAnchorState extends State<WAnchor> {
       isFocused: _isFocused || (inherited?.hasPrimaryFocus ?? false),
       hasPrimaryFocus:
           _hasPrimaryFocus || (inherited?.hasPrimaryFocus ?? false),
+      isPressed:
+          !widget.isDisabled && (_isPressed || (inherited?.isPressed ?? false)),
       isDisabled: widget.isDisabled || (inherited?.isDisabled ?? false),
       customStates: widget.states,
     );
@@ -451,13 +472,25 @@ class _WAnchorState extends State<WAnchor> {
     // web it swallowed a scroll too: `Space` maps to
     // `PrioritizedIntents([ActivateIntent, ScrollIntent])`, and an
     // always-enabled action wins that race.
-    if (widget.onTap != null && !widget.isDisabled) {
+    //
+    // A disabled anchor keeps the widget with an empty map, which lets the key
+    // past, so disabling it does not remount the child.
+    if (widget.onTap != null) {
       WindPerfCounters.recordWrapperEmission('Actions');
-      innerChild = Actions(actions: _actions, child: innerChild);
+      innerChild = Actions(
+        actions: widget.isDisabled ? const {} : _actions,
+        child: innerChild,
+      );
     }
 
     // Only wrap with GestureDetector if there are actual gesture callbacks
     if (hasGestures) {
+      // A tap recognizer only beside an `onTap`: one added for the press alone
+      // would win the tap that belongs to the row around a long-press anchor.
+      // A long press rejects the tap, which ends its press, and then starts:
+      // the start puts the press back within the same frame.
+      final bool taps = widget.onTap != null && !widget.isDisabled;
+      final bool longPresses = widget.onLongPress != null && !widget.isDisabled;
       WindPerfCounters.recordWrapperEmission('GestureDetector');
       innerChild = GestureDetector(
         // Translucent so the whole anchor bounds are tappable, not only the
@@ -471,7 +504,14 @@ class _WAnchorState extends State<WAnchor> {
         // whole-box tap target WInput and WPopover already use.
         behavior: HitTestBehavior.translucent,
         onTap: widget.isDisabled ? null : widget.onTap,
+        onTapDown: taps ? (_) => _setPressed(true) : null,
+        onTapUp: taps ? (_) => _setPressed(false) : null,
+        onTapCancel: taps ? () => _setPressed(false) : null,
         onLongPress: widget.isDisabled ? null : widget.onLongPress,
+        onLongPressDown: longPresses && !taps ? (_) => _setPressed(true) : null,
+        onLongPressStart: longPresses ? (_) => _setPressed(true) : null,
+        onLongPressEnd: longPresses ? (_) => _setPressed(false) : null,
+        onLongPressCancel: longPresses ? () => _setPressed(false) : null,
         onDoubleTap: widget.isDisabled ? null : widget.onDoubleTap,
         child: innerChild,
       );

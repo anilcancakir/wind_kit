@@ -9,6 +9,8 @@ Utilities for animating elements with CSS-like animation classes. Whether you're
   - [Ping](#ping)
   - [Pulse](#pulse)
   - [Bounce](#bounce)
+- [Scale](#scale)
+- [Reduced Motion](#reduced-motion)
 - [Responsive Design](#responsive-design)
 - [Dark Mode](#dark-mode)
 - [Arbitrary Values](#arbitrary-values)
@@ -95,6 +97,54 @@ The `animate-bounce` utility is perfect for scroll indicators or call-to-action 
 WIcon(Icons.keyboard_arrow_down, className: 'animate-bounce text-slate-400')
 ```
 
+<a name="scale"></a>
+## Scale
+
+`scale-{n}` paints a `WDiv` or a `WButton` larger or smaller around its centre. It is paint only, as a CSS transform is: the layout size, the neighbours and a button's own tap area do not change. Controls inside a scaled `WDiv` are tapped where they are painted, as in CSS.
+
+```dart
+WDiv(className: 'p-4 rounded-lg hover:scale-105 duration-200 ease-out')
+```
+
+| Class | Factor |
+|:------|:-------|
+| `scale-0` | 0 |
+| `scale-50`, `scale-75` | 0.5, 0.75 |
+| `scale-90`, `scale-95` | 0.9, 0.95 |
+| `scale-100` | 1 |
+| `scale-105`, `scale-110` | 1.05, 1.1 |
+| `scale-125`, `scale-150` | 1.25, 1.5 |
+| `scale-[0.97]` | Any factor from 0 up (not a percentage) |
+
+It works behind every prefix. With a `duration-*` it animates, following `ease-*`; without one it snaps. The children keep their state and focus when a state turns the scale on and off. A scale that only a breakpoint or `dark:` sets (`md:scale-50`) remounts them when it switches; write the base beside it (`scale-100 md:scale-50`) to keep them. Under a theme `focusScale`, a focused `WDiv` is drawn at the product of the two.
+
+Behind `active:` it is press feedback:
+
+```dart
+WButton(
+  onTap: _save,
+  className: 'w-40 h-12 bg-blue-600 active:scale-[0.97] duration-100',
+  child: const Text('Save'),
+)
+```
+
+The presets are the `scales` map of `WindThemeData`. The per-axis `scale-x-*` and `scale-y-*` do not exist, and other widgets ignore `scale-*`.
+
+<a name="reduced-motion"></a>
+## Reduced Motion
+
+Wind follows Android's animator setting (`MediaQueryData.disableAnimations`, a subtree override included) and iOS Reduce Motion, and no class is needed:
+
+| Classes | With either setting on |
+|:--------|:-----------------------|
+| `duration-*` on size, padding, colour and border | Applied at once |
+| `duration-*` on `scale-*` and the focus lift | Applied at once |
+| `duration-*` on `opacity-*` | Still fades: at its own length under iOS Reduce Motion, at a twentieth of it under Android's setting, which shortens every Flutter animation |
+| `animate-spin`, `animate-pulse` | Still run: they report progress |
+| `animate-ping`, `animate-bounce` | Shown still, at full size and opacity |
+
+A change of the setting applies while the app runs, from the next change of a class on: a transition already under way ends at its old length. It reaches the widgets under a `WindTheme`; a `WindAnimationWrapper` used without one reads the setting when it enters the tree and when its type or duration changes. The iOS setting is read from the platform, so a `MediaQuery` that overrides `reduceMotion` for a subtree has no effect.
+
 <a name="responsive-design"></a>
 ## Responsive Design
 
@@ -121,12 +171,15 @@ Animations have no arbitrary form: `animate-[...]` is not parsed. Use one of the
 <a name="customizing-theme"></a>
 ## Customizing Theme
 
-Want to add your own animations to the system? You can extend the `animations` map in your `WindThemeData`.
+Want to add your own animations to the system? You can extend the `animations` map in your `WindThemeData`, and the `scales` map for a named `scale-*`.
 
 ```dart
 WindThemeData(
   animations: {
     'animate-wiggle': WindAnimationType.bounce, // keys include the animate- prefix; only the five built-in types exist
+  },
+  scales: {
+    'press': 0.98, // scale-press
   },
 )
 ```

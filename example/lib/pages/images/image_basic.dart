@@ -89,7 +89,7 @@ class ImageBasicExamplePage extends StatelessWidget {
         ),
         ExampleSection(
           title: 'Interactive',
-          description: 'Wrap in WAnchor for hover/tap. opacity-* and scale-* animate via duration-*.',
+          description: 'Wrap in WAnchor for hover/tap. opacity-* animates via duration-*; scale-* belongs on a WDiv around it.',
           child: WAnchor(
             onTap: () {},
             child: WImage(

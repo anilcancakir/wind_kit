@@ -121,7 +121,7 @@ Precedence: inline `backgroundColor` wins over any `bg-*` / `dark:bg-*` resolved
 
 That wrap is styling only: the auto-wrapped `WAnchor` carries no gesture, so it publishes no `button` node to assistive technology. A `WDiv` with `hover:bg-slate-100` styles on hover and still announces as whatever its content is, rather than as a control that does nothing when activated.
 
-It is not a keyboard or remote stop either. Inside a tappable `WAnchor` the wrapper inherits that anchor's `focus` and `disabled` rather than claiming a stop of its own, so the control is reached once and the ring is drawn on the element the user activates. Standing alone, with no anchor above it, a `WDiv` carrying `focus:` keeps its own focus node and stays reachable; one whose only state classes are `hover:` or `active:` has no focus node and is never a stop, since it has nothing to show when focused. `hover` is never inherited, so sibling divs inside one anchor still highlight independently. See [WAnchor](./w-anchor.md#keyboard-and-remote-control).
+It is not a keyboard or remote stop either. Inside a tappable `WAnchor` the wrapper inherits that anchor's `focus`, `active` and `disabled` rather than claiming a stop of its own, so the control is reached once and the ring is drawn on the element the user activates. Standing alone, with no anchor above it, a `WDiv` carrying `focus:` keeps its own focus node and stays reachable; one whose only state classes are `hover:` or `active:` has no focus node and is never a stop, since it has nothing to show when focused. `hover` is never inherited, so sibling divs inside one anchor still highlight independently. See [WAnchor](./w-anchor.md#keyboard-and-remote-control).
 
 For direct gesture support (taps, long presses) or to create semantic buttons, use [WAnchor](w-anchor.md) or [WButton](w-button.md).
 
@@ -166,7 +166,7 @@ Common prefixes:
 - `focus:` - Applies when the element has keyboard focus.
 - `disabled:` - Applies when the element or parent is disabled.
 - `dark:` - Applies when the application is in dark mode.
-- `active:` - Reserved: it applies only when you pass `states: {'active'}`. Neither `WDiv` nor `WAnchor` tracks the press, so keep it in your own state and pass `states: {'active'}`.
+- `active:` - While the `WAnchor` or `WButton` around it is held; a `WDiv` with nothing to tap around it has no press. `states: {'active'}` turns it on without one.
 
 <a name="styling-examples"></a>
 ## Styling Examples
@@ -208,7 +208,7 @@ WDiv(className: 'w-full md:w-1/2 lg:w-1/3')
 | **Spacing** | `p-*`, `px-*`, `py-*`, `m-*`, `mx-*`, `my-*`, `space-x-*`, `space-y-*` |
 | **Background** | `bg-*`, `bg-gradient-*` |
 | **Borders** | `border-*`, `rounded-*` |
-| **Effects** | `shadow-*`, `opacity-*`, `ring-*`, `ring-offset-*` |
+| **Effects** | `shadow-*`, `opacity-*`, `scale-*`, `ring-*`, `ring-offset-*` |
 | **Overflow** | `overflow-hidden`, `overflow-scroll`, `overflow-auto`, `overflow-x-*`, `overflow-y-*` |
 | **Animation** | `animate-spin`, `animate-pulse`, `animate-bounce`, `animate-ping` |
 | **Transitions** | `transition-*`, `duration-*`, `ease-*` |

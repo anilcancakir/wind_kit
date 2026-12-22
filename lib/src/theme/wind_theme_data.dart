@@ -15,6 +15,7 @@ import 'defaults/font_weights.dart' as default_font_weights;
 import 'defaults/leading.dart' as default_leading;
 import 'defaults/opacities.dart' as default_opacities;
 import 'defaults/ring_widths.dart' as default_ring_widths;
+import 'defaults/scales.dart' as default_scales;
 import 'defaults/screens.dart' as default_screens;
 import 'defaults/tracking.dart' as default_tracking;
 import 'defaults/transitions.dart' as default_transitions;
@@ -149,6 +150,9 @@ class WindThemeData {
   /// A map of opacity names to opacity values.
   final Map<String, double> opacities;
 
+  /// A map of scale names (`scale-95`) to the factor a box is painted at.
+  final Map<String, double> scales;
+
   /// A map of z-index names to z-index values.
   final Map<String, int> zIndices;
 
@@ -226,6 +230,7 @@ class WindThemeData {
     this.baseSpacingUnit = 4.0,
     this.ringColor = const Color(0xFF3B82F6), // Tailwind blue-500
     Map<String, double>? opacities,
+    Map<String, double>? scales,
     Map<String, int>? zIndices,
     Map<String, List<BoxShadow>>? shadows,
     Map<String, Duration>? transitionDurations,
@@ -267,6 +272,8 @@ class WindThemeData {
          ..addAll(screens ?? {})),
        opacities = (Map<String, double>.from(default_opacities.opacities)
          ..addAll(opacities ?? {})),
+       scales = (Map<String, double>.from(default_scales.scales)
+         ..addAll(scales ?? {})),
        zIndices = (Map<String, int>.from(default_z_indices.zIndices)
          ..addAll(zIndices ?? {})),
        shadows = (Map<String, List<BoxShadow>>.from(WindBoxShadows.shadows)
@@ -420,6 +427,7 @@ class WindThemeData {
     double? baseSpacingUnit,
     Color? ringColor,
     Map<String, double>? opacities,
+    Map<String, double>? scales,
     Map<String, int>? zIndices,
     Map<String, List<BoxShadow>>? shadows,
     Map<String, Duration>? transitionDurations,
@@ -476,6 +484,9 @@ class WindThemeData {
       opacities: opacities != null
           ? (Map.from(this.opacities)..addAll(opacities))
           : this.opacities,
+      scales: scales != null
+          ? (Map.from(this.scales)..addAll(scales))
+          : this.scales,
       zIndices: zIndices != null
           ? (Map.from(this.zIndices)..addAll(zIndices))
           : this.zIndices,
@@ -673,6 +684,7 @@ class WindThemeData {
         mapEquals(other.ringWidths, ringWidths) &&
         mapEquals(other.ringOffsets, ringOffsets) &&
         mapEquals(other.opacities, opacities) &&
+        mapEquals(other.scales, scales) &&
         mapEquals(other.zIndices, zIndices) &&
         _sameShadows(other.shadows, shadows) &&
         mapEquals(other.transitionDurations, transitionDurations) &&

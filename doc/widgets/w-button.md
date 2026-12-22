@@ -218,7 +218,7 @@ WButton(
 | Typography | `text-{size}`, `font-{weight}`, `text-{color}` |
 | Background | `bg-{color}`, `bg-gradient-to-{dir}` |
 | Borders | `border`, `border-{n}`, `rounded`, `rounded-{size}`, `ring` |
-| Effects | `shadow`, `opacity-{n}`, `duration-{n}`, `ease-{type}` |
+| Effects | `shadow`, `opacity-{n}`, `scale-{n}`, `duration-{n}`, `ease-{type}` |
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

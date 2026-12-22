@@ -1,6 +1,6 @@
 # WAnchor
 
-The foundational state wrapper that detects hover and focus, runs the gestures you give it and propagates that state down to all descendant widgets via `WindAnchorStateProvider`.
+The foundational state wrapper that detects hover, focus and press, runs the gestures you give it and propagates that state down to all descendant widgets via `WindAnchorStateProvider`.
 
 - [Basic Usage](#basic-usage)
 - [Constructor](#constructor)
@@ -31,7 +31,7 @@ WAnchor(
 <a name="basic-usage"></a>
 ## Basic Usage
 
-The `WAnchor` widget acts as the "brain" for interaction state management in Wind. It handles gesture detection and focus management, making it possible for child widgets to use prefixes like `hover:`, `focus:`, and `disabled:`.
+The `WAnchor` widget acts as the "brain" for interaction state management in Wind. It handles gesture detection and focus management, making it possible for child widgets to use prefixes like `hover:`, `focus:`, `active:` and `disabled:`.
 
 Unlike most Wind widgets, `WAnchor` does not take a `className` itself. Instead, it provides the context needed for its children to respond to interactive states.
 
@@ -254,7 +254,7 @@ While `WAnchor` does not take a `className`, it facilitates the use of these sta
 
 | Category | Prefixes / Features |
 |:---------|:--------------------|
-| Interaction | `hover:`, `focus:`, `disabled:` |
+| Interaction | `hover:`, `focus:`, `active:`, `disabled:` |
 | Custom States | Any value passed to the `states` prop (e.g., `selected:`) |
 | Gestures | Enables `onTap`, `onLongPress`, `onDoubleTap` |
 | Keys | `onTap` also runs on `ActivateIntent` (`Enter`, `Space`, gamepad A, D-pad `select`) |

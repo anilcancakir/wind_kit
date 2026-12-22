@@ -60,6 +60,8 @@ const WindAnimationWrapper({
 | `bounce` | Vertical offset oscillates between 0 and -5 px (20 * 0.25). | Scroll indicators, attention grabbers. |
 | `none` | No animation; returns `child` unchanged. | Default state; safe to pass unconditionally. |
 
+When the user asks for less motion, `ping` and `bounce` show the child still while `spin` and `pulse` keep running: see [Reduced Motion](../interactivity/animation.md#reduced-motion).
+
 <a name="styling-examples"></a>
 ## Styling Examples
 

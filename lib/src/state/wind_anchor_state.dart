@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 ///   focus.
 /// - **hasPrimaryFocus:** True when the widget, or the control it decorates,
 ///   is the focus. Never true merely because something inside it is.
+/// - **isPressed:** True while the widget, or the control it decorates, is held.
 /// - **isDisabled:** True when interactions are blocked.
 /// - **customStates:** Set of user-defined states like `selected` or `loading`.
 ///
@@ -43,6 +44,12 @@ class WindAnchorState {
   /// BESIDE the field from lighting up with it.
   final bool hasPrimaryFocus;
 
+  /// Whether this widget, or the control it decorates, is being held down.
+  ///
+  /// Activates the `active:` prefix. It ends when the finger lifts, when a
+  /// scroll takes the gesture over and when the control becomes disabled.
+  final bool isPressed;
+
   /// Whether the widget is disabled and ignoring interactions.
   final bool isDisabled;
 
@@ -62,6 +69,7 @@ class WindAnchorState {
     required this.isFocused,
     required this.isDisabled,
     this.hasPrimaryFocus = false,
+    this.isPressed = false,
     this.customStates,
   });
 
@@ -74,6 +82,18 @@ class WindAnchorState {
     isDisabled: false,
   );
 
+  /// This state with the press left out.
+  @internal
+  WindAnchorState get resting => isPressed
+      ? WindAnchorState(
+          isHovering: isHovering,
+          isFocused: isFocused,
+          hasPrimaryFocus: hasPrimaryFocus,
+          isDisabled: isDisabled,
+          customStates: customStates,
+        )
+      : this;
+
   /// Overrides the equality operator to compare instances based on their properties.
   @override
   bool operator ==(Object other) {
@@ -83,6 +103,7 @@ class WindAnchorState {
         other.isHovering == isHovering &&
         other.isFocused == isFocused &&
         other.hasPrimaryFocus == hasPrimaryFocus &&
+        other.isPressed == isPressed &&
         other.isDisabled == isDisabled &&
         setEquals(other.customStates, customStates);
   }
@@ -93,6 +114,7 @@ class WindAnchorState {
       isHovering.hashCode ^
       isFocused.hashCode ^
       hasPrimaryFocus.hashCode ^
+      isPressed.hashCode ^
       isDisabled.hashCode ^
       (customStates == null ? 0 : Object.hashAllUnordered(customStates!));
 }

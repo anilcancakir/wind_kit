@@ -249,6 +249,15 @@ Opacity:
 | `opacity-{0\|5\|10\|20\|25\|30\|40\|50\|60\|70\|75\|80\|90\|95\|100}` | Preset percentages (`opacity-50` = 50%); 15, 35, 45 and 55 are not steps and drop silently |
 | `opacity-[0.5]` / `opacity-[0.75]` | Arbitrary decimal (clamped to 0-1) |
 
+Scale (`WDiv` and `WButton` only; paint only, the layout size and a button's tap area stay):
+
+| Token | Effect |
+|:---|:---|
+| `scale-{0\|50\|75\|90\|95\|100\|105\|110\|125\|150}` | Theme preset (`WindThemeData.scales`), uniform around the centre |
+| `scale-[0.97]` | Arbitrary factor from 0 up, not a percentage |
+
+Works behind any prefix; animates with `duration-*`, snaps without. `active:scale-[0.97]` is press feedback. A scale that only a breakpoint or `dark:` sets (`md:scale-50`) adds its wrapper when it switches on and remounts the child; write the base beside it (`scale-100 md:scale-50`) to keep the child's `State`.
+
 The slash-syntax `/N` modifier applies only to colours, not as a standalone token.
 
 ---
@@ -348,6 +357,8 @@ Transition:
 
 **Note**: bare `transition` / `transition-all` / `transition-colors` / `transition-opacity` / `transition-transform` tokens are documented but not wired in the parser regex. Pair `duration-N` + `ease-*` to enable transitions on `opacity`, `color`, and `decoration` changes. Wind widgets internally consume `transitionDuration` for `AnimatedOpacity` and similar.
 
+**Reduced motion** is automatic (Android's animator setting, iOS Reduce Motion): `duration-*` applies size, padding, colour and `scale-*` at once and keeps only the opacity fade (Flutter cuts it to a twentieth under Android's setting); `animate-ping` and `animate-bounce` stand still, `animate-spin` and `animate-pulse` keep running.
+
 Animation (all infinite loops):
 
 | Token | Effect |
@@ -416,7 +427,6 @@ Custom breakpoints via `WindThemeData.screens`: `{'tablet': 900}` enables `table
 **State (custom):** `selected:` `highlighted:` `new:` `pressed:` `expanded:`, or any string. Pass via `states: Set<String>?`. No registration required.
 
 Not supported as prefixes:
-- `active:` as an automatic press state (no widget tracks press; it applies only when you pass `states: {'active'}`)
 - `group-hover:` / `peer-focus:` / `first:` / `last:` / `odd:` / `even:` / `before:` / `after:` / `focus-within:` / `focus-visible:`
 - `@container` / `@sm:` (container queries), viewport-only
 
@@ -538,7 +548,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `motion-safe:` / `motion-reduce:`
 
 **Transforms:**
-- `scale-N` / `scale-x-*` / `scale-y-*`
+- `scale-x-*` / `scale-y-*` (the uniform `scale-N` exists)
 - `rotate-N` / `rotate-x-*` / `rotate-y-*`
 - `translate-x-*` / `translate-y-*`
 - `skew-x-*` / `skew-y-*`
@@ -553,7 +563,6 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `selection:` / `placeholder:` / `marker:` / `file:`
 - `motion-safe:` / `motion-reduce:` / `print:`
 - `focus-within:` / `focus-visible:`
-- `active:` as an automatic press state (applies only through `states: {'active'}`)
 
 **Container queries:** `@container`, `@sm:`, `@md:`, `@lg:`, `@max-md:`, named containers like `@sm/sidebar:`.
 

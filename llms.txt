@@ -61,7 +61,7 @@ Android, iOS, web, macOS, Windows and Linux; the web build is WebAssembly-ready.
 - Never interpolate Dart into a className: route conditions through `states:` and prefixed classes.
 - Inside a Row give the child `flex-1`; inside a bounded Column (`flex flex-col h-full`) give the scrolling child `flex-1 overflow-y-auto` and the constructor prop `scrollPrimary: true`. `h-full` fills any bounded parent; below a `WDiv` vertical scroll it reports in debug whenever its incoming height is unbounded, whichever parent passes that height on (a direct child of the scroll, a padding-only `WDiv`, a `flex flex-col`), and under a plain `SingleChildScrollView` an unbounded height silently takes the screen height.
 - Spell-check token values by hand: a known family with an unsupported value (`text-7xl`, the scale stops at `6xl`; `w-auto`) or a mistyped prefix (`hovr:`) drops silently, and an unknown family (`ps-4`, `-m-4`) drops with a one-time `kDebugMode` hint.
-- There is no `group-*`, `peer-*`, `@apply`, container query or `!important`, and no widget tracks press, so `active:` applies only through `states: {'active'}`: track press in your own state and pass it.
+- There is no `group-*`, `peer-*`, `@apply`, container query or `!important`.
 - Give an icon-only `WButton` or `WAnchor` a `semanticLabel`, and use `Icons.*_outlined` glyphs.
 - Drive focus with `focusNode` or `autofocus` on `WAnchor` / `WButton`, never an outer `Focus`: a given `focusNode` is yours (the anchor never disposes it) and `autofocus` takes focus only when nothing in scope has it.
 - In tests call `WindParser.clearCache()` in `setUp`.

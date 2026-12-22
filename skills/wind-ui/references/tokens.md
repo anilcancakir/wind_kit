@@ -134,6 +134,7 @@ Not supported (silently no-op):
 | `max-w-xs` / `max-w-sm` / `max-w-md` / `max-w-lg` / `max-w-xl` / `max-w-2xl` ... `max-w-7xl` | Named max-widths from a fixed table in the parser (320 / 384 / 448 / 512 / 576 / 672 / ... 1280 px). `max-w-3xs` / `max-w-2xs` parse to nothing; the theme's `containers` is not read here |
 | `max-w-prose` | 512 px |
 | `max-w-full` / `max-w-screen` | No max, or viewport-wide |
+| `w-96 max-w-10`, `min-w-96 max-w-10` | Resolved as CSS does: the maximum cuts the size (40 px), a minimum above the maximum wins (384 px) |
 | `min-h-0` / `min-h-full` / `min-h-screen` | Min height |
 | `max-h-full` / `max-h-screen` | Max height |
 | `min-w-[100px]` / `max-h-[200px]` | Arbitrary min/max, px only (`min-w-[50%]`, `max-w-[50%]` and `max-h-[200%]` parse to nothing) |

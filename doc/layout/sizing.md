@@ -124,6 +124,8 @@ A later `w-*` or `h-*` overrides the matching axis: `size-4 w-8` is 32px wide, 1
 
 Constrain the size of elements using `min-w`, `max-w`, `min-h`, and `max-h` utilities.
 
+A size and its limits resolve as in CSS, on `WDiv`, `WText`, `WButton` and `WInput`: the maximum cuts the size (`w-96 max-w-10` is 40px wide), and a minimum above the maximum wins (`min-w-96 max-w-10` is 384px wide).
+
 ### Max-Width Scale
 
 Wind includes a comprehensive max-width scale, perfect for keeping text readable ("measure") or constraining layout width.

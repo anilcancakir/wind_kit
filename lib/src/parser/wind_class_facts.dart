@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import 'class_tokens.dart';
 import 'parsers/padding_parser.dart';
 import 'parsers/position_parser.dart';
 
@@ -11,9 +12,68 @@ import 'parsers/position_parser.dart';
 /// string alone: no theme, state or breakpoint, so an alias counts only in a
 /// className that was expanded first.
 class WindClassFacts {
-  WindClassFacts._(this._className) {
-    for (final String raw in _className.split(_whitespace)) {
-      if (raw.isEmpty) continue;
+  WindClassFacts._(this._className);
+
+  static final Map<String, WindClassFacts> _cache = {};
+
+  /// The facts of [className], from the cache after the first call.
+  static WindClassFacts of(String className) =>
+      _cache[className] ??= WindClassFacts._(className);
+
+  /// Drops every entry.
+  static void clearCache() => _cache.clear();
+
+  final String _className;
+
+  late final _TokenFacts _tokens = _TokenFacts(_className);
+
+  /// Whether a token makes the widget wrap itself in `Expanded` or `Flexible`,
+  /// under any prefix.
+  bool get selfWrapsInFlex => _tokens.selfWrapsInFlex;
+
+  /// Whether an unprefixed token takes a share of a row's free space.
+  bool get growsUnprefixed => _tokens.growsUnprefixed;
+
+  /// Whether `shrink-0` or `flex-none` is present, under any prefix.
+  bool get neverShrinks => _tokens.neverShrinks;
+
+  /// Whether an unprefixed `w-full` is present.
+  bool get hasBareFullWidth => _tokens.hasBareFullWidth;
+
+  /// Whether a width class is present, under any prefix.
+  bool get setsCrossWidth => _tokens.setsCrossWidth;
+
+  /// The last unprefixed text alignment, as in the text parser.
+  TextAlign? get textAlign => _tokens.textAlign;
+
+  /// The text alignments behind a state or a breakpoint; null without one.
+  Set<TextAlign>? get prefixedTextAligns => _tokens.prefixedTextAligns;
+
+  /// Whether the text names `absolute`.
+  late final bool isAbsolute = _className.contains('absolute');
+
+  /// Whether a percentage padding is present, under any prefix.
+  late final bool hasPercentPadding = PaddingParser.hasPercentToken(_className);
+
+  /// Whether a percentage offset is present, under any prefix.
+  late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
+
+  /// Whether a class resolves against the screen size, under any prefix.
+  late final bool readsScreenSize =
+      (_className.contains('-screen') || _className.contains('-full')) &&
+      _screenClass.hasMatch(_className);
+
+  /// The classes `SizingParser` resolves against the screen: the `*-screen`
+  /// family, plus `min-w-full` / `min-h-full`, which fall back to its size.
+  static final RegExp _screenClass = RegExp(
+    r'(?<![^\s:])(?:(?:w|h|size|min-w|max-w|min-h|max-h)-screen|min-[wh]-full)(?!\S)',
+  );
+}
+
+/// The facts that need the className split, read in one pass over its tokens.
+class _TokenFacts {
+  _TokenFacts(String className) {
+    for (final String raw in classTokens(className)) {
       final int prefix = raw.lastIndexOf(':');
       final bool bare = prefix == -1;
       final String token = bare ? raw : raw.substring(prefix + 1);
@@ -49,7 +109,6 @@ class WindClassFacts {
     }
   }
 
-  static final RegExp _whitespace = RegExp(r'\s+');
   static final RegExp _numericFlex = RegExp(r'^flex-[0-9]+$');
 
   static const Map<String, TextAlign> _textAligns = {
@@ -61,54 +120,11 @@ class WindClassFacts {
     'text-justify': TextAlign.justify,
   };
 
-  static final Map<String, WindClassFacts> _cache = {};
-
-  /// The facts of [className], from the cache after the first call.
-  static WindClassFacts of(String className) =>
-      _cache[className] ??= WindClassFacts._(className);
-
-  /// Drops every entry.
-  static void clearCache() => _cache.clear();
-
-  final String _className;
-
-  /// Whether a token makes the widget wrap itself in `Expanded` or `Flexible`,
-  /// under any prefix.
   bool selfWrapsInFlex = false;
-
-  /// Whether an unprefixed token takes a share of a row's free space.
   bool growsUnprefixed = false;
-
-  /// Whether `shrink-0` or `flex-none` is present, under any prefix.
   bool neverShrinks = false;
-
-  /// Whether an unprefixed `w-full` is present.
   bool hasBareFullWidth = false;
-
-  /// Whether a width class is present, under any prefix.
   bool setsCrossWidth = false;
-
-  /// The last unprefixed text alignment, as in the text parser.
   TextAlign? textAlign;
-
-  /// The text alignments behind a state or a breakpoint; null without one.
   Set<TextAlign>? prefixedTextAligns;
-
-  /// Whether the text names `absolute`.
-  late final bool isAbsolute = _className.contains('absolute');
-
-  /// Whether a percentage padding is present, under any prefix.
-  late final bool hasPercentPadding = PaddingParser.hasPercentToken(_className);
-
-  /// Whether a percentage offset is present, under any prefix.
-  late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
-
-  /// Whether a class resolves against the screen size, under any prefix.
-  late final bool readsScreenSize = _screenClass.hasMatch(_className);
-
-  /// The classes `SizingParser` resolves against the screen: the `*-screen`
-  /// family, plus `min-w-full` / `min-h-full`, which fall back to its size.
-  static final RegExp _screenClass = RegExp(
-    r'(?<![^\s:])(?:(?:w|h|size|min-w|max-w|min-h|max-h)-screen|min-[wh]-full)(?!\S)',
-  );
 }

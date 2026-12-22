@@ -5,6 +5,7 @@ import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
 import 'alias_expander.dart';
+import 'class_tokens.dart';
 import 'wind_class_facts.dart';
 import 'parsers/animation_parser.dart';
 import 'parsers/aspectratio_parser.dart';
@@ -477,9 +478,9 @@ class WindParser {
       final List<String> tokens = [];
       final List<String?> stackOf = [];
       final Map<String, Set<String>> stacks = {};
-      for (final String token in expanded.split(_whitespace)) {
+      for (final String token in classTokens(expanded)) {
         final List<String> parts = token.split(':');
-        if (token.isEmpty || parts.last == 'hidden') continue;
+        if (parts.last == 'hidden') continue;
         final List<String> states = [
           for (final String prefix in parts.sublist(0, parts.length - 1))
             if (_isStatePrefix(prefix, windContext)) prefix,
@@ -510,8 +511,6 @@ class WindParser {
       return shape;
     });
   }
-
-  static final RegExp _whitespace = RegExp(r'\s+');
 
   /// Whether [resolveClasses] reads [prefix] as a state, built-in or custom,
   /// rather than from the context: the one rule both share, so the shape
@@ -744,10 +743,10 @@ class WindParser {
     // contract holds for inputs like `top-8 top-4 top-8`, where the final
     // `top-8` must override the intermediate `top-4`. Deduping with a Set
     // would drop the trailing occurrence and pick `top-4` instead.
-    final classes =
-        className?.split(_whitespace).where((s) => s.isNotEmpty).toList() ??
-        <String>[];
-    final resolvedClasses = resolveClasses(classes, windContext);
+    final resolvedClasses = resolveClasses(
+      classTokens(className ?? ''),
+      windContext,
+    );
 
     for (final cls in resolvedClasses) {
       final String owner = _ownerByClass[cls] ??= _ownerOf(cls);

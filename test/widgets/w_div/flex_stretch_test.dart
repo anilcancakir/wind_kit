@@ -608,6 +608,109 @@ void main() {
       }
     });
 
+    testWidgets('a WText keeps the width its style or size-* sets', (
+      tester,
+    ) async {
+      const TextAlign center = TextAlign.center;
+
+      for (final WText text in const [
+        WText('ab', style: WindStyle(width: 128, textAlign: center)),
+        WText(
+          'ab',
+          style: WindStyle(
+            constraints: BoxConstraints.tightFor(width: 128),
+            textAlign: center,
+          ),
+        ),
+        WText('ab', className: 'size-[128px] text-center'),
+      ]) {
+        await lineIn(tester, text);
+
+        expect(tester.getSize(find.byType(WText)).width, 128);
+      }
+    });
+
+    testWidgets('a WText whose style flexes is not stretch-wrapped', (
+      tester,
+    ) async {
+      await lineIn(
+        tester,
+        const WText(
+          'ab',
+          style: WindStyle(
+            flex: 1,
+            flexFit: FlexFit.loose,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+
+      expect(find.byType(WindCrossStretch), findsNothing);
+    });
+
+    testWidgets('a WDiv keeps the width size-* sets', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const SizedBox(
+            width: 300,
+            child: WDiv(
+              className: 'flex flex-col',
+              children: [WDiv(key: ValueKey('box'), className: 'size-10')],
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSize(find.byKey(const ValueKey('box'))),
+        const Size(40, 40),
+      );
+    });
+
+    testWidgets('an alignment inherited from above the column centres a bare '
+        'WText', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const SizedBox(
+            width: 300,
+            child: WDiv(
+              className: 'text-center',
+              child: WDiv(className: 'flex flex-col', children: [WText('ab')]),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(WText)).width, 300);
+    });
+
+    testWidgets('a state that aligns the column never remounts its WText', (
+      tester,
+    ) async {
+      for (final String column in [
+        'flex flex-col selected:text-center',
+        'flex flex-col text-center selected:text-left',
+      ]) {
+        Widget build(Set<String> states) => wrapWithTheme(
+          SizedBox(
+            width: 300,
+            child: WDiv(
+              key: ValueKey(column),
+              className: column,
+              states: states,
+              children: const [WText('ab')],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(const {}));
+        final Element before = tester.element(find.byType(WText));
+        await tester.pumpWidget(build(const {'selected'}));
+
+        expect(tester.element(find.byType(WText)), same(before));
+      }
+    });
+
     testWidgets('left and right follow the reading direction', (tester) async {
       const TextDirection rtl = TextDirection.rtl;
 

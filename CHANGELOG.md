@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-22
+
 ### Added
 
 - **`scale-{0|50|75|90|95|100|105|110|125|150}` and `scale-[0.97]` paint a `WDiv` or a `WButton` larger or smaller, behind any state prefix, without moving the layout.** No parser knew `scale-*`, so it was dropped; a `scale-*` class already in an app paints now. The box animates under `duration-*` and snaps without it; the wrapper is held while the state is off (`WindStateShape.scale`), so the children keep focus and `State`, and it multiplies with `focusScale` in one `AnimatedScale`. The presets are `WindThemeData.scales`. `lib/src/parser/parsers/scale_parser.dart`, `lib/src/parser/wind_style.dart`, `lib/src/widgets/w_div.dart`, `lib/src/widgets/w_button.dart` (#400)
@@ -256,7 +258,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.18.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.19.0...HEAD
+[1.19.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.19.0
 [1.18.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.18.0
 [1.17.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.17.0
 [1.16.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.16.0

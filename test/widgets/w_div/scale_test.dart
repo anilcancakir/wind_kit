@@ -132,6 +132,28 @@ void main() {
       expect(paintedWidth(tester), closeTo(80, 0.001));
     });
 
+    testWidgets('a screen named active does not hide the state', (
+      tester,
+    ) async {
+      Widget build(Set<String> states) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(screens: const {'active': 100}),
+          child: Center(
+            child: WDiv(
+              className: 'active:scale-50',
+              states: states,
+              child: const _Probe(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(build(const {}));
+      expect(paintedWidth(tester), 100);
+
+      await tester.pumpWidget(build({'active'}));
+      expect(paintedWidth(tester), closeTo(50, 0.001));
+    });
+
     testWidgets('scales on a real hover', (tester) async {
       await pumpDiv(tester, 'hover:scale-110');
       final TestGesture mouse = await tester.createGesture(
@@ -196,6 +218,21 @@ void main() {
       );
       expect(scales(), findsOneWidget);
       expect(paintedWidth(tester), closeTo(60, 0.001));
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
+    testWidgets('a state that turns the ring inset keeps the child State', (
+      tester,
+    ) async {
+      const String className = 'p-4 focus:ring-2 active:ring-inset';
+      await pumpDiv(tester, className, focusScale: 1.2);
+      final State before = tester.state(find.byType(_Probe));
+
+      await pumpDiv(tester, className, focusScale: 1.2, states: {'active'});
+      expect(paintedWidth(tester), 100);
+      expect(tester.state(find.byType(_Probe)), same(before));
+
+      await pumpDiv(tester, className, focusScale: 1.2);
       expect(tester.state(find.byType(_Probe)), same(before));
     });
 

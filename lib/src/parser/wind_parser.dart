@@ -503,7 +503,10 @@ class WindParser {
   /// `mobile` or `tv` that the device is not is a custom state, as
   /// `states: {'mobile'}` makes it.
   static bool _isStatePrefix(String prefix, WindContext context) {
-    if (prefix == 'hover' || prefix == 'focus' || prefix == 'disabled') {
+    if (prefix == 'hover' ||
+        prefix == 'focus' ||
+        prefix == 'active' ||
+        prefix == 'disabled') {
       return true;
     }
     if (_matchesDevice(prefix, context) || prefix == 'dark') return false;

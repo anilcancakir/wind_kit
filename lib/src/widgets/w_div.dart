@@ -870,7 +870,7 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
-      late final bool alignsTextAway = _alignsTextAway(styles, context);
+      late final bool alignsTextAway = _alignsTextAway(context);
       final List<Widget> columnChildren = stretchActive
           ? basisChildren.map((child) {
               // Gaps, pre-wrapped flex widgets, and basis-sized children carry
@@ -1243,16 +1243,19 @@ class WDiv extends StatelessWidget {
 
   /// Whether this column aligns a text that names no alignment away from the
   /// start: by its own className or style, or by the alignment it inherits.
-  bool _alignsTextAway(WindStyle styles, BuildContext context) {
+  ///
+  /// Read from the className and not from the parsed style: a state that aligns
+  /// the column to the start (`selected:text-left`) would hide the alignment
+  /// below it and remount the text.
+  bool _alignsTextAway(BuildContext context) {
     final (:TextAlign? base, :bool away) = _textAlignIn(
       wExpandThemeAliases(context, className),
       context,
     );
 
     return away ||
-        _leavesTheStart(base, context) ||
         _leavesTheStart(
-          styles.textAlign ?? DefaultTextStyle.of(context).textAlign,
+          base ?? style?.textAlign ?? DefaultTextStyle.of(context).textAlign,
           context,
         );
   }

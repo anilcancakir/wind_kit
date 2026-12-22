@@ -42,11 +42,13 @@ void main() {
       WidgetTester tester,
       String grid, {
       int before = 0,
+      WindStyle? style,
     }) async {
       await tester.pumpWidget(
         _slot(
           WDiv(
             className: 'w-full h-full $grid',
+            style: style,
             children: [
               for (var i = 0; i < before; i++)
                 const SizedBox(width: 10, height: 30),
@@ -88,6 +90,20 @@ void main() {
       expect(
         await placeIn(tester, 'grid grid-cols-2 place-items-end', before: 1),
         const Offset(290, 90),
+      );
+    });
+
+    testWidgets('an alignment from style: places by both of its halves', (
+      tester,
+    ) async {
+      expect(
+        await placeIn(
+          tester,
+          'grid grid-cols-2',
+          before: 1,
+          style: const WindStyle(contentAlignment: Alignment.bottomCenter),
+        ),
+        const Offset(220, 90),
       );
     });
 

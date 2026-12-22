@@ -970,6 +970,11 @@ class _WInputState extends State<WInput>
     // text keeps an 8px gap to the adornment while the adornment carries the
     // outer inset to the border; on any side without an adornment the text
     // keeps the full content inset, so it never sits flush against the border.
+    //
+    // Each adornment is a semantics container: a focusable one (a password
+    // field's eye button) cannot merge with the text field, and without a node
+    // of its own it would split the field from the label and `enabled` below.
+    // Flutter web disables a text field that reports no `enabled`.
     final EdgeInsets contentPadding = styles.padding ?? _defaultContentPadding;
     if (widget.prefix != null || widget.suffix != null) {
       field = Row(
@@ -978,7 +983,7 @@ class _WInputState extends State<WInput>
           if (widget.prefix != null)
             Padding(
               padding: EdgeInsets.only(left: contentPadding.left),
-              child: widget.prefix,
+              child: Semantics(container: true, child: widget.prefix),
             ),
           Expanded(
             child: Padding(
@@ -999,7 +1004,7 @@ class _WInputState extends State<WInput>
             // to its own content (give it padding for a larger tap area).
             Padding(
               padding: EdgeInsets.only(right: contentPadding.right),
-              child: widget.suffix,
+              child: Semantics(container: true, child: widget.suffix),
             ),
         ],
       );

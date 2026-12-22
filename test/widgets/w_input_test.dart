@@ -1345,6 +1345,38 @@ void main() {
           );
         },
       );
+
+      // Flutter web renders a text field whose node reports no `enabled` as a
+      // disabled `<input>`, which takes no typing.
+      testWidgets('a focusable suffix leaves the label and enabled on the text '
+          'field', (tester) async {
+        for (final bool enabled in [true, false]) {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WInput(
+                type: InputType.password,
+                placeholder: 'Password',
+                enabled: enabled,
+                suffix: WAnchor(
+                  semanticLabel: 'Show password',
+                  onTap: () {},
+                  child: const WText('x'),
+                ),
+              ),
+            ),
+          );
+
+          final SemanticsNode node = tester.getSemantics(
+            find.byType(EditableText),
+          );
+          expect(node.flagsCollection.isTextField, isTrue);
+          expect(node.label, 'Password');
+          expect(
+            node.flagsCollection.isEnabled,
+            enabled ? Tristate.isTrue : Tristate.isFalse,
+          );
+        }
+      });
     });
 
     group('Box Model and Lifecycle', () {

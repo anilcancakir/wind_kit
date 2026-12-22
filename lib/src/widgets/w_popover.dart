@@ -7,6 +7,7 @@ import '../parser/wind_parser.dart';
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../utils/wind_logger.dart';
+import '../utils/wind_overlay_space.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
 
@@ -783,8 +784,7 @@ class _WPopoverState extends State<WPopover> {
     final RenderBox? triggerBox =
         _triggerKey.currentContext?.findRenderObject() as RenderBox?;
     if (triggerBox != null && triggerBox.hasSize) {
-      final triggerPosition = triggerBox.localToGlobal(Offset.zero);
-      final screenSize = MediaQuery.sizeOf(context);
+      final space = measureInOverlay(context, triggerBox);
 
       // Estimate the overlay width the way the overlay itself sizes it, so the
       // flip decision matches the rendered box. A fixed width (`width` prop or a
@@ -800,7 +800,7 @@ class _WPopoverState extends State<WPopover> {
         if (cmw != null && cmw.isFinite) classMaxWidth = cmw;
       }
       final double effectiveMaxWidth =
-          widget.maxWidth ?? classMaxWidth ?? screenSize.width;
+          widget.maxWidth ?? classMaxWidth ?? MediaQuery.sizeOf(context).width;
       final double popoverWidth =
           fixedWidth ??
           (triggerBox.size.width > effectiveMaxWidth
@@ -809,10 +809,10 @@ class _WPopoverState extends State<WPopover> {
 
       _effectiveAlignment = computeEffectiveAlignment(
         requested: widget.alignment,
-        triggerPosition: triggerPosition,
-        triggerSize: triggerBox.size,
+        triggerPosition: space.position,
+        triggerSize: space.size,
         popoverSize: Size(popoverWidth, popoverHeight ?? widget.maxHeight),
-        screenSize: screenSize,
+        screenSize: space.bounds,
         offset: widget.offset,
       );
     } else {
@@ -1078,34 +1078,33 @@ class _WPopoverState extends State<WPopover> {
     final double effectiveMaxWidth =
         propMaxWidth ?? classMaxWidth ?? screenWidth;
 
+    // Null without autoFlip, the only thing that positions by it.
+    final space = widget.autoFlip && triggerBox != null && triggerBox.hasSize
+        ? measureInOverlay(context, triggerBox)
+        : null;
+
     // Use pre-calculated alignment if available, otherwise calculate now
     PopoverAlignment effectiveAlignment =
         _effectiveAlignment ?? widget.alignment;
 
     // If autoFlip is enabled and we don't have a pre-calculated alignment,
     // calculate it now (fallback for edge cases)
-    if (widget.autoFlip && _effectiveAlignment == null) {
-      if (triggerBox != null && triggerBox.hasSize) {
-        final Offset triggerPosition = triggerBox.localToGlobal(Offset.zero);
-        final Size screenSize = MediaQuery.sizeOf(context);
-        // Defensive fallback (the alignment is normally pre-computed in
-        // _calculateEffectiveAlignment, which applies the same clamp). Keep the
-        // estimate within the overlay's actual bound here too.
-        final double popoverWidth =
-            fixedWidth ??
-            (triggerWidth > effectiveMaxWidth
-                ? effectiveMaxWidth
-                : triggerWidth);
-        final double popoverHeight = widget.maxHeight;
-        effectiveAlignment = computeEffectiveAlignment(
-          requested: widget.alignment,
-          triggerPosition: triggerPosition,
-          triggerSize: triggerBox.size,
-          popoverSize: Size(popoverWidth, popoverHeight),
-          screenSize: screenSize,
-          offset: widget.offset,
-        );
-      }
+    if (space != null && _effectiveAlignment == null) {
+      // Defensive fallback (the alignment is normally pre-computed in
+      // _calculateEffectiveAlignment, which applies the same clamp). Keep the
+      // estimate within the overlay's actual bound here too.
+      final double popoverWidth =
+          fixedWidth ??
+          (triggerWidth > effectiveMaxWidth ? effectiveMaxWidth : triggerWidth);
+      final double popoverHeight = widget.maxHeight;
+      effectiveAlignment = computeEffectiveAlignment(
+        requested: widget.alignment,
+        triggerPosition: space.position,
+        triggerSize: space.size,
+        popoverSize: Size(popoverWidth, popoverHeight),
+        screenSize: space.bounds,
+        offset: widget.offset,
+      );
     }
 
     // For top alignments, invert the Y offset
@@ -1123,16 +1122,16 @@ class _WPopoverState extends State<WPopover> {
     // Pull it back inside the viewport using the same width estimate the overlay
     // renders. Gated on autoFlip: that flag already promises "keep me on screen".
     Offset effectiveOffset = baseOffset;
-    if (widget.autoFlip && triggerBox != null && triggerBox.hasSize) {
+    if (space != null) {
       final double popoverWidth =
           fixedWidth ??
           (triggerWidth > effectiveMaxWidth ? effectiveMaxWidth : triggerWidth);
       final double dxCorrection = computeHorizontalClamp(
         alignment: effectiveAlignment,
-        triggerPosition: triggerBox.localToGlobal(Offset.zero),
-        triggerSize: triggerBox.size,
+        triggerPosition: space.position,
+        triggerSize: space.size,
         popoverWidth: popoverWidth,
-        screenSize: MediaQuery.sizeOf(context),
+        screenSize: space.bounds,
         offset: baseOffset,
       );
       if (dxCorrection != 0) {
@@ -1147,15 +1146,12 @@ class _WPopoverState extends State<WPopover> {
     // horizontal clamp. The measuring frame skips the cap, so the measured
     // height is the panel's own up to maxHeight, not the room on a guessed side.
     double effectiveMaxHeight = widget.maxHeight;
-    if (widget.autoFlip &&
-        !_measuring &&
-        triggerBox != null &&
-        triggerBox.hasSize) {
+    if (!_measuring && space != null) {
       final double available = computeAvailableHeight(
         alignment: effectiveAlignment,
-        triggerPosition: triggerBox.localToGlobal(Offset.zero),
-        triggerSize: triggerBox.size,
-        screenSize: MediaQuery.sizeOf(context),
+        triggerPosition: space.position,
+        triggerSize: space.size,
+        screenSize: space.bounds,
         offset: widget.offset,
       );
       if (available < effectiveMaxHeight) effectiveMaxHeight = available;

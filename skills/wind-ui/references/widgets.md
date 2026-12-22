@@ -527,6 +527,7 @@ const WSelect({
 Behaviour:
 - `OverlayPortal` + `CompositedTransformFollower` for positioning.
 - Auto-flips upward when space below trigger < `maxMenuHeight` and triggerY > spaceBelow.
+- "Window" in the placement rules of `WSelect` and `WPopover` means the `Overlay` the menu opens in, so a nested `Overlay` or navigator bounds it. A scaling ancestor does not move the menu.
 - Multi-select keeps menu open after each selection; default chips use `bg-primary-100 rounded px-2 py-0.5`.
 - Search: async `onSearch` runs filtering remotely; without it, local `contains`-based filter.
 - Pagination: scroll listener triggers `onLoadMore` at 50 px from bottom when `hasMore: true`.

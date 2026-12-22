@@ -5,6 +5,8 @@ import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
 import 'alias_expander.dart';
+import 'class_tokens.dart';
+import 'wind_class_facts.dart';
 import 'parsers/animation_parser.dart';
 import 'parsers/aspectratio_parser.dart';
 import 'parsers/background_parser.dart';
@@ -200,12 +202,46 @@ class WindParser {
   }
 
   static void _clearEntries() {
+    _ownerByClass.clear();
+    _expandedByTheme.clear();
+    WindClassFacts.clearCache();
     _styleCache.clear();
     _screenKeyedEntries.clear();
     _shapeCache.clear();
     _shapeByKey.clear();
     _screenShapeKeys.clear();
     _cachedThemes.clear();
+  }
+
+  /// Expanded classNames by theme and raw className. A widget needs the
+  /// expansion before it can look up its style, so without this a warm build
+  /// split and expanded every className of a theme with aliases again.
+  static final Map<int, Map<String, String>> _expandedByTheme = {};
+
+  /// [className] with the aliases of [theme] expanded, once per theme.
+  @internal
+  static String expandedClassName(String className, WindThemeData theme) {
+    if (theme.aliases.isEmpty) return className;
+    final Map<String, String> known =
+        _expandedByTheme[WindContext.themeIdOf(theme)] ??= _newTheme(theme);
+
+    return known[className] ??= expandThemeAliases(
+      className,
+      theme,
+      // The pure expander stays Flutter-free; the kDebugMode gate and the
+      // warn-once dedup live here, in the caller.
+      onWarn: kDebugMode ? (message) => _warnAlias(className, message) : null,
+    );
+  }
+
+  static Map<String, String> _newTheme(WindThemeData theme) {
+    if (kDebugMode) _warnOnShadowedAliases(theme.aliases);
+    // A parse on a base style takes no key, so [_keyFor] never sees its theme.
+    if (_expandedByTheme.length >= WindContext.maxThemes) {
+      _expandedByTheme.clear();
+    }
+
+    return {};
   }
 
   /// The cache key of [expanded] in [windContext].
@@ -222,6 +258,17 @@ class WindParser {
 
     return windContext.cacheKey(expanded);
   }
+
+  /// The entries behind [expandedClassName], over all themes, and the classes
+  /// whose parser is known.
+  @visibleForTesting
+  static ({int expansions, int owners}) get memoSizes => (
+    expansions: _expandedByTheme.values.fold(
+      0,
+      (int sum, Map<String, String> known) => sum + known.length,
+    ),
+    owners: _ownerByClass.length,
+  );
 
   /// Number of entries currently held in the style cache.
   ///
@@ -246,7 +293,7 @@ class WindParser {
         .values
         .any((String classes) => classes.contains('active:'));
 
-    return aliased && expandThemeAliases(className, theme).contains('active:');
+    return aliased && expandedClassName(className, theme).contains('active:');
   }
 
   static final Expando<bool> _aliasesReadPress = Expando<bool>();
@@ -292,17 +339,7 @@ class WindParser {
     // same raw className produce distinct keys, and every W-widget plus
     // WDynamic shares this central expansion. The expander returns the input
     // unchanged when no aliases are configured, so the hot path is untouched.
-    final expanded = expandThemeAliases(
-      className,
-      windContext.theme,
-      // The pure expander stays Flutter-free; the kDebugMode gate and the
-      // warn-once dedup live here, in the caller.
-      onWarn: kDebugMode ? (message) => _warnAlias(className, message) : null,
-    );
-
-    if (kDebugMode) {
-      _warnOnShadowedAliases(windContext.theme.aliases);
-    }
+    final expanded = expandedClassName(className, windContext.theme);
 
     // A parse on a base style stays out of the cache, so it takes no key: its
     // theme would push the cached ones out.
@@ -329,7 +366,7 @@ class WindParser {
       context,
       readsPress: false,
     ).withStates(states);
-    final String expanded = expandThemeAliases(className, windContext.theme);
+    final String expanded = expandedClassName(className, windContext.theme);
     if (baseStyle != null) {
       WindPerfCounters.recordCacheBypass();
       return _parseClasses(expanded, windContext, baseStyle);
@@ -374,15 +411,7 @@ class WindParser {
       states: states,
       readsPress: readsPress(className, context),
     );
-    final expanded = expandThemeAliases(
-      className,
-      windContext.theme,
-      onWarn: kDebugMode ? (message) => _warnAlias(className, message) : null,
-    );
-
-    if (kDebugMode) {
-      _warnOnShadowedAliases(windContext.theme.aliases);
-    }
+    final expanded = expandedClassName(className, windContext.theme);
 
     final cacheKey = _keyFor(expanded, windContext);
     final WindStyle style = _styleFor(
@@ -479,9 +508,9 @@ class WindParser {
       final List<String> tokens = [];
       final List<String?> stackOf = [];
       final Map<String, Set<String>> stacks = {};
-      for (final String token in expanded.split(_whitespace)) {
+      for (final String token in classTokens(expanded)) {
         final List<String> parts = token.split(':');
-        if (token.isEmpty || parts.last == 'hidden') continue;
+        if (parts.last == 'hidden') continue;
         final List<String> states = [
           for (final String prefix in parts.sublist(0, parts.length - 1))
             if (_isStatePrefix(prefix, windContext)) prefix,
@@ -515,8 +544,6 @@ class WindParser {
       return shape;
     });
   }
-
-  static final RegExp _whitespace = RegExp(r'\s+');
 
   /// Whether [resolveClasses] reads [prefix] as a state, built-in or custom,
   /// rather than from the context: the one rule both share, so the shape
@@ -752,21 +779,15 @@ class WindParser {
     // contract holds for inputs like `top-8 top-4 top-8`, where the final
     // `top-8` must override the intermediate `top-4`. Deduping with a Set
     // would drop the trailing occurrence and pick `top-4` instead.
-    final classes =
-        className?.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList() ??
-        <String>[];
-    final resolvedClasses = resolveClasses(classes, windContext);
+    final resolvedClasses = resolveClasses(
+      classTokens(className ?? ''),
+      windContext,
+    );
 
     for (final cls in resolvedClasses) {
-      bool claimed = false;
-      for (final entry in _parserMap.entries) {
-        final checkClass = cls.contains(':') ? cls.split(':').last : cls;
-        if (entry.value.canParse(checkClass)) {
-          map.putIfAbsent(entry.key, () => []).add(cls);
-          claimed = true;
-          break;
-        }
-      }
+      final String owner = _ownerByClass[cls] ??= _ownerOf(cls);
+      final bool claimed = owner.isNotEmpty;
+      if (claimed) (map[owner] ??= []).add(cls);
 
       // An unclaimed class is still dropped (no parser owns it), but the
       // developer is told once per unique token so a typo does not silently
@@ -779,6 +800,19 @@ class WindParser {
     }
 
     return map;
+  }
+
+  /// The [_parserMap] key that claims each class, empty when none does. The
+  /// answer depends on the class alone, and an app repeats its classes across
+  /// classNames, so each is offered to the parsers once.
+  static final Map<String, String> _ownerByClass = {};
+
+  static String _ownerOf(String cls) {
+    for (final entry in _parserMap.entries) {
+      if (entry.value.canParse(cls)) return entry.key;
+    }
+
+    return '';
   }
 
   /// Emits a debug-only warning for a className no parser recognizes,
@@ -845,10 +879,7 @@ class WindParser {
     final activeBreakpoints = ['base'];
     if (context.activeBreakpoint != 'base') {
       bool breakpointReached = false;
-      final sortedScreens = context.theme.screens.entries.toList()
-        ..sort((a, b) => a.value.compareTo(b.value));
-
-      for (final entry in sortedScreens) {
+      for (final entry in WindContext.sortedScreensOf(context.theme)) {
         if (breakpointReached) break;
         activeBreakpoints.add(entry.key);
         if (entry.key == context.activeBreakpoint) breakpointReached = true;
@@ -856,10 +887,13 @@ class WindParser {
     }
 
     for (final cls in classes) {
+      if (!cls.contains(':')) {
+        applicableClasses.add(cls);
+        continue;
+      }
+
       final parts = cls.split(':');
-      final prefixes = parts.length > 1
-          ? parts.sublist(0, parts.length - 1)
-          : <String>[];
+      final prefixes = parts.sublist(0, parts.length - 1);
 
       bool isActive = true;
 

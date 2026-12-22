@@ -1,3 +1,5 @@
+import 'class_tokens.dart';
+
 /// Maximum expansion depth before resolution stops.
 ///
 /// Eight levels cover any realistic alias chain (an alias whose value is an
@@ -184,7 +186,7 @@ String expandAliases(
     final effectiveOpacity = opacity ?? ownOpacity;
     final appliedBefore = opacityApplied;
     final nextChain = {...chain, key};
-    for (final inner in _tokenize(replacement)) {
+    for (final inner in classTokens(replacement)) {
       // Re-apply the outer prefix (if any) to each produced token. Prefix order
       // is irrelevant to the parser, so hover: over a value's dark: becomes
       // hover:dark:... and still resolves.
@@ -208,8 +210,8 @@ String expandAliases(
     }
   }
 
-  for (final token in _tokenize(className)) {
-    expand(token, <String>{}, 0, null);
+  for (final token in classTokens(className)) {
+    expand(token, const <String>{}, 0, null);
   }
 
   return out.join(' ');
@@ -256,10 +258,3 @@ String _stripLeafOpacity(String bareClass) {
 
   return isNumber && !base.contains('/') ? base : bareClass;
 }
-
-/// Splits a className string on whitespace, dropping empty fragments.
-///
-/// Mirrors WindParser.findAndGroupClasses so multiline / multi-space input
-/// tokenizes identically on both sides.
-Iterable<String> _tokenize(String value) =>
-    value.split(RegExp(r'\s+')).where((s) => s.isNotEmpty);

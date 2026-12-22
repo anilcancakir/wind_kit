@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../parser/class_tokens.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
@@ -227,8 +228,7 @@ class WTabs extends StatelessWidget {
   /// `min-w-*` / `max-w-*` are constraints, not a width, so they do not count.
   static bool _hasWidthToken(String? className) {
     if (className == null) return false;
-    for (final raw in className.split(RegExp(r'\s+'))) {
-      if (raw.isEmpty) continue;
+    for (final raw in classTokens(className)) {
       final token = raw.contains(':') ? raw.split(':').last : raw;
       if (token.startsWith('w-')) return true;
     }

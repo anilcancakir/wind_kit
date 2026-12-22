@@ -1,13 +1,11 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../parser/alias_expander.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_motion_scope.dart';
-import '../theme/wind_theme.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
@@ -415,9 +413,9 @@ class WButton extends StatelessWidget {
     final String? classes = className;
     if (classes == null) return button;
 
-    final Map<String, String> aliases =
-        WindTheme.maybeDataOf(context)?.aliases ?? const {};
-    if (!expandAliases(classes, aliases).contains('self-')) return button;
+    if (!wExpandThemeAliases(context, classes)!.contains('self-')) {
+      return button;
+    }
 
     final WindStyle styles = WindParser.parse(
       classes,

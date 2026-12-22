@@ -10,6 +10,8 @@ lib/src/
 ├── parser/
 │   ├── wind_parser.dart      # Orchestrator: first-match-wins routing to the token parsers
 │   ├── alias_expander.dart   # Expands WindThemeData.aliases before the cache key is built
+│   ├── class_tokens.dart     # Splits a className into its classes
+│   ├── wind_class_facts.dart # WindClassFacts: what a widget reads from a className's text, once per string
 │   ├── wind_style.dart       # Immutable value object (parse output)
 │   ├── wind_state_shape.dart # WindStateShape: the wrappers a className emits in any of its states
 │   ├── wind_context.dart     # Theme + breakpoint + brightness + platform + states
@@ -50,6 +52,12 @@ Widget.build()  // composes the Flutter tree from style fields
 ## Parser cache
 
 Key: `WindContext.cacheKey` over the alias-expanded className, `activeBreakpoint`, `themeId`, `platform` and `sorted(activeStates)`, plus the screen size for a className with a screen-reading class (`WindContext.readsScreenSize`: the `-screen` sizes, `min-w-full`, `min-h-full`); such a className keeps only the entry for the latest size, so a window drag holds one slot. A call that passes a `baseStyle` never consults the cache, because the key does not include it; `WDiv` and `WText` pass their own nullable `style:`, which is null in ordinary use, so only a caller that sets `style:` bypasses. The perf-counters entry in `CHANGELOG.md` records 0 bypasses and a hit rate of 99% or better across 1613 W-widget builds of one real app; `WindPerfCounters` (off by default) measures it in yours. `WindContext.themeId` is a number standing for every value of the `WindThemeData`: an instance seen before answers from an `Expando`, a new one is compared by value once, so equal themes share an id and a changed or nested theme gets its own entries. The caches hold `WindContext.maxThemes` (8) distinct themes and start over past that, which bounds a theme that changes every frame. Call `WindParser.clearCache()` in test `setUp`; it also resets the counters.
+
+Three smaller memos keep the work before that lookup, and most of the work of a miss, out of a rebuild; they start over with the style cache:
+
+- `WindParser.expandedClassName`: the alias expansion per theme and raw className. It comes before the key, so without the memo every build of a theme with aliases expanded each className again.
+- `WindClassFacts`: what a flex, a grid or a button reads from a className's text (does it wrap itself in `Expanded`, set a width, align its text). A widget asks it instead of splitting a className inside `build`.
+- The parser that claims each class, so a class is offered to the parsers once.
 
 ## WindTheme integration
 

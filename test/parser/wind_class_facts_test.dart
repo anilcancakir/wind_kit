@@ -1,0 +1,82 @@
+import 'package:flutter/painting.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wind_kit/src/parser/wind_class_facts.dart';
+import 'package:wind_kit/src/parser/wind_parser.dart';
+
+void main() {
+  setUp(WindParser.clearCache);
+
+  WindClassFacts of(String className) => WindClassFacts.of(className);
+
+  test('a className is read once', () {
+    final WindClassFacts first = of('flex w-full');
+
+    expect(identical(of('flex w-full'), first), isTrue);
+    WindParser.clearCache();
+    expect(identical(of('flex w-full'), first), isFalse);
+  });
+
+  test('self-wrapping counts under a prefix, a grow share does not', () {
+    for (final String token in [
+      'grow',
+      'flex-grow',
+      'flex-auto',
+      'flex-1',
+      'flex-12',
+    ]) {
+      expect(of('p-4 $token').selfWrapsInFlex, isTrue, reason: token);
+      expect(of('p-4 $token').growsUnprefixed, isTrue, reason: token);
+      expect(of('p-4 md:$token').selfWrapsInFlex, isTrue, reason: token);
+      expect(of('p-4 md:$token').growsUnprefixed, isFalse, reason: token);
+    }
+    for (final String token in ['shrink', 'flex-shrink', 'flex-initial']) {
+      expect(of(token).selfWrapsInFlex, isTrue, reason: token);
+      expect(of(token).growsUnprefixed, isFalse, reason: token);
+    }
+    for (final String token in ['grow-0', 'shrink-0', 'flex-none', 'flex']) {
+      expect(of(token).selfWrapsInFlex, isFalse, reason: token);
+    }
+  });
+
+  test('no-shrink tokens count under a prefix', () {
+    expect(of('shrink-0').neverShrinks, isTrue);
+    expect(of('hover:flex-none').neverShrinks, isTrue);
+    expect(of('no-shrink-0').neverShrinks, isFalse);
+  });
+
+  test('only an unprefixed w-full is a bare full width', () {
+    expect(of('flex\nw-full\n').hasBareFullWidth, isTrue);
+    expect(of('md:w-full').hasBareFullWidth, isFalse);
+    expect(of('max-w-full').hasBareFullWidth, isFalse);
+  });
+
+  test('a width under any prefix sets the cross width', () {
+    for (final String token in ['w-4', 'size-4', 'min-w-4', 'max-w-sm']) {
+      expect(of(token).setsCrossWidth, isTrue, reason: token);
+      expect(of('hover:$token').setsCrossWidth, isTrue, reason: token);
+    }
+    expect(of('h-4 min-h-4 border-w').setsCrossWidth, isFalse);
+  });
+
+  test('the last bare alignment wins and the prefixed ones are kept apart', () {
+    final WindClassFacts facts = of(
+      'text-left md:text-center text-right hover:text-end text-lg',
+    );
+
+    expect(facts.textAlign, TextAlign.right);
+    expect(facts.prefixedTextAligns, {TextAlign.center, TextAlign.end});
+    expect(of('text-lg').textAlign, isNull);
+    expect(of('text-lg').prefixedTextAligns, isNull);
+  });
+
+  test('reads the percentages, the screen size and absolute', () {
+    expect(of('md:p-[5%]').hasPercentPadding, isTrue);
+    expect(of('p-[5px]').hasPercentPadding, isFalse);
+    expect(of('left-[50%]').hasPercentInset, isTrue);
+    expect(of('left-4').hasPercentInset, isFalse);
+    expect(of('lg:h-screen').readsScreenSize, isTrue);
+    expect(of('min-h-full').readsScreenSize, isTrue);
+    expect(of('w-full h-full').readsScreenSize, isFalse);
+    expect(of('md:absolute').isAbsolute, isTrue);
+  });
+}

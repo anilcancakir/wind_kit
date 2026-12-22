@@ -304,6 +304,83 @@ void main() {
       );
     });
 
+    test('a className is expanded once per theme and set of aliases', () {
+      final WindThemeData theme = WindThemeData(
+        aliases: const {'card': 'p-4 rounded-lg'},
+      );
+      final String expanded = WindParser.expandedClassName('card gap-2', theme);
+
+      expect(expanded, 'p-4 rounded-lg gap-2');
+      // An equal theme built again, as a host rebuilding its theme makes it.
+      expect(
+        identical(
+          WindParser.expandedClassName(
+            'card gap-2',
+            WindThemeData(aliases: const {'card': 'p-4 rounded-lg'}),
+          ),
+          expanded,
+        ),
+        isTrue,
+      );
+      expect(
+        WindParser.expandedClassName(
+          'card gap-2',
+          WindThemeData(aliases: const {'card': 'p-8'}),
+        ),
+        'p-8 gap-2',
+      );
+      expect(
+        WindParser.expandedClassName('card gap-2', WindThemeData()),
+        'card gap-2',
+      );
+    });
+
+    test('many themes keep their own expansions, and only the latest stay', () {
+      for (int round = 0; round < 2; round++) {
+        for (int size = 0; size < 2 * WindContext.maxThemes; size++) {
+          expect(
+            WindParser.expandedClassName(
+              'card',
+              WindThemeData(aliases: {'card': 'p-$size'}),
+            ),
+            'p-$size',
+          );
+          expect(
+            WindParser.memoSizes.expansions,
+            lessThanOrEqualTo(WindContext.maxThemes),
+          );
+        }
+      }
+    });
+
+    testWidgets('a parse goes through the memos and clearCache empties them', (
+      tester,
+    ) async {
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(aliases: const {'card': 'p-4 rounded-lg'}),
+            child: Builder(
+              builder: (inner) {
+                context = inner;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      WindParser.clearCache();
+      expect(WindParser.memoSizes, (expansions: 0, owners: 0));
+
+      WindParser.parse('card', context);
+      WindParser.parseWithShape('card hover:p-4', context);
+      expect(WindParser.memoSizes, (expansions: 2, owners: 2));
+
+      WindParser.clearCache();
+      expect(WindParser.memoSizes, (expansions: 0, owners: 0));
+    });
+
     test('themes equal down to their shadows share the key', () {
       WindThemeData build(double blur) => WindThemeData(
         shadows: {

@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`rounded-[6px]` rounds a box by exactly that many pixels, so a radius the scale does not name no longer needs a theme entry.** `px` is optional, decimals work (`rounded-[4.5]`), and every side and corner form takes it (`rounded-t-[6px]`, `rounded-br-[6]`); a later class wins as with the presets. No parser read the bracket form, so the class was dropped silently and the box stayed square. The number grammar is the one the bracketed padding classes use: `%`, `rem` and negative values are still dropped. A `rounded-[N]` class already in an app paints now. `lib/src/parser/parsers/border_parser.dart` (#406)
+
 ## [1.19.0] - 2026-12-22
 
 ### Added

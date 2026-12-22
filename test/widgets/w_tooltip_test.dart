@@ -891,6 +891,42 @@ void main() {
         expect(_isOnButton(tester), isFalse);
       });
 
+      _testSemantics('follows a control moved to another tooltip (#413)', (
+        tester,
+      ) async {
+        final GlobalKey key = GlobalKey();
+        Widget button() =>
+            WAnchor(key: key, onTap: () {}, child: const WText('Nuts'));
+        Widget pair({required bool swapped}) => wrapWithTheme(
+          Column(
+            children: [
+              WTooltip(
+                message: 'A',
+                child: swapped ? const WText('Plain') : button(),
+              ),
+              WTooltip(
+                message: 'B',
+                child: swapped ? button() : const WText('Plain'),
+              ),
+            ],
+          ),
+        );
+        String onButton() => _nodes(
+          tester,
+          (SemanticsData data) => data.flagsCollection.isButton,
+        ).single.getSemanticsData().tooltip;
+
+        await tester.pumpWidget(pair(swapped: false));
+        expect(onButton(), 'A');
+
+        await tester.pumpWidget(pair(swapped: true));
+        expect(onButton(), 'B');
+        expect(
+          _nodes(tester, (SemanticsData data) => data.tooltip == 'A'),
+          hasLength(1),
+        );
+      });
+
       _testSemantics('gives each nested tooltip its own node (#413)', (
         tester,
       ) async {

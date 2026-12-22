@@ -26,6 +26,8 @@ import 'w_text.dart';
 /// row of controls, a control of another library, a `WPopover` whose trigger
 /// is not a button) it is on the node around the child; use
 /// [excludeFromSemantics] there when the control carries the text itself.
+/// A button has room for one message, so a tooltip inside it is not exposed
+/// while one around it is.
 ///
 /// Needs an [Overlay] ancestor, which any `MaterialApp` or `WidgetsApp`
 /// provides.

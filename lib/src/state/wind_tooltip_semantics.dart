@@ -132,11 +132,14 @@ class _RenderTooltipTarget extends RenderProxyBox {
   _RenderTooltipHost? _host;
 
   /// A subtree always attaches below its ancestors and any move detaches it
-  /// first, so the host found here holds until [detach].
+  /// first, so the host found here holds until [detach]. An ancestor that only
+  /// starts or stops excluding semantics in place is not seen.
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _host = _findHost()?..claim(this);
+    // A move keeps the annotations, and with them the message of the last host.
+    markNeedsSemanticsUpdate();
   }
 
   @override

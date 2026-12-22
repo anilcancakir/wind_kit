@@ -261,6 +261,30 @@ void main() {
       });
     }
 
+    for (final bool dropsTap in [true, false]) {
+      testWidgets('ends when the anchor swaps its '
+          '${dropsTap ? 'tap for a long press' : 'long press for a tap'} '
+          'under the finger', (tester) async {
+        Widget build({required bool taps}) => wrapWithTheme(
+          WAnchor(
+            onTap: taps ? () {} : null,
+            onLongPress: taps ? null : () {},
+            child: const _Probe(),
+          ),
+        );
+
+        await tester.pumpWidget(build(taps: dropsTap));
+        final TestGesture gesture = await hold(tester, find.byType(_Probe));
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(pressed(), findsOneWidget);
+
+        await tester.pumpWidget(build(taps: !dropsTap));
+        await gesture.up();
+        await tester.pump();
+        expect(pressed(), findsNothing);
+      });
+    }
+
     testWidgets('survives the anchor leaving the tree under the finger', (
       tester,
     ) async {

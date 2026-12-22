@@ -264,9 +264,10 @@ class _WAnchorState extends State<WAnchor> {
       _isFocused = false;
       _hasPrimaryFocus = false;
     }
-    // The recognizers this rebuild drops report no end of the press.
+    // A recognizer this rebuild drops reports no end of the press it began.
     if (widget.isDisabled ||
-        (widget.onTap == null && widget.onLongPress == null)) {
+        (widget.onTap == null && oldWidget.onTap != null) ||
+        (widget.onLongPress == null && oldWidget.onLongPress != null)) {
       _isPressed = false;
     }
   }

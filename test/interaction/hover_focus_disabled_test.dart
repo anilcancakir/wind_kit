@@ -190,14 +190,14 @@ void main() {
     });
   });
 
-  group('RESERVED active: prefix', () {
+  group('active: prefix', () {
     testWidgets('active: resolves when the state is passed manually', (
       tester,
     ) async {
       const targetKey = ValueKey('active-target');
 
-      // `active:` is reserved-not-wired: WAnchor does not auto-populate the
-      // 'active' state. Passing it manually verifies the prefix resolves.
+      // A selected item passes the state itself; a press sets the same one
+      // (`test/widgets/w_anchor/press_test.dart`).
       await tester.pumpWidget(
         wrapWithTheme(
           const WDiv(

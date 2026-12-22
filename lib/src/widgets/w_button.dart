@@ -6,6 +6,7 @@ import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
+import '../state/wind_motion_scope.dart';
 import '../theme/wind_theme.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_perf_counters.dart';
@@ -201,6 +202,7 @@ class WButton extends StatelessWidget {
             if (disabled) 'disabled',
             if (anchorState?.isHovering ?? false) 'hover',
             if (anchorState?.isFocused ?? false) 'focus',
+            if (anchorState?.isPressed ?? false) 'active',
           };
 
           // Parse styles with current states. The shape names the wrappers
@@ -318,6 +320,24 @@ class WButton extends StatelessWidget {
             styledButton = DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: ring,
+              child: styledButton,
+            );
+          }
+
+          // The scale, as `WDiv` applies it: around the box and its ring,
+          // held at 1.0 while a state that scales the button is off. It sits
+          // inside the anchor, whose hit area stays the unscaled box.
+          final double? scale =
+              styles.scale ?? ((shape?.scale ?? false) ? 1.0 : null);
+          if (scale != null) {
+            WindPerfCounters.recordWrapperEmission('AnimatedScale');
+            styledButton = AnimatedScale(
+              scale: scale,
+              duration: wMotionDuration(
+                innerContext,
+                styles.transitionDuration,
+              ),
+              curve: styles.transitionCurve ?? Curves.linear,
               child: styledButton,
             );
           }

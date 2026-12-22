@@ -121,10 +121,10 @@ When a className inherited from a web project includes any of these, expect sile
 ### Transitions / animations
 - Bare `transition` / `transition-all` / `transition-colors` / `transition-opacity` / `transition-transform` (only `duration-*` + `ease-*` wire)
 - `delay-N`
-- `motion-safe:` / `motion-reduce:`
+- `motion-safe:` / `motion-reduce:` (reduced motion is honoured without a class, see `tokens.md` section 11)
 
-### Transforms (entire family absent)
-- `scale-N` / `scale-x-*` / `scale-y-*`
+### Transforms (absent except the uniform `scale-N` / `scale-[0.97]`)
+- `scale-x-*` / `scale-y-*`
 - `rotate-N` / `rotate-x-*` / `rotate-y-*` / `rotate-z-*`
 - `translate-x-*` / `translate-y-*` / `translate-z-*`
 - `skew-x-*` / `skew-y-*`
@@ -139,7 +139,6 @@ When a className inherited from a web project includes any of these, expect sile
 - `selection:` / `placeholder:` / `marker:` / `file:`
 - `motion-safe:` / `motion-reduce:` / `print:`
 - `focus-within:` / `focus-visible:`
-- `active:` as an automatic press state (no widget tracks press; it applies only through `states: {'active'}`)
 
 ### Container queries
 - `@container`, `@sm:`, `@md:`, `@lg:`, `@max-md:`, named containers (`@sm/sidebar:`): viewport-only in Wind
@@ -251,7 +250,8 @@ hyphens-* / indent-*   → drop
 filter / backdrop-* /  → drop (Flutter Compositing or BackdropFilter for blur)
   blur-* / brightness-*
   / contrast-* / etc.
-scale-* / rotate-* /   → drop (use AnimatedContainer / Transform.scale / Transform.rotate)
+scale-N                → same name on WDiv and WButton (no scale-x-* / scale-y-*)
+rotate-* /             → drop (use Transform.rotate / Transform.translate)
   translate-* / skew-*
 divide-x-* / divide-y-*→ drop (add explicit borders on children)
 text-7xl / -8xl / -9xl → cap at text-6xl

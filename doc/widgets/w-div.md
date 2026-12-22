@@ -166,7 +166,7 @@ Common prefixes:
 - `focus:` - Applies when the element has keyboard focus.
 - `disabled:` - Applies when the element or parent is disabled.
 - `dark:` - Applies when the application is in dark mode.
-- `active:` - Reserved: it applies only when you pass `states: {'active'}`. Neither `WDiv` nor `WAnchor` tracks the press, so keep it in your own state and pass `states: {'active'}`.
+- `active:` - While the `WAnchor` or `WButton` around it is held; a `WDiv` with nothing to tap around it has no press. `states: {'active'}` turns it on without one.
 
 <a name="styling-examples"></a>
 ## Styling Examples
@@ -208,7 +208,7 @@ WDiv(className: 'w-full md:w-1/2 lg:w-1/3')
 | **Spacing** | `p-*`, `px-*`, `py-*`, `m-*`, `mx-*`, `my-*`, `space-x-*`, `space-y-*` |
 | **Background** | `bg-*`, `bg-gradient-*` |
 | **Borders** | `border-*`, `rounded-*` |
-| **Effects** | `shadow-*`, `opacity-*`, `ring-*`, `ring-offset-*` |
+| **Effects** | `shadow-*`, `opacity-*`, `scale-*`, `ring-*`, `ring-offset-*` |
 | **Overflow** | `overflow-hidden`, `overflow-scroll`, `overflow-auto`, `overflow-x-*`, `overflow-y-*` |
 | **Animation** | `animate-spin`, `animate-pulse`, `animate-bounce`, `animate-ping` |
 | **Transitions** | `transition-*`, `duration-*`, `ease-*` |

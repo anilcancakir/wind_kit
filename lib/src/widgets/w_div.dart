@@ -9,6 +9,7 @@ import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
 import '../state/wind_min_width_scroll_scope.dart';
+import '../state/wind_motion_scope.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
@@ -41,7 +42,7 @@ import 'wind_self_placement.dart';
 /// - **Sizing:** `w-full`, `h-12`, `min-h-screen`, `aspect-video`
 /// - **Backgrounds:** `bg-red-500`, `bg-gradient-to-r`
 /// - **Borders:** `border`, `border-red-500`, `rounded-lg`
-/// - **Effects:** `shadow-lg`, `opacity-50`
+/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`
 /// - **Text:** `text-red-500`, `text-center`, `text-2xl`
 /// - **Animation:** `animate-pulse`, `animate-bounce`, `animate-spin`
 /// - **States:** `hover:bg-red-600`, `dark:bg-slate-900`
@@ -268,6 +269,7 @@ class WDiv extends StatelessWidget {
       ...?anchorState?.customStates,
       if (anchorState?.isHovering ?? false) 'hover',
       if (anchorState?.isFocused ?? false) 'focus',
+      if (anchorState?.isPressed ?? false) 'active',
       if (anchorState?.isDisabled ?? false) 'disabled',
     };
 
@@ -473,6 +475,18 @@ class WDiv extends StatelessWidget {
   static Duration? _heldTransition(WindStyle styles, WindStateShape? shape) =>
       styles.transitionDuration ??
       ((shape?.transition ?? false) ? Duration.zero : null);
+
+  /// [_heldTransition] for the wrappers that move or resize the box, which
+  /// apply at once under a reduced-motion setting. The wrapper itself stays,
+  /// so changing the setting never remounts the children.
+  static Duration? _motionTransition(
+    BuildContext context,
+    WindStyle styles,
+    WindStateShape? shape,
+  ) {
+    final Duration? held = _heldTransition(styles, shape);
+    return held == null ? null : wMotionDuration(context, held);
+  }
 
   /// [classes] with the theme's aliases expanded as the parsers see them, for
   /// a decision read from the className text.
@@ -2176,7 +2190,7 @@ class WDiv extends StatelessWidget {
           // Under `duration-*` the padding and alignment keep tweening: they
           // leave `AnimatedContainer` for the clip, so they take its duration
           // and curve with them.
-          final Duration? duration = _heldTransition(styles, shape);
+          final Duration? duration = _motionTransition(context, styles, shape);
           final Curve curve = styles.transitionCurve ?? Curves.linear;
           Widget clipped = widgetToBuild;
           if (containerAlignment != null) {
@@ -2225,7 +2239,7 @@ class WDiv extends StatelessWidget {
       }
 
       // Use AnimatedContainer if transition duration is set
-      final Duration? transition = _heldTransition(styles, shape);
+      final Duration? transition = _motionTransition(context, styles, shape);
       if (transition != null) {
         logger.wrapWith(
           "AnimatedContainer",
@@ -2720,17 +2734,21 @@ class WDiv extends StatelessWidget {
       );
     }
 
-    // Apply the focus lift (`WindThemeData.focusScale`).
-    // Around the box and its ring but inside the margin, as a CSS transform
-    // scales the border box, and inside the parent-data wrappers below. Always
-    // an AnimatedScale while present, so focus never changes the tree; with no
-    // duration class it snaps, as the opacity does.
-    if (focusLift != null) {
-      logger.wrapWith("AnimatedScale", "scale: $focusLift");
+    // Apply `scale-*` and the focus lift (`WindThemeData.focusScale`), as one
+    // product. Around the box and its ring but inside the margin, as a CSS
+    // transform scales the border box, and inside the parent-data wrappers
+    // below. Always an AnimatedScale while present, so no state changes the
+    // tree; with no duration class it snaps, as the opacity does. Held at 1.0
+    // while a state that scales the div is off.
+    final double? ownScale =
+        styles.scale ?? ((shape?.scale ?? false) ? 1.0 : null);
+    if (focusLift != null || ownScale != null) {
+      final double scale = (focusLift ?? 1.0) * (ownScale ?? 1.0);
+      logger.wrapWith("AnimatedScale", "scale: $scale");
       WindPerfCounters.recordWrapperEmission('AnimatedScale');
       widgetToBuild = AnimatedScale(
-        scale: focusLift,
-        duration: styles.transitionDuration ?? Duration.zero,
+        scale: scale,
+        duration: wMotionDuration(context, styles.transitionDuration),
         curve: styles.transitionCurve ?? Curves.linear,
         child: widgetToBuild ?? const SizedBox.shrink(),
       );

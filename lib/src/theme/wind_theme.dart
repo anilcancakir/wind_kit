@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/platform_service.dart';
+import '../state/wind_motion_scope.dart';
 import 'wind_theme_data.dart';
 
 /// **Theme Controller**
@@ -352,6 +353,9 @@ class _WindThemeState extends State<WindTheme> with WidgetsBindingObserver {
       }
     }
 
-    return _WindThemeInherited(controller: _controller, child: child);
+    return _WindThemeInherited(
+      controller: _controller,
+      child: WindMotionScope(child: child),
+    );
   }
 }

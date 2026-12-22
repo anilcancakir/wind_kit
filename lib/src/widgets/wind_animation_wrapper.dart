@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../parser/wind_style.dart';
+import '../state/wind_motion_scope.dart';
 
 /// Wraps a widget in the appropriate animation based on [WindAnimationType].
 ///
@@ -9,6 +10,10 @@ import '../parser/wind_style.dart';
 /// - `ping` → Scaling ripple effect (notifications)
 /// - `pulse` → Opacity fading (skeleton loaders)
 /// - `bounce` → Vertical jumping (attention grabbers)
+///
+/// When the user asks for less motion (Android's animator setting or iOS
+/// Reduce Motion), `ping` and `bounce` are movement and show the child still;
+/// `spin` and `pulse` report progress and keep running.
 ///
 /// This widget is typically controlled via `animate-*` utility classes.
 class WindAnimationWrapper extends StatefulWidget {
@@ -34,15 +39,41 @@ class _WindAnimationWrapperState extends State<WindAnimationWrapper>
   late AnimationController _controller;
   late Animation<double> _animation;
 
+  /// Whether a movement is held still; null before the first resolution.
+  bool? _atRest;
+
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(duration: widget.duration, vsync: this);
+  }
 
+  /// Starts the animation on mount and stops or resumes it when the
+  /// reduced-motion setting changes; another dependency change leaves it alone.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool atRest = _resolveAtRest();
+    if (atRest == _atRest) return;
+    _atRest = atRest;
     _setupAnimation();
   }
 
+  bool _resolveAtRest() => switch (widget.animationType) {
+    WindAnimationType.ping ||
+    WindAnimationType.bounce => wReducesMotion(context),
+    WindAnimationType.spin ||
+    WindAnimationType.pulse ||
+    WindAnimationType.none => false,
+  };
+
   void _setupAnimation() {
+    if (_atRest!) {
+      _controller.stop();
+      _animation = const AlwaysStoppedAnimation<double>(0);
+      return;
+    }
+
     switch (widget.animationType) {
       case WindAnimationType.spin:
         _animation = Tween<double>(begin: 0.0, end: 1.0).animate(_controller);
@@ -80,6 +111,7 @@ class _WindAnimationWrapperState extends State<WindAnimationWrapper>
         oldWidget.duration != widget.duration) {
       _controller.stop();
       _controller.duration = widget.duration;
+      _atRest = _resolveAtRest();
       _setupAnimation();
     }
   }
@@ -99,9 +131,16 @@ class _WindAnimationWrapperState extends State<WindAnimationWrapper>
         return AnimatedBuilder(
           animation: _animation,
           builder: (context, child) {
+            // At rest it is the plain child, not the first frame, which is
+            // already half faded.
             return Opacity(
-              opacity: (1.5 - _animation.value).clamp(0.0, 1.0),
-              child: Transform.scale(scale: _animation.value, child: child),
+              opacity: _atRest!
+                  ? 1.0
+                  : (1.5 - _animation.value).clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: _atRest! ? 1.0 : _animation.value,
+                child: child,
+              ),
             );
           },
           child: widget.child,

@@ -157,7 +157,7 @@ WDiv(
 <a name="state-variants"></a>
 ## State Variants
 
-Prefix utilities with state variants like `hover:` or `focus:` to conditionally apply display modes. `active:` is not wired to the pointer; it applies only when the widget is given `states: {'active'}`. `group-hover:` is not supported.
+Prefix utilities with state variants like `hover:`, `focus:` or `active:` to conditionally apply display modes. `group-hover:` is not supported.
 
 ```dart
 // Show element on hover

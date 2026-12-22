@@ -230,6 +230,16 @@ void main() {
       expect(a, isNot(equals(b)));
     });
 
+    test('instances differing by scales are not equal and copyWith merges', () {
+      final a = WindThemeData();
+      final b = a.copyWith(scales: {'press': 0.98});
+
+      expect(a, isNot(equals(b)));
+      expect(b.scales['press'], 0.98);
+      expect(b.scales['95'], 0.95);
+      expect(b.copyWith(), equals(b));
+    });
+
     test('instances differing by focusScale are not equal', () {
       final a = WindThemeData();
       final b = WindThemeData(focusScale: 1.05);

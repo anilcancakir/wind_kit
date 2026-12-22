@@ -85,6 +85,7 @@ WindThemeData({
   double baseSpacingUnit = 4.0,                    // p-1 = baseSpacingUnit; p-4 = 4 × baseSpacingUnit
   Color ringColor = const Color(0xFF3B82F6),       // fallback ring colour (blue-500)
   Map<String, double>? opacities,                  // opacity-* key → 0-1
+  Map<String, double>? scales,                     // scale-* key → painted factor (1.0 = own size)
   Map<String, int>? zIndices,                      // z-* key → integer
   Map<String, List<BoxShadow>>? shadows,           // shadow-* key → BoxShadow list
   Map<String, Duration>? transitionDurations,      // duration-* key → Duration
@@ -134,6 +135,8 @@ WindThemeData({
 **Transition curves**: `linear`, `in`, `out`, `in-out`.
 
 **Animations**: `animate-spin`, `animate-ping`, `animate-pulse`, `animate-bounce`, `animate-none`.
+
+**Scales**: `0`, `50`, `75`, `90`, `95`, `100`, `105`, `110`, `125`, `150` (percent of the own size).
 
 ---
 

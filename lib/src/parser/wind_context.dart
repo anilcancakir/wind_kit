@@ -41,7 +41,7 @@ class WindContext {
 
   /// Unified state set containing all active states.
   ///
-  /// Built-in states: `hover`, `focus`, `disabled`
+  /// Built-in states: `hover`, `focus`, `active`, `disabled`
   /// Custom states: Any string passed via `states` parameter
   final Set<String> activeStates;
 
@@ -93,6 +93,7 @@ class WindContext {
     final Set<String> builtStates = {
       if (pressableState.isHovering) 'hover',
       if (pressableState.isFocused) 'focus',
+      if (pressableState.isPressed) 'active',
       if (pressableState.isDisabled) 'disabled',
       ...?states, // Merge custom states
     };

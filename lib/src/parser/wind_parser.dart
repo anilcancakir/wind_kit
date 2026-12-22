@@ -18,6 +18,7 @@ import 'parsers/overflow_parser.dart';
 import 'parsers/padding_parser.dart';
 import 'parsers/position_parser.dart';
 import 'parsers/ring_parser.dart';
+import 'parsers/scale_parser.dart';
 import 'parsers/shadow_parser.dart';
 import 'parsers/sizing_parser.dart';
 import 'parsers/svg_parser.dart';
@@ -168,6 +169,7 @@ class WindParser {
     'debug': const DebugParser(),
     'shadow': const ShadowParser(),
     'opacity': const OpacityParser(),
+    'scale': const ScaleParser(),
     'zindex': const ZIndexParser(),
     'overflow': const OverflowParser(),
     'aspectratio': const AspectRatioParser(),

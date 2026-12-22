@@ -221,6 +221,8 @@ Border radius:
 
 Ring (Tailwind-style focus ring, implemented as `BoxShadow` with spread only):
 
+A ring is drawn only while `ring` or `ring-N` is active. A colour, offset or inset on its own paints nothing, so under a prefix write the width there too (`error:ring-2 error:ring-red-500`).
+
 | Token | Effect |
 |:---|:---|
 | `ring` | Default width (3 px) |

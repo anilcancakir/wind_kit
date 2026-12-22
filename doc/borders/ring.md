@@ -29,6 +29,8 @@ WDiv(className: 'ring-2 ring-offset-2')
 
 Use `ring-{width}` utilities to draw a solid outline around an element. By default, this adds a 3px blue ring.
 
+A ring is drawn only while a width class (`ring` or `ring-{width}`) is active, as in Tailwind. A colour, `ring-offset-*` or `ring-inset` on its own draws nothing, and under a prefix it needs a width that is active with it: `error:ring-2 error:ring-red-500`, not `error:ring-red-500`.
+
 > [!NOTE]
 > Tailwind draws a ring as a box-shadow, which a browser clips to the outside of the element. Wind paints the same thing as an outline stroke over the element's box, on its corner radius, so an element with no background stays empty inside its ring. A ring does not take up space in the layout, unlike a border. On an `overflow-hidden` element the clip cuts the content, never the element's own ring, so `rounded-lg overflow-hidden focus:ring-2` on an image card still shows the ring. A scrolling element (`overflow-auto`, `overflow-y-auto`, `overflow-scroll`) is the exception: its ring sits inside the scroll view, which clips it, so ring the element around it or use `ring-inset`.
 
@@ -110,7 +112,7 @@ WDiv(className: 'ring-2 md:ring-4 lg:ring-8')
 Use the `dark:` prefix to apply different ring styles when the application is in dark mode.
 
 ```dart
-WDiv(className: 'ring-slate-900/5 dark:ring-white/10')
+WDiv(className: 'ring-2 ring-slate-900/5 dark:ring-white/10')
 ```
 
 <a name="arbitrary-values"></a>
@@ -120,10 +122,10 @@ If the built-in scale doesn't meet your needs, use bracket notation to apply cus
 
 ```dart
 // Custom color
-WDiv(className: 'ring-[#50d71e]')
+WDiv(className: 'ring-2 ring-[#50d71e]')
 
 // Custom color with opacity
-WDiv(className: 'ring-[#50d71e]/50')
+WDiv(className: 'ring-2 ring-[#50d71e]/50')
 ```
 
 > [!NOTE]

@@ -334,7 +334,7 @@ WDiv(className: 'bg-brand/50 p-4')
 |:---------|:-----|:--------|:------------|
 | `television` | `bool` | `false` | The app runs on a television, drawn for a 10-foot view: the `tv:` prefix is active (`p-4 tv:p-10`, `tv:focus:ring-4`) and stacks with the other prefixes. The form factor, distinct from `remoteNavigation`, which is about input; Wind detects neither, so the app sets both. See [Television Prefix](./responsive-design.md#television-prefix). |
 | `remoteNavigation` | `bool` | `false` | A focused single-line `WInput` hands the arrow keys to focus traversal, and Back (`goBack`) or Escape leaves the field without popping the route. Multi-line fields keep their arrows. See [TV Remote Navigation](../widgets/w-input.md#tv-remote-navigation). |
-| `focusScale` | `double` | `1.0` | A focused `WDiv` whose className has a `focus:` class scales by this factor around its centre, inside its margin, following its `duration-*` and `ease-*`. Only the outermost of nested `focus:` divs lifts, and a div with `ring-inset` (a row in a card that clips its rows) does not. `1.05` reads from across a room; at `1.0` nothing is added to the tree. |
+| `focusScale` | `double` | `1.0` | A focused `WDiv` whose className has a `focus:` class scales by this factor around its centre, inside its margin, following its `duration-*` and `ease-*`. Only the outermost of nested `focus:` divs lifts, and a div whose ring is inset (`ring-2 ring-inset`, a row in a card that clips its rows) does not. `1.05` reads from across a room; at `1.0` nothing is added to the tree. |
 
 ```dart
 WindThemeData(

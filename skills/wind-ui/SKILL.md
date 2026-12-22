@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.49.0
+version: 2.50.1
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.19.x | Skill v2.49.0 (2026-12-22) -->
+<!-- wind_kit 1.19.x | Skill v2.50.1 (2026-12-22) -->
 
 # Wind UI
 
@@ -166,7 +166,7 @@ Combining prefixes:
 ```
 md:hover:bg-blue-500          // breakpoint and hover
 dark:md:hover:bg-blue-400     // dark, breakpoint and hover
-ios:focus:ring-blue-500       // iOS only, and focused
+ios:focus:ring-2              // iOS only, and focused
 md:dark:selected:border-2     // breakpoint, dark and selected
 ```
 
@@ -192,7 +192,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Typography** (order of resolution inside `text-*`): colour → align → size → weight → style. `text-xs` `text-sm` `text-base` `text-lg` `text-xl` `text-2xl` through `text-6xl` (60 px). `text-7xl` / `text-8xl` / `text-9xl` are no-ops; do not write them (for a larger size use `text-[72px]`). `font-thin` through `font-black` (a second weight class replaces the first: `font-medium font-semibold` is semibold). `text-left` `text-center` `text-right` `text-justify` `text-start` `text-end` (RTL-aware). `truncate` (= `text-ellipsis` + `maxLines: 1` + `softWrap: false`). `line-clamp-N`. `whitespace-nowrap` / `text-nowrap`. `uppercase` `lowercase` `capitalize` `normal-case` (`capitalize` raises the first letter of every word and leaves the rest as typed; casing follows the ambient locale, so `tr` and `az` get the dotted and dotless `i` right). `italic` / `not-italic`. `underline` `line-through` `no-underline`, plus `decoration-{color}/{style}/{thickness}` (the colour takes an opacity suffix: `decoration-red-500/50`). `leading-tight` `leading-snug` `leading-normal` `leading-relaxed` `leading-loose` or arbitrary `leading-[24px]` (`leading-none` is not mapped; `rem` inside an arbitrary `text-[...]` or `leading-[...]` is read as px, so `text-[1.5rem]` is 1.5 px). `tracking-tighter` through `tracking-widest` are em (Tailwind's -0.05em to 0.1em), multiplied by the text's own `text-*` size, else the inherited size, else 14 (`kDefaultFontSize`); `tracking-[-0.02em]` is em, `tracking-[1px]` and a bare `tracking-[1]` are px. Font size + line height combined: `text-xl/8` (numeric only: a named leading after the slash, `text-xl/loose`, reads the theme multiplier as pixels and collapses the line height).
 
-**Effects**: `opacity-N` (0, 5, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 95 or 100; there is no 15, 35, 45 or 55, and a missing step drops silently), plus arbitrary `opacity-[0.5]`. `shadow-sm` `shadow` `shadow-md` `shadow-lg` `shadow-xl` `shadow-2xl` `shadow-none` (no `shadow-inner`). Coloured shadow `shadow-lg shadow-blue-500` (needs a size preset; `shadow-lg shadow-black/40` sets the alpha). `ring-N` `ring-{color}` `ring-offset-{0,1,2,4,8}` `ring-inset` (an outline over the box, never a fill: a ring on an element with no background stays empty inside; the offset gap is unpainted). `aspect-square` `aspect-video` `aspect-[4/3]`. `z-0` `z-10` through `z-50`, arbitrary `z-[100]`, `z-auto`.
+**Effects**: `opacity-N` (0, 5, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 95 or 100; there is no 15, 35, 45 or 55, and a missing step drops silently), plus arbitrary `opacity-[0.5]`. `shadow-sm` `shadow` `shadow-md` `shadow-lg` `shadow-xl` `shadow-2xl` `shadow-none` (no `shadow-inner`). Coloured shadow `shadow-lg shadow-blue-500` (needs a size preset; `shadow-lg shadow-black/40` sets the alpha). `ring` `ring-N` `ring-{color}` `ring-offset-{0,1,2,4,8}` `ring-inset` (only `ring` / `ring-N` draws a ring, so write one under the same prefixes as the rest: a colour, offset or inset alone paints nothing; an outline over the box, never a fill: a ring on an element with no background stays empty inside; the offset gap is unpainted). `aspect-square` `aspect-video` `aspect-[4/3]`. `z-0` `z-10` through `z-50`, arbitrary `z-[100]`, `z-auto`.
 
 **Overflow**: `overflow-hidden` `overflow-visible` `overflow-scroll` `overflow-auto`, axis-specific `overflow-x-auto` `overflow-y-auto`. On a box with a border, `overflow-hidden` clips inside the border (the padding box, inner radius), so the border stays whole at rounded corners and the box's own `shadow-*` still paints. A `ring-*` on an `overflow-hidden` box paints outside the clip, so an image card keeps its `focus:ring-2`. Scrolling requires the constructor prop `scrollPrimary: true` for iOS tap-to-top (there is no className for it).
 

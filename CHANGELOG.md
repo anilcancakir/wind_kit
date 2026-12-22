@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- **A ring is drawn only while a width class (`ring` or `ring-{n}`) is active, as in Tailwind, so `selected:ring-inset` or `error:ring-red-500` changes the ring you have instead of adding one.** `RingParser` returned early only when width, colour, offset and inset were all missing, and otherwise filled in a 3px width: an inset or colour meant to adjust a `focus:ring-2` painted a ring on a box that was not focused. `ring-inset`, `ring-offset-*` and a ring colour alone now leave the style as it was. If an app relied on a lone modifier for its ring, add a width under the same prefixes: `ring` for the 3px it used to draw (`ring-1`, `ring-2`, `ring-4` and `ring-8` also exist), so `error:ring-red-500` becomes `error:ring error:ring-red-500`. Two things followed from the lone ring and go with it: a `WInput` with a ring colour and no width keeps the default selection highlight, and a `WDiv` whose only ring class is `ring-inset` takes the `focusScale` lift. `lib/src/parser/parsers/ring_parser.dart` (#407)
+
 ## [1.19.0] - 2026-12-22
 
 ### Added

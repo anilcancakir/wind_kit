@@ -101,7 +101,8 @@ Widget wPercentPadding({
 /// to 0. A className without one is returned as given.
 String wWithoutPercentPadding(BuildContext context, String className) {
   final String expanded = wExpandThemeAliases(context, className)!;
-  if (!WindClassFacts.of(expanded).hasPercentPadding) return className;
+  // Not [WindClassFacts.hasPercentPadding], which leaves out `[0%]`.
+  if (!expanded.contains('%]')) return className;
   final String kept = PaddingParser.withoutPercentTokens(expanded);
   return kept == expanded ? className : kept;
 }

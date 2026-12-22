@@ -5,6 +5,7 @@ import 'package:wind_kit/src/parser/wind_parser.dart';
 import 'package:wind_kit/src/parser/wind_style.dart';
 import 'package:wind_kit/src/theme/wind_theme.dart';
 import 'package:wind_kit/src/theme/wind_theme_data.dart';
+import 'package:wind_kit/src/utils/wind_perf_counters.dart';
 import 'package:wind_kit/src/widgets/w_div.dart';
 
 final testTheme = WindThemeData();
@@ -255,5 +256,145 @@ void main() {
         expect(WindParser.cacheSize, 1);
       },
     );
+  });
+
+  group('WindParser cache and the theme', () {
+    Widget host(WindThemeData theme) => MaterialApp(
+      home: WindTheme(
+        data: theme,
+        child: const Center(
+          child: WDiv(
+            className: 'p-4 hover:p-4',
+            child: SizedBox(width: 20, height: 20),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('a changed theme restyles a className already parsed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(WindThemeData(baseSpacingUnit: 0)));
+      expect(tester.getSize(find.byType(WDiv)), const Size(20, 20));
+
+      await tester.pumpWidget(host(WindThemeData(baseSpacingUnit: 4)));
+      expect(tester.getSize(find.byType(WDiv)), const Size(52, 52));
+
+      await tester.pumpWidget(host(WindThemeData(baseSpacingUnit: 0)));
+      expect(tester.getSize(find.byType(WDiv)), const Size(20, 20));
+    });
+
+    test('an equal theme built again shares the key, a different map does '
+        'not', () {
+      WindContext contextOf(WindThemeData theme) => WindContext(
+        theme: theme,
+        activeBreakpoint: 'base',
+        platform: 'unknown',
+        isMobile: false,
+        screenWidth: 400,
+        screenHeight: 800,
+      );
+      final String key = contextOf(WindThemeData()).cacheKey('rounded-lg');
+
+      expect(contextOf(WindThemeData()).cacheKey('rounded-lg'), key);
+      expect(
+        contextOf(WindThemeData(borderRadius: {'lg': 99}))
+            .cacheKey('rounded-lg'),
+        isNot(key),
+      );
+    });
+
+    test('themes equal down to their shadows share the key', () {
+      WindThemeData build(double blur) => WindThemeData(
+        shadows: {
+          'card': [BoxShadow(blurRadius: blur)],
+        },
+      );
+
+      expect(build(4), build(4));
+      expect(build(4), isNot(build(8)));
+    });
+
+    testWidgets('a nested theme draws its own values', (tester) async {
+      Widget box(Key key) => WDiv(
+        key: key,
+        className: 'p-4',
+        child: const SizedBox(width: 20, height: 20),
+      );
+      const Key outer = Key('outer');
+      const Key inner = Key('inner');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(baseSpacingUnit: 0),
+            child: Column(
+              children: [
+                box(outer),
+                WindTheme(
+                  data: WindThemeData(baseSpacingUnit: 4),
+                  child: box(inner),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byKey(outer)), const Size(20, 20));
+      expect(tester.getSize(find.byKey(inner)), const Size(52, 52));
+    });
+
+    testWidgets('a parse on a base style never drops the cached styles', (
+      tester,
+    ) async {
+      Future<void> parse(double unit, WindStyle? baseStyle) =>
+          tester.pumpWidget(
+            MaterialApp(
+              home: WindTheme(
+                data: WindThemeData(baseSpacingUnit: unit),
+                child: Builder(
+                  builder: (context) {
+                    WindParser.parse('p-4', context, baseStyle: baseStyle);
+                    return const SizedBox();
+                  },
+                ),
+              ),
+            ),
+          );
+
+      await parse(100, null);
+      for (int unit = 0; unit < WindContext.maxThemes + 2; unit++) {
+        await parse(unit.toDouble(), const WindStyle());
+      }
+
+      // The cached theme built again still finds its entry.
+      WindPerfCounters.enabled = true;
+      addTearDown(() => WindPerfCounters.enabled = false);
+      WindPerfCounters.reset();
+      await parse(100, null);
+      expect(WindPerfCounters.cacheHits, 1);
+      expect(WindParser.cacheSize, 1);
+    });
+
+    testWidgets('a theme that keeps changing does not grow the cache without '
+        'end', (tester) async {
+      WindPerfCounters.enabled = true;
+      addTearDown(() => WindPerfCounters.enabled = false);
+      WindPerfCounters.reset();
+      for (int unit = 0; unit < 60; unit++) {
+        await tester.pumpWidget(
+          host(WindThemeData(baseSpacingUnit: unit.toDouble())),
+        );
+      }
+
+      expect(WindParser.cacheSize, lessThanOrEqualTo(WindContext.maxThemes));
+      // Dropping the entries leaves the counters running.
+      expect(WindPerfCounters.cacheMisses, greaterThanOrEqualTo(60));
+      expect(
+        tester.getSize(find.byType(WDiv)),
+        const Size.square(20 + 2 * 4 * 59),
+      );
+    });
   });
 }

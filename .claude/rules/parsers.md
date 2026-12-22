@@ -27,4 +27,4 @@ paths:
 
 ## Short-circuit
 
-`_parseAndCache` stops iterating parsers once `styles.isHidden` is true. That is the only built-in short-circuit; do not add another inside a parser, because a skipped parser silently drops its classes.
+`WindParser._parseClasses` stops iterating parsers once `styles.isHidden` is true. That is the only built-in short-circuit; do not add another inside a parser, because a skipped parser silently drops its classes.

@@ -31,10 +31,10 @@ The parsers run first-match-wins. Order within className matters: last class wit
 `WindParser.parse(className, context)` produces an immutable `WindStyle`. Cache key:
 
 ```
-className + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
+className + activeBreakpoint + theme + platform + sorted(activeStates).join(',')
 ```
 
-A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. The key leaves out the theme's maps. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in `setUp()`, and after any runtime theme change other than brightness or `television`).
+A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. The key stands for every value of the theme, so a runtime theme change needs no call. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in a test's `setUp()`).
 
 Resolution:
 - Each token is matched against parsers in registration order; the first parser whose `canParse()` returns `true` claims it.
@@ -77,10 +77,10 @@ Inline colour escape hatches that bypass the cache key:
 | `justify-start` / `-end` / `-center` / `-between` / `-around` / `-evenly` | `MainAxisAlignment` |
 | `items-start` / `-end` / `-center` / `-baseline` / `-stretch` | `CrossAxisAlignment` |
 | `align-content-start` / `-end` / `-center` / `-between` / `-around` / `-evenly` / `-stretch` | Wrap-only, `WrapAlignment` for runs (`-stretch` maps to start) |
-| `align-self-start` / `-end` / `-center` / `-stretch` / `-auto` (or the `self-*` shorthand) | Per-child cross-axis override on a `WDiv`, `WText` or `WButton`: vertical in a row, wrap run and grid cell, horizontal in a column. The main axis is never touched (a `justify-between` or `overflow-hidden` row, a wrap run, a `flex-1` share keep the child where it was). `-stretch` fills a bounded cross axis, `-auto` defers to `items-*`. Needs a bounded cross axis, like `items-stretch`. Outside a flex parent or grid a lone `self-*` also sets the horizontal axis (`self-end` is the bottom-end corner) |
+| `align-self-start` / `-end` / `-center` / `-stretch` / `-auto` (or the `self-*` shorthand) | Per-child cross-axis override on a `WDiv`, `WText` or `WButton`, or a widget whose root `WDiv` carries it (`WCard`, `WBadge`, `WAnchor > WDiv`; a box in between, such as another `WDiv` or a `SizedBox`, takes it out of the flex): vertical in a row, wrap run and grid cell, horizontal in a column. The main axis is never touched (a `justify-between` or `overflow-hidden` row, a wrap run, a `flex-1` share keep the child where it was). `-stretch` fills a bounded cross axis, `-auto` defers to `items-*`. Needs a bounded cross axis, like `items-stretch`. Outside a flex parent or grid a lone `self-*` also sets the horizontal axis (`self-end` is the bottom-end corner) |
 | `justify-self-start` / `-center` / `-end` / `-stretch` / `-auto` | Horizontal placement in a grid cell and outside a flex parent (a flex parent ignores it, as CSS does). Outside, vertically centred unless `self-*` sets that axis: `justify-self-start` is `Align(alignment: AlignmentDirectional.centerStart)`. `justify-self-auto` resets the axis even after `place-self-*` |
 | `place-self-start` / `-center` / `-end` / `-stretch` / `-auto` | Both axes at once: `place-self-end` is the bottom-end corner. A later `self-*` or `justify-self-*` overrides its own axis |
-| `place-items-start` / `-center` / `-end` | Where the content of a `WDiv` sits inside it: `Stack.alignment` on a `relative` box (in-flow children move, `absolute` ones still resolve against the whole box), `Container.alignment` otherwise. On `WButton`, the label alignment. `place-items-stretch` / `-baseline` and `place-content-*` are not wired |
+| `place-items-start` / `-center` / `-end` | Where the content of a `WDiv` sits inside it: `Stack.alignment` on a `relative` box (in-flow children move; `absolute` offsets still resolve against the whole box, and an `absolute` child follows the alignment on an axis with no offset), `Container.alignment` otherwise. On `WButton`, the label alignment. `place-items-stretch` / `-baseline` and `place-content-*` are not wired |
 | `axis-min` / `axis-max` | Wind-only: `MainAxisSize.min` / `.max` on the parent flex |
 | `grid-cols-N` | N columns (any integer); renders as `Wrap` with computed column widths. Add `items-stretch` for equal-height rows: each row is a real-layout equal-height row (measures each cell, re-lays to at least the tallest via a MIN height, never a tight squeeze), not `IntrinsicHeight`, so cells containing a `flex flex-col`, `h-full`, or `basis-*` stretch without asserting or overflowing (#139, #141); none of those three carries a `LayoutBuilder` any more. A child takes `col-span-N` (or `col-span-full`, `md:col-span-2`): N columns plus the N-1 gaps, capped at the column count, sparse packing, read from the direct child only (a `WDiv`, `WText` or `WButton` with a `className`, or a `style` with `gridColSpan`; a `WAnchor` or plain widget keeps one column; a `hover:` or `focus:` span on the child's own anchor is unsupported, while the enclosing anchor's state applies), ignored under `overflow-x-auto\|scroll`; no `row-span-*` |
 | `order-0` through `order-12` | Child order index |
@@ -111,7 +111,7 @@ Base unit: `4 px` per step (`WindThemeData.baseSpacingUnit`). `p-4` = 16 px.
 
 `N` is any number (`p-0.5`, `p-13` is 52 px) or a container key (`p-md` is 448 px); fractions drop silently; never `p-full` (infinite padding).
 
-Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. Padding takes `%` on `WDiv` and `WText` (`p-[3.55%]`, `pl-[5%]`): every side is that share of the containing block's WIDTH (a `flex-1` item's own share, unlike CSS), an unbounded width uses the screen's, and only a `%` builds a `LayoutBuilder` (keep it out of `IntrinsicHeight`). **No `%` for margin.**
+Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. Padding takes `%` on `WDiv` and `WText` (`p-[3.55%]`, `pl-[5%]`): every side is that share of the containing block's WIDTH (a `flex-1` item's own share, unlike CSS), an unbounded width uses the screen's (an `absolute` child too, unless `inset-x-*` or `left-*` plus `right-*` bounds it: `absolute top-0 left-0 p-[10%]` pads by a tenth of the SCREEN), and only a `%` builds a `LayoutBuilder` (keep it out of `IntrinsicHeight`). `WButton` and `WInput` ignore a `%` padding class and keep the earlier or default pixels. **No `%` for margin.**
 
 Not supported (silently no-op):
 - `ps-*` / `pe-*` / `ms-*` / `me-*` (logical inline-start/end)

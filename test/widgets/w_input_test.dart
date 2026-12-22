@@ -31,6 +31,41 @@ Finder fieldBox() {
 void main() {
   setUp(WindParser.clearCache);
 
+  group('WInput percentage padding', () {
+    for (final (String className, String pixels) in [
+      ('p-[5%]', ''),
+      ('p-6 px-[5%]', 'p-6'),
+      ('p-6 p-[0%]', 'p-6'),
+      ('focus:p-[5%] p-6', 'p-6'),
+      ('p-6 safe', 'p-6'),
+    ]) {
+      testWidgets('"$className" keeps its pixel padding', (tester) async {
+        Future<(Size, Offset)> measure(String classes) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: WindTheme(
+                data: WindThemeData(aliases: const {'safe': 'p-[10%]'}),
+                child: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topLeft,
+                    child: WInput(className: classes),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          return (
+            tester.getSize(find.byType(WInput)),
+            tester.getTopLeft(find.byType(EditableText)),
+          );
+        }
+
+        expect(await measure(className), await measure(pixels));
+      });
+    }
+  });
+
   group('WInput Widget Tests', () {
     group('Basic Rendering', () {
       testWidgets('renders EditableText', (tester) async {

@@ -203,7 +203,7 @@ class WindThemeController extends ChangeNotifier {
 
 `toggleTheme()` is the user-driven dark-mode switch. It deliberately disables `syncWithSystem` so a user choice does not get overridden the next time the OS theme changes. `resetToSystem()` re-enables sync. `updateTheme` takes no `syncWithSystem`: sync is turned off by `toggleTheme()` and turned on by `resetToSystem()`; to set it directly, pass a new `WindThemeData` to `setTheme`.
 
-The parser cache key does not include the theme's maps. After `updateTheme(colors: ...)` a cached `bg-primary` keeps the old colour, and a nested `WindTheme` with different colours renders the outer theme's. Call `WindParser.clearCache()` after `setTheme` / `updateTheme` changes anything but brightness or `television`. A nested `WindTheme` may differ from its parent only in brightness.
+The parser cache key stands for every value of the theme, so `updateTheme(colors: ...)`, `setTheme` and a nested `WindTheme` with its own colours or scales each get their own parsed styles, with no `WindParser.clearCache()` call. Equal themes share their entries. The cache holds eight distinct themes and starts over at the ninth, so animating a theme value frame by frame parses on every frame: animate the widget instead.
 
 `WindThemeData` implements value `==` / `hashCode`, so passing a fresh default `WindThemeData()` on a rebuild no longer clobbers a `toggleTheme()` choice or forces a spurious rebuild: an equal value is a no-op.
 

@@ -386,6 +386,49 @@ void main() {
       });
     }
 
+    for (final String className in [
+      'p-3 error:ring-2 error:ring-red-500',
+      'p-3 error:m-2',
+      'p-3 error:w-64',
+    ]) {
+      testWidgets('$className switching on while typing keeps the suffix', (
+        tester,
+      ) async {
+        final FocusNode field = makeNode('field');
+        final FocusNode suffix = makeNode('suffix');
+        Widget page(Set<String> states) => wrapWithTheme(
+          Align(
+            alignment: Alignment.topLeft,
+            child: WInput(
+              focusNode: field,
+              className: className,
+              states: states,
+              suffix: _FocusableSuffix(focusNode: suffix),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(page(const {}));
+        field.requestFocus();
+        await tester.pump();
+        final State<_FocusableSuffix> before = tester.state(
+          find.byType(_FocusableSuffix),
+        );
+
+        await tester.pumpWidget(page(const {'error'}));
+        expect(tester.state(find.byType(_FocusableSuffix)), same(before));
+        expect(field.hasPrimaryFocus, isTrue);
+        expect(
+          foregroundBoxes(tester)
+              .any((box) => (box.decoration as BoxDecoration).border != null),
+          className.contains('ring'),
+        );
+
+        await tester.pumpWidget(page(const {}));
+        expect(tester.state(find.byType(_FocusableSuffix)), same(before));
+      });
+    }
+
     testWidgets('a focus class inside an alias used as alias/N still applies', (
       tester,
     ) async {

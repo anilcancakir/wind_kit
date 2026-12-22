@@ -966,7 +966,7 @@ const WPopover({
   Offset offset = const Offset(0, 4),    // trigger-to-popover gap
   double maxHeight = 400,                // content scrolls past it; also capped to the room on its side while autoFlip
   double? width,                         // fixed overlay width (WSelect parity); overrides w-* token
-  double? maxWidth,                      // upper bound; falls back to max-w-* token then screen width
+  double? maxWidth,                      // upper bound; falls back to max-w-* token then the Overlay width (MediaQuery width with autoFlip off)
   bool disabled = false,
   bool closeOnContentTap = false,
   bool closeOnOutsideTap = true,         // false keeps the panel open on an outside tap

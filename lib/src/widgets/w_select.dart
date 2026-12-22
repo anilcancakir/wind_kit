@@ -1132,7 +1132,12 @@ class _WSelectState<T> extends State<WSelect<T>> {
       onTap: widget.disabled ? null : _toggleMenu,
       child: OverlayPortal(
         controller: _overlayController,
-        overlayChildBuilder: _buildOverlay,
+        // Built during layout: in the build phase the overlay still has the
+        // size from before a resize or rotation.
+        overlayChildBuilder: (_) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints _) =>
+              _buildOverlay(context),
+        ),
         child: CompositedTransformTarget(
           link: _layerLink,
           child: Focus(

@@ -94,18 +94,32 @@ Widget _select({double width = 597, String? menuClassName}) {
 }
 
 Widget _popover({
+  Key? key,
   double width = 597,
   double bodyHeight = 300,
+  double? bodyWidth,
   double? menuWidth,
+  PopoverAlignment alignment = PopoverAlignment.bottomLeft,
 }) {
   return WPopover(
+    key: key,
+    alignment: alignment,
     width: menuWidth,
     className: 'bg-white dark:bg-gray-800',
     triggerBuilder: (context, isOpen, isHovering) =>
         SizedBox(width: width, height: 40, child: const WText('Trigger')),
-    contentBuilder: (context, close) =>
-        SizedBox(key: _bodyKey, height: bodyHeight, child: const WText('Body')),
+    contentBuilder: (context, close) => SizedBox(
+      key: _bodyKey,
+      width: bodyWidth,
+      height: bodyHeight,
+      child: const SingleChildScrollView(child: WText('Body')),
+    ),
   );
+}
+
+Future<void> _resize(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  await tester.pumpAndSettle();
 }
 
 void _useWindow(WidgetTester tester, Size size) {
@@ -195,6 +209,128 @@ void main() {
       });
     });
   }
+
+  group('a menu left open through a window resize', () {
+    Widget select() =>
+        _app(_at(240, 100, _select(width: 128, menuClassName: 'w-64')));
+
+    Widget popover() => _app(
+      _at(
+        280,
+        100,
+        _popover(
+          width: 100,
+          menuWidth: 300,
+          alignment: PopoverAlignment.bottomCenter,
+        ),
+      ),
+    );
+
+    testWidgets('a select follows a narrower window', (tester) async {
+      _useWindow(tester, const Size(1000, 600));
+      await tester.pumpWidget(select());
+      await _openSelect(tester);
+
+      await _resize(tester, const Size(400, 600));
+
+      expect(_menu(tester).right, closeTo(392, 0.5));
+    });
+
+    testWidgets('a select follows a wider window', (tester) async {
+      _useWindow(tester, const Size(400, 600));
+      await tester.pumpWidget(select());
+      await _openSelect(tester);
+
+      await _resize(tester, const Size(1000, 600));
+
+      expect(_menu(tester).left, closeTo(_selectTrigger(tester).left, 0.5));
+    });
+
+    testWidgets('a popover follows a narrower window', (tester) async {
+      _useWindow(tester, const Size(1000, 600));
+      await tester.pumpWidget(popover());
+      await _openPopover(tester);
+
+      await _resize(tester, const Size(400, 600));
+
+      expect(_panel(tester).right, closeTo(392, 0.5));
+    });
+
+    testWidgets('a popover follows a wider window', (tester) async {
+      _useWindow(tester, const Size(400, 600));
+      await tester.pumpWidget(popover());
+      await _openPopover(tester);
+
+      await _resize(tester, const Size(1000, 600));
+
+      expect(
+        _panel(tester).center.dx,
+        closeTo(_popoverTrigger(tester).center.dx, 0.5),
+      );
+    });
+
+    testWidgets('a popover is capped to the height after a rotation', (
+      tester,
+    ) async {
+      _useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        _app(_at(16, 100, _popover(width: 100, bodyHeight: 400))),
+      );
+      await _openPopover(tester);
+
+      await _resize(tester, const Size(800, 400));
+
+      expect(_panel(tester).bottom, closeTo(392, 0.5));
+    });
+  });
+
+  testWidgets('an open popover moves into an overlay mounted with it', (
+    tester,
+  ) async {
+    _useWindow(tester, const Size(800, 600));
+    final GlobalKey key = GlobalKey();
+    Widget page({required bool nested}) {
+      final Widget popover = _popover(key: key, width: 100);
+
+      return _app(
+        nested
+            ? _nestedOverlay(const Rect.fromLTWH(0, 0, 800, 600), popover)
+            : popover,
+      );
+    }
+
+    await tester.pumpWidget(page(nested: false));
+    await _openPopover(tester);
+
+    await tester.pumpWidget(page(nested: true));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(_panel(tester).top, _popoverTrigger(tester).bottom + 4);
+  });
+
+  testWidgets('a scaled popover is no wider than the overlay shows', (
+    tester,
+  ) async {
+    _useWindow(tester, const Size(800, 600));
+    await tester.pumpWidget(
+      _app(
+        SizedBox.expand(
+          child: FittedBox(
+            child: SizedBox(
+              width: 400,
+              height: 300,
+              child: _at(0, 0, _popover(width: 100, bodyWidth: 700)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _openPopover(tester);
+
+    expect(_popoverTrigger(tester).width, closeTo(200, 0.5));
+    expect(_panel(tester).width, closeTo(800, 0.5));
+  });
 
   group('inside a nested overlay', () {
     testWidgets('a select opens down when the room above is outside it', (

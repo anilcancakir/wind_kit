@@ -261,8 +261,9 @@ class WPopover extends StatefulWidget {
   ///
   /// Without this, the overlay could stretch to the full screen width and
   /// overflow a narrow content column. Falls back to a `max-w-*` token in
-  /// [className], then to the screen width so the overlay never overflows the
-  /// viewport. Ignored when [width] (or a `w-*` token) pins a fixed width.
+  /// [className], then to the width of the [Overlay] (the `MediaQuery` width
+  /// with [autoFlip] off) so the overlay never overflows the viewport. Ignored
+  /// when [width] (or a `w-*` token) pins a fixed width.
   final double? maxWidth;
 
   /// Whether the popover is disabled.
@@ -789,7 +790,7 @@ class _WPopoverState extends State<WPopover> {
       // Estimate the overlay width the way the overlay itself sizes it, so the
       // flip decision matches the rendered box. A fixed width (`width` prop or a
       // `w-*` token) pins it; otherwise it is the trigger width clamped to the
-      // upper bound (`maxWidth` prop, a `max-w-*` token, else the screen width),
+      // upper bound (`maxWidth` prop, a `max-w-*` token, else the overlay width),
       // so a trigger wider than the bound does not overestimate and over-flip.
       double? fixedWidth = widget.width;
       double? classMaxWidth;
@@ -800,7 +801,7 @@ class _WPopoverState extends State<WPopover> {
         if (cmw != null && cmw.isFinite) classMaxWidth = cmw;
       }
       final double effectiveMaxWidth =
-          widget.maxWidth ?? classMaxWidth ?? MediaQuery.sizeOf(context).width;
+          widget.maxWidth ?? classMaxWidth ?? space.bounds.width;
       final double popoverWidth =
           fixedWidth ??
           (triggerBox.size.width > effectiveMaxWidth
@@ -947,7 +948,13 @@ class _WPopoverState extends State<WPopover> {
         onKeyEvent: _handleKey,
         child: OverlayPortal(
           controller: _overlayController,
-          overlayChildBuilder: _buildOverlay,
+          // Built during layout: in the build phase the overlay still has the
+          // size from before a resize or rotation, and one mounted in the same
+          // frame has none.
+          overlayChildBuilder: (_) => LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints _) =>
+                _buildOverlay(context),
+          ),
           child: CompositedTransformTarget(link: _layerLink, child: trigger),
         ),
       ),
@@ -1052,7 +1059,7 @@ class _WPopoverState extends State<WPopover> {
     // Width resolution (parity with WSelect, which always pins a width):
     // an explicit `width` prop or a `w-*` token fixes the overlay width;
     // otherwise the overlay sizes between the trigger width and an upper bound
-    // (`maxWidth` prop, a `max-w-*` token, or the screen width) so a menu can
+    // (`maxWidth` prop, a `max-w-*` token, or the overlay width) so a menu can
     // never stretch off-screen the way an unbounded overlay does.
     // Sanitize incoming widths: only a finite, positive value is a usable
     // constraint. A negative / NaN / infinite `width` or `maxWidth` would assert
@@ -1062,9 +1069,15 @@ class _WPopoverState extends State<WPopover> {
         (rawFixedWidth != null && rawFixedWidth.isFinite && rawFixedWidth > 0)
         ? rawFixedWidth
         : null;
-    final double screenWidth = MediaQuery.sizeOf(context).width;
+    // Null without autoFlip, which positions by nothing and keeps the
+    // `MediaQuery` width as its cap.
+    final space = widget.autoFlip && triggerBox != null && triggerBox.hasSize
+        ? measureInOverlay(context, triggerBox)
+        : null;
+    final double overlayWidth =
+        space?.bounds.width ?? MediaQuery.sizeOf(context).width;
     // A `max-w-*` token surfaces as a finite constraints.maxWidth; an absent one
-    // is either null or infinity, both of which fall back to the screen width.
+    // is either null or infinity, both of which fall back to the overlay width.
     final double? classMaxWidth =
         (styles.constraints?.maxWidth.isFinite ?? false)
         ? styles.constraints!.maxWidth
@@ -1076,36 +1089,11 @@ class _WPopoverState extends State<WPopover> {
         ? widget.maxWidth
         : null;
     final double effectiveMaxWidth =
-        propMaxWidth ?? classMaxWidth ?? screenWidth;
+        propMaxWidth ?? classMaxWidth ?? overlayWidth;
 
-    // Null without autoFlip, the only thing that positions by it.
-    final space = widget.autoFlip && triggerBox != null && triggerBox.hasSize
-        ? measureInOverlay(context, triggerBox)
-        : null;
-
-    // Use pre-calculated alignment if available, otherwise calculate now
-    PopoverAlignment effectiveAlignment =
+    // `open` sets the side before it shows the overlay.
+    final PopoverAlignment effectiveAlignment =
         _effectiveAlignment ?? widget.alignment;
-
-    // If autoFlip is enabled and we don't have a pre-calculated alignment,
-    // calculate it now (fallback for edge cases)
-    if (space != null && _effectiveAlignment == null) {
-      // Defensive fallback (the alignment is normally pre-computed in
-      // _calculateEffectiveAlignment, which applies the same clamp). Keep the
-      // estimate within the overlay's actual bound here too.
-      final double popoverWidth =
-          fixedWidth ??
-          (triggerWidth > effectiveMaxWidth ? effectiveMaxWidth : triggerWidth);
-      final double popoverHeight = widget.maxHeight;
-      effectiveAlignment = computeEffectiveAlignment(
-        requested: widget.alignment,
-        triggerPosition: space.position,
-        triggerSize: space.size,
-        popoverSize: Size(popoverWidth, popoverHeight),
-        screenSize: space.bounds,
-        offset: widget.offset,
-      );
-    }
 
     // For top alignments, invert the Y offset
     final bool isTopAlignment =

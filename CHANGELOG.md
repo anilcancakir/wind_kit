@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-22
+
 ### Added
 
 - **`WText.rich([WSpan('Stir '), WSpan('6 minutes', className: 'font-bold whitespace-nowrap')], className: 'text-lg')` draws one paragraph whose parts carry their own className.** A `flex-row` gives each piece its own box and a `wrap` breaks only between the pieces, so an app dropped to a native `Text.rich` and lost the `dark:` pairs, aliases and states for those parts. A span merges what its className sets over the paragraph: an em `tracking-*` and a pixel `leading-*` resolve against the size the span is drawn at, numeric variants compose by tag, a case transform is inherited and reads a word across spans, and `hidden` drops the span. Flutter has no wrap switch for part of a paragraph and a `WidgetSpan` would leave its selection and its semantics, so `whitespace-nowrap` on a span draws no-break spaces and word joiners while a screen reader gets the original text. `WText.data` is a getter now; for a rich text it joins the span texts. `lib/src/widgets/w_text.dart`, `lib/src/widgets/w_span.dart` (#410, #411)
@@ -273,7 +275,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.19.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.0...HEAD
+[1.20.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.0
 [1.19.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.19.0
 [1.18.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.18.0
 [1.17.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.17.0

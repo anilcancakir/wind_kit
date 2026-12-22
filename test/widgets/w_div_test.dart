@@ -522,6 +522,41 @@ void main() {
       expect(ring.color, const Color(0xFF000000));
       expect(ring.strokeAlign, BorderSide.strokeAlignInside);
     });
+
+    testWidgets('a focus: width carries a dark:focus: colour', (tester) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(
+              brightness: Brightness.dark,
+              syncWithSystem: false,
+            ),
+            child: Center(
+              child: WDiv(
+                className:
+                    'focus:ring-2 focus:ring-black dark:focus:ring-white',
+                child: Focus(
+                  focusNode: node,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(paintedRing(tester), isNull);
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      final BorderSide ring = paintedRing(tester)!;
+      expect(ring.width, 2.0);
+      expect(ring.color, const Color(0xFFFFFFFF));
+    });
   });
 
   group('WDiv focus lift', () {

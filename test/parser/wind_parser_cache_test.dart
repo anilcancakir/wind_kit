@@ -368,6 +368,12 @@ void main() {
         await parse(unit.toDouble(), const WindStyle());
       }
 
+      // The cached theme built again still finds its entry.
+      WindPerfCounters.enabled = true;
+      addTearDown(() => WindPerfCounters.enabled = false);
+      WindPerfCounters.reset();
+      await parse(100, null);
+      expect(WindPerfCounters.cacheHits, 1);
       expect(WindParser.cacheSize, 1);
     });
 

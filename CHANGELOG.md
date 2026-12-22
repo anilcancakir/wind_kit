@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-23
+
 ### Fixed
 
 - **A keyed child that a `WDiv` wraps keeps its `State` and focus when a sibling before it comes or goes, as in a native `Column` or `Row`.** `WDiv` puts a widget of its own around some children: the stretch of a `flex-col`, the `Expanded` of a `w-full` row child, the `Flexible` of a `justify-between` or `overflow-hidden` row, a `basis-*` box, a `grid` cell and the `Positioned` of an `absolute` child. None of them carried a key, so Flutter did not see the child's and matched the children by position: in a `flex-col`, a text field below a conditional banner lost its text and focus. The wrapper now takes a key made from the child's, not the same key, because a `GlobalKey` may sit on one element only. `lib/src/widgets/w_div.dart`, `test/widgets/w_div/keyed_child_test.dart` (#421)
@@ -282,7 +284,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.1...HEAD
+[1.20.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.1
 [1.20.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.0
 [1.19.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.19.0
 [1.18.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.18.0

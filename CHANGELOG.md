@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A keyed child of a `WDiv` keeps its `State` and focus when a sibling before it comes or goes, as in a native `Column` or `Row`.** `WDiv` puts a widget of its own around some children: the stretch of a `flex-col`, the `Expanded` of a `w-full` row child, the `Flexible` of a `justify-between` or `overflow-hidden` row, a `basis-*` box, a `grid` cell and the `Positioned` of an `absolute` child. None of them carried a key, so Flutter did not see the child's and matched the children by position: a text field below a conditional banner lost its text and focus. The wrapper now takes a key made from the child's, not the same key, because a `GlobalKey` may sit on one element only. Two siblings with the same key inside such wrappers went unnoticed and now fail in a debug build with "Duplicate keys found", as in a `Column`: give each its own key. `lib/src/widgets/w_div.dart`, `test/widgets/w_div/keyed_child_test.dart` (#421)
+
 ## [1.20.0] - 2026-12-22
 
 ### Added

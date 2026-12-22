@@ -902,7 +902,7 @@ class WDiv extends StatelessWidget {
                   ? _stretchesText(child, context) ?? alignsTextAway
                   : _shouldStretchColumnChild(child);
               if (!stretches) return child;
-              return WindCrossStretch(child: child);
+              return WindCrossStretch(key: _wrapperKey(child), child: child);
             }).toList()
           : basisChildren;
 
@@ -966,7 +966,7 @@ class WDiv extends StatelessWidget {
             _hasBareFullWidth(childClassName) &&
             !_selfWrapsInFlex(childClassName)) {
           hasFullWidthChild = true;
-          return Expanded(child: child);
+          return Expanded(key: _wrapperKey(child), child: child);
         }
         if (!needsFlexible) return child;
         // Don't wrap gaps, already-flex widgets, or basis-sized children
@@ -995,7 +995,7 @@ class WDiv extends StatelessWidget {
         if (child is WText && _hasShrinkZero(child.className)) {
           return child;
         }
-        return Flexible(child: child);
+        return Flexible(key: _wrapperKey(child), child: child);
       }).toList();
 
       // An Expanded child needs the Row to claim its bounded main extent;
@@ -1030,6 +1030,19 @@ class WDiv extends StatelessWidget {
         ),
       );
     }
+  }
+
+  /// The key for a widget this div puts around [child] in a list of siblings,
+  /// or null when the child has none.
+  ///
+  /// Flutter matches siblings by the key of the outermost widget, so a key
+  /// left below the wrapper is not seen and the child loses its State when a
+  /// sibling before it comes or goes (#421). The child's key is wrapped, not
+  /// reused: a [GlobalKey] may sit on one element only.
+  static Key? _wrapperKey(Widget child) {
+    final Key? key = child.key;
+
+    return key == null ? null : ValueKey<Key>(key);
   }
 
   /// Returns whether the container's main axis is scrollable.
@@ -1118,6 +1131,7 @@ class WDiv extends StatelessWidget {
 
       if (basis.size != null) {
         return SizedBox(
+          key: _wrapperKey(child),
           width: isColumn ? null : basis.size,
           height: isColumn ? basis.size : null,
           child: child,
@@ -1126,6 +1140,7 @@ class WDiv extends StatelessWidget {
       if (basis.factor != null) {
         port.needsProvider = true;
         return WindFractionBasis(
+          key: _wrapperKey(child),
           port: port,
           factor: basis.factor!,
           isColumn: isColumn,
@@ -1529,6 +1544,7 @@ class WDiv extends StatelessWidget {
             WindClassFacts.of(wExpandThemeAliases(context, childClassName)!)
                 .hasPercentInset)) {
       return Positioned.fill(
+        key: _wrapperKey(child),
         child: CustomSingleChildLayout(
           delegate: _PercentInsetDelegate(
             styles: childStyles,
@@ -1540,6 +1556,7 @@ class WDiv extends StatelessWidget {
       );
     }
     return Positioned(
+      key: _wrapperKey(child),
       top: childStyles.positionTop,
       right: childStyles.positionRight,
       bottom: childStyles.positionBottom,
@@ -1643,6 +1660,7 @@ class WDiv extends StatelessWidget {
           children: [
             for (var i = 0; i < children!.length; i++)
               SizedBox(
+                key: _wrapperKey(children![i]),
                 width: _spanWidth(
                   spans?[i] ?? 1,
                   cols,

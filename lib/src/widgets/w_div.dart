@@ -1042,7 +1042,7 @@ class WDiv extends StatelessWidget {
   static Key? _wrapperKey(Widget child) {
     final Key? key = child.key;
 
-    return key == null ? null : ValueKey<Key>(key);
+    return key == null ? null : _WrapperKey(key);
   }
 
   /// Returns whether the container's main axis is scrollable.
@@ -3064,4 +3064,10 @@ class _FocusLiftClaim extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_FocusLiftClaim oldWidget) => false;
+}
+
+/// The key of a wrapper this file puts around a keyed child. Its own type, so
+/// it never equals a [ValueKey] a caller wrote on a sibling.
+class _WrapperKey extends ValueKey<Key> {
+  const _WrapperKey(super.value);
 }

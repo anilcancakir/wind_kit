@@ -212,6 +212,29 @@ void main() {
 
     expect(tester.takeException().toString(), contains('Duplicate keys found'));
   });
+
+  testWidgets('a wrapper key never equals a key the caller wrote', (
+    WidgetTester tester,
+  ) async {
+    const Key key = ValueKey<String>('a');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: const WDiv(
+            className: 'flex flex-col items-stretch',
+            children: [
+              WDiv(key: key, className: 'h-4'),
+              SizedBox(key: ValueKey<Key>(key), height: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// Holds a focus node, so a remount shows both as another State and as lost

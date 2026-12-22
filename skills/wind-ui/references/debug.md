@@ -93,14 +93,14 @@ Consumers do not import Wind. They import only the contracts package. When Wind 
 The parser caches every resolved `WindStyle` keyed by:
 
 ```
-expandedClassName + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
+expandedClassName + activeBreakpoint + theme + platform + sorted(activeStates).join(',')
 ```
 
-`expandedClassName` is the className after `WindThemeData.aliases` expansion. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. A call that passes a `baseStyle` skips the cache entirely.
+`expandedClassName` is the className after `WindThemeData.aliases` expansion. `theme` is a number standing for every value of the `WindThemeData`, brightness and `television` included; equal themes share it. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. A call that passes a `baseStyle` skips the cache entirely.
 
 Once warm, nearly every parse is a cache hit. The same className renders the same `WindStyle` regardless of how many times it's used. The cache survives hot reload (className edits during hot reload pick up the new value on the next frame because the key changes).
 
-**Test discipline.** The cache is a global static `Map<String, WindStyle>`. It persists between tests within the same process. A test that primes the cache with a specific theme can produce false-positive PASSes in a sibling test that uses a different theme.
+**Test discipline.** The cache is a global static `Map<String, WindStyle>`. It persists between tests within the same process. A test that primes the cache can make a sibling test with the same className and theme pass on the stored style, without running the parser it means to test.
 
 Mandatory `setUp()` for parser tests and widget tests that pump Wind widgets:
 
@@ -119,7 +119,7 @@ void main() {
 }
 ```
 
-Skipping this is the single largest source of false-positive Wind tests. The cache key includes brightness, so a dark-mode test polluting the cache will not directly fail a light-mode test, but theme customisations (custom colours) cross-pollute. Clear unconditionally.
+Skipping this is the single largest source of false-positive Wind tests. Clear unconditionally.
 
 When `WindParser.parse` is called with a non-null `baseStyle`, the cache is bypassed in both directions (no read, no write). The result is per-call and would otherwise either return a stale entry computed against a different `baseStyle` or poison the cache slot for default-flag callers.
 
@@ -251,6 +251,6 @@ A per-`Element` resolver has nowhere to put a number that belongs to no element,
 
 A bypass is a property of a caller writing `style:`, not of using `WDiv` / `WText`: both pass `baseStyle: style` and that property is null in ordinary use. In a measured real app, bypasses were zero and the hit rate was above 99%.
 
-`WindParser.clearCache()` resets the counters too, so a host that clears the cache after a theme change mid-measurement zeroes them. `toggleTheme()` alone does not clear the cache, so the counters continue across it. `WindPerfCounters.reset()` is public and zeroes them without touching the cache.
+`WindParser.clearCache()` resets the counters too. A theme change does not, so the counters continue across it. `WindPerfCounters.reset()` is public and zeroes them without touching the cache.
 
 `Wind.installPerfResolver()` publishes a map through `WindDebugRegistry.currentPerf?.stats()`: the `int` values `cacheHits`, `cacheMisses`, `cacheBypasses`, `cacheSize`, `wDivBuilds` and `wTextBuilds`, plus these `Map<String, int>` counters: `widgetBuilds` (every W-widget with a build method, by type name: `'WButton'`, `'WDiv'`, ...), `wrapperEmissions` (the Flutter or Wind-authored render-layer wrapper widget inserted at each composition-pipeline branch: `'DecoratedBox'`, `'ConstrainedBox'`, `'Padding'`, `'MouseRegion'`, `'Semantics'`, `'DefaultTextStyle'`, ...), `inheritedReads` (fixed to `mediaQuerySize`, `mediaQueryBrightness`, `windTheme`, `defaultTextStyle`). A `null` there means no resolver was installed, which is deliberately distinguishable from "the counters are zero". Both `installDebugResolver()` and `installPerfResolver()` gate on `!kReleaseMode`, not `kDebugMode`, so a profile build still carries them.

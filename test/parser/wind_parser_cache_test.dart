@@ -256,4 +256,66 @@ void main() {
       },
     );
   });
+
+  group('WindParser cache and the theme', () {
+    Widget host(WindThemeData theme) => MaterialApp(
+      home: WindTheme(
+        data: theme,
+        child: const Center(
+          child: WDiv(
+            className: 'p-4 hover:p-4',
+            child: SizedBox(width: 20, height: 20),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('a changed theme restyles a className already parsed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(WindThemeData(baseSpacingUnit: 0)));
+      expect(tester.getSize(find.byType(WDiv)), const Size(20, 20));
+
+      await tester.pumpWidget(host(WindThemeData(baseSpacingUnit: 4)));
+      expect(tester.getSize(find.byType(WDiv)), const Size(52, 52));
+
+      await tester.pumpWidget(host(WindThemeData(baseSpacingUnit: 0)));
+      expect(tester.getSize(find.byType(WDiv)), const Size(20, 20));
+    });
+
+    test('an equal theme built again shares the key, a different map does '
+        'not', () {
+      WindContext contextOf(WindThemeData theme) => WindContext(
+        theme: theme,
+        activeBreakpoint: 'base',
+        platform: 'unknown',
+        isMobile: false,
+        screenWidth: 400,
+        screenHeight: 800,
+      );
+      final String key = contextOf(WindThemeData()).cacheKey('rounded-lg');
+
+      expect(contextOf(WindThemeData()).cacheKey('rounded-lg'), key);
+      expect(
+        contextOf(WindThemeData(borderRadius: {'lg': 99}))
+            .cacheKey('rounded-lg'),
+        isNot(key),
+      );
+    });
+
+    testWidgets('a theme that keeps changing does not grow the cache without '
+        'end', (tester) async {
+      for (int unit = 0; unit < 60; unit++) {
+        await tester.pumpWidget(
+          host(WindThemeData(baseSpacingUnit: unit.toDouble())),
+        );
+      }
+
+      expect(WindParser.cacheSize, lessThanOrEqualTo(WindContext.maxThemes));
+      expect(
+        tester.getSize(find.byType(WDiv)),
+        const Size.square(20 + 2 * 4 * 59),
+      );
+    });
+  });
 }

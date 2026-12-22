@@ -44,9 +44,8 @@ import 'wind_style.dart';
 /// Cache keys are generated from the [WindContext.cacheKey] method and include:
 /// - `className` - The input utility string
 /// - `activeBreakpoint` - Current responsive breakpoint ('base', 'sm', 'md', etc.)
-/// - `brightness` - Theme brightness (light/dark mode)
+/// - `theme` - A number standing for the values of the [WindThemeData], brightness and `television` included
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
-/// - `television` - Whether the theme says the app runs on a television
 /// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
 /// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
 ///
@@ -90,6 +89,9 @@ class WindParser {
   /// Size-less cache key to the full key last stored for it, for the
   /// classNames whose key carries the screen size.
   static final Map<String, String> _screenKeyedEntries = {};
+
+  /// The [WindContext.themeId]s the caches hold entries for.
+  static final Set<int> _cachedThemes = {};
 
   /// Alias keys already warned about this session (debug-only).
   ///
@@ -180,15 +182,10 @@ class WindParser {
 
   /// Clears the entire style cache.
   ///
-  /// Use this when theme data changes or during testing to force
-  /// re-parsing of all cached styles. The cache is automatically
-  /// invalidated per unique context, so manual clearing is rarely needed.
+  /// Tests call it in `setUp`, because the cache outlives a test. An app does
+  /// not need it: a changed theme has its own entries.
   static void clearCache() {
-    _styleCache.clear();
-    _screenKeyedEntries.clear();
-    _shapeCache.clear();
-    _shapeByKey.clear();
-    _screenShapeKeys.clear();
+    _clearEntries();
     debugShapeParseCount = 0;
     _warnedAliases.clear();
     // The counters describe this cache's behaviour, so they only mean anything
@@ -197,6 +194,30 @@ class WindParser {
     // test: the whole suite already calls clearCache() in setUp, and a count
     // that outlived the clear would leak into the next test in the file.
     WindPerfCounters.reset();
+  }
+
+  static void _clearEntries() {
+    _styleCache.clear();
+    _screenKeyedEntries.clear();
+    _shapeCache.clear();
+    _shapeByKey.clear();
+    _screenShapeKeys.clear();
+    _cachedThemes.clear();
+  }
+
+  /// The cache key of [expanded] in [windContext].
+  ///
+  /// Drops every entry when a theme past [WindContext.maxThemes] arrives, so a
+  /// theme whose values change each frame cannot grow the caches without end.
+  /// The counters keep running: only [clearCache] resets them.
+  static String _keyFor(String expanded, WindContext windContext) {
+    if (_cachedThemes.add(windContext.themeId) &&
+        _cachedThemes.length > WindContext.maxThemes) {
+      _clearEntries();
+      _cachedThemes.add(windContext.themeId);
+    }
+
+    return windContext.cacheKey(expanded);
   }
 
   /// Number of entries currently held in the style cache.
@@ -254,7 +275,7 @@ class WindParser {
       _warnOnShadowedAliases(windContext.theme.aliases);
     }
 
-    final cacheKey = windContext.cacheKey(expanded);
+    final cacheKey = _keyFor(expanded, windContext);
 
     return _styleFor(expanded, windContext, cacheKey, baseStyle);
   }
@@ -296,7 +317,7 @@ class WindParser {
       _warnOnShadowedAliases(windContext.theme.aliases);
     }
 
-    final cacheKey = windContext.cacheKey(expanded);
+    final cacheKey = _keyFor(expanded, windContext);
     final WindStyle style = _styleFor(
       expanded,
       windContext,

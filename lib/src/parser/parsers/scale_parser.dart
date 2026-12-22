@@ -20,7 +20,7 @@ class ScaleParser implements WindParserInterface {
   static final RegExp _scaleRegex = RegExp(r'^scale-(?![xyz]-)(?<value>.+)$');
 
   static final RegExp _arbitraryRegex = RegExp(
-    r'^\[(?<number>[0-9]*\.?[0-9]+)\]$',
+    r'^\[(?<number>[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\]$',
   );
 
   @override

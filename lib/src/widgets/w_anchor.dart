@@ -398,7 +398,8 @@ class _WAnchorState extends State<WAnchor> {
     //
     // Hover is not inherited at all. It is a pointer position, and two siblings
     // inside one anchor legitimately highlight independently. A press is: what
-    // is held is the control, so everything that decorates it answers.
+    // is held is the control, so everything that decorates it answers; a
+    // disabled control inside a held card does not.
     final WindAnchorState? inherited = hasGestures
         ? null
         : WindAnchorStateProvider.of(context);
@@ -418,7 +419,8 @@ class _WAnchorState extends State<WAnchor> {
       isFocused: _isFocused || (inherited?.hasPrimaryFocus ?? false),
       hasPrimaryFocus:
           _hasPrimaryFocus || (inherited?.hasPrimaryFocus ?? false),
-      isPressed: _isPressed || (inherited?.isPressed ?? false),
+      isPressed:
+          !widget.isDisabled && (_isPressed || (inherited?.isPressed ?? false)),
       isDisabled: widget.isDisabled || (inherited?.isDisabled ?? false),
       customStates: widget.states,
     );

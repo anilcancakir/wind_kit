@@ -100,7 +100,7 @@ WIcon(Icons.keyboard_arrow_down, className: 'animate-bounce text-slate-400')
 <a name="scale"></a>
 ## Scale
 
-`scale-{n}` paints a `WDiv` or a `WButton` larger or smaller around its centre. It is paint only, as a CSS transform is: the layout size, the neighbours and a button's tap area do not change.
+`scale-{n}` paints a `WDiv` or a `WButton` larger or smaller around its centre. It is paint only, as a CSS transform is: the layout size, the neighbours and a button's own tap area do not change. Controls inside a scaled `WDiv` are tapped where they are painted, as in CSS.
 
 ```dart
 WDiv(className: 'p-4 rounded-lg hover:scale-105 duration-200 ease-out')
@@ -143,7 +143,7 @@ Wind follows Android's animator setting (`MediaQueryData.disableAnimations`, a s
 | `animate-spin`, `animate-pulse` | Still run: they report progress |
 | `animate-ping`, `animate-bounce` | Shown still, at full size and opacity |
 
-A change of the setting applies while the app runs. The iOS setting is read from the platform, so a `MediaQuery` that overrides `reduceMotion` for a subtree has no effect.
+A change of the setting applies while the app runs, from the next change of a class on: a transition already under way ends at its old length. It reaches the widgets under a `WindTheme`; a `WindAnimationWrapper` used without one reads the setting when it enters the tree and when its type or duration changes. The iOS setting is read from the platform, so a `MediaQuery` that overrides `reduceMotion` for a subtree has no effect.
 
 <a name="responsive-design"></a>
 ## Responsive Design

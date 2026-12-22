@@ -268,6 +268,30 @@ void main() {
       await gesture.up();
     });
 
+    testWidgets('a disabled control in a held card shows no press', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            onTap: () {},
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Card'),
+                WAnchor(isDisabled: true, child: _Probe()),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final TestGesture gesture = await hold(tester, find.text('Card'));
+      expect(pressed(), findsNothing);
+
+      await gesture.up();
+    });
+
     testWidgets('ends when the finger starts a scroll', (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(

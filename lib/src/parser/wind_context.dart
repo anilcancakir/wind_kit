@@ -131,6 +131,19 @@ class WindContext {
       _sortedScreens[theme] ??= theme.screens.entries.toList()
         ..sort((a, b) => a.value.compareTo(b.value));
 
+  /// This context with [states] as the only active ones: what an enclosing
+  /// anchor holds right now is left out.
+  @internal
+  WindContext withStates(Set<String> states) => WindContext(
+    theme: theme,
+    activeBreakpoint: activeBreakpoint,
+    screenWidth: screenWidth,
+    screenHeight: screenHeight,
+    platform: platform,
+    isMobile: isMobile,
+    activeStates: states,
+  );
+
   static String _calculateActiveBreakpoint(
     double screenWidth,
     WindThemeData theme,

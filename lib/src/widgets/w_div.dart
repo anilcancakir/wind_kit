@@ -2020,28 +2020,16 @@ class WDiv extends StatelessWidget {
     // 1. INNER LAYER: Box Model & Decoration
     // ---------------------------------------------------------
 
-    // Determine constraints (combining direct width/height with box constraints)
-    // IMPORTANT: Do NOT let styles.width override maxWidth constraints (e.g. max-w-sm)
-    BoxConstraints? constraints =
-        (styles.width != null ||
-            styles.height != null ||
-            styles.constraints != null)
-        ? (styles.constraints ?? const BoxConstraints()).copyWith(
-            minWidth: styles.width ?? styles.constraints?.minWidth,
-            // maxWidth should be the SMALLER of width and maxWidth constraint
-            maxWidth:
-                styles.constraints?.maxWidth != null &&
-                    styles.constraints!.maxWidth != double.infinity
-                ? styles.constraints!.maxWidth
-                : styles.width ?? styles.constraints?.maxWidth,
-            minHeight: styles.height ?? styles.constraints?.minHeight,
-            // maxHeight should be the SMALLER of height and maxHeight constraint
-            maxHeight:
-                styles.constraints?.maxHeight != null &&
-                    styles.constraints!.maxHeight != double.infinity
-                ? styles.constraints!.maxHeight
-                : styles.height ?? styles.constraints?.maxHeight,
-          )
+    // Determine constraints (combining direct width/height with box
+    // constraints): the limits cut the size (`w-96 max-w-10`).
+    final BoxConstraints limits = styles.constraints ?? const BoxConstraints();
+    final double? width = styles.width?.clamp(limits.minWidth, limits.maxWidth);
+    final double? height = styles.height?.clamp(
+      limits.minHeight,
+      limits.maxHeight,
+    );
+    final BoxConstraints? constraints = width != null || height != null
+        ? limits.tighten(width: width, height: height)
         : styles.constraints;
 
     // For overflow, we DON'T want to constrain children
@@ -2309,17 +2297,12 @@ class WDiv extends StatelessWidget {
     // Apply SizedBox for explicit width/height regardless of Container
     // This ensures Tailwind-like behavior where child respects explicit sizing
     if (!hasOverflow &&
-        (styles.width != null ||
-            styles.height != null ||
-            (shape?.size ?? false))) {
-      logger.wrapWith(
-        "SizedBox",
-        "width: ${styles.width}, height: ${styles.height}",
-      );
+        (width != null || height != null || (shape?.size ?? false))) {
+      logger.wrapWith("SizedBox", "width: $width, height: $height");
       WindPerfCounters.recordWrapperEmission('SizedBox');
       widgetToBuild = SizedBox(
-        width: styles.width,
-        height: styles.height,
+        width: width,
+        height: height,
         child: widgetToBuild,
       );
     }

@@ -328,16 +328,12 @@ class WText extends StatelessWidget {
         styles.constraints != null;
 
     if (needsContainer) {
-      // Combine constraints
+      // Combine constraints: the limits cut the size (`w-96 max-w-10`).
       final BoxConstraints? constraints =
-          (styles.width != null ||
-              styles.height != null ||
-              styles.constraints != null)
-          ? (styles.constraints ?? const BoxConstraints()).copyWith(
-              minWidth: styles.width ?? styles.constraints?.minWidth,
-              maxWidth: styles.width ?? styles.constraints?.maxWidth,
-              minHeight: styles.height ?? styles.constraints?.minHeight,
-              maxHeight: styles.height ?? styles.constraints?.maxHeight,
+          styles.width != null || styles.height != null
+          ? (styles.constraints ?? const BoxConstraints()).tighten(
+              width: styles.width,
+              height: styles.height,
             )
           : styles.constraints;
 

@@ -690,6 +690,7 @@ void main() {
         'w-1/2',
         'min-w-10',
         'max-w-sm',
+        'w-10 min-w-full',
       ];
       const List<String> heights = [
         '',

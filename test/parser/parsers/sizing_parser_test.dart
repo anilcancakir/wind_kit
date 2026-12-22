@@ -152,6 +152,18 @@ void main() {
         expect(styles2xl.constraints?.maxWidth, 672);
       });
 
+      test('a minimum above its maximum raises the maximum, in any order', () {
+        for (final List<String> classes in [
+          ['min-w-96', 'max-w-10', 'min-h-96', 'max-h-10'],
+          ['max-w-10', 'min-w-96', 'max-h-10', 'min-h-96'],
+        ]) {
+          expect(
+            parser.parse(WindStyle(), classes, context).constraints,
+            const BoxConstraints.tightFor(width: 384, height: 384),
+          );
+        }
+      });
+
       test('max-w-prose resolves to 512px fixed, not Tailwind font-relative 65ch', () {
         // Deliberate fixed-px divergence from Tailwind: 512px matches max-w-lg
         // and avoids font-size dependency; Tailwind's 65ch ≈ 1040px at 16px/ch.

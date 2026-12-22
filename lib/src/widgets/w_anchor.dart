@@ -20,8 +20,9 @@ import '../utils/wind_perf_counters.dart';
 ///   to drive focus from outside (the caller owns and disposes it) and
 ///   `autofocus` to take focus when nothing in scope has it
 /// - **Press Detection:** Activates `active:` class prefix while an anchor
-///   with `onTap` or `onLongPress` is held. In a scroll view it starts after
-///   the short wait that tells a tap from a scroll, so a quicker tap shows none
+///   with `onTap` or `onLongPress` is held. Where another gesture could still
+///   win (a scroll, an `onLongPress` or `onDoubleTap` beside the `onTap`) it
+///   starts after a wait of 100 ms, so a quicker tap may show none
 /// - **Gestures:** `onTap`, `onLongPress`, `onDoubleTap`
 /// - **Disabling:** `isDisabled` prop prevents all interactions
 ///
@@ -469,9 +470,15 @@ class _WAnchorState extends State<WAnchor> {
     // web it swallowed a scroll too: `Space` maps to
     // `PrioritizedIntents([ActivateIntent, ScrollIntent])`, and an
     // always-enabled action wins that race.
-    if (widget.onTap != null && !widget.isDisabled) {
+    //
+    // A disabled anchor keeps the widget with an empty map, which lets the key
+    // past, so disabling it does not remount the child.
+    if (widget.onTap != null) {
       WindPerfCounters.recordWrapperEmission('Actions');
-      innerChild = Actions(actions: _actions, child: innerChild);
+      innerChild = Actions(
+        actions: widget.isDisabled ? const {} : _actions,
+        child: innerChild,
+      );
     }
 
     // Only wrap with GestureDetector if there are actual gesture callbacks

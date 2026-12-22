@@ -686,12 +686,21 @@ class WindThemeData {
         mapEquals(other.opacities, opacities) &&
         mapEquals(other.scales, scales) &&
         mapEquals(other.zIndices, zIndices) &&
-        mapEquals(other.shadows, shadows) &&
+        _sameShadows(other.shadows, shadows) &&
         mapEquals(other.transitionDurations, transitionDurations) &&
         mapEquals(other.transitionCurves, transitionCurves) &&
         mapEquals(other.animations, animations) &&
         mapEquals(other.aliases, aliases);
   }
+
+  /// `mapEquals` compares the lists by identity, so an equal shadow written
+  /// again would make a different theme.
+  static bool _sameShadows(
+    Map<String, List<BoxShadow>> a,
+    Map<String, List<BoxShadow>> b,
+  ) =>
+      a.length == b.length &&
+      a.entries.every((entry) => listEquals(b[entry.key], entry.value));
 
   // hashCode is composed from the scalar fields only. The map fields are
   // rebuilt (merged with defaults) on every construction, so hashing them by

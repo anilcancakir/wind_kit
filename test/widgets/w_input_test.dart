@@ -31,6 +31,41 @@ Finder fieldBox() {
 void main() {
   setUp(WindParser.clearCache);
 
+  group('WInput percentage padding', () {
+    for (final (String className, String pixels) in [
+      ('p-[5%]', ''),
+      ('p-6 px-[5%]', 'p-6'),
+      ('p-6 p-[0%]', 'p-6'),
+      ('focus:p-[5%] p-6', 'p-6'),
+      ('p-6 safe', 'p-6'),
+    ]) {
+      testWidgets('"$className" keeps its pixel padding', (tester) async {
+        Future<(Size, Offset)> measure(String classes) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: WindTheme(
+                data: WindThemeData(aliases: const {'safe': 'p-[10%]'}),
+                child: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topLeft,
+                    child: WInput(className: classes),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          return (
+            tester.getSize(find.byType(WInput)),
+            tester.getTopLeft(find.byType(EditableText)),
+          );
+        }
+
+        expect(await measure(className), await measure(pixels));
+      });
+    }
+  });
+
   group('WInput Widget Tests', () {
     group('Basic Rendering', () {
       testWidgets('renders EditableText', (tester) async {
@@ -1345,6 +1380,65 @@ void main() {
           );
         },
       );
+
+      // Flutter web renders a text field whose node reports no `enabled` as a
+      // disabled `<input>`, which takes no typing.
+      testWidgets('a focusable prefix or suffix leaves the label and enabled '
+          'on the text field and keeps a node of its own', (tester) async {
+        final Widget eye = WAnchor(
+          semanticLabel: 'Show password',
+          onTap: () {},
+          child: const WText('x'),
+        );
+
+        for (final (bool enabled, bool leading) in [
+          (true, false),
+          (false, false),
+          (true, true),
+        ]) {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WInput(
+                type: InputType.password,
+                placeholder: 'Password',
+                enabled: enabled,
+                prefix: leading ? eye : null,
+                suffix: leading ? null : eye,
+              ),
+            ),
+          );
+
+          final SemanticsNode node = tester.getSemantics(
+            find.byType(EditableText),
+          );
+          expect(node.flagsCollection.isTextField, isTrue);
+          expect(node.label, 'Password');
+          expect(
+            node.flagsCollection.isEnabled,
+            enabled ? Tristate.isTrue : Tristate.isFalse,
+          );
+
+          final SemanticsNode button = tester.getSemantics(
+            find.byType(WAnchor),
+          );
+          expect(button, isNot(same(node)));
+          expect(button.label, 'Show password');
+          expect(button.flagsCollection.isButton, isTrue);
+        }
+      });
+
+      testWidgets('a text prefix is read apart from the field name', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WInput(placeholder: 'Price', prefix: WText('TL')),
+          ),
+        );
+
+        expect(tester.getSemantics(find.byType(EditableText)).label, 'Price');
+        expect(tester.getSemantics(find.text('TL')).label, 'TL');
+      });
     });
 
     group('Box Model and Lifecycle', () {

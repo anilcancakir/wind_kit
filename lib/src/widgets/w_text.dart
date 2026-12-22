@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../parser/parsers/padding_parser.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_flex_overflow_scope.dart';
-import '../theme/wind_theme.dart';
-import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
 /// **The Utility-First Text Component**
@@ -328,16 +326,12 @@ class WText extends StatelessWidget {
         styles.constraints != null;
 
     if (needsContainer) {
-      // Combine constraints
+      // Combine constraints: the limits cut the size (`w-96 max-w-10`).
       final BoxConstraints? constraints =
-          (styles.width != null ||
-              styles.height != null ||
-              styles.constraints != null)
-          ? (styles.constraints ?? const BoxConstraints()).copyWith(
-              minWidth: styles.width ?? styles.constraints?.minWidth,
-              maxWidth: styles.width ?? styles.constraints?.maxWidth,
-              minHeight: styles.height ?? styles.constraints?.minHeight,
-              maxHeight: styles.height ?? styles.constraints?.maxHeight,
+          styles.width != null || styles.height != null
+          ? (styles.constraints ?? const BoxConstraints()).tighten(
+              width: styles.width,
+              height: styles.height,
             )
           : styles.constraints;
 
@@ -351,51 +345,19 @@ class WText extends StatelessWidget {
     }
 
     // Step B + C: Padding and margin. A percentage padding needs the
-    // containing block's width, so only a className naming one (under any
-    // prefix, so a `dark:` or `md:` flip keeps the tree) builds both under a
-    // LayoutBuilder, outside the margin as in WDiv. An unbounded width takes
-    // the screen's.
+    // containing block's width, so only a className naming one builds both
+    // under a LayoutBuilder, outside the margin as in WDiv.
     final Widget box = widgetToBuild;
-    if (styles.paddingFraction == null && !_namesPercentPadding(context)) {
-      widgetToBuild = _wrapSpacing(box, styles, logger);
-    } else {
-      logger.wrapWith(
-        "LayoutBuilder",
-        "padding ${styles.padding} + ${styles.paddingFraction} of the width",
-      );
-      WindPerfCounters.recordWrapperEmission('LayoutBuilder');
-      // The builder runs at layout, after the trace was printed, and on every
-      // relayout, so the wrappers inside it log nowhere, and only its first
-      // pass after this build counts toward the perf counters.
-      final WindLogger layoutLogger = WindLogger(
-        debug: false,
+    if (wNeedsPercentPadding(context, className: className, styles: styles)) {
+      widgetToBuild = wPercentPadding(
+        styles: styles,
+        logger: logger,
         widgetName: runtimeType.toString(),
+        builder: (_, WindStyle resolved, WindLogger layoutLogger) =>
+            _wrapSpacing(box, resolved, layoutLogger, holdPadding: true),
       );
-      bool counted = false;
-      widgetToBuild = LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          Widget spacing() {
-            final double width;
-            if (constraints.hasBoundedWidth) {
-              width = constraints.maxWidth;
-            } else {
-              width = MediaQuery.sizeOf(context).width;
-              WindPerfCounters.recordInheritedRead(
-                WindInheritedRead.mediaQuerySize,
-              );
-            }
-            return _wrapSpacing(
-              box,
-              styles.resolvePercentPadding(width),
-              layoutLogger,
-            );
-          }
-
-          if (counted) return WindPerfCounters.untracked(spacing);
-          counted = true;
-          return spacing();
-        },
-      );
+    } else {
+      widgetToBuild = _wrapSpacing(box, styles, logger);
     }
 
     // Step D: Self placement (`self-*`, `justify-self-*`, `place-self-*`)
@@ -423,25 +385,24 @@ class WText extends StatelessWidget {
     return widgetToBuild;
   }
 
-  /// Whether the className, its theme aliases expanded, names a percentage
-  /// padding under any prefix. The theme is read only for a non-null
-  /// className, so a `WText` without one takes no theme dependency.
-  bool _namesPercentPadding(BuildContext context) {
-    final String? classes = className;
-    if (classes == null) return false;
-    final WindThemeData? theme = WindTheme.maybeDataOf(context);
-    return PaddingParser.hasPercentToken(
-      theme == null ? classes : WindParser.expandThemeAliases(classes, theme),
-    );
-  }
-
-  /// Wraps [box] in the padding of [styles], then its margin.
-  Widget _wrapSpacing(Widget box, WindStyle styles, WindLogger logger) {
+  /// Wraps [box] in the padding of [styles], then its margin. [holdPadding]
+  /// emits a zero padding too, for a percentage that resolves to 0 at some
+  /// widths (see [wPercentPadding]).
+  Widget _wrapSpacing(
+    Widget box,
+    WindStyle styles,
+    WindLogger logger, {
+    bool holdPadding = false,
+  }) {
     Widget widgetToBuild = box;
-    if (styles.padding != null && styles.padding != EdgeInsets.zero) {
+    if (holdPadding ||
+        (styles.padding != null && styles.padding != EdgeInsets.zero)) {
       logger.wrapWith("Padding", "padding: ${styles.padding}");
       WindPerfCounters.recordWrapperEmission('Padding');
-      widgetToBuild = Padding(padding: styles.padding!, child: widgetToBuild);
+      widgetToBuild = Padding(
+        padding: styles.padding ?? EdgeInsets.zero,
+        child: widgetToBuild,
+      );
     }
 
     if (styles.margin != null && styles.margin != EdgeInsets.zero) {

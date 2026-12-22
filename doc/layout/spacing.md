@@ -142,13 +142,14 @@ WDiv(
 WDiv(className: 'p-4 pl-[5%]')
 ```
 
-A className that names a percentage padding, under any prefix (`md:p-[5%]`, `dark:pl-[10%]`), builds a `LayoutBuilder` around the element, inside its `flex-*` wrapper; padding without one builds as before. The tree is decided from the className text, not from the prefixes active now, so `p-4 md:p-[5%]` keeps its subtree (a text field's state, a running tween) when the breakpoint flips. Three consequences follow:
+A className that names a percentage padding, under any prefix (`md:p-[5%]`, `dark:pl-[10%]`), builds a `LayoutBuilder` around the element, inside its `flex-*` wrapper; padding without one builds as before. The tree is decided from the className text, not from the prefixes active now, so `p-4 md:p-[5%]` keeps its subtree (a text field's state, a running tween) when the breakpoint flips. Four consequences follow:
 
 - A flex item (`flex-1 p-[10%]`) resolves against its own share of the row, not the flex container's width as CSS does: the `LayoutBuilder` has to sit inside the `Expanded`, which must stay the direct child of its `Flex`.
 - Where the width is unbounded (a child of a `flex-row` without `flex-1`, or inside a horizontal scroll), the percentage resolves against the screen width, as `grid` does.
+- An `absolute` child resolves against the screen width too, not its `relative` box as in CSS, unless both horizontal edges are set: `absolute top-0 left-0 p-[10%]` on an 800 px wide screen pads by 80 px even in a 100 px box. `inset-x-0` gives it the box's width.
 - A `LayoutBuilder` cannot report an intrinsic size, so keep a percentage-padded element out of `IntrinsicHeight` and `IntrinsicWidth`.
 
-`WButton` and `WInput` read only the pixel part of their padding, so a percentage side is 0 there. Margins take no percentage.
+`WButton` and `WInput` ignore a percentage padding class: `px-4 px-[5%]` keeps the 16 px of `px-4`, and a `WInput` with `p-[5%]` alone keeps its default padding. Margins take no percentage.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

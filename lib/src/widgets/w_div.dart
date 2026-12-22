@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../parser/alias_expander.dart';
-import '../parser/parsers/padding_parser.dart';
 import '../parser/parsers/position_parser.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
@@ -22,6 +21,7 @@ import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_full_height.dart';
 import 'wind_min_width_scroll.dart';
+import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
 /// **The Fundamental Building Block of Wind**
@@ -206,7 +206,7 @@ class WDiv extends StatelessWidget {
     // classes, as it does for the div's own `states`, so there a change of the
     // enclosing `tv` state adds or drops the lift and rebuilds the subtree; on
     // the television `tv:` is always live and nothing changes.
-    final enclosing = WindAnchorStateProvider.of(context);
+    final enclosing = WindAnchorStateProvider.restingOf(context);
     if (enclosing != null &&
         (className?.contains('tv:') ?? false) &&
         className!.contains('focus:')) {
@@ -263,7 +263,9 @@ class WDiv extends StatelessWidget {
 
     // 1. RESOLVE STYLES (The Logic Layer)
     // Fetch state from WindAnchorStateProvider (if present)
-    final anchorState = WindAnchorStateProvider.of(context);
+    final anchorState = WindParser.readsPress(className, context)
+        ? WindAnchorStateProvider.of(context)
+        : WindAnchorStateProvider.restingOf(context);
     final Set<String> activeStates = {
       ...?states,
       ...?anchorState?.customStates,
@@ -488,20 +490,6 @@ class WDiv extends StatelessWidget {
     return held == null ? null : wMotionDuration(context, held);
   }
 
-  /// [classes] with the theme's aliases expanded as the parsers see them, for
-  /// a decision read from the className text.
-  ///
-  /// The theme is read only for a non-null className, so a div styled
-  /// through `style` alone takes no theme dependency, the rule
-  /// [_liveClassName] follows.
-  static String? _withThemeAliases(BuildContext context, String? classes) {
-    if (classes == null) return null;
-    final WindThemeData? theme = WindTheme.maybeDataOf(context);
-    return theme == null
-        ? classes
-        : WindParser.expandThemeAliases(classes, theme);
-  }
-
   /// What this div does under `WindThemeData.focusScale`: whether it claims
   /// the lift for the divs under it, and the scale it is drawn at (null when
   /// it draws no lift itself).
@@ -563,7 +551,8 @@ class WDiv extends StatelessWidget {
     required BuildContext context,
   }) {
     final bool isRelative = styles.positionType == WindPositionType.relative;
-    // `place-items-*`: where the in-flow content of a relative box sits.
+    // `place-items-*`: where the in-flow content of a relative box sits, and
+    // an absolute child on an axis it has no offset for.
     final AlignmentGeometry stackAlignment =
         styles.contentAlignment ?? AlignmentDirectional.topStart;
 
@@ -574,8 +563,9 @@ class WDiv extends StatelessWidget {
         logger.setCoreWidget("Stack(relative, single child)");
         if (_isAbsolutePositioned(child!, context)) {
           return Stack(
+            alignment: stackAlignment,
             clipBehavior: Clip.none,
-            children: [_buildPositionedChild(child!, context)],
+            children: [_buildPositionedChild(child!, context, stackAlignment)],
           );
         }
         return Stack(
@@ -670,7 +660,9 @@ class WDiv extends StatelessWidget {
         }
 
         final positionedWidgets = absoluteChildren
-            .map((child) => _buildPositionedChild(child, context))
+            .map(
+              (child) => _buildPositionedChild(child, context, stackAlignment),
+            )
             .toList();
 
         // Build normal children through existing layout pipeline
@@ -894,7 +886,7 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
-      late final bool alignsTextAway = _alignsTextAway(styles, context);
+      late final bool alignsTextAway = _alignsTextAway(context);
       final List<Widget> columnChildren = stretchActive
           ? basisChildren.map((child) {
               // Gaps, pre-wrapped flex widgets, and basis-sized children carry
@@ -1250,7 +1242,7 @@ class WDiv extends StatelessWidget {
   /// keeps the bare tree, which some trees read by position (a `WSpacer` next
   /// to a `WText`).
   static bool? _stretchesText(WText text, BuildContext context) {
-    final String? className = _withThemeAliases(context, text.className);
+    final String? className = wExpandThemeAliases(context, text.className);
     final WindStyle? style = text.style;
     if (!_leavesCrossWidthOpen(className) ||
         (style != null && _styleHoldsWidth(style))) {
@@ -1267,16 +1259,19 @@ class WDiv extends StatelessWidget {
 
   /// Whether this column aligns a text that names no alignment away from the
   /// start: by its own className or style, or by the alignment it inherits.
-  bool _alignsTextAway(WindStyle styles, BuildContext context) {
+  ///
+  /// Read from the className and not from the parsed style: a state that aligns
+  /// the column to the start (`selected:text-left`) would hide the alignment
+  /// below it and remount the text.
+  bool _alignsTextAway(BuildContext context) {
     final (:TextAlign? base, :bool away) = _textAlignIn(
-      _withThemeAliases(context, className),
+      wExpandThemeAliases(context, className),
       context,
     );
 
     return away ||
-        _leavesTheStart(base, context) ||
         _leavesTheStart(
-          styles.textAlign ?? DefaultTextStyle.of(context).textAlign,
+          base ?? style?.textAlign ?? DefaultTextStyle.of(context).textAlign,
           context,
         );
   }
@@ -1580,7 +1575,12 @@ class WDiv extends StatelessWidget {
   /// once the stack has laid out its in-flow children. The child fills the
   /// stack and places itself inside it as `Stack` would, so no
   /// `LayoutBuilder` is needed and the offset never meets an unbounded axis.
-  Widget _buildPositionedChild(Widget child, BuildContext context) {
+  /// [stackAlignment] is the alignment of the `Stack` it goes in.
+  Widget _buildPositionedChild(
+    Widget child,
+    BuildContext context,
+    AlignmentGeometry stackAlignment,
+  ) {
     final childClassName = _extractChildClassName(child);
     final childStates = _extractChildStates(child);
     final childStyles = childClassName != null
@@ -1590,12 +1590,13 @@ class WDiv extends StatelessWidget {
     // both sides of the breakpoint instead of remounting the child.
     if (childStyles.hasPositionFraction ||
         PositionParser.hasPercentToken(
-          _withThemeAliases(context, childClassName),
+          wExpandThemeAliases(context, childClassName),
         )) {
       return Positioned.fill(
         child: CustomSingleChildLayout(
           delegate: _PercentInsetDelegate(
             styles: childStyles,
+            alignment: stackAlignment,
             textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
           ),
           child: child,
@@ -1727,8 +1728,9 @@ class WDiv extends StatelessWidget {
     // A grid styled through an explicit `style` needs no theme, so a missing
     // one means no aliases rather than an error.
     final aliases = WindTheme.maybeDataOf(context)?.aliases ?? const {};
-    final Set<String>? inheritedStates = WindAnchorStateProvider.of(context)
-        ?.customStates;
+    final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
+      context,
+    )?.customStates;
     List<int>? spans;
     for (var i = 0; i < children!.length; i++) {
       final className = _extractChildClassName(children![i]);
@@ -1991,8 +1993,29 @@ class WDiv extends StatelessWidget {
     WindStateShape? shape,
   }) {
     Widget? widgetToBuild;
-    if (styles.paddingFraction == null &&
-        !PaddingParser.hasPercentToken(_withThemeAliases(context, className))) {
+    if (wNeedsPercentPadding(context, className: className, styles: styles)) {
+      widgetToBuild = wPercentPadding(
+        styles: styles,
+        logger: logger,
+        widgetName: runtimeType.toString(),
+        builder:
+            (
+              BuildContext context,
+              WindStyle resolved,
+              WindLogger layoutLogger,
+            ) =>
+                _buildBoxLayers(
+                  styles: resolved,
+                  content: content,
+                  logger: layoutLogger,
+                  context: context,
+                  focusLift: focusLift,
+                  shape: shape,
+                  holdPadding: true,
+                ) ??
+                const SizedBox.shrink(),
+      );
+    } else {
       widgetToBuild = _buildBoxLayers(
         styles: styles,
         content: content,
@@ -2000,50 +2023,6 @@ class WDiv extends StatelessWidget {
         context: context,
         focusLift: focusLift,
         shape: shape,
-      );
-    } else {
-      logger.wrapWith(
-        "LayoutBuilder",
-        "box layers resolve padding ${styles.padding} + "
-            "${styles.paddingFraction} of the width at layout",
-      );
-      WindPerfCounters.recordWrapperEmission('LayoutBuilder');
-      // The builder runs at layout, after the trace was printed, and again on
-      // every relayout, so the layers inside it log nowhere, and only its
-      // first pass after this build counts toward the perf counters.
-      final WindLogger layoutLogger = WindLogger(
-        debug: false,
-        widgetName: runtimeType.toString(),
-      );
-      bool counted = false;
-      widgetToBuild = LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          Widget layers() {
-            final double width;
-            if (constraints.hasBoundedWidth) {
-              width = constraints.maxWidth;
-            } else {
-              width = MediaQuery.sizeOf(context).width;
-              WindPerfCounters.recordInheritedRead(
-                WindInheritedRead.mediaQuerySize,
-              );
-            }
-
-            return _buildBoxLayers(
-                  styles: styles.resolvePercentPadding(width),
-                  content: content,
-                  logger: layoutLogger,
-                  context: context,
-                  focusLift: focusLift,
-                  shape: shape,
-                ) ??
-                const SizedBox.shrink();
-          }
-
-          if (counted) return WindPerfCounters.untracked(layers);
-          counted = true;
-          return layers();
-        },
       );
     }
 
@@ -2111,6 +2090,9 @@ class WDiv extends StatelessWidget {
   /// change keeps the depth of the tree (#389). The layers keyed to the
   /// layout (the overflow clip and scroll, the fractional sizes, `place-items`)
   /// still follow the live style.
+  ///
+  /// [holdPadding] keeps the padding layer at zero for a percentage that
+  /// resolves to 0 at some widths (see [wPercentPadding]).
   Widget? _buildBoxLayers({
     required WindStyle styles,
     required Widget? content,
@@ -2118,6 +2100,7 @@ class WDiv extends StatelessWidget {
     required BuildContext context,
     double? focusLift,
     WindStateShape? shape,
+    bool holdPadding = false,
   }) {
     Widget? widgetToBuild = content;
 
@@ -2135,28 +2118,16 @@ class WDiv extends StatelessWidget {
     // 1. INNER LAYER: Box Model & Decoration
     // ---------------------------------------------------------
 
-    // Determine constraints (combining direct width/height with box constraints)
-    // IMPORTANT: Do NOT let styles.width override maxWidth constraints (e.g. max-w-sm)
-    BoxConstraints? constraints =
-        (styles.width != null ||
-            styles.height != null ||
-            styles.constraints != null)
-        ? (styles.constraints ?? const BoxConstraints()).copyWith(
-            minWidth: styles.width ?? styles.constraints?.minWidth,
-            // maxWidth should be the SMALLER of width and maxWidth constraint
-            maxWidth:
-                styles.constraints?.maxWidth != null &&
-                    styles.constraints!.maxWidth != double.infinity
-                ? styles.constraints!.maxWidth
-                : styles.width ?? styles.constraints?.maxWidth,
-            minHeight: styles.height ?? styles.constraints?.minHeight,
-            // maxHeight should be the SMALLER of height and maxHeight constraint
-            maxHeight:
-                styles.constraints?.maxHeight != null &&
-                    styles.constraints!.maxHeight != double.infinity
-                ? styles.constraints!.maxHeight
-                : styles.height ?? styles.constraints?.maxHeight,
-          )
+    // Determine constraints (combining direct width/height with box
+    // constraints): the limits cut the size (`w-96 max-w-10`).
+    final BoxConstraints limits = styles.constraints ?? const BoxConstraints();
+    final double? width = styles.width?.clamp(limits.minWidth, limits.maxWidth);
+    final double? height = styles.height?.clamp(
+      limits.minHeight,
+      limits.maxHeight,
+    );
+    final BoxConstraints? constraints = width != null || height != null
+        ? limits.tighten(width: width, height: height)
         : styles.constraints;
 
     // For overflow, we DON'T want to constrain children
@@ -2181,17 +2152,23 @@ class WDiv extends StatelessWidget {
     // An empty shadow list (`shadow-none`) carries no visual and must not, on
     // its own, force a Container; that mirrors the `combinedShadows.isNotEmpty`
     // guard below where empty shadows never reach the decoration.
-    final bool needsContainer =
+    final bool liveBox =
         styles.decoration != null ||
-        innerConstraints != null ||
+        (constraints != null && !hasOverflow) ||
         (styles.boxShadow?.isNotEmpty ?? false) ||
         (styles.ringShadow?.isNotEmpty ?? false) ||
-        backgroundColor != null ||
-        (shape?.box ?? false);
+        backgroundColor != null;
+    final bool needsContainer = liveBox || (shape?.box ?? false);
 
-    // Whether some state pads or borders the box, so its padding wrapper is
-    // held at zero in the states that do not.
-    final bool keepPadding = shape?.padding ?? false;
+    // A childless box fills its parent, but this one is only held for another
+    // state: without that state the div has no box and measures zero, so an
+    // empty child keeps the held one from filling (`selected:w-2`).
+    final bool heldEmpty = needsContainer && !liveBox && content == null;
+    if (heldEmpty) widgetToBuild = const SizedBox.shrink();
+
+    // Whether the padding wrapper is held at zero: some state pads or borders
+    // the box, or the padding is a percentage of a width that reaches 0.
+    final bool keepPadding = holdPadding || (shape?.padding ?? false);
 
     // Track if padding is consumed by Container (so we don't apply it again)
     bool paddingConsumedByContainer = false;
@@ -2263,7 +2240,10 @@ class WDiv extends StatelessWidget {
       paddingConsumedByContainer =
           keepPadding ||
           (containerPadding != null && containerPadding != EdgeInsets.zero);
-      AlignmentGeometry? containerAlignment = contentAlignment;
+      // An `Align` would fill the parent around the empty child.
+      AlignmentGeometry? containerAlignment = heldEmpty
+          ? null
+          : contentAlignment;
 
       // A rounded, bordered `overflow-hidden` clips at the PADDING box, as
       // CSS does, rather than at the outer border edge.
@@ -2424,17 +2404,12 @@ class WDiv extends StatelessWidget {
     // Apply SizedBox for explicit width/height regardless of Container
     // This ensures Tailwind-like behavior where child respects explicit sizing
     if (!hasOverflow &&
-        (styles.width != null ||
-            styles.height != null ||
-            (shape?.size ?? false))) {
-      logger.wrapWith(
-        "SizedBox",
-        "width: ${styles.width}, height: ${styles.height}",
-      );
+        (width != null || height != null || (shape?.size ?? false))) {
+      logger.wrapWith("SizedBox", "width: $width, height: $height");
       WindPerfCounters.recordWrapperEmission('SizedBox');
       widgetToBuild = SizedBox(
-        width: styles.width,
-        height: styles.height,
+        width: width,
+        height: height,
         child: widgetToBuild,
       );
     }
@@ -2873,9 +2848,9 @@ class WDiv extends StatelessWidget {
   /// Tells the children of this flex, wrap or grid which axis their `self-*`
   /// classes act on (see [WindSelfPlacementScope]).
   ///
-  /// Published only when a child places itself, read from its className
-  /// after alias expansion or from its explicit `style`, so a container whose
-  /// children do not pays no element. A block box publishes nothing: its
+  /// Published whether or not a child places itself, at the cost of one
+  /// element: publishing it with the first `self-*` child would remount all
+  /// the others. A block box publishes nothing: its
   /// children place themselves as they would anywhere else. Neither do the
   /// children a `relative` box hands its `Stack` directly, its single child
   /// and its absolute ones, whatever display it declares.
@@ -2905,16 +2880,6 @@ class WDiv extends StatelessWidget {
       for (final Widget item in children ?? [?this.child])
         if (!isRelative || !_isAbsolutePositioned(item, context)) item,
     ];
-    final Map<String, String> aliases =
-        WindTheme.maybeDataOf(context)?.aliases ?? const {};
-    final bool anyPlacesSelf = items.any((Widget item) {
-      final WindStyle? base = _extractChildStyle(item);
-      if (base?.alignSelf != null || base?.justifySelf != null) return true;
-      final String? className = _extractChildClassName(item);
-      return className != null &&
-          expandAliases(className, aliases).contains('self-');
-    });
-    if (!anyPlacesSelf) return child;
 
     WindPerfCounters.recordWrapperEmission('WindSelfPlacementScope');
     return WindSelfPlacementScope(
@@ -3023,13 +2988,20 @@ class WDiv extends StatelessWidget {
 /// each percentage taken of the stack's width (left, right) or height (top,
 /// bottom).
 class _PercentInsetDelegate extends SingleChildLayoutDelegate {
-  _PercentInsetDelegate({required this.styles, required this.textDirection});
+  _PercentInsetDelegate({
+    required this.styles,
+    required this.alignment,
+    required this.textDirection,
+  });
 
   /// The child's parsed style, holding its lengths and fractions.
   final WindStyle styles;
 
-  /// Resolves the stack's default `topStart` alignment on an axis with no
+  /// The stack's own alignment, which places the child on an axis with no
   /// offset.
+  final AlignmentGeometry alignment;
+
+  /// Resolves [alignment].
   final TextDirection textDirection;
 
   static double? _resolve(double? length, double? fraction, double extent) =>
@@ -3081,7 +3053,7 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     final (:top, :right, :bottom, :left) = _offsets(size);
-    final Offset aligned = AlignmentDirectional.topStart
+    final Offset aligned = alignment
         .resolve(textDirection)
         .alongOffset(size - childSize as Offset);
 
@@ -3098,6 +3070,7 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_PercentInsetDelegate oldDelegate) =>
       styles != oldDelegate.styles ||
+      alignment != oldDelegate.alignment ||
       textDirection != oldDelegate.textDirection;
 }
 

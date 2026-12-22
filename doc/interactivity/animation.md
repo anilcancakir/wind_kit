@@ -116,7 +116,7 @@ WDiv(className: 'p-4 rounded-lg hover:scale-105 duration-200 ease-out')
 | `scale-125`, `scale-150` | 1.25, 1.5 |
 | `scale-[0.97]` | Any factor from 0 up (not a percentage) |
 
-It works behind every prefix. With a `duration-*` it animates, following `ease-*`; without one it snaps. The children keep their state and focus when a state turns the scale on and off. Under a theme `focusScale`, a focused `WDiv` is drawn at the product of the two.
+It works behind every prefix. With a `duration-*` it animates, following `ease-*`; without one it snaps. The children keep their state and focus when a state turns the scale on and off. A scale that only a breakpoint or `dark:` sets (`md:scale-50`) remounts them when it switches; write the base beside it (`scale-100 md:scale-50`) to keep them. Under a theme `focusScale`, a focused `WDiv` is drawn at the product of the two.
 
 Behind `active:` it is press feedback:
 
@@ -139,7 +139,7 @@ Wind follows Android's animator setting (`MediaQueryData.disableAnimations`, a s
 |:--------|:-----------------------|
 | `duration-*` on size, padding, colour and border | Applied at once |
 | `duration-*` on `scale-*` and the focus lift | Applied at once |
-| `duration-*` on `opacity-*` | Still fades |
+| `duration-*` on `opacity-*` | Still fades: at its own length under iOS Reduce Motion, at a twentieth of it under Android's setting, which shortens every Flutter animation |
 | `animate-spin`, `animate-pulse` | Still run: they report progress |
 | `animate-ping`, `animate-bounce` | Shown still, at full size and opacity |
 

@@ -134,7 +134,7 @@ class WCheckbox extends StatelessWidget {
     final bool isDisabled =
         disabled ||
         (_isIndicator
-            ? WindAnchorStateProvider.of(context)?.isDisabled ?? false
+            ? WindAnchorStateProvider.restingOf(context)?.isDisabled ?? false
             : onChanged == null);
 
     // Build states set: merge built-in states with custom states

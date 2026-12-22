@@ -13,6 +13,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
 /// **The Utility-First Button Component**
@@ -193,7 +194,9 @@ class WButton extends StatelessWidget {
       child: Builder(
         builder: (innerContext) {
           // Now we can access the hover state from WindAnchorStateProvider
-          final anchorState = WindAnchorStateProvider.of(innerContext);
+          final anchorState = WindParser.readsPress(className, innerContext)
+              ? WindAnchorStateProvider.of(innerContext)
+              : WindAnchorStateProvider.restingOf(innerContext);
 
           // Build active states set for parsing
           final Set<String> activeStates = {
@@ -208,11 +211,12 @@ class WButton extends StatelessWidget {
           // Parse styles with current states. The shape names the wrappers
           // some state of the className emits, held at every state with a
           // no-op value so a hover or focus change never remounts the child
-          // (#389); null without a state variant.
+          // (#389); null without a state variant. The button resolves no
+          // percentage padding, so one never takes a side from a pixel class.
           final ({WindStyle style, WindStateShape? shape}) parsed =
               className != null
               ? WindParser.parseWithShape(
-                  className!,
+                  wWithoutPercentPadding(innerContext, className!),
                   innerContext,
                   states: activeStates,
                 )
@@ -289,7 +293,7 @@ class WButton extends StatelessWidget {
                 ((shape?.constraints ?? false) || (shape?.fraction ?? false)
                     ? const BoxConstraints()
                     : null),
-            // Under a shape a zero padding (`selected:p-[0%]`) counts as none,
+            // Under a shape a zero padding (`selected:p-0`) counts as none,
             // as in `WDiv`, so only the shape decides whether it is held.
             padding: shape == null
                 ? styles.padding
@@ -368,13 +372,9 @@ class WButton extends StatelessWidget {
             }
           }
 
-          // Wrap with AbsorbPointer when not interactive
-          if (!isInteractive) {
-            WindPerfCounters.recordWrapperEmission('AbsorbPointer');
-            styledButton = AbsorbPointer(child: styledButton);
-          }
-
-          return styledButton;
+          // Always there, so disabling the button keeps the child's state.
+          WindPerfCounters.recordWrapperEmission('AbsorbPointer');
+          return AbsorbPointer(absorbing: !isInteractive, child: styledButton);
         },
       ),
     );

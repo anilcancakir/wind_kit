@@ -508,6 +508,50 @@ void main() {
       });
     }
 
+    // With no content and no live box class there is nothing to draw, so the
+    // held box stays empty instead of filling its parent.
+    for (final (String className, Size live) in [
+      ('selected:w-2 selected:h-2 selected:bg-blue-500', const Size(8, 8)),
+      (
+        'duration-200 selected:w-2 selected:h-2 selected:bg-blue-500',
+        const Size(8, 8),
+      ),
+      ('selected:bg-blue-500', const Size(300, 300)),
+      ('duration-200 selected:bg-blue-500', const Size(300, 300)),
+      ('place-items-center selected:ring-2', const Size(300, 300)),
+    ]) {
+      testWidgets('sizes an idle childless $className at zero', (tester) async {
+        Widget build(Set<String> states) => wrapWithTheme(
+          SizedBox(
+            width: 300,
+            height: 300,
+            child: Center(
+              child: WDiv(className: className, states: states),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(const {}));
+        expect(tester.getSize(find.byType(WDiv)), Size.zero);
+
+        await tester.pumpWidget(build(const {'selected'}));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(WDiv)), live);
+
+        await tester.pumpWidget(build(const {}));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(WDiv)), Size.zero);
+      });
+    }
+
+    testWidgets('keeps the padding of an idle childless box', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(const WDiv(className: 'p-4 hover:bg-blue-500')),
+      );
+
+      expect(tester.getSize(find.byType(WDiv)), const Size(32, 32));
+    });
+
     testWidgets('tweens a transition out of the idle decoration', (
       tester,
     ) async {
@@ -677,9 +721,9 @@ void main() {
     // on the other, under an always-on and a state-scoped `duration-*`. A
     // full factor tightens its axis to an infinite size, so it may never
     // tween against a finite bound (`min-w-10 h-full selected:w-full`, and
-    // `w-full selected:w-1/2 h-full` on master too). `w-screen` and the
-    // `min-*-full` sizes are left out: against `max-w-sm` they build bounds
-    // whose minimum passes the maximum, which throws with no state at all.
+    // `w-full selected:w-1/2 h-full` on master too). `w-screen` and
+    // `min-w-full` resolve to the finite screen width, so the one entry whose
+    // minimum passes its size stands for them.
     testWidgets('tweens no infinite bound against a finite one', (
       tester,
     ) async {
@@ -690,6 +734,7 @@ void main() {
         'w-1/2',
         'min-w-10',
         'max-w-sm',
+        'w-10 min-w-full',
       ];
       const List<String> heights = [
         '',

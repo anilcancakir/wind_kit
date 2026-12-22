@@ -21,8 +21,9 @@ bool wReducesMotion(BuildContext context) {
 }
 
 /// [requested] for a transition that moves, resizes or scales: zero when it
-/// is null or when [wReducesMotion]. A fade keeps its own duration, because it
-/// is the accepted replacement for movement.
+/// is null or when [wReducesMotion]. A fade keeps its own duration (which
+/// Flutter itself shortens under Android's setting), because it is the accepted
+/// replacement for movement.
 Duration wMotionDuration(BuildContext context, Duration? requested) {
   if (requested == null || requested == Duration.zero) return Duration.zero;
 

@@ -82,6 +82,18 @@ class WindAnchorState {
     isDisabled: false,
   );
 
+  /// This state with the press left out.
+  @internal
+  WindAnchorState get resting => isPressed
+      ? WindAnchorState(
+          isHovering: isHovering,
+          isFocused: isFocused,
+          hasPrimaryFocus: hasPrimaryFocus,
+          isDisabled: isDisabled,
+          customStates: customStates,
+        )
+      : this;
+
   /// Overrides the equality operator to compare instances based on their properties.
   @override
   bool operator ==(Object other) {

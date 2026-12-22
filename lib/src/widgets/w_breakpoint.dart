@@ -91,7 +91,7 @@ class WBreakpoint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WBreakpoint');
-    final windContext = WindContext.build(context);
+    final windContext = WindContext.build(context, readsPress: false);
     return _resolve(windContext)(context);
   }
 

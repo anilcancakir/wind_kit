@@ -88,6 +88,22 @@ void main() {
       expect(paintedWidth(tester), closeTo(50, 0.001));
     });
 
+    testWidgets('a base scale keeps the child State across a breakpoint', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(500, 800);
+      await pumpDiv(tester, 'scale-100 md:scale-50');
+      final State before = tester.state(find.byType(_Probe));
+
+      tester.view.physicalSize = const Size(1000, 800);
+      await tester.pumpAndSettle();
+
+      expect(paintedWidth(tester), closeTo(50, 0.001));
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
     testWidgets('builds no scale without a scale class', (tester) async {
       await pumpDiv(tester, 'p-4 selected:bg-red-500 duration-100');
 

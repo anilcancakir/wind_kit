@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/platform_service.dart';
@@ -72,7 +73,16 @@ class WindContext {
   /// Checks if a custom state is active.
   bool hasState(String state) => activeStates.contains(state);
 
-  factory WindContext.build(BuildContext context, {Set<String>? states}) {
+  /// Reads the theme, the screen and the enclosing anchor from [context], and
+  /// subscribes it to them.
+  ///
+  /// With [readsPress] false a press of the anchor neither rebuilds [context]
+  /// nor shows in [activeStates]: for a caller whose classes name no `active:`.
+  factory WindContext.build(
+    BuildContext context, {
+    Set<String>? states,
+    bool readsPress = true,
+  }) {
     final theme = WindTheme.dataOf(context);
     WindPerfCounters.recordInheritedRead(WindInheritedRead.windTheme);
     // The size aspect only: breakpoints read the width and `w-screen` /
@@ -87,7 +97,10 @@ class WindContext {
     final platformService = WindPlatformService();
 
     final pressableState =
-        WindAnchorStateProvider.of(context) ?? WindAnchorState.none;
+        (readsPress
+            ? WindAnchorStateProvider.of(context)
+            : WindAnchorStateProvider.restingOf(context)) ??
+        WindAnchorState.none;
 
     // Build unified activeStates set
     final Set<String> builtStates = {
@@ -144,7 +157,39 @@ class WindContext {
   static bool readsScreenSize(String? className) =>
       className != null && _screenClassRegex.hasMatch(className);
 
+  /// The number of distinct themes the style caches hold at once. An app has
+  /// one or two; a theme rebuilt with new values every frame would otherwise
+  /// add a set of entries per frame.
+  @internal
+  static const int maxThemes = 8;
+
+  static final Expando<int> _themeIdByInstance = Expando<int>();
+  static final Map<WindThemeData, int> _themeIdByValue = {};
+  static int _lastThemeId = 0;
+
+  /// A number standing for every value of [theme] in [cacheKey]; equal themes
+  /// share it, so a host that rebuilds an equal [WindThemeData] on each build
+  /// keeps its cached styles.
+  ///
+  /// The instance lookup answers a build in constant time; the theme's maps
+  /// are compared once per new instance.
+  @internal
+  int get themeId => _themeIdByInstance[theme] ??= _themeIdFor(theme);
+
+  static int _themeIdFor(WindThemeData theme) {
+    final int id = _themeIdByValue[theme] ??= ++_lastThemeId;
+    if (_themeIdByValue.length > maxThemes) {
+      _themeIdByValue.remove(_themeIdByValue.keys.first);
+    }
+
+    return id;
+  }
+
   /// Generates a unique cache key based on the current context and class name.
+  ///
+  /// The theme joins the key as [themeId], because the parsers read its
+  /// colours, scales and spacing unit: without it a changed theme, or a nested
+  /// `WindTheme`, would be served the styles parsed under the other one.
   ///
   /// The screen size joins the key only for a [className] with a class that
   /// reads it ([readsScreenSize]); [screenSize] false leaves it out, giving
@@ -158,6 +203,6 @@ class WindContext {
     final screenKey = screenSize && readsScreenSize(className)
         ? ':${screenWidth}x$screenHeight'
         : '';
-    return "$className:$activeBreakpoint:${theme.brightness}:$platform:$isTelevision$statesKey$screenKey";
+    return "$className:$activeBreakpoint:$themeId:$platform$statesKey$screenKey";
   }
 }

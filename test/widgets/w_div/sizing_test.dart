@@ -64,6 +64,92 @@ void main() {
     });
   });
 
+  // CSS resolves a conflict as max(min, min(size, max)): the maximum cuts the
+  // size, and a minimum above the maximum wins (issue #393).
+  group('A size in conflict with its limits', () {
+    const Map<String, double> widths = {
+      'w-96 max-w-10': 40,
+      'max-w-10 w-screen': 40,
+      'min-w-96 max-w-10': 384,
+      'min-w-full max-w-10': 800,
+      'w-10 min-w-96': 384,
+      'w-20 min-w-96 max-w-10': 384,
+      'w-20 min-w-10 max-w-96': 80,
+    };
+    const Map<String, double> heights = {
+      'h-96 max-h-10': 40,
+      'min-h-96 max-h-10': 384,
+      'min-h-screen max-h-10': 600,
+      'h-10 min-h-96': 384,
+    };
+    final Map<String, Widget Function(String className)> widgets = {
+      'WDiv': (String className) => WDiv(
+        className: className,
+        child: const SizedBox(width: 5, height: 5),
+      ),
+      'WDiv with a background': (String className) => WDiv(
+        className: 'bg-red-500 $className',
+        child: const SizedBox(width: 5, height: 5),
+      ),
+      'WDiv with a clip': (String className) => WDiv(
+        className: 'overflow-hidden $className',
+        child: const SizedBox(width: 5, height: 5),
+      ),
+      'WText': (String className) => WText('a', className: className),
+      'WButton': (String className) => WButton(
+        className: className,
+        child: const SizedBox(width: 5, height: 5),
+      ),
+      'WInput': (String className) => WInput(className: className),
+    };
+
+    for (final MapEntry<String, Widget Function(String)> widget
+        in widgets.entries) {
+      testWidgets('${widget.key} takes the CSS size', (tester) async {
+        for (final (Map<String, double> cases, bool horizontal) in [
+          (widths, true),
+          (heights, false),
+        ]) {
+          for (final MapEntry<String, double> expected in cases.entries) {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: WindTheme(
+                  data: WindThemeData(),
+                  child: Scaffold(
+                    body: Center(
+                      key: UniqueKey(),
+                      child: widget.value(expected.key),
+                    ),
+                  ),
+                ),
+              ),
+            );
+
+            final Size size = tester.getSize(
+              find
+                  .descendant(
+                    of: find.byType(Center).first,
+                    matching: find.byWidgetPredicate(
+                      (Widget found) =>
+                          found is WDiv ||
+                          found is WText ||
+                          found is WButton ||
+                          found is WInput,
+                    ),
+                  )
+                  .first,
+            );
+            expect(
+              horizontal ? size.width : size.height,
+              expected.value,
+              reason: '${widget.key} "${expected.key}"',
+            );
+          }
+        }
+      });
+    }
+  });
+
   // Pinned against the geometry `Container` produced before the box model was
   // rebuilt from primitives. Each case exercises one of the three behaviours
   // that rebuild has to reproduce: a childless box expanding through

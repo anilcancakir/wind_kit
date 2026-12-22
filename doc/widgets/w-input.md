@@ -212,7 +212,7 @@ WInput(
 <a name="accessibility"></a>
 ## Accessibility
 
-`WInput` emits exactly **one** typeable textbox semantics node. Its accessible name is `semanticLabel` when provided, falling back to `placeholder`. This single-node shape ensures label-by-text locators (e.g., Playwright `getByLabel`, `tapir` label lookup) resolve cleanly with no duplicate accessible names.
+`WInput` emits exactly **one** typeable textbox semantics node. Its accessible name is `semanticLabel` when provided, falling back to `placeholder`. This single-node shape ensures label-by-text locators (e.g., Playwright `getByLabel`, `tapir` label lookup) resolve cleanly with no duplicate accessible names. A `prefix` and a `suffix` each hold a node of their own under it, so an eye button stays a button and a text prefix is not part of the name.
 
 `InputType.password` fields report `isObscured: true` in the semantics tree so screen readers announce the field as a password input.
 
@@ -270,6 +270,8 @@ WInput(
 | Colours | `bg-{color}`, `text-{color}` |
 | Borders | `border`, `border-{n}`, `rounded-{size}`, `border-{color}` |
 | Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}` |
+
+A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

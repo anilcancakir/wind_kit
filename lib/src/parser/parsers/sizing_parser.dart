@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../wind_context.dart';
@@ -265,13 +267,18 @@ class SizingParser implements WindParserInterface {
         maxHeight != null;
 
     if (constraintsChanged) {
-      final newConstraints = (styles.constraints ?? const BoxConstraints())
-          .copyWith(
-            minWidth: minWidth,
-            maxWidth: maxWidth,
-            minHeight: minHeight,
-            maxHeight: maxHeight,
-          );
+      final limits = (styles.constraints ?? const BoxConstraints()).copyWith(
+        minWidth: minWidth,
+        maxWidth: maxWidth,
+        minHeight: minHeight,
+        maxHeight: maxHeight,
+      );
+      // A minimum above its maximum wins, as in CSS; left as it is, the box
+      // would throw on non-normalized constraints.
+      final newConstraints = limits.copyWith(
+        maxWidth: math.max(limits.minWidth, limits.maxWidth),
+        maxHeight: math.max(limits.minHeight, limits.maxHeight),
+      );
 
       return styles.copyWith(
         width: width,

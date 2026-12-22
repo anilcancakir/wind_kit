@@ -297,4 +297,39 @@ void main() {
       expect(transform(tester).dy, 0);
     });
   });
+
+  testWidgets("Android's own setting shortens the fade to a twentieth", (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    for (final Set<String> states in [
+      const <String>{},
+      {'selected'},
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: WDiv(
+              className: 'selected:opacity-0 duration-1000',
+              states: states,
+              child: const _Probe(),
+            ),
+          ),
+        ),
+      );
+    }
+    double opacity() => tester
+        .widget<FadeTransition>(inProbeAncestors(FadeTransition))
+        .opacity
+        .value;
+
+    await tester.pump(const Duration(milliseconds: 25));
+    expect(opacity(), closeTo(0.5, 0.001));
+
+    await tester.pump(const Duration(milliseconds: 25));
+    expect(opacity(), 0);
+  });
 }

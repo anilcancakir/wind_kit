@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
 import 'alias_expander.dart';
@@ -45,9 +46,8 @@ import 'wind_style.dart';
 /// Cache keys are generated from the [WindContext.cacheKey] method and include:
 /// - `className` - The input utility string
 /// - `activeBreakpoint` - Current responsive breakpoint ('base', 'sm', 'md', etc.)
-/// - `brightness` - Theme brightness (light/dark mode)
+/// - `theme` - A number standing for the values of the [WindThemeData], brightness and `television` included
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
-/// - `television` - Whether the theme says the app runs on a television
 /// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
 /// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
 ///
@@ -91,6 +91,9 @@ class WindParser {
   /// Size-less cache key to the full key last stored for it, for the
   /// classNames whose key carries the screen size.
   static final Map<String, String> _screenKeyedEntries = {};
+
+  /// The [WindContext.themeId]s the caches hold entries for.
+  static final Set<int> _cachedThemes = {};
 
   /// Alias keys already warned about this session (debug-only).
   ///
@@ -182,15 +185,10 @@ class WindParser {
 
   /// Clears the entire style cache.
   ///
-  /// Use this when theme data changes or during testing to force
-  /// re-parsing of all cached styles. The cache is automatically
-  /// invalidated per unique context, so manual clearing is rarely needed.
+  /// Tests call it in `setUp`, because the cache outlives a test. An app does
+  /// not need it: a changed theme has its own entries.
   static void clearCache() {
-    _styleCache.clear();
-    _screenKeyedEntries.clear();
-    _shapeCache.clear();
-    _shapeByKey.clear();
-    _screenShapeKeys.clear();
+    _clearEntries();
     debugShapeParseCount = 0;
     _warnedAliases.clear();
     // The counters describe this cache's behaviour, so they only mean anything
@@ -201,11 +199,57 @@ class WindParser {
     WindPerfCounters.reset();
   }
 
+  static void _clearEntries() {
+    _styleCache.clear();
+    _screenKeyedEntries.clear();
+    _shapeCache.clear();
+    _shapeByKey.clear();
+    _screenShapeKeys.clear();
+    _cachedThemes.clear();
+  }
+
+  /// The cache key of [expanded] in [windContext].
+  ///
+  /// Drops every entry when a theme past [WindContext.maxThemes] arrives, so a
+  /// theme whose values change each frame cannot grow the caches without end.
+  /// The counters keep running: only [clearCache] resets them.
+  static String _keyFor(String expanded, WindContext windContext) {
+    if (_cachedThemes.add(windContext.themeId) &&
+        _cachedThemes.length > WindContext.maxThemes) {
+      _clearEntries();
+      _cachedThemes.add(windContext.themeId);
+    }
+
+    return windContext.cacheKey(expanded);
+  }
+
   /// Number of entries currently held in the style cache.
   ///
   /// Useful for tests that verify cache-key behavior (e.g. that inline
   /// render-time props do not create extra cache entries).
   static int get cacheSize => _styleCache.length;
+
+  /// Whether a class of [className], an alias included, follows a press: the
+  /// widgets it is false for sit a press of their anchor out.
+  @internal
+  static bool readsPress(String? className, BuildContext context) {
+    if (className == null) return false;
+    if (className.contains('active:')) return true;
+
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    if (theme == null) return false;
+
+    // The theme is asked once, so an app whose aliases name no `active:` pays
+    // no expansion here.
+    final bool aliased = _aliasesReadPress[theme.aliases] ??= theme
+        .aliases
+        .values
+        .any((String classes) => classes.contains('active:'));
+
+    return aliased && expandThemeAliases(className, theme).contains('active:');
+  }
+
+  static final Expando<bool> _aliasesReadPress = Expando<bool>();
 
   /// Parses a className string into a [WindStyle] object.
   ///
@@ -237,7 +281,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(context, states: states);
+    final windContext = WindContext.build(
+      context,
+      states: states,
+      readsPress: readsPress(className, context),
+    );
 
     // Expand user-defined aliases BEFORE the cache key is computed so the key
     // reflects the resolved tokens: two themes whose alias maps differ for the
@@ -256,9 +304,16 @@ class WindParser {
       _warnOnShadowedAliases(windContext.theme.aliases);
     }
 
-    final cacheKey = windContext.cacheKey(expanded);
+    // A parse on a base style stays out of the cache, so it takes no key: its
+    // theme would push the cached ones out.
+    if (baseStyle != null) {
+      WindPerfCounters.recordCacheBypass();
+      return _parseClasses(expanded, windContext, baseStyle);
+    }
 
-    return _styleFor(expanded, windContext, cacheKey, baseStyle);
+    final cacheKey = _keyFor(expanded, windContext);
+
+    return _styleFor(expanded, windContext, cacheKey, null);
   }
 
   /// [parse], plus the wrappers some state of [className] can emit: null
@@ -287,7 +342,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(context, states: states);
+    final windContext = WindContext.build(
+      context,
+      states: states,
+      readsPress: readsPress(className, context),
+    );
     final expanded = expandThemeAliases(
       className,
       windContext.theme,
@@ -298,7 +357,7 @@ class WindParser {
       _warnOnShadowedAliases(windContext.theme.aliases);
     }
 
-    final cacheKey = windContext.cacheKey(expanded);
+    final cacheKey = _keyFor(expanded, windContext);
     final WindStyle style = _styleFor(
       expanded,
       windContext,

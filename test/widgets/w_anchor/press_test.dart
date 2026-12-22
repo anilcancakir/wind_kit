@@ -112,6 +112,107 @@ void main() {
       expect(background(tester, box), const Color(0xffffffff));
     });
 
+    testWidgets('rebuilds only what names active:, an alias included', (
+      tester,
+    ) async {
+      WindPerfCounters.enabled = true;
+      addTearDown(() => WindPerfCounters.enabled = false);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(
+              aliases: const {
+                'row': 'p-4 active:bg-gray-100',
+                'plain': 'p-4 bg-white',
+              },
+            ),
+            child: Scaffold(
+              body: WAnchor(
+                onTap: () {},
+                child: const Column(
+                  children: [
+                    WText('Title', className: 'text-lg'),
+                    WDiv(className: 'plain hover:bg-gray-50'),
+                    WDiv(className: 'p-2'),
+                    WCheckbox(value: true),
+                    WDiv(className: 'row'),
+                    WText('Press', className: 'active:text-red-500'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      WindPerfCounters.reset();
+
+      final TestGesture gesture = await hold(tester, find.text('Title'));
+
+      expect(WindPerfCounters.widgetBuilds['WDiv'], 1);
+      expect(WindPerfCounters.widgetBuilds['WText'], 1);
+      expect(WindPerfCounters.widgetBuilds['WCheckbox'], isNull);
+      await gesture.up();
+      await tester.pump();
+    });
+
+    testWidgets('a div that rebuilds while held does not keep the press', (
+      tester,
+    ) async {
+      final ValueNotifier<String> classes = ValueNotifier('p-4');
+      addTearDown(classes.dispose);
+      const Key box = Key('box');
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            onTap: () {},
+            child: ValueListenableBuilder<String>(
+              valueListenable: classes,
+              builder: (_, value, _) =>
+                  WDiv(key: box, className: value, child: const _Probe()),
+            ),
+          ),
+        ),
+      );
+      final TestGesture gesture = await hold(tester, find.byType(_Probe));
+
+      classes.value = 'p-4 bg-white active:bg-gray-100';
+      await tester.pump();
+      expect(background(tester, box), const Color(0xfff3f4f6));
+
+      await gesture.up();
+      await tester.pump();
+      expect(background(tester, box), const Color(0xffffffff));
+    });
+
+    testWidgets('a button inside a card presses the card too', (tester) async {
+      const Key card = Key('card');
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            onTap: () {},
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _Probe(key: card),
+                WButton(onTap: () {}, child: const Text('Buy')),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final TestGesture gesture = await hold(tester, find.text('Buy'));
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(
+        find.descendant(of: find.byKey(card), matching: pressed()),
+        findsOneWidget,
+      );
+      await gesture.up();
+      await tester.pump();
+      expect(pressed(), findsNothing);
+    });
+
     testWidgets('stays off where nothing can be tapped', (tester) async {
       const Key box = Key('box');
       await tester.pumpWidget(

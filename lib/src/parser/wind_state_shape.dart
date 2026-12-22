@@ -195,36 +195,24 @@ class WindStateShape {
   /// Which of the minimum and maximum width and height of the constraints a
   /// `WDiv` box receives under [style] are finite.
   ///
-  /// It combines the size with the `min-*` and `max-*` bounds as `WDiv`
-  /// does, and a held box without either receives an empty
-  /// `BoxConstraints`. A full factor (`w-full`) tightens its axis to an
-  /// infinite size, which clamps both bounds to the maximum.
+  /// It cuts the size to the `min-*` and `max-*` bounds as `WDiv` does, and
+  /// a held box without either receives an empty `BoxConstraints`. A full
+  /// factor (`w-full`) then tightens its axis to an infinite size, which
+  /// clamps both bounds to the maximum, so a size beside it stays.
   static String _finiteBounds(WindStyle style) {
-    final BoxConstraints? limits = style.constraints;
-    String axis(double? size, double? min, double? max, double? factor) {
-      final bool finiteMax =
-          (max?.isFinite ?? false) || (size?.isFinite ?? false);
-      final bool finiteMin = factor == 1.0
-          ? finiteMax
-          : (size ?? min ?? 0).isFinite;
+    final BoxConstraints bounds = (style.constraints ?? const BoxConstraints())
+        .tighten(width: style.width, height: style.height)
+        .tighten(
+          width: style.widthFactor == 1.0 ? double.infinity : null,
+          height: style.heightFactor == 1.0 ? double.infinity : null,
+        );
 
-      return '$finiteMin:$finiteMax';
-    }
-
-    final String width = axis(
-      style.width,
-      limits?.minWidth,
-      limits?.maxWidth,
-      style.widthFactor,
-    );
-    final String height = axis(
-      style.height,
-      limits?.minHeight,
-      limits?.maxHeight,
-      style.heightFactor,
-    );
-
-    return '$width:$height';
+    return [
+      bounds.minWidth,
+      bounds.maxWidth,
+      bounds.minHeight,
+      bounds.maxHeight,
+    ].map((double bound) => bound.isFinite).join(':');
   }
 
   static bool _insets(EdgeInsetsGeometry? insets) =>

@@ -6,6 +6,7 @@ Utilities for specifying the columns in a grid layout.
 - [Quick Reference](#quick-reference)
 - [Equal-Height Rows](#equal-height-rows)
 - [Column Span](#column-span)
+- [Placing the Items](#placing-the-items)
 - [Responsive](#responsive)
 - [Dark Mode](#dark-mode)
 - [Arbitrary Values](#arbitrary-values)
@@ -113,6 +114,17 @@ WDiv(
 - A grid narrower than its gaps has no column width, so on both paths every cell collapses to zero width, except a `col-span-full` (or a span of every column) cell, which still fills the row.
 - With `overflow-x-auto` or `overflow-x-scroll` the grid is a single `Row` and spans are ignored.
 - `row-span-*` is not supported.
+
+<a name="placing-the-items"></a>
+## Placing the Items
+
+`place-items-start`, `place-items-center` and `place-items-end` place each item in its own cell: across its column, and down the height of its row. A single child of a grid with no `grid-cols-*` takes the whole width, so this centres it in the box:
+
+```dart
+WDiv(className: 'grid place-items-center w-full h-40', child: badge)
+```
+
+See [Placing the Content of a Box](./flexbox.md#placing-the-content-of-a-box) for the boxes these classes apply to.
 
 <a name="responsive"></a>
 ## Responsive

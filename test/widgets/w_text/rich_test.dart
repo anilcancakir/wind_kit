@@ -505,6 +505,17 @@ void main() {
       ('slash', '/'),
       ('en dash', '\u2013'),
       ('em dash', '\u2014'),
+      ('hyphen character', '\u2010'),
+      ('pipe', '|'),
+      ('question mark', '?'),
+      ('exclamation mark', '!'),
+      ('closing brace', '}'),
+      ('ellipsis', '\u2026'),
+      ('soft hyphen', '\u00AD'),
+      ('thin space', '\u2009'),
+      ('en space', '\u2002'),
+      ('ideographic space', '\u3000'),
+      ('tab', '\t'),
       ('zero-width space', '\u200B'),
     ]) {
       testWidgets('joins the break a $name gives', (tester) async {
@@ -521,6 +532,16 @@ void main() {
         expect(drawn.replaceAll(joiner, ''), text.replaceAll('\u200B', ''));
       });
     }
+
+    testWidgets('a combining mark stays on the hyphen it belongs to', (
+      tester,
+    ) async {
+      await pumpAt(tester, 200, const [
+        WSpan('a-\u0301b-c', className: 'whitespace-nowrap'),
+      ]);
+
+      expect(plainTextOf(tester), 'a-\u0301b-${joiner}c');
+    });
 
     testWidgets('the joined characters add no width', (tester) async {
       Future<double> widthWith(String? className) async {

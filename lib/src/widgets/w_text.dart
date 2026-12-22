@@ -448,11 +448,6 @@ class WText extends StatelessWidget {
         .copyWith(backgroundColor: styles.decoration?.color);
   }
 
-  /// A `truncate` under any prefix.
-  static final RegExp _truncateClass = RegExp(
-    r'(?<!\S)(?:\S*:)?truncate(?!\S)',
-  );
-
   /// Whether a span of [spanClassName] turns wrapping off with
   /// `whitespace-nowrap` or `text-nowrap`.
   ///
@@ -466,21 +461,21 @@ class WText extends StatelessWidget {
   ) {
     if (spanStyles.softWrap != false) return false;
     final String expanded = wExpandThemeAliases(context, spanClassName)!;
-    if (!expanded.contains('truncate')) return true;
+    final String kept = WindClassFacts.of(expanded).withoutTruncate;
+    if (kept == expanded) return true;
 
-    return WindParser.parse(
-          expanded.replaceAll(_truncateClass, ''),
-          context,
-          states: states,
-        ).softWrap ==
-        false;
+    return WindParser.parse(kept, context, states: states).softWrap == false;
   }
 
-  /// The places inside a text where a line may break without a space: behind a
-  /// hyphen, a slash and a dash, and in front of an em dash. The ends of the
-  /// text do not count, since the break there belongs to the paragraph.
+  /// The places inside a text where a line may break without a plain space:
+  /// behind a hyphen, a slash, a dash, a pipe, `?`, `!`, `}`, an ellipsis, a tab
+  /// and the other spaces, and in front of an em dash. A combining mark stays on
+  /// its character, and the ends of the text do not count, since the break there
+  /// belongs to the paragraph.
   static final RegExp _breakBetween = RegExp(
-    r'(?<=[-/\u2013\u2014])(?=.)|(?<=.)(?=\u2014)',
+    r'(?<=[\-/|?!}\t\u00AD\u2002-\u2006\u2008-\u200A\u2010\u2012-\u2014\u2026\u3000])'
+    r'(?=.)(?!\p{M})|(?<=.)(?=\u2014)',
+    unicode: true,
   );
 
   /// [text] without its break opportunities: Flutter has no wrap switch for a

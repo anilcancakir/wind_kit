@@ -132,13 +132,14 @@ The style of the `WText` is the base, and a span changes only what its own `clas
 | `hidden` | Drops the span, from the semantics as well. |
 | Padding, margin, size, flex, alignment, borders, `truncate`, `line-clamp-{n}` | Ignored. On the `WText` they cover the whole paragraph. |
 
-Flutter has no wrap switch for a part of a paragraph, so `whitespace-nowrap` draws the span with no-break spaces, and with invisible word joiners at a hyphen, a slash, a dash or a zero-width space. A few things follow from that:
+Flutter has no wrap switch for a part of a paragraph, so `whitespace-nowrap` draws the span with no-break spaces, and with invisible word joiners where a line could break without a space (a hyphen, a slash, a dash, a pipe, `?`, `!`, an ellipsis, a tab, a thin or a zero-width space). A few things follow from that:
 
 - A span longer than the line still breaks, inside a word.
 - Put the space between two spans in the one that may wrap: a space at the edge of a `whitespace-nowrap` span holds on to its neighbour.
-- Text without spaces, such as Chinese or Japanese, can still break between its characters.
+- Text without spaces, such as Chinese or Japanese, can still break between its characters, and so can an emoji that touches a word.
+- In right-to-left text two numbers with a space between them (`10 20`) keep their order as one number group, so they read left to right. Give each its own span to avoid that.
 - `tracking-*` adds one extra step at each word joiner.
-- A screen reader gets the original text, while text copied from a selection carries the no-break characters.
+- A screen reader gets the original text, while text copied from a selection carries the no-break characters. With `selectable`, the offsets a screen reader gets for a selection count the joiners too.
 
 The paragraph reads as one string in one node; `semanticsLabel` replaces all of it.
 

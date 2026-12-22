@@ -66,6 +66,14 @@ void main() {
     );
   });
 
+  test('withoutTruncate drops truncate under any prefix, and only that', () {
+    expect(
+      of('p-4 truncate md:truncate dark:hover:truncate text-truncate x')
+          .withoutTruncate,
+      'p-4 text-truncate x',
+    );
+  });
+
   test('no-shrink tokens count under a prefix', () {
     expect(of('shrink-0').neverShrinks, isTrue);
     expect(of('hover:flex-none').neverShrinks, isTrue);

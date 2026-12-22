@@ -30,7 +30,7 @@ import 'package:flutter/foundation.dart';
 /// )
 /// ```
 @immutable
-class WSpan {
+final class WSpan {
   /// The text of this part, the spaces to its neighbours included.
   final String text;
 

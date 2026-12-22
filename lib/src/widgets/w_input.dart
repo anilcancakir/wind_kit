@@ -977,6 +977,12 @@ class _WInputState extends State<WInput>
     // Flutter web disables a text field that reports no `enabled`.
     final EdgeInsets contentPadding = styles.padding ?? _defaultContentPadding;
     if (widget.prefix != null || widget.suffix != null) {
+      if (widget.prefix != null) {
+        WindPerfCounters.recordWrapperEmission('Semantics');
+      }
+      if (widget.suffix != null) {
+        WindPerfCounters.recordWrapperEmission('Semantics');
+      }
       field = Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [

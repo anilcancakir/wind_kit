@@ -1348,20 +1348,27 @@ void main() {
 
       // Flutter web renders a text field whose node reports no `enabled` as a
       // disabled `<input>`, which takes no typing.
-      testWidgets('a focusable suffix leaves the label and enabled on the text '
-          'field', (tester) async {
-        for (final bool enabled in [true, false]) {
+      testWidgets('a focusable prefix or suffix leaves the label and enabled '
+          'on the text field and keeps a node of its own', (tester) async {
+        final Widget eye = WAnchor(
+          semanticLabel: 'Show password',
+          onTap: () {},
+          child: const WText('x'),
+        );
+
+        for (final (bool enabled, bool leading) in [
+          (true, false),
+          (false, false),
+          (true, true),
+        ]) {
           await tester.pumpWidget(
             wrapWithTheme(
               WInput(
                 type: InputType.password,
                 placeholder: 'Password',
                 enabled: enabled,
-                suffix: WAnchor(
-                  semanticLabel: 'Show password',
-                  onTap: () {},
-                  child: const WText('x'),
-                ),
+                prefix: leading ? eye : null,
+                suffix: leading ? null : eye,
               ),
             ),
           );
@@ -1375,7 +1382,27 @@ void main() {
             node.flagsCollection.isEnabled,
             enabled ? Tristate.isTrue : Tristate.isFalse,
           );
+
+          final SemanticsNode button = tester.getSemantics(
+            find.byType(WAnchor),
+          );
+          expect(button, isNot(same(node)));
+          expect(button.label, 'Show password');
+          expect(button.flagsCollection.isButton, isTrue);
         }
+      });
+
+      testWidgets('a text prefix is read apart from the field name', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WInput(placeholder: 'Price', prefix: WText('TL')),
+          ),
+        );
+
+        expect(tester.getSemantics(find.byType(EditableText)).label, 'Price');
+        expect(tester.getSemantics(find.text('TL')).label, 'TL');
       });
     });
 

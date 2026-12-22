@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`WText.rich([WSpan('Stir '), WSpan('6 minutes', className: 'font-bold whitespace-nowrap')], className: 'text-lg')` draws one paragraph whose parts carry their own className.** A `flex-row` gives each piece its own box and a `wrap` breaks only between the pieces, so an app dropped to a native `Text.rich` and lost the `dark:` pairs, aliases and states for those parts. A span merges what its className sets over the paragraph: an em `tracking-*` and a pixel `leading-*` resolve against the size the span is drawn at, numeric variants compose by tag, a case transform is inherited and reads a word across spans, and `hidden` drops the span. Flutter has no wrap switch for part of a paragraph and a `WidgetSpan` would leave its selection and its semantics, so `whitespace-nowrap` on a span draws no-break spaces and word joiners while a screen reader gets the original text. `WText.data` is a getter now; for a rich text it joins the span texts. `lib/src/widgets/w_text.dart`, `lib/src/widgets/w_span.dart` (#410)
+
 ## [1.19.0] - 2026-12-22
 
 ### Added

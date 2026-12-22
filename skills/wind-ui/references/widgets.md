@@ -140,6 +140,27 @@ Behaviour:
 - No animation or opacity at the text level; wrap in `WDiv` for those.
 - Text transformation (`uppercase` / `lowercase` / `capitalize`) applied at core level before rendering.
 
+#### `WText.rich` and `WSpan`
+
+One paragraph whose parts carry their own className. `WText.rich(List<WSpan> spans, {...})` takes the named parameters above; `const WSpan(String text, {String? className})` is a value, not a widget: no nesting, no tap.
+
+```dart
+WText.rich(
+  [
+    WSpan('Stir for '),
+    WSpan('6 minutes', className: 'text-orange-600 dark:text-orange-400 whitespace-nowrap'),
+    WSpan(' over low heat.'),
+  ],
+  className: 'text-lg text-gray-800 dark:text-gray-100',
+)
+```
+
+- A span merges only what its className sets over the paragraph: colour, size, weight, style, family, decoration, tracking, leading, numeric variants, case transform (`normal-case` turns the paragraph's off) and a solid `bg-*`. Its `text-*` wins over the paragraph's `foregroundColor`.
+- Box classes on a span (padding, margin, size, flex, alignment, `truncate`, `line-clamp-N`) are ignored; put them on the `WText`, where they cover the whole paragraph.
+- `whitespace-nowrap` keeps a span on one line; write the space to its neighbours in the neighbouring spans. A span longer than the line still breaks, inside a word.
+- `hidden` (with any prefix) drops the span, from the semantics too. `hover:` needs an anchor around the text, as on any `WText`.
+- `data` is the text of all spans joined. `semanticsLabel` replaces the whole paragraph.
+
 ### `WIcon`
 
 Material icon. Use `_outlined` variants by convention.

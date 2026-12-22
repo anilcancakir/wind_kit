@@ -128,6 +128,21 @@ class WTextExamplePage extends StatelessWidget {
           ),
         ),
         ExampleSection(
+          title: 'Rich Text',
+          description: 'WText.rich draws one paragraph; each WSpan carries its own className. whitespace-nowrap keeps a span on one line.',
+          child: const WText.rich([
+            WSpan('Stir until it thickens, '),
+            WSpan(
+              '6 minutes',
+              className:
+                  'text-orange-600 dark:text-orange-400 whitespace-nowrap',
+            ),
+            WSpan(' over low heat, then add '),
+            WSpan('250 ml', className: 'font-bold whitespace-nowrap'),
+            WSpan(' of stock.'),
+          ], className: 'text-lg text-slate-900 dark:text-white'),
+        ),
+        ExampleSection(
           title: 'Semantics Label',
           description: 'semanticsLabel is spoken by a screen reader in place of the visible text.',
           child: const WText(

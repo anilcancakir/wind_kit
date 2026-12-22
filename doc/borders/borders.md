@@ -80,6 +80,7 @@ When the sides have different widths (`border-t border-b-4 border-dashed`), each
 | `rounded-2xl` | `16px` | 2x Extra large |
 | `rounded-3xl` | `24px` | 3x Extra large |
 | `rounded-full` | `9999px` | Fully rounded (pill/circle) |
+| `rounded-[{n}px]` | `{n}px` | [Arbitrary radius](#arbitrary-values) |
 
 <a name="variants"></a>
 ## Variants
@@ -163,9 +164,16 @@ WDiv(className: 'border-[3px]')
 
 // Specific hex color
 WDiv(className: 'border-[#1da1f2]')
+
+// Specific radius, on every corner
+WDiv(className: 'rounded-[10px]')
+
+// Specific radius on one side or corner
+WDiv(className: 'rounded-t-[6px]')
+WDiv(className: 'rounded-br-[4.5]')
 ```
 
-Border radius has no arbitrary form: `rounded-[10px]` is dropped silently. Pick a scale step (`rounded-lg`) or add the value to the theme's `borderRadius`.
+An arbitrary radius is a number of logical pixels, with or without `px`, and takes the same side and corner forms as the presets. Anything else (`rounded-[50%]`, `rounded-[1rem]`, a negative value) is dropped silently.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

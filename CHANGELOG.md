@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`rounded-[6px]` rounds a box by exactly that many pixels, so a radius the scale does not name no longer needs a theme entry.** `px` is optional, decimals work (`rounded-[4.5]`), and every side and corner form takes it (`rounded-t-[6px]`, `rounded-br-[6]`); a later class wins as with the presets. No parser read the bracket form, so the class was dropped silently and the box stayed square. The number grammar is the one the bracketed padding classes use: `%`, `rem` and negative values are still dropped. A `rounded-[N]` class already in an app paints now. `lib/src/parser/parsers/border_parser.dart` (#406, #408)
+
 ### Changed
 
 - **BREAKING (behaviour): a ring is drawn only while a width class (`ring` or `ring-{n}`) is active, as in Tailwind, so `selected:ring-inset` or `error:ring-red-500` changes the ring you have instead of adding one.** `RingParser` returned early only when width, colour, offset and inset were all missing, and otherwise filled in a 3px width: an inset or colour meant to adjust a `focus:ring-2` painted a ring on a box that was not focused. `ring-inset`, `ring-offset-*` and a ring colour alone now leave the style as it was. If an app relied on a lone modifier for its ring, add a width that is active whenever the modifier is: `ring` for the 3px it used to draw (`ring-1`, `ring-2`, `ring-4` and `ring-8` also exist), so `error:ring-red-500` becomes `error:ring error:ring-red-500`; `focus:ring-2 dark:focus:ring-white` needs nothing, because the `focus:` width is active in dark mode too. A ring that comes from the `style:` prop is not a width class: `ring-red-500` beside it no longer rebuilds it at 3px, so put the width in the `className` to recolour it. Two things followed from the lone ring and go with it: a `WInput` with a ring colour and no width keeps the default selection highlight, and a `WDiv` whose `ring-inset` has no active width takes the `focusScale` lift (`ring-0 ring-inset` keeps it from lifting without drawing a ring). `lib/src/parser/parsers/ring_parser.dart` (#407, #409)

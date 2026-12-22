@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_parser.dart';
+import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
@@ -14,6 +15,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_keyboard_actions.dart';
 import 'w_text_selection.dart';
+import 'wind_percent_padding.dart';
 
 /// Input type enum for WInput widget
 ///
@@ -730,8 +732,9 @@ class _WInputState extends State<WInput>
     _clearanceAtLastBuild = _clearanceBelowCaret;
 
     // Build the states the field is in without focus, and with it. Both are
-    // parsed so the wrappers below can be decided by what the className can
-    // ever ask for rather than by what focus happens to ask for right now.
+    // parsed so the flex wrapper below can be decided by what focus can ask
+    // for rather than by what it asks for right now; the others follow the
+    // shape, which covers every state of the className.
     final Set<String> restStates = {
       ...?widget.states,
       if (!widget.enabled) 'disabled',
@@ -742,16 +745,23 @@ class _WInputState extends State<WInput>
     // One lookup for the whole build: the aliases below, the brightness and
     // the remote navigation further down.
     final WindThemeData? windTheme = WindTheme.maybeDataOf(context);
-    final String? className = widget.className;
+    // The field resolves no percentage padding, so one never takes a side
+    // from a pixel class or from the default.
+    final String? className = widget.className == null
+        ? null
+        : wWithoutPercentPadding(context, widget.className!);
     final bool focusAware =
         className != null &&
         (windTheme == null
                 ? className
                 : WindParser.expandThemeAliases(className, windTheme))
             .contains('focus:');
-    final WindStyle restStyles = className != null
-        ? WindParser.parse(className, context, states: restStates)
-        : const WindStyle();
+    final (
+      style: WindStyle restStyles,
+      shape: WindStateShape? shape,
+    ) = className != null
+        ? WindParser.parseWithShape(className, context, states: restStates)
+        : (style: const WindStyle(), shape: null);
     final WindStyle focusStyles = focusAware
         ? WindParser.parse(className, context, states: focusStates)
         : restStyles;
@@ -1031,14 +1041,14 @@ class _WInputState extends State<WInput>
     // which falls back to the field's default when className sets none.
     //
     // The wrapper is in the tree whenever the className has a ring in any
-    // state, and only its decoration changes: a wrapper that came and went with
-    // focus moved every descendant to a new depth, so the prefix, the suffix and
-    // the editable all remounted on each focus change. A focusable suffix (a
+    // state, a custom one included, and only its decoration changes: a wrapper
+    // that came and went with a state moved every descendant to a new depth, so
+    // the prefix, the suffix and the editable all remounted. A focusable suffix (a
     // password eye button) then dropped the focus it had just taken, and Tab
     // never left the field. Unfocused, the decoration paints nothing but keeps
     // the field's corner radius, so the wrapper hit-tests the rounded shape and
     // not the square box around it.
-    if (focusStyles.ringOutline != null) {
+    if (shape?.ring ?? (styles.ringOutline != null)) {
       final BoxDecoration? ring = _isFocused ? styles.ringOutline : null;
       WindPerfCounters.recordWrapperEmission('DecoratedBox');
       result = DecoratedBox(
@@ -1116,25 +1126,27 @@ class _WInputState extends State<WInput>
     if (styles.widthFactor == 1.0) width = double.infinity;
     if (styles.heightFactor == 1.0) height = double.infinity;
 
-    if (_boxShape(restStyles) != _boxShape(focusStyles)) {
-      // A `focus:m-2` or `focus:w-*` adds or drops a layout wrapper on focus,
-      // and `Container` elides itself when it has nothing to apply. The two
-      // wrappers it would have emitted are built explicitly instead, neutral
-      // (zero margin, unconstrained) in the state that sets nothing, so their
-      // presence follows the className and not the focus.
-      final BoxConstraints? constraints = width != null || height != null
-          ? styles.constraints?.tighten(width: width, height: height) ??
-                BoxConstraints.tightFor(width: width, height: height)
-          : styles.constraints;
-      WindPerfCounters.recordWrapperEmission('Padding');
-      WindPerfCounters.recordWrapperEmission('ConstrainedBox');
-      result = Padding(
-        padding: styles.margin ?? EdgeInsets.zero,
-        child: ConstrainedBox(
-          constraints: constraints ?? const BoxConstraints(),
-          child: result,
-        ),
-      );
+    if (shape != null) {
+      // A `focus:m-2` or `error:w-*` would add or drop a layout wrapper with
+      // its state, and `Container` elides itself when it has nothing to apply.
+      // The two wrappers it would have emitted are built explicitly instead,
+      // neutral (zero margin, unconstrained) in a state that sets nothing, so
+      // their presence follows the className and not the state.
+      if (shape.margin || shape.constraints || shape.fraction) {
+        final BoxConstraints? constraints = width != null || height != null
+            ? styles.constraints?.tighten(width: width, height: height) ??
+                  BoxConstraints.tightFor(width: width, height: height)
+            : styles.constraints;
+        WindPerfCounters.recordWrapperEmission('Padding');
+        WindPerfCounters.recordWrapperEmission('ConstrainedBox');
+        result = Padding(
+          padding: styles.margin ?? EdgeInsets.zero,
+          child: ConstrainedBox(
+            constraints: constraints ?? const BoxConstraints(),
+            child: result,
+          ),
+        );
+      }
     } else if (hasBoxProps) {
       WindPerfCounters.recordWrapperEmission('Container');
       result = Container(
@@ -1181,19 +1193,9 @@ class _WInputState extends State<WInput>
     return result;
   }
 
-  /// Which layout wrappers a style asks for around the field: a margin, and a
-  /// size or constraint. Two states that disagree make [build] emit the wrappers
-  /// for both, so focus never adds or drops one.
-  static (bool, bool) _boxShape(WindStyle style) => (
-    style.margin != null,
-    style.width != null ||
-        style.height != null ||
-        style.widthFactor == 1.0 ||
-        style.heightFactor == 1.0 ||
-        style.constraints != null,
-  );
-
   /// Which flex wrapper a style asks for: `flex-*` or a `flex-auto` style fit.
+  /// Rest and focus are compared because [WindStateShape] has no flex flag, so
+  /// a `flex-*` under a custom state still adds its wrapper with the state.
   static (bool, bool) _flexShape(WindStyle style) =>
       (style.flex != null, style.flexFit != null);
 

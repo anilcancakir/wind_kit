@@ -1,5 +1,6 @@
 import '../wind_context.dart';
 import '../wind_style.dart';
+import 'padding_parser.dart' show bracketNumberPattern;
 import 'wind_parser_interface.dart';
 
 /// One side's offset: logical pixels, or a percentage when [isPercent].
@@ -40,16 +41,11 @@ class PositionParser implements WindParserInterface {
     r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-(?<value>[a-zA-Z0-9./]+)$',
   );
 
-  /// The one number grammar of a bracketed value: `5`, `3.55` or `.5`, never
-  /// `5.` or `1.2.3`. Both regexes below use it, so the parser and
-  /// [hasPercentToken] always agree on which classes carry a percentage.
-  static const String _number = r'(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)';
-
   /// Regex for arbitrary offset classes
   /// e.g., top-[24px], left-[12px], -inset-[10px], left-[50%]
   static final _arbitraryOffsetRegex = RegExp(
     r'^-?(?<root>top|bottom|left|right|inset-x|inset-y|inset)-\[(?<value>' +
-        _number +
+        bracketNumberPattern +
         r')(?<unit>px|%)?\]$',
   );
 
@@ -57,7 +53,7 @@ class PositionParser implements WindParserInterface {
   /// `md:-left-[50%]`.
   static final _percentTokenRegex = RegExp(
     r'(?:^|\s|:)-?(?:top|bottom|left|right|inset-x|inset-y|inset)-\[(?![0.]+%)' +
-        _number +
+        bracketNumberPattern +
         r'%\](?=\s|$)',
   );
 

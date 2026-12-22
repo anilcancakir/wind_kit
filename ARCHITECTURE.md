@@ -11,6 +11,7 @@ lib/src/
 │   ├── wind_parser.dart      # Orchestrator: first-match-wins routing to the token parsers
 │   ├── alias_expander.dart   # Expands WindThemeData.aliases before the cache key is built
 │   ├── wind_style.dart       # Immutable value object (parse output)
+│   ├── wind_state_shape.dart # WindStateShape: the wrappers a className emits in any of its states
 │   ├── wind_context.dart     # Theme + breakpoint + brightness + platform + states
 │   └── parsers/              # one domain parser per token family (see .claude/rules/parsers.md)
 ├── theme/
@@ -43,6 +44,8 @@ WindStyle (immutable value object)
     ↓
 Widget.build()  // composes the Flutter tree from style fields
 ```
+
+`WDiv`, `WButton` and `WInput` call `WindParser.parseWithShape` instead, which returns the same style plus a `WindStateShape` when the className carries a state variant (`hover:`, `focus:`, `selected:` and so on; null otherwise). The shape names the wrappers any state of the className needs, and the widget emits those at every state with a no-op value, so a state change never remounts its children.
 
 ## Parser cache
 

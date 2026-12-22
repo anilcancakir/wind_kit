@@ -367,20 +367,12 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(context, states: states);
-    final expanded = expandedClassName(className, windContext.theme);
->>>>>>> 360ae94 (perf(parser): keep alias expansion and class scans out of the warm build)
-=======
     final windContext = WindContext.build(
       context,
       states: states,
       readsPress: readsPress(className, context),
     );
     final expanded = expandedClassName(className, windContext.theme);
-=======
-    final windContext = WindContext.build(context, states: states);
-    final expanded = expandedClassName(className, windContext.theme);
->>>>>>> 360ae94 (perf(parser): keep alias expansion and class scans out of the warm build)
 
     final cacheKey = _keyFor(expanded, windContext);
     final WindStyle style = _styleFor(

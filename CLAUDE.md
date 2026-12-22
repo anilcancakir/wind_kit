@@ -81,7 +81,7 @@ No production code without a failing test first. Zero analyzer issues, no format
 
 ## Release
 
-1. Open a `release:` PR that bumps `pubspec.yaml`, the `Version:` line above and the tag in `dartdoc_options.yaml` (`blob/X.Y.Z`), and promotes `[Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`. The skill's own `version:` moves when its content changed.
+1. Open a `release:` PR that bumps `pubspec.yaml`, the `Version:` line above and the tag in `dartdoc_options.yaml` (`blob/X.Y.Z`), and promotes `[Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`. The skill's own `version:` moves when its content changed. pub.dev rejects a `CHANGELOG.md` over 262144 bytes and the dry-run does not catch it, so move the oldest releases to `CHANGELOG-ARCHIVE.md` before the file gets there.
 2. After it merges, tag the merge commit with the bare version (`git tag 1.12.1 && git push origin 1.12.1`, no `v`). `publish.yml` runs from the tag; the pub.dev Admin tab holds repository `anilcancakir/wind_kit`, tag pattern `{{version}}` and push events only.
 3. A failed `Validate` is fixed forward: delete the tag (`git push --delete origin <tag>` and `git tag -d <tag>`), fix it on a PR and tag the new merge commit, because a re-run builds the same commit. If only `GitHub Release` fails after pub.dev accepted the version, use "Re-run failed jobs" (never "Re-run all jobs", where `publish` is rejected as a duplicate) or run `gh release create <tag> --title <tag> --latest --verify-tag --notes-file <file>`.
 

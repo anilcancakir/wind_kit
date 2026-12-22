@@ -275,7 +275,11 @@ class WindParser {
       _warnOnShadowedAliases(windContext.theme.aliases);
     }
 
-    final cacheKey = _keyFor(expanded, windContext);
+    // A parse on a base style stays out of the cache, so its theme must not
+    // push the cached ones out either.
+    final cacheKey = baseStyle == null
+        ? _keyFor(expanded, windContext)
+        : windContext.cacheKey(expanded);
 
     return _styleFor(expanded, windContext, cacheKey, baseStyle);
   }

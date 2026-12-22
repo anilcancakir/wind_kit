@@ -99,7 +99,7 @@ Wind uses a high-performance pipeline to transform strings into native Flutter s
 4. **Widget Application**: `W-prefixed` widgets consume this `WindStyle` to dynamically build the optimal Flutter widget hierarchy (e.g., injecting `Padding` or `DecoratedBox` only when needed).
 
 > [!NOTE]
-> Wind caches parsed styles in an unbounded map, keyed per context. Once a class string is parsed, subsequent renders retrieve the pre-computed style almost instantly. `WindParser.clearCache()` empties it.
+> Wind caches parsed styles in a map, keyed per context. Once a class string is parsed, subsequent renders retrieve the pre-computed style almost instantly. The map is emptied when a ninth distinct theme arrives, and by `WindParser.clearCache()`.
 
 <a name="quick-reference"></a>
 ## Quick Reference

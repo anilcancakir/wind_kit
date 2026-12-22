@@ -213,11 +213,12 @@ Border radius:
 | Token | Effect |
 |:---|:---|
 | `rounded` | Default radius (4 px) |
-| `rounded-{none|sm|md|lg|xl|2xl|3xl|full}` | Preset (none=0, sm=2, md=6, lg=8, xl=12, 2xl=16, 3xl=24, full=9999) |
-| `rounded-{t|r|b|l}` | Directional pair (`rounded-t-lg` rounds top corners) |
-| `rounded-{tl|tr|bl|br}` | Single corner |
-| `rounded-{t|r|b|l|tl|tr|bl|br}-{size}` | Directional/corner + size combos |
-| `rounded-[8px]` | Not supported: the parser drops it silently; use a scale step or the theme's `borderRadius` |
+| `rounded-{none\|sm\|md\|lg\|xl\|2xl\|3xl\|full}` | Preset (none=0, sm=2, md=6, lg=8, xl=12, 2xl=16, 3xl=24, full=9999) |
+| `rounded-{t\|r\|b\|l}` | Directional pair (`rounded-t-lg` rounds top corners) |
+| `rounded-{tl\|tr\|bl\|br}` | Single corner |
+| `rounded-{t\|r\|b\|l\|tl\|tr\|bl\|br}-{size}` | Directional/corner + size combos |
+| `rounded-[6px]` / `rounded-[4.5]` | Arbitrary pixel radius, `px` optional; `%`, `rem` and negatives drop silently |
+| `rounded-{t\|r\|b\|l\|tl\|tr\|bl\|br}-[6px]` | Arbitrary radius on a side or corner |
 
 Ring (Tailwind-style focus ring, implemented as `BoxShadow` with spread only):
 
@@ -447,7 +448,7 @@ Bracket syntax `[VALUE]` for one-off pixel-exact values where the theme scale do
 | Colours | `bg-[#hex]` `text-[#hex]` `border-[#hex]` `shadow-[#hex]` `ring-[#hex]` `fill-[#hex]` `stroke-[#hex]` | 3, 4, 6, or 8 hex digits with `#` |
 | Colour opacity | `{token}/{N}` | `bg-red-500/50`, `text-blue-300/75`. N is 0-100. |
 | Border width | `border-[N]` | `border-[3px]` |
-| Border radius | not supported | `rounded-[8px]` drops silently |
+| Border radius | `rounded-[N]` `rounded-t-[N]` `rounded-tl-[N]` | `rounded-[6px]`, `rounded-[4.5]`. Pixels only. |
 | Ring width | not supported | `ring-[3px]` drops silently |
 | Ring offset | not supported | `ring-offset-[2px]` has no effect; use `ring-offset-{0,1,2,4,8}` |
 | Font size | `text-[N]` / `text-[N]/[M]` | `text-[18px]`, `text-[18px]/[24px]` |

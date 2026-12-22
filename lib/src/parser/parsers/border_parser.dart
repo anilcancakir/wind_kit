@@ -7,6 +7,7 @@ import '../../theme/wind_theme_data.dart';
 import '../../utils/color_utils.dart';
 import '../wind_context.dart';
 import '../wind_style.dart';
+import 'padding_parser.dart' show bracketNumberPattern;
 import 'wind_parser_interface.dart';
 
 /// **Border & Radius Parser**
@@ -20,6 +21,8 @@ import 'wind_parser_interface.dart';
 /// - **Style:** `border-solid`, `border-none`, `border-dashed`, `border-dotted`
 /// - **Radius (Uniform):** `rounded`, `rounded-{preset}`, `rounded-full`, `rounded-none`
 /// - **Radius (Directional):** `rounded-{t|r|b|l|tl|tr|bl|br}`, `rounded-{t|r|b|l|tl|tr|bl|br}-{preset}`
+/// - **Radius (Arbitrary):** `rounded-[6px]`, `rounded-[4.5]` and the
+///   directional `rounded-t-[6px]`; pixels only, anything else is dropped
 ///
 /// Returns a [WindStyle] with resolved `BoxDecoration` border and borderRadius.
 /// A solid border is a plain [Border]; a dashed or dotted one is a
@@ -49,9 +52,25 @@ class BorderParser implements WindParserInterface {
     r'^border-(?:(?<color>[a-zA-Z]+)(?:-(?<shade>\d{2,3}))?|(?:\[(?<arbitrary>#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))\]))$',
   );
 
-  /// Regex for directional radius: rounded-t, rounded-tl, etc.
+  /// The bracket form of a pixel radius, `[6px]` or `[6]`.
+  static const String _bracketRadiusPattern =
+      r'\[(?<px>'
+      '$bracketNumberPattern'
+      r')(?:px)?\]';
+
+  /// Regex for directional radius: rounded-t, rounded-tl-lg, rounded-t-[6px]
   static final _directionalRadiusRegex = RegExp(
-    r'^rounded-(t|r|b|l|tl|tr|bl|br)(?:-(sm|md|lg|xl|2xl|3xl|full|none))?$',
+    r'^rounded-(?<side>t|r|b|l|tl|tr|bl|br)'
+    r'(?:-(?:(?<size>sm|md|lg|xl|2xl|3xl|full|none)|'
+    '$_bracketRadiusPattern'
+    r'))?$',
+  );
+
+  /// Regex for uniform arbitrary radius: rounded-[6px]
+  static final _arbitraryRadiusRegex = RegExp(
+    r'^rounded-'
+    '$_bracketRadiusPattern'
+    r'$',
   );
 
   /// Regex for uniform border width: border-0, border-2
@@ -74,8 +93,12 @@ class BorderParser implements WindParserInterface {
     return null;
   }
 
-  /// Get border radius from theme
+  /// The radius a uniform `rounded*` class names: an arbitrary pixel value or
+  /// a theme entry.
   double? _getBorderRadius(String className, WindThemeData theme) {
+    final arbitrary = _arbitraryRadiusRegex.firstMatch(className);
+    if (arbitrary != null) return double.parse(arbitrary.namedGroup('px')!);
+
     if (className == 'rounded') return theme.borderRadius['DEFAULT'];
     if (className == 'rounded-none') return theme.borderRadius['none'];
     if (className == 'rounded-full') return theme.borderRadius['full'];
@@ -306,10 +329,10 @@ class BorderParser implements WindParserInterface {
     double? topLeft, topRight, bottomLeft, bottomRight;
 
     for (final className in classes) {
-      // Check uniform radius from theme
-      final themeRadius = _getBorderRadius(className, theme);
-      if (themeRadius != null) {
-        uniformRadius = themeRadius;
+      // Check uniform radius
+      final wholeRadius = _getBorderRadius(className, theme);
+      if (wholeRadius != null) {
+        uniformRadius = wholeRadius;
         topLeft = topRight = bottomLeft = bottomRight = null;
         continue;
       }
@@ -317,13 +340,13 @@ class BorderParser implements WindParserInterface {
       // Check directional radius
       final match = _directionalRadiusRegex.firstMatch(className);
       if (match != null) {
-        final direction = match.group(1);
-        final sizeStr = match.group(2);
-        final radius = sizeStr != null
-            ? theme.borderRadius[sizeStr] ??
+        final direction = match.namedGroup('side');
+        final pixels = match.namedGroup('px');
+        final radius = pixels != null
+            ? double.parse(pixels)
+            : theme.borderRadius[match.namedGroup('size') ?? 'DEFAULT'] ??
                   theme.borderRadius['DEFAULT'] ??
-                  4.0
-            : theme.borderRadius['DEFAULT'] ?? 4.0;
+                  4.0;
 
         switch (direction) {
           case 't':

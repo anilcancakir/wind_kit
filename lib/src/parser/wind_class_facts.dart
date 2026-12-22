@@ -52,6 +52,48 @@ class WindClassFacts {
   /// Whether the text names `absolute`.
   late final bool isAbsolute = _className.contains('absolute');
 
+  // The `mentions*` facts search the text, not its tokens: false rules a class
+  // out, true can be another class around the same letters (`inactive:p-2`
+  // mentions `active:`), so the parse still decides.
+
+  /// Whether the text names the `hover:` prefix.
+  late final bool mentionsHover = _className.contains('hover:');
+
+  /// Whether the text names the `focus:` prefix.
+  late final bool mentionsFocus = _className.contains('focus:');
+
+  /// Whether the text names the `active:` prefix.
+  late final bool mentionsActive = _className.contains('active:');
+
+  /// Whether the text names the `tv:` prefix.
+  late final bool mentionsTv = _className.contains('tv:');
+
+  /// Whether the text names a `self-*`, `justify-self-*` or `place-self-*`.
+  late final bool mentionsSelf = _className.contains('self-');
+
+  /// Whether the text names a `col-span-*`.
+  late final bool mentionsColSpan = _className.contains('col-span-');
+
+  /// Whether the text names a `basis-*`.
+  late final bool mentionsBasis = _className.contains('basis-');
+
+  /// Whether the text names an `order-*`; a `border-*` counts too.
+  late final bool mentionsOrder = _className.contains('order-');
+
+  /// Whether the text names `selectable`.
+  late final bool mentionsSelectable = _className.contains('selectable');
+
+  /// Whether the text names an arbitrary percentage (`p-[4%]`).
+  late final bool mentionsPercent = _className.contains('%]');
+
+  /// The className without the classes behind a `tv:` prefix.
+  late final String withoutTv = classTokens(_className)
+      .where((String token) {
+        final List<String> parts = token.split(':');
+        return !parts.sublist(0, parts.length - 1).contains('tv');
+      })
+      .join(' ');
+
   /// Whether a percentage padding is present, under any prefix.
   late final bool hasPercentPadding = PaddingParser.hasPercentToken(_className);
 

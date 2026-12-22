@@ -281,7 +281,7 @@ class WindParser {
   @internal
   static bool readsPress(String? className, BuildContext context) {
     if (className == null) return false;
-    if (className.contains('active:')) return true;
+    if (WindClassFacts.of(className).mentionsActive) return true;
 
     final WindThemeData? theme = WindTheme.maybeDataOf(context);
     if (theme == null) return false;
@@ -293,7 +293,8 @@ class WindParser {
         .values
         .any((String classes) => classes.contains('active:'));
 
-    return aliased && expandedClassName(className, theme).contains('active:');
+    return aliased &&
+        WindClassFacts.of(expandedClassName(className, theme)).mentionsActive;
   }
 
   static final Expando<bool> _aliasesReadPress = Expando<bool>();

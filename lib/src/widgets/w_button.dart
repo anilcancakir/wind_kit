@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
@@ -413,9 +414,8 @@ class WButton extends StatelessWidget {
     final String? classes = className;
     if (classes == null) return button;
 
-    if (!wExpandThemeAliases(context, classes)!.contains('self-')) {
-      return button;
-    }
+    final String expanded = wExpandThemeAliases(context, classes)!;
+    if (!WindClassFacts.of(expanded).mentionsSelf) return button;
 
     final WindStyle styles = WindParser.parse(
       classes,

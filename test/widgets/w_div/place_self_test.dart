@@ -81,6 +81,16 @@ void main() {
       );
     });
 
+    testWidgets('an item sits at the end of its column and row', (
+      tester,
+    ) async {
+      // The row of 30 fills 70 to 100, so an item at its start would be at 70.
+      expect(
+        await placeIn(tester, 'grid grid-cols-2 place-items-end', before: 1),
+        const Offset(290, 90),
+      );
+    });
+
     for (final box in ['', 'relative']) {
       testWidgets('a short row keeps its columns ($box)', (tester) async {
         // Three columns of 100, the third one empty.

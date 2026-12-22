@@ -1632,9 +1632,12 @@ class WDiv extends StatelessWidget {
         final grid = Wrap(
           spacing: gapX,
           runSpacing: gapY,
-          crossAxisAlignment: switch (placeItems) {
-            AlignmentDirectional.center => WrapCrossAlignment.center,
-            AlignmentDirectional.bottomEnd => WrapCrossAlignment.end,
+          // The vertical half, which no text direction changes.
+          crossAxisAlignment: switch (placeItems
+              ?.resolve(TextDirection.ltr)
+              .y) {
+            0 => WrapCrossAlignment.center,
+            final double y when y > 0 => WrapCrossAlignment.end,
             _ => WrapCrossAlignment.start,
           },
           children: [

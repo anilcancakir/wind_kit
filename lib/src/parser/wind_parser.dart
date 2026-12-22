@@ -316,6 +316,33 @@ class WindParser {
     return _styleFor(expanded, windContext, cacheKey, null);
   }
 
+  /// [parse] with [states] as the only active ones, whatever an enclosing
+  /// anchor holds: for an answer that must not change with a press or a hover.
+  @internal
+  static WindStyle parseBlind(
+    String className,
+    BuildContext context, {
+    required Set<String> states,
+    WindStyle? baseStyle,
+  }) {
+    final WindContext windContext = WindContext.build(
+      context,
+      readsPress: false,
+    ).withStates(states);
+    final String expanded = expandThemeAliases(className, windContext.theme);
+    if (baseStyle != null) {
+      WindPerfCounters.recordCacheBypass();
+      return _parseClasses(expanded, windContext, baseStyle);
+    }
+
+    return _styleFor(
+      expanded,
+      windContext,
+      _keyFor(expanded, windContext),
+      null,
+    );
+  }
+
   /// [parse], plus the wrappers some state of [className] can emit: null
   /// when the className carries no state variant (`hover:`, `focus:`,
   /// `disabled:`, `active:` or a custom state such as `selected:`).
@@ -441,16 +468,8 @@ class WindParser {
       // 1. The context with no state: an enclosing anchor's hover or focus
       //    must not leak into the base parse. The shape reads which wrappers
       //    exist, never a size, so one entry serves every window size.
-      WindContext withStates(Set<String> active) => WindContext(
-        theme: windContext.theme,
-        activeBreakpoint: windContext.activeBreakpoint,
-        screenWidth: windContext.screenWidth,
-        screenHeight: windContext.screenHeight,
-        platform: windContext.platform,
-        isMobile: windContext.isMobile,
-        activeStates: active,
-      );
-      final String shapeKey = withStates(const {})
+      final String shapeKey = windContext
+          .withStates(const {})
           .cacheKey(expanded, screenSize: false);
       final WindStateShape? cached = _shapeCache[shapeKey];
       if (cached != null) return identical(cached, _stateless) ? null : cached;
@@ -484,9 +503,12 @@ class WindParser {
           if (stackOf[i] == null || stackOf[i] == stack) tokens[i],
       ].join(' ');
       final WindStateShape shape = WindStateShape.union([
-        _parseForShape(classesOf(null), withStates(const {})),
+        _parseForShape(classesOf(null), windContext.withStates(const {})),
         for (final MapEntry<String, Set<String>> stack in stacks.entries)
-          _parseForShape(classesOf(stack.key), withStates(stack.value)),
+          _parseForShape(
+            classesOf(stack.key),
+            windContext.withStates(stack.value),
+          ),
       ]);
       _shapeCache[shapeKey] = shape;
 

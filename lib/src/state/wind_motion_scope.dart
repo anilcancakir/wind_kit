@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 /// Read it where a widget builds, never in a parser: a parsed style is cached
 /// under a key that does not carry these settings. [context] rebuilds when
 /// either changes; for Reduce Motion that needs a `WindTheme` above it, and
-/// without one the setting is read once per build.
+/// without one the setting is read only when this is called.
 ///
 /// `MediaQueryData.reduceMotion` first shipped in Flutter 3.50.0 and Wind
 /// supports 3.47, where a change of the iOS setting does not even rebuild the

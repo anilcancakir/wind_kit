@@ -539,7 +539,7 @@ class WDiv extends StatelessWidget {
     if (focused.ringInset ?? false) {
       // Inset at rest too, it never lifts. Turned inset by a state such as
       // `active:ring-inset`, it holds the wrapper the resting div has.
-      final WindStyle resting = WindParser.parse(
+      final WindStyle resting = WindParser.parseBlind(
         classes,
         context,
         baseStyle: style,

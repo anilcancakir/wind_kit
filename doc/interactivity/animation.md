@@ -143,7 +143,7 @@ Wind follows Android's animator setting (`MediaQueryData.disableAnimations`, a s
 | `animate-spin`, `animate-pulse` | Still run: they report progress |
 | `animate-ping`, `animate-bounce` | Shown still, at full size and opacity |
 
-A change of the setting applies while the app runs, from the next change of a class on: a transition already under way ends at its old length. It reaches the widgets under a `WindTheme`; a `WindAnimationWrapper` used without one reads the setting when it builds. The iOS setting is read from the platform, so a `MediaQuery` that overrides `reduceMotion` for a subtree has no effect.
+A change of the setting applies while the app runs, from the next change of a class on: a transition already under way ends at its old length. It reaches the widgets under a `WindTheme`; a `WindAnimationWrapper` used without one reads the setting when it enters the tree and when its type or duration changes. The iOS setting is read from the platform, so a `MediaQuery` that overrides `reduceMotion` for a subtree has no effect.
 
 <a name="responsive-design"></a>
 ## Responsive Design

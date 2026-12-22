@@ -236,6 +236,34 @@ void main() {
       expect(tester.state(find.byType(_Probe)), same(before));
     });
 
+    testWidgets('a held anchor that turns the ring inset keeps the child', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          focusScale: 1.2,
+          WAnchor(
+            onTap: () {},
+            child: const WDiv(
+              className: 'p-4 bg-white focus:ring-2 active:ring-inset',
+              child: _Probe(),
+            ),
+          ),
+        ),
+      );
+      final State before = tester.state(find.byType(_Probe));
+
+      final TestGesture press = await tester.startGesture(
+        tester.getCenter(find.byType(_Probe)),
+      );
+      await tester.pump();
+      expect(tester.state(find.byType(_Probe)), same(before));
+
+      await press.up();
+      await tester.pump();
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
     testWidgets('holds the scale of a base style through a state', (
       tester,
     ) async {

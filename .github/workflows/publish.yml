@@ -49,6 +49,17 @@ jobs:
             exit 1
           fi
 
+      # pub.dev rejects an upload whose CHANGELOG.md is over 262144 bytes, and
+      # only the final upload step finds out. Move the oldest releases into
+      # CHANGELOG-ARCHIVE.md before the file gets there.
+      - name: Check the changelog size
+        run: |
+          size="$(wc -c < CHANGELOG.md)"
+          if [ "$size" -gt 262144 ]; then
+            echo "::error::CHANGELOG.md is $size bytes; pub.dev accepts at most 262144. Archive the oldest releases." >&2
+            exit 1
+          fi
+
       - name: Setup Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
@@ -24,6 +26,7 @@ void main() {
     'flex flex-row w-full',
     'flex flex-col',
     'grid grid-cols-2',
+    'relative',
   ]) {
     testWidgets('$className asks a foreign child for its classes once', (
       tester,
@@ -52,6 +55,12 @@ void main() {
 
       expect(_misses, afterMount);
       expect(find.byType(_Plain), findsNWidgets(2));
+
+      // A hot reload may have given the type the getter it lacked.
+      unawaited(tester.binding.reassembleApplication());
+      await tester.pump();
+
+      expect(_misses, greaterThan(afterMount));
     });
   }
 }

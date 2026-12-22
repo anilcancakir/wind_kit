@@ -335,7 +335,7 @@ void main() {
       );
     });
 
-    test('many themes never leave an expansion of another one behind', () {
+    test('many themes keep their own expansions, and only the latest stay', () {
       for (int round = 0; round < 2; round++) {
         for (int size = 0; size < 2 * WindContext.maxThemes; size++) {
           expect(
@@ -345,8 +345,40 @@ void main() {
             ),
             'p-$size',
           );
+          expect(
+            WindParser.memoSizes.expansions,
+            lessThanOrEqualTo(WindContext.maxThemes),
+          );
         }
       }
+    });
+
+    testWidgets('a parse goes through the memos and clearCache empties them', (
+      tester,
+    ) async {
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(aliases: const {'card': 'p-4 rounded-lg'}),
+            child: Builder(
+              builder: (inner) {
+                context = inner;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      WindParser.clearCache();
+      expect(WindParser.memoSizes, (expansions: 0, owners: 0));
+
+      WindParser.parse('card', context);
+      WindParser.parseWithShape('card hover:p-4', context);
+      expect(WindParser.memoSizes, (expansions: 2, owners: 2));
+
+      WindParser.clearCache();
+      expect(WindParser.memoSizes, (expansions: 0, owners: 0));
     });
 
     test('themes equal down to their shadows share the key', () {

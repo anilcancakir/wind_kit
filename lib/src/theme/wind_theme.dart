@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform_service.dart';
 import '../state/wind_motion_scope.dart';
+import '../utils/missing_getters.dart';
 import 'wind_theme_data.dart';
 
 /// **Theme Controller**
@@ -286,6 +287,12 @@ class _WindThemeState extends State<WindTheme> with WidgetsBindingObserver {
 
     // Listen for controller changes to fire onThemeChanged callback
     _controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    MissingGetters.clear();
   }
 
   @override

@@ -259,6 +259,17 @@ class WindParser {
     return windContext.cacheKey(expanded);
   }
 
+  /// The entries behind [expandedClassName], over all themes, and the classes
+  /// whose parser is known.
+  @visibleForTesting
+  static ({int expansions, int owners}) get memoSizes => (
+    expansions: _expandedByTheme.values.fold(
+      0,
+      (int sum, Map<String, String> known) => sum + known.length,
+    ),
+    owners: _ownerByClass.length,
+  );
+
   /// Number of entries currently held in the style cache.
   ///
   /// Useful for tests that verify cache-key behavior (e.g. that inline

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../parser/class_tokens.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
@@ -238,8 +239,7 @@ class WImage extends StatelessWidget {
   BoxFit _parseObjectFit(String? className) {
     if (className == null) return BoxFit.cover;
 
-    final classes = className.split(RegExp(r'\s+'));
-    for (final cls in classes) {
+    for (final cls in classTokens(className)) {
       switch (cls) {
         case 'object-cover':
           return BoxFit.cover;
@@ -263,8 +263,7 @@ class WImage extends StatelessWidget {
   Alignment _parseObjectPosition(String? className) {
     if (className == null) return Alignment.center;
 
-    final classes = className.split(RegExp(r'\s+'));
-    for (final cls in classes) {
+    for (final cls in classTokens(className)) {
       switch (cls) {
         case 'object-bottom':
           return Alignment.bottomCenter;

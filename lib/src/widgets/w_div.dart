@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../parser/class_tokens.dart';
 import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
@@ -10,6 +11,7 @@ import '../state/wind_min_width_scroll_scope.dart';
 import '../state/wind_motion_scope.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
+import '../utils/missing_getters.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -244,8 +246,7 @@ class WDiv extends StatelessWidget {
       return classes;
     }
 
-    return classes
-        .split(RegExp(r'\s+'))
+    return classTokens(classes)
         .where((String token) {
           final List<String> parts = token.split(':');
           return !parts.sublist(0, parts.length - 1).contains('tv');
@@ -1365,47 +1366,43 @@ class WDiv extends StatelessWidget {
   static String? _extractChildClassName(Widget child) {
     if (child is WDiv) return child.className;
     if (child is WText) return child.className;
-    if (_classNameless.contains(child.runtimeType)) return null;
+    if (MissingGetters.className.contains(child.runtimeType)) return null;
     try {
       final dynamic windChild = child;
       final Object? className = windChild.className;
       return className is String ? className : null;
     } on NoSuchMethodError {
-      _classNameless.add(child.runtimeType);
+      MissingGetters.className.add(child.runtimeType);
 
       return null;
     }
   }
 
-  /// The widget types with no `className`: finding that out throws, which a
-  /// flex would otherwise pay for every such child on every build.
-  static final Set<Type> _classNameless = {};
-
   /// Extracts the explicit base [WindStyle] from any Wind widget via dynamic
   /// access; a widget whose `style` is another type (a `TextStyle`) yields null.
   static WindStyle? _extractChildStyle(Widget child) {
-    if (_styleless.contains(child.runtimeType)) return null;
+    if (MissingGetters.style.contains(child.runtimeType)) return null;
     try {
       final dynamic windChild = child;
       final Object? style = windChild.style;
       return style is WindStyle ? style : null;
     } on NoSuchMethodError {
-      _styleless.add(child.runtimeType);
+      MissingGetters.style.add(child.runtimeType);
 
       return null;
     }
   }
 
-  /// The widget types with no `style`, kept as [_classNameless] is.
-  static final Set<Type> _styleless = {};
-
   /// Extracts `states` from any Wind widget via dynamic access.
   static Set<String>? _extractChildStates(Widget child) {
+    if (MissingGetters.states.contains(child.runtimeType)) return null;
     try {
       final dynamic windChild = child;
       final Object? states = windChild.states;
       return states is Set<String> ? states : null;
-    } catch (_) {
+    } on NoSuchMethodError {
+      MissingGetters.states.add(child.runtimeType);
+
       return null;
     }
   }

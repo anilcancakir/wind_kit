@@ -754,7 +754,7 @@ class _WInputState extends State<WInput>
         className != null &&
         (windTheme == null
                 ? className
-                : WindParser.expandThemeAliases(className, windTheme))
+                : WindParser.expandedClassName(className, windTheme))
             .contains('focus:');
     final (
       style: WindStyle restStyles,

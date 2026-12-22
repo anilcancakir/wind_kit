@@ -94,6 +94,11 @@ class WindClassFacts {
       })
       .join(' ');
 
+  /// The className without `truncate`, under any prefix.
+  late final String withoutTruncate = classTokens(_className)
+      .where((String token) => token.split(':').last != 'truncate')
+      .join(' ');
+
   /// Whether a percentage padding is present, under any prefix.
   late final bool hasPercentPadding = PaddingParser.hasPercentToken(_className);
 

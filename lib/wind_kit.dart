@@ -110,6 +110,7 @@ export 'src/widgets/w_popover.dart';
 export 'src/widgets/w_radio.dart';
 export 'src/widgets/w_select.dart';
 export 'src/widgets/w_spacer.dart';
+export 'src/widgets/w_span.dart';
 export 'src/widgets/w_svg.dart';
 export 'src/widgets/w_switch.dart';
 export 'src/widgets/w_tabs.dart';

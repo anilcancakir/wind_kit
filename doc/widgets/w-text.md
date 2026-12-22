@@ -6,6 +6,7 @@ A utility-first text component that translates Tailwind-like class strings into 
 - [Constructor](#constructor)
 - [Props](#props)
 - [Runtime-Dynamic Colors](#runtime-dynamic-colors)
+- [Rich Text](#rich-text)
 - [Typography Styling](#typography-styling)
 - [State Variants](#state-variants)
 - [Accessibility](#accessibility)
@@ -50,6 +51,16 @@ const WText(
   Color? foregroundColor,
   String? semanticsLabel,
 })
+
+const WText.rich(
+  List<WSpan> spans, {
+  // the same named parameters
+})
+
+const WSpan(
+  String text, {
+  String? className,
+})
 ```
 
 <a name="props"></a>
@@ -57,7 +68,8 @@ const WText(
 
 | Prop | Type | Default | Description |
 |:-----|:-----|:--------|:------------|
-| `data` | `String` | **Required** | The text string to display. |
+| `data` | `String` | **Required** | The text string to display. On a `WText.rich` it reads the texts of all spans joined. |
+| `spans` | `List<WSpan>?` | **Required** by `WText.rich` | The parts of the paragraph. `null` on a plain `WText`. See [Rich Text](#rich-text). |
 | `className` | `String?` | `null` | Tailwind-like utility classes. |
 | `style` | `WindStyle?` | `null` | Explicit WindStyle object as a base. |
 | `textStyle` | `TextStyle?` | `null` | Standard Flutter TextStyle to merge (className takes precedence). |
@@ -87,6 +99,49 @@ WText(
 ```
 
 Precedence: inline `foregroundColor` wins over any `text-*` / `dark:text-*` resolved from `className`. When `foregroundColor` is `null`, className behaviour, including the `dark:` fallback, is unchanged. The inline colour does not participate in the parser cache key.
+
+<a name="rich-text"></a>
+## Rich Text
+
+`WText.rich` draws one paragraph whose parts, each a `WSpan`, carry their own `className`. The parts flow and wrap with the words around them, which a row of separate `WText` widgets does not do.
+
+```dart
+WText.rich(
+  [
+    WSpan('Stir until it thickens, '),
+    WSpan(
+      '6 minutes',
+      className: 'text-orange-600 dark:text-orange-400 whitespace-nowrap',
+    ),
+    WSpan(' over low heat.'),
+  ],
+  className: 'text-lg font-semibold text-gray-800 dark:text-gray-100',
+)
+```
+
+The style of the `WText` is the base, and a span changes only what its own `className` sets. Prefixes, aliases and `states` work on a span as they do on a `WText`, and like a `WText` it reacts to `hover:` only when an ancestor such as a `WAnchor` publishes the state. A `foregroundColor` is the base colour of the paragraph, so a span's `text-*` wins over it.
+
+| On a span | What it does |
+|:----------|:-------------|
+| `text-*`, `font-*`, `italic`, `underline`, numeric variants | Styles the span. A numeric variant is added to those of the paragraph. |
+| `tracking-*` | An em value is a share of the span's own size, else of the paragraph's. |
+| `leading-*` | Sets the line height of the span. A `leading-*` on the paragraph is held as a multiple of the font size, so a span of another size scales it. |
+| `uppercase`, `lowercase`, `capitalize`, `normal-case` | Replaces the transform of the paragraph; `normal-case` turns it off. |
+| `bg-{color}` | Paints a solid colour behind the words. Gradients, images and rounded corners need a box and are ignored. |
+| `whitespace-nowrap`, `text-nowrap` | Keeps the words of the span on one line. |
+| `hidden` | Drops the span, from the semantics as well. |
+| Padding, margin, size, flex, alignment, borders, `truncate`, `line-clamp-{n}` | Ignored. On the `WText` they cover the whole paragraph. |
+
+Flutter has no wrap switch for a part of a paragraph, so `whitespace-nowrap` draws the span with no-break spaces, and with invisible word joiners where a line could break without a space (a hyphen, a slash, a dash, a pipe, `?`, `!`, an ellipsis, a tab, a thin or a zero-width space). A few things follow from that:
+
+- A span longer than the line still breaks, inside a word.
+- Put the space between two spans in the one that may wrap: a space at the edge of a `whitespace-nowrap` span holds on to its neighbour.
+- Text without spaces, such as Chinese or Japanese, can still break between its characters, and so can an emoji that touches a word.
+- In right-to-left text two numbers with a space between them (`10 20`) keep their order as one number group, so they read left to right. Give each its own span to avoid that.
+- `tracking-*` adds one extra step at each word joiner.
+- A screen reader gets the original text, while text copied from a selection carries the no-break characters. With `selectable`, the offsets a screen reader gets for a selection count the joiners too.
+
+The paragraph reads as one string in one node; `semanticsLabel` replaces all of it.
 
 <a name="typography-styling"></a>
 ## Typography Styling

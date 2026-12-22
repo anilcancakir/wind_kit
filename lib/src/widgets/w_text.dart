@@ -7,6 +7,7 @@ import '../state/wind_flex_overflow_scope.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'w_span.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
@@ -35,13 +36,21 @@ import 'wind_self_placement.dart';
 /// )
 /// ```
 ///
+/// [WText.rich] draws one paragraph whose parts carry their own className.
+///
 /// See also:
 ///
 ///  * [WDiv], which is the primary container for composing layouts around `WText` nodes.
 ///  * [WAnchor], which wraps `WText` when interactive states (hover, focus) are needed.
 class WText extends StatelessWidget {
-  /// The text string to display.
-  final String data;
+  /// The text string to display; for a [WText.rich] the texts of all its
+  /// [spans] in one string, the `hidden` ones included.
+  String get data => _data ?? spans!.map((WSpan span) => span.text).join();
+
+  final String? _data;
+
+  /// The parts of a [WText.rich]; null for a plain text.
+  final List<WSpan>? spans;
 
   /// The string of Tailwind-like utility classes.
   ///
@@ -97,7 +106,7 @@ class WText extends StatelessWidget {
   final String? semanticsLabel;
 
   const WText(
-    this.data, {
+    String data, {
     super.key,
     this.className,
     this.style,
@@ -106,7 +115,38 @@ class WText extends StatelessWidget {
     this.states,
     this.foregroundColor,
     this.semanticsLabel,
-  });
+  }) : _data = data,
+       spans = null;
+
+  /// One paragraph of [spans], each drawn in the style of this text with its
+  /// own className merged over it.
+  ///
+  /// Every parameter means what it means on a plain [WText] and covers the
+  /// whole paragraph. A span resolves its className with the same [states] and
+  /// the same anchor, and its `text-*` wins over [foregroundColor], which is
+  /// the paragraph's base colour. Without a [semanticsLabel] the paragraph
+  /// reads as one string.
+  ///
+  /// ```dart
+  /// WText.rich(
+  ///   [
+  ///     WSpan('Stir for '),
+  ///     WSpan('6 minutes', className: 'font-bold whitespace-nowrap'),
+  ///   ],
+  ///   className: 'text-lg text-gray-800 dark:text-gray-100',
+  /// )
+  /// ```
+  const WText.rich(
+    List<WSpan> this.spans, {
+    super.key,
+    this.className,
+    this.style,
+    this.textStyle,
+    this.selectable = false,
+    this.states,
+    this.foregroundColor,
+    this.semanticsLabel,
+  }) : _data = null;
 
   @override
   Widget build(BuildContext context) {
@@ -255,12 +295,18 @@ class WText extends StatelessWidget {
       }
     }
 
-    // B. Apply Text Transformation (uppercase, lowercase)
-    final String transformedData = _applyTextTransform(
-      context,
-      data,
-      styles.textTransform,
-    );
+    // B. Apply Text Transformation (uppercase, lowercase), per span in a
+    // rich text.
+    final TextSpan? paragraph = spans == null
+        ? null
+        : _buildParagraph(
+            context: context,
+            styles: styles,
+            textStyle: finalTextStyle,
+          );
+    final String transformedData =
+        paragraph?.toPlainText(includeSemanticsLabels: false) ??
+        _applyTextTransform(context, data, styles.textTransform);
 
     // C. Determine Text Widget Type
     // Check if 'selectable' class is present in addition to the prop
@@ -271,25 +317,43 @@ class WText extends StatelessWidget {
     Widget textWidget;
     if (isSelectable) {
       logger.setCoreWidget("SelectableText('$transformedData')");
-      textWidget = SelectableText(
-        transformedData,
-        style: finalTextStyle,
-        textAlign: styles.textAlign,
-        maxLines: styles.maxLines,
-        semanticsLabel: semanticsLabel,
-        // SelectableText doesn't support overflow directly in the same way
-      );
+      // SelectableText doesn't support overflow directly in the same way
+      textWidget = paragraph == null
+          ? SelectableText(
+              transformedData,
+              style: finalTextStyle,
+              textAlign: styles.textAlign,
+              maxLines: styles.maxLines,
+              semanticsLabel: semanticsLabel,
+            )
+          : SelectableText.rich(
+              paragraph,
+              style: finalTextStyle,
+              textAlign: styles.textAlign,
+              maxLines: styles.maxLines,
+              semanticsLabel: semanticsLabel,
+            );
     } else {
       logger.setCoreWidget("Text('$transformedData')");
-      textWidget = Text(
-        transformedData,
-        style: finalTextStyle,
-        textAlign: styles.textAlign,
-        overflow: styles.textOverflow,
-        maxLines: styles.maxLines,
-        softWrap: styles.softWrap,
-        semanticsLabel: semanticsLabel,
-      );
+      textWidget = paragraph == null
+          ? Text(
+              transformedData,
+              style: finalTextStyle,
+              textAlign: styles.textAlign,
+              overflow: styles.textOverflow,
+              maxLines: styles.maxLines,
+              softWrap: styles.softWrap,
+              semanticsLabel: semanticsLabel,
+            )
+          : Text.rich(
+              paragraph,
+              style: finalTextStyle,
+              textAlign: styles.textAlign,
+              overflow: styles.textOverflow,
+              maxLines: styles.maxLines,
+              softWrap: styles.softWrap,
+              semanticsLabel: semanticsLabel,
+            );
     }
 
     // D. Directionality guarantee: provide a default TextDirection.ltr when
@@ -305,6 +369,123 @@ class WText extends StatelessWidget {
 
     return textWidget;
   }
+
+  /// The [spans] as one [TextSpan] to draw in [textStyle], the resolved style
+  /// of this text, whose class styles are [styles].
+  ///
+  /// Each child carries only what its own className sets: Flutter merges the
+  /// rest from [textStyle], as it does from the ambient style.
+  TextSpan _buildParagraph({
+    required BuildContext context,
+    required WindStyle styles,
+    required TextStyle textStyle,
+  }) {
+    // Read only by a class that resolves against what the span inherits, so
+    // the other spans register no dependency on the ambient style.
+    late final TextStyle inherited = _withAmbientStyle(context, textStyle);
+    final List<TextSpan> children = [];
+    String before = '';
+
+    for (final WSpan span in spans!) {
+      final String? spanClassName = span.className;
+      final WindStyle spanStyles = spanClassName == null
+          ? const WindStyle()
+          : WindParser.parse(spanClassName, context, states: states);
+      if (spanStyles.isHidden) continue;
+
+      final String text = _applyTextTransform(
+        context,
+        span.text,
+        spanStyles.textTransform ?? styles.textTransform,
+        before: before,
+      );
+      before += span.text;
+
+      final String drawn = _keepsTogether(context, spanClassName, spanStyles)
+          ? _joinWords(text)
+          : text;
+      children.add(
+        TextSpan(
+          text: drawn,
+          style: spanClassName == null
+              ? null
+              : _spanTextStyle(spanStyles, () => inherited),
+          semanticsLabel: drawn == text ? null : text,
+        ),
+      );
+    }
+
+    return TextSpan(children: children);
+  }
+
+  /// [textStyle] over the ambient [DefaultTextStyle], as the `Text` below
+  /// merges them.
+  TextStyle _withAmbientStyle(BuildContext context, TextStyle textStyle) {
+    if (!textStyle.inherit) return textStyle;
+    WindPerfCounters.recordInheritedRead(WindInheritedRead.defaultTextStyle);
+
+    return DefaultTextStyle.of(context).style.merge(textStyle);
+  }
+
+  /// The [TextStyle] a span's [styles] set over the paragraph's, which
+  /// [inherited] answers.
+  TextStyle _spanTextStyle(WindStyle styles, TextStyle Function() inherited) {
+    // An em tracking and a pixel leading are stored against a font size: the
+    // span's own, else the one it is drawn at.
+    final bool needsFontSize =
+        styles.needsInheritedFontSize ||
+        (styles.heightLine != null && styles.fontSize == null);
+    final WindStyle sizedStyles = needsFontSize
+        ? styles.copyWith(fontSize: inherited().fontSize ?? kDefaultFontSize)
+        : styles;
+
+    return sizedStyles
+        .toTextStyle(
+          inheritedFontFeatures: styles.needsInheritedFontFeatures
+              ? inherited().fontFeatures
+              : null,
+        )
+        .copyWith(backgroundColor: styles.decoration?.color);
+  }
+
+  /// Whether a span of [spanClassName] turns wrapping off with
+  /// `whitespace-nowrap` or `text-nowrap`.
+  ///
+  /// `truncate` turns it off as well, for the one line it cuts, and a span
+  /// ignores it. The parsed style cannot tell the two apart, so only a span
+  /// that names `truncate` is asked again without it.
+  bool _keepsTogether(
+    BuildContext context,
+    String? spanClassName,
+    WindStyle spanStyles,
+  ) {
+    if (spanStyles.softWrap != false) return false;
+    final String expanded = wExpandThemeAliases(context, spanClassName)!;
+    final String kept = WindClassFacts.of(expanded).withoutTruncate;
+    if (kept == expanded) return true;
+
+    return WindParser.parse(kept, context, states: states).softWrap == false;
+  }
+
+  /// The places inside a text where a line may break without a plain space:
+  /// behind a hyphen, a slash, a dash, a pipe, `?`, `!`, `}`, an ellipsis, a tab
+  /// and the other spaces, and in front of an em dash. A combining mark stays on
+  /// its character, and the ends of the text do not count, since the break there
+  /// belongs to the paragraph.
+  static final RegExp _breakBetween = RegExp(
+    r'(?<=[\-/|?!}\t\u00AD\u2002-\u2006\u2008-\u200A\u2010\u2012-\u2014\u2026\u3000])'
+    r'(?=.)(?!\p{M})|(?<=.)(?=\u2014)',
+    unicode: true,
+  );
+
+  /// [text] without its break opportunities: Flutter has no wrap switch for a
+  /// part of a paragraph, so the spaces become no-break spaces, and a word
+  /// joiner, which draws nothing, holds the rest together. A letter spacing
+  /// counts the joiner as a character, so it adds one more step there.
+  static String _joinWords(String text) => text
+      .replaceAll(' ', '\u00A0')
+      .replaceAll('\u200B', '\u2060')
+      .replaceAll(_breakBetween, '\u2060');
 
   /// (HELPER 2) Composition Pipeline
   ///
@@ -443,11 +624,15 @@ class WText extends StatelessWidget {
   /// [Localizations.maybeLocaleOf] rather than `localeOf`, so a widget pumped
   /// with no `Localizations` ancestor (which every bare widget test does) keeps
   /// today's behaviour instead of throwing.
+  ///
+  /// [before] is the text in front of [text] in the same paragraph, which
+  /// decides whether its first letter opens a word.
   String _applyTextTransform(
     BuildContext context,
     String text,
-    WindTextTransform? transform,
-  ) {
+    WindTextTransform? transform, {
+    String before = '',
+  }) {
     if (transform == null || transform == WindTextTransform.none) return text;
 
     final String? language = Localizations.maybeLocaleOf(context)?.languageCode;
@@ -459,7 +644,7 @@ class WText extends StatelessWidget {
       case WindTextTransform.lowercase:
         return dottedI ? _lowerTr(text) : text.toLowerCase();
       case WindTextTransform.capitalize:
-        return _capitalizeWords(text, dottedI: dottedI);
+        return _capitalizeWords(text, dottedI: dottedI, before: before);
       case WindTextTransform.none:
         return text;
     }
@@ -507,11 +692,22 @@ class WText extends StatelessWidget {
   /// [dottedI] routes each word initial through the Turkish mapping, so
   /// `izleyici ışıkları` capitalises to `İzleyici Işıkları` rather than
   /// `Izleyici Işıkları`.
-  static String _capitalizeWords(String text, {required bool dottedI}) {
-    return text.replaceAllMapped(
-      _wordInitialPattern,
-      (Match match) => dottedI ? _upperTr(match[0]!) : match[0]!.toUpperCase(),
-    );
+  ///
+  /// [before] is read and not returned: a word that began in it goes on in
+  /// [text], as it does across the inline elements of a browser.
+  static String _capitalizeWords(
+    String text, {
+    required bool dottedI,
+    required String before,
+  }) {
+    return '$before$text'
+        .replaceAllMapped(_wordInitialPattern, (Match match) {
+          final String letter = match[0]!;
+          if (match.start < before.length) return letter;
+
+          return dottedI ? _upperTr(letter) : letter.toUpperCase();
+        })
+        .substring(before.length);
   }
 
   /// Uppercases under Turkish rules.

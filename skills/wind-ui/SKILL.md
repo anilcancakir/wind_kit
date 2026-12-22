@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.50.1
+version: 2.51.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.19.x | Skill v2.50.1 (2026-12-22) -->
+<!-- wind_kit 1.19.x | Skill v2.51.0 (2026-12-22) -->
 
 # Wind UI
 
@@ -86,7 +86,7 @@ The headline 28 (table below) are the ones an agent reaches for daily. Two more 
 | `WDiv` | Layout / container | none | Universal container; auto-wraps in `WAnchor` when className contains `hover:` / `focus:` / `active:`. `child` XOR `children`. Inline colour prop: `backgroundColor`. `semanticLabel:` publishes one non-interactive labelled node that replaces descendant semantics (no button role); `excludeSemantics: true` drops descendants; both together fail an assertion. |
 | `WSpacer` | Layout | none | Lightweight `SizedBox` that reads only `w-N` / `h-N`. Skips every other token. |
 | `WBreakpoint` | Structural | `base:` | Per-breakpoint `WidgetBuilder` map (`base`, `sm`, `md`, `lg`, `xl`, `xxl`, plus theme-defined custom keys). Escape hatch when className prefixes are not enough. |
-| `WText` | Display | `data` (positional) | Typography; supports `selectable` prop. Inline colour prop: `foregroundColor`. `semanticsLabel:` is spoken in place of the visible text. No `child` / `children`. |
+| `WText` | Display | `data` (positional) | Typography; supports `selectable` prop. Inline colour prop: `foregroundColor`. `semanticsLabel:` is spoken in place of the visible text. No `child` / `children`. A sentence with a differently styled part is `WText.rich([WSpan('Stir '), WSpan('6 minutes', className: 'font-bold whitespace-nowrap')], className: '...')`, never a row of `WText`s. |
 | `WIcon` | Display | `icon` (positional) | Material icons; use `Icons.*_outlined` variants by convention. Reads `text-*` for size and colour (overloaded). Inherits from `DefaultTextStyle` when className is absent. Inline colour prop: `foregroundColor`. |
 | `WImage` | Display | none (requires `src` or `image`) | Network (URL) or asset (prefix `asset://path`) or `ImageProvider`. `object-cover` default; `object-top` / `object-left-bottom` / ... (default `object-center`) pick which part of a cropped image stays in view. |
 | `WSvg` / `WSvg.string` | Display | `src:` / `svg` (positional) | Vector graphics. `fill-*` / `stroke-*` for colour. `preserve-colors` token disables tint for multi-colour SVGs (QR codes, logos). |

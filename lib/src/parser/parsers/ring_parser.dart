@@ -15,13 +15,13 @@ import 'wind_parser_interface.dart';
 /// - **Offset:** `ring-offset-2` (space between element and ring)
 /// - **Inset:** `ring-inset` (forces ring inside the element)
 ///
+/// A ring is drawn only when a width class (`ring`, `ring-{n}`) is active, as
+/// in Tailwind: a colour, offset or inset on its own leaves the styles alone.
+///
 /// Returns a [WindStyle] with ring properties.
 /// Implemented as a [BoxShadow] with spread radius.
 class RingParser implements WindParserInterface {
   const RingParser();
-
-  /// Default ring width in pixels
-  static const double _defaultRingWidth = 3.0;
 
   /// Regex for ring width: ring, ring-0, ring-custom
   static final RegExp _ringWidthRegex = RegExp(r'^ring(?:-(.+))?$');
@@ -168,16 +168,10 @@ class RingParser implements WindParserInterface {
       }
     }
 
-    // If no ring classes found, return unchanged
-    if (ringWidth == null &&
-        ringColor == null &&
-        ringOffset == null &&
-        ringInset == null) {
-      return styles;
-    }
+    // Without a width there is no ring for the modifiers to apply to.
+    if (ringWidth == null) return styles;
 
     // Build ring shadow
-    final width = ringWidth ?? _defaultRingWidth;
     final color = ringColor ?? context.theme.ringColor;
     final offset = ringOffset ?? 0.0;
     final inset = ringInset ?? false;
@@ -200,7 +194,7 @@ class RingParser implements WindParserInterface {
     ringShadows.add(
       BoxShadow(
         color: color,
-        spreadRadius: inset ? -width : (offset + width),
+        spreadRadius: inset ? -ringWidth : (offset + ringWidth),
         blurRadius: 0,
       ),
     );
@@ -208,7 +202,7 @@ class RingParser implements WindParserInterface {
     return styles.copyWith(
       ringShadow: ringShadows,
       ringColor: color,
-      ringWidth: width,
+      ringWidth: ringWidth,
       ringOffset: offset,
       ringInset: inset,
     );

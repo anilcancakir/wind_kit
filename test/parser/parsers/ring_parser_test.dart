@@ -226,5 +226,62 @@ void main() {
         expect(style.ringOffset, 5.0);
       });
     });
+
+    group('a ring needs a width class', () {
+      WindStyle parse(List<String> classes, {WindContext? context}) {
+        return const RingParser().parse(
+          const WindStyle(),
+          classes,
+          context ?? createTestContext(),
+        );
+      }
+
+      for (final String className in [
+        'ring-inset',
+        'ring-offset-2',
+        'ring-red-500',
+        'ring-[#ff0000]',
+      ]) {
+        test('$className alone draws no ring', () {
+          final WindStyle style = parse([className]);
+
+          expect(style.ringShadow, isNull);
+          expect(style.ringWidth, isNull);
+          expect(style.ringColor, isNull);
+        });
+      }
+
+      test('ring-2 takes the inset, offset and colour beside it', () {
+        final WindContext context = createTestContext();
+        final Color blue = context.theme.ringColor;
+
+        expect(parse(['ring-2', 'ring-inset']).ringShadow, [
+          BoxShadow(color: blue, spreadRadius: -2),
+        ]);
+        expect(parse(['ring-2', 'ring-offset-2']).ringShadow, const [
+          BoxShadow(color: Colors.transparent, spreadRadius: 2),
+          BoxShadow(color: Color(0xFF3B82F6), spreadRadius: 4),
+        ]);
+        expect(parse(['ring-2', 'ring-red-500']).ringShadow, [
+          BoxShadow(
+            color: context.theme.getColor('red', 500)!,
+            spreadRadius: 2,
+          ),
+        ]);
+      });
+
+      test('ring stays 3 px when the theme widths name no DEFAULT', () {
+        final WindContext context = WindContext(
+          theme: WindThemeData(ringWidths: {'custom': 10.0}),
+          activeBreakpoint: 'base',
+          platform: 'macos',
+          isMobile: false,
+          screenWidth: 1024,
+          screenHeight: 768,
+        );
+
+        expect(parse(['ring'], context: context).ringWidth, 3.0);
+      });
+    });
   });
 }

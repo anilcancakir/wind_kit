@@ -446,6 +446,119 @@ void main() {
     });
   });
 
+  group('WDiv ring', () {
+    /// The ring's stroke, or null when the div paints none: the outline is a
+    /// foreground border over the box.
+    BorderSide? paintedRing(WidgetTester tester) {
+      return tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(WDiv),
+              matching: find.byWidgetPredicate(
+                (Widget widget) =>
+                    widget is DecoratedBox &&
+                    widget.position == DecorationPosition.foreground,
+              ),
+            ),
+          )
+          .map((DecoratedBox box) => (box.decoration as BoxDecoration).border)
+          .whereType<Border>()
+          .firstOrNull
+          ?.top;
+    }
+
+    Widget themed(Widget child) {
+      return MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: Center(child: child),
+        ),
+      );
+    }
+
+    testWidgets('paints no ring for a modifier without a width', (
+      tester,
+    ) async {
+      for (final String className in [
+        'ring-inset',
+        'ring-offset-2',
+        'ring-red-500',
+        'ring-[#ff0000]',
+      ]) {
+        await tester.pumpWidget(
+          themed(WDiv(className: '$className w-10 h-10')),
+        );
+
+        expect(paintedRing(tester), isNull, reason: className);
+      }
+    });
+
+    testWidgets('a selected: inset moves the focus ring inside, no more', (
+      tester,
+    ) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        themed(
+          WDiv(
+            className: 'focus:ring-2 focus:ring-black selected:ring-inset',
+            states: const {'selected'},
+            child: Focus(
+              focusNode: node,
+              child: const SizedBox(width: 40, height: 40),
+            ),
+          ),
+        ),
+      );
+
+      expect(paintedRing(tester), isNull);
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      final BorderSide ring = paintedRing(tester)!;
+      expect(ring.width, 2.0);
+      expect(ring.color, const Color(0xFF000000));
+      expect(ring.strokeAlign, BorderSide.strokeAlignInside);
+    });
+
+    testWidgets('a focus: width carries a dark:focus: colour', (tester) async {
+      final FocusNode node = FocusNode();
+      addTearDown(node.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(
+              brightness: Brightness.dark,
+              syncWithSystem: false,
+            ),
+            child: Center(
+              child: WDiv(
+                className:
+                    'focus:ring-2 focus:ring-black dark:focus:ring-white',
+                child: Focus(
+                  focusNode: node,
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(paintedRing(tester), isNull);
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+
+      final BorderSide ring = paintedRing(tester)!;
+      expect(ring.width, 2.0);
+      expect(ring.color, const Color(0xFFFFFFFF));
+    });
+  });
+
   group('WDiv focus lift', () {
     Future<FocusNode> pumpLiftable(
       WidgetTester tester, {

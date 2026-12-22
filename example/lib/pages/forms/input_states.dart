@@ -91,7 +91,7 @@ class _InputStatesExamplePageState extends State<InputStatesExamplePage> {
                   text-gray-900 dark:text-white
                   bg-white dark:bg-slate-800
                   focus:ring-2 focus:ring-blue-500
-                  error:border-red-500 error:ring-red-500
+                  error:border-red-500 error:ring-2 error:ring-red-500
                 ''',
               ),
               if (_emailError != null)

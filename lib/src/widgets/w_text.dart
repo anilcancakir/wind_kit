@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_flex_overflow_scope.dart';
@@ -264,7 +265,8 @@ class WText extends StatelessWidget {
     // C. Determine Text Widget Type
     // Check if 'selectable' class is present in addition to the prop
     final bool isSelectable =
-        selectable || (className?.contains('selectable') ?? false);
+        selectable ||
+        (className != null && WindClassFacts.of(className!).mentionsSelectable);
 
     Widget textWidget;
     if (isSelectable) {

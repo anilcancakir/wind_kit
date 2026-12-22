@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../parser/class_tokens.dart';
 import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
@@ -178,16 +177,13 @@ class WDiv extends StatelessWidget {
   Widget build(BuildContext context) {
     // Check if we need to wrap with WAnchor for interactive states
     final String? live = _liveClassName(context);
-    final bool isInteractive =
-        live != null &&
-        (live.contains('hover:') ||
-            live.contains('focus:') ||
-            live.contains('active:'));
+    final WindClassFacts? facts = live == null ? null : WindClassFacts.of(live);
 
-    if (isInteractive) {
+    if (facts != null &&
+        (facts.mentionsHover || facts.mentionsFocus || facts.mentionsActive)) {
       return WAnchor(
         isDisabled: false,
-        trackFocus: live.contains('focus:'),
+        trackFocus: facts.mentionsFocus,
         child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
       );
     }
@@ -208,9 +204,11 @@ class WDiv extends StatelessWidget {
     // enclosing `tv` state adds or drops the lift and rebuilds the subtree; on
     // the television `tv:` is always live and nothing changes.
     final enclosing = WindAnchorStateProvider.restingOf(context);
+    final String? classes = className;
     if (enclosing != null &&
-        (className?.contains('tv:') ?? false) &&
-        className!.contains('focus:')) {
+        classes != null &&
+        WindClassFacts.of(classes).mentionsTv &&
+        WindClassFacts.of(classes).mentionsFocus) {
       return WAnchor(
         isDisabled: false,
         trackFocus: true,
@@ -238,7 +236,9 @@ class WDiv extends StatelessWidget {
   /// dependency.
   String? _liveClassName(BuildContext context, {Set<String>? activeStates}) {
     final String? classes = className;
-    if (classes == null || !classes.contains('tv:')) return classes;
+    if (classes == null) return null;
+    final WindClassFacts facts = WindClassFacts.of(classes);
+    if (!facts.mentionsTv) return classes;
     final WindThemeData? theme = WindTheme.maybeDataOf(context);
     if (((activeStates ?? states)?.contains('tv') ?? false) ||
         (theme?.television ?? false) ||
@@ -246,12 +246,7 @@ class WDiv extends StatelessWidget {
       return classes;
     }
 
-    return classTokens(classes)
-        .where((String token) {
-          final List<String> parts = token.split(':');
-          return !parts.sublist(0, parts.length - 1).contains('tv');
-        })
-        .join(' ');
+    return facts.withoutTv;
   }
 
   Widget _buildImpl(BuildContext context) {
@@ -510,14 +505,9 @@ class WDiv extends StatelessWidget {
   }) {
     const ({bool claims, double? scale}) none = (claims: false, scale: null);
     final String? classes = className;
-    if (classes == null ||
-        !(_liveClassName(
-              context,
-              activeStates: activeStates,
-            )?.contains('focus:') ??
-            false)) {
-      return none;
-    }
+    if (classes == null) return none;
+    final String live = _liveClassName(context, activeStates: activeStates)!;
+    if (!WindClassFacts.of(live).mentionsFocus) return none;
     if (context.getInheritedWidgetOfExactType<_FocusLiftClaim>() != null) {
       return none;
     }
@@ -1085,7 +1075,7 @@ class WDiv extends StatelessWidget {
   ) {
     final className = _extractChildClassName(child);
     if (className == null || className.isEmpty) return null;
-    if (!className.contains('basis-')) return null;
+    if (!WindClassFacts.of(className).mentionsBasis) return null;
     final states = _extractChildStates(child);
     final styles = WindParser.parse(className, context, states: states);
     if (styles.basisFactor == null && styles.basisSize == null) return null;
@@ -1097,7 +1087,9 @@ class WDiv extends StatelessWidget {
   static bool _anyChildHasBasis(List<Widget> children) {
     for (final child in children) {
       final className = _extractChildClassName(child);
-      if (className != null && className.contains('basis-')) return true;
+      if (className != null && WindClassFacts.of(className).mentionsBasis) {
+        return true;
+      }
     }
     return false;
   }
@@ -1423,7 +1415,7 @@ class WDiv extends StatelessWidget {
   /// children opt into `order-*`.
   static bool _classNameMentionsOrder(String? className) {
     if (className == null || className.isEmpty) return false;
-    return className.contains('order-');
+    return WindClassFacts.of(className).mentionsOrder;
   }
 
   /// Single-pass resolution: returns the child list, stable-sorted by any
@@ -1681,10 +1673,11 @@ class WDiv extends StatelessWidget {
       final baseStyle = _extractChildStyle(children![i]);
       int? colSpan = baseStyle?.gridColSpan;
       if (className != null &&
-          (theme == null
-                  ? className
-                  : WindParser.expandedClassName(className, theme))
-              .contains('col-span-')) {
+          WindClassFacts.of(
+            theme == null
+                ? className
+                : WindParser.expandedClassName(className, theme),
+          ).mentionsColSpan) {
         colSpan = WindParser.parse(
           className,
           context,

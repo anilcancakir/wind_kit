@@ -4,16 +4,18 @@ import 'package:flutter/widgets.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'w_button.dart';
+import 'w_div.dart';
 
-/// Tells the direct children of a `WDiv` flex, wrap or grid which axis their
+/// Tells the children of a `WDiv` flex, wrap or grid which axis their
 /// `self-*` classes act on.
 ///
 /// A child cannot see its parent's axis, and the composer does not always
 /// hand it an unbounded main axis: a row wraps it in `Flexible`, a grid cell
 /// gives it a tight width, a wrap run a bounded one. There an `Align` fills
-/// the main axis and a lone `self-*` moved the child along it. Only a
-/// container with a child that places itself publishes this, so a plain flex
-/// pays no element for it.
+/// the main axis and a lone `self-*` moved the child along it. Every such
+/// container publishes this, whether or not a child places itself: adding it
+/// with the first `self-*` child would remount all the others.
 class WindSelfPlacementScope extends InheritedWidget {
   const WindSelfPlacementScope({
     super.key,
@@ -31,17 +33,39 @@ class WindSelfPlacementScope extends InheritedWidget {
   /// finds this scope too, can tell it is not one of them.
   final List<Widget> children;
 
-  /// The scope [owner] is a direct child of, or null when it has none.
+  /// The scope whose flex, wrap or grid lays out the box of [owner], or null
+  /// when none does. [context] is the owner's own or one below it.
+  ///
+  /// The owner counts as a child when it is one, or when it is the box of one:
+  /// the `WDiv` a `WCard` or a `WBadge` renders through, or one inside a
+  /// `WAnchor` or an `Expanded`. The walk up from it ends without a match at
+  /// anything that lays its child out itself: another `WDiv`, a `WButton`, a
+  /// `SizedBox`, or a render object that does not pass its constraints on.
   static WindSelfPlacementScope? of(BuildContext context, Widget owner) {
     final WindSelfPlacementScope? scope = context
         .dependOnInheritedWidgetOfExactType<WindSelfPlacementScope>();
     if (scope == null) return null;
 
-    for (final Widget child in scope.children) {
-      if (identical(child, owner)) return scope;
-    }
+    bool isChild(Widget widget) =>
+        scope.children.any((Widget child) => identical(child, widget));
+    if (isChild(owner)) return scope;
 
-    return null;
+    bool matched = false;
+    context.visitAncestorElements((Element ancestor) {
+      final Widget widget = ancestor.widget;
+      if (identical(widget, scope)) return false;
+      if (!identical(widget, owner) && (widget is WDiv || widget is WButton)) {
+        return false;
+      }
+      if (ancestor is RenderObjectElement) {
+        final RenderObject box = ancestor.renderObject;
+        if (box is! RenderProxyBox || box is RenderConstrainedBox) return false;
+      }
+      matched = isChild(widget);
+      return !matched;
+    });
+
+    return matched ? scope : null;
   }
 
   @override

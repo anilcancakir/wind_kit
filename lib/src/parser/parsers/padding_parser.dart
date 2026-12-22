@@ -4,6 +4,12 @@ import '../wind_context.dart';
 import '../wind_style.dart';
 import 'wind_parser_interface.dart';
 
+/// The one number grammar of a bracketed length or percentage: `5`, `3.55` or
+/// `.5`, never `5.` or `1.2.3`. The padding and position parsers build all
+/// their bracket patterns on it, so a parser and its `hasPercentToken` always
+/// agree on which classes carry a percentage.
+const String bracketNumberPattern = r'(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)';
+
 /// One side's padding: logical pixels, or a percentage when [isPercent].
 typedef _Side = ({double value, bool isPercent});
 
@@ -36,16 +42,11 @@ class PaddingParser implements WindParserInterface {
     r'^(?<root>p|pt|pr|pb|pl|px|py)-(?<value>[a-zA-Z0-9./]+)$',
   );
 
-  /// The one number grammar of a bracketed value: `5`, `3.55` or `.5`, never
-  /// `5.` or `1.2.3`. Both regexes below use it, so the parser and
-  /// [hasPercentToken] always agree on which classes carry a percentage.
-  static const String _number = r'(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)';
-
   /// Regex for arbitrary padding classes
   /// e.g., p-[10px], px-[3.5], p-[3.55%]
   static final _arbitraryPaddingRegex = RegExp(
     r'^(?<root>p|pt|pr|pb|pl|px|py)-\[(?<value>' +
-        _number +
+        bracketNumberPattern +
         r')(?<unit>px|%)?\]$',
   );
 
@@ -53,8 +54,15 @@ class PaddingParser implements WindParserInterface {
   /// `md:pl-[5%]`.
   static final _percentTokenRegex = RegExp(
     r'(?:^|\s|:)(?:p|pt|pr|pb|pl|px|py)-\[(?![0.]+%)' +
-        _number +
+        bracketNumberPattern +
         r'%\](?=\s|$)',
+  );
+
+  /// A whole percentage padding token, its prefixes and a `[0%]` included.
+  static final _wholePercentTokenRegex = RegExp(
+    r'(?<!\S)(?:\S*:)?(?:p|pt|pr|pb|pl|px|py)-\[' +
+        bracketNumberPattern +
+        r'%\](?!\S)',
   );
 
   /// Whether [className] names a non-zero percentage padding under any
@@ -66,6 +74,11 @@ class PaddingParser implements WindParserInterface {
   /// `dark:` or `focus:` flips, which remounts everything under it.
   static bool hasPercentToken(String? className) =>
       className != null && _percentTokenRegex.hasMatch(className);
+
+  /// [className], its theme aliases already expanded, without any percentage
+  /// padding class, `[0%]` included, so an earlier pixel class keeps its side.
+  static String withoutPercentTokens(String className) =>
+      className.replaceAll(_wholePercentTokenRegex, '');
 
   /// Parses padding-related classes and returns updated WindStyle
   ///

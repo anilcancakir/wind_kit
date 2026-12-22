@@ -448,6 +448,52 @@ void main() {
       expect(offsetOf(tester), const Offset(380, 20));
     });
 
+    // A pixel offset is placed by `RenderStack` itself, so it is the reference
+    // for the axis the class leaves open.
+    for (final (String placement, Offset open) in [
+      ('place-items-center', const Offset(90, 95)),
+      ('place-items-end', const Offset(180, 190)),
+    ]) {
+      for (final TextDirection direction in TextDirection.values) {
+        for (final bool single in [true, false]) {
+          testWidgets('an open axis follows $placement in ${direction.name} '
+              '(${single ? 'child' : 'children'})', (tester) async {
+            Future<Offset> place(String className) async {
+              WindParser.clearCache();
+              final Widget item = WDiv(
+                className: 'absolute $className',
+                child: const SizedBox(key: target, width: 20, height: 10),
+              );
+              await tester.pumpWidget(
+                wrapWithTheme(
+                  Directionality(
+                    textDirection: direction,
+                    child: Center(
+                      child: WDiv(
+                        key: parent,
+                        className: 'relative w-[200px] h-[200px] $placement',
+                        child: single ? item : null,
+                        children: single ? null : [item],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+
+              return offsetOf(tester);
+            }
+
+            final double dx = direction == TextDirection.rtl
+                ? 180 - open.dx
+                : open.dx;
+            expect(await place('top-2'), Offset(dx, 8));
+            expect(await place('top-[10%]'), Offset(dx, 20));
+            expect(await place('left-[10%]'), Offset(20, open.dy));
+          });
+        }
+      }
+    }
+
     testWidgets('a pixel-only child keeps its plain Positioned', (
       tester,
     ) async {

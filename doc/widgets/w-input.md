@@ -271,6 +271,8 @@ WInput(
 | Borders | `border`, `border-{n}`, `rounded-{size}`, `border-{color}` |
 | Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}` |
 
+A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one.
+
 <a name="customizing-theme"></a>
 ## Customizing Theme
 

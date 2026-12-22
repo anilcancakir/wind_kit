@@ -690,15 +690,20 @@ void main() {
       for (final String column in [
         'flex flex-col selected:text-center',
         'flex flex-col text-center selected:text-left',
+        'flex flex-col selected:text-left',
       ]) {
+        // The outer alignment is inherited by the last column alone.
         Widget build(Set<String> states) => wrapWithTheme(
           SizedBox(
             width: 300,
             child: WDiv(
-              key: ValueKey(column),
-              className: column,
-              states: states,
-              children: const [WText('ab')],
+              className: 'text-center',
+              child: WDiv(
+                key: ValueKey(column),
+                className: column,
+                states: states,
+                children: const [WText('ab')],
+              ),
             ),
           ),
         );

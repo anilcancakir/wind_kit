@@ -2341,6 +2341,34 @@ void main() {
         });
       }
 
+      for (final (String className, Size size) in [
+        ('px-4 py-2 px-[5%]', const Size(52, 26)),
+        ('px-4 py-2 px-[0%]', const Size(52, 26)),
+        ('px-4 py-2 md:hover:pl-[5%] safe', const Size(52, 26)),
+        ('p-[5%]', const Size(20, 10)),
+      ]) {
+        testWidgets('ignores the percentage side of "$className"', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: WindTheme(
+                data: WindThemeData(aliases: const {'safe': 'p-[10%]'}),
+                child: Center(
+                  child: WButton(
+                    onTap: () {},
+                    className: className,
+                    child: const SizedBox(width: 20, height: 10),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(tester.getSize(find.byType(WButton)), size);
+        });
+      }
+
       testWidgets('builds no ring or opacity box without a state variant', (
         tester,
       ) async {

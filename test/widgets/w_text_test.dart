@@ -274,6 +274,28 @@ void main() {
       expect(WindPerfCounters.wrapperEmissions, afterBuild);
     });
 
+    testWidgets('a zero width keeps the text mounted', (tester) async {
+      Widget app(double width) => MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const WText('zero', className: 'p-[5%]'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(app(0));
+      final Element before = tester.element(find.text('zero'));
+      await tester.pumpWidget(app(100));
+
+      expect(tester.element(find.text('zero')), same(before));
+      expect(tester.getTopLeft(find.text('zero')), const Offset(5, 5));
+    });
+
     testWidgets('an alias holding a percentage keeps the text mounted', (
       tester,
     ) async {

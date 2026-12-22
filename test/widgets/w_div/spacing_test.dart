@@ -432,6 +432,45 @@ void main() {
       expect(WindPerfCounters.wrapperEmissions, afterBuild);
     });
 
+    for (final String className in [
+      'p-[5%]',
+      'p-[5%] bg-red-500',
+      'p-[5%] duration-200 bg-red-500',
+    ]) {
+      testWidgets('$className keeps its child through a zero width', (
+        tester,
+      ) async {
+        Widget app(double width) => MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: Center(
+              child: SizedBox(
+                key: box,
+                width: width,
+                height: 100,
+                child: WDiv(
+                  className: className,
+                  child: const _StateProbe(key: content),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(app(0));
+        final State before = tester.state(find.byKey(content));
+
+        await tester.pumpWidget(app(100));
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byKey(content)), same(before));
+        expect(insetsOf(tester), const EdgeInsets.all(5));
+
+        await tester.pumpWidget(app(0));
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byKey(content)), same(before));
+      });
+    }
+
     testWidgets('only a percentage value adds a LayoutBuilder', (tester) async {
       final Finder layoutBuilders = find.descendant(
         of: find.byKey(box),

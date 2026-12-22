@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../parser/alias_expander.dart';
 import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
@@ -1385,14 +1384,20 @@ class WDiv extends StatelessWidget {
   /// Extracts the explicit base [WindStyle] from any Wind widget via dynamic
   /// access; a widget whose `style` is another type (a `TextStyle`) yields null.
   static WindStyle? _extractChildStyle(Widget child) {
+    if (_styleless.contains(child.runtimeType)) return null;
     try {
       final dynamic windChild = child;
       final Object? style = windChild.style;
       return style is WindStyle ? style : null;
-    } catch (_) {
+    } on NoSuchMethodError {
+      _styleless.add(child.runtimeType);
+
       return null;
     }
   }
+
+  /// The widget types with no `style`, kept as [_classNameless] is.
+  static final Set<Type> _styleless = {};
 
   /// Extracts `states` from any Wind widget via dynamic access.
   static Set<String>? _extractChildStates(Widget child) {
@@ -1658,7 +1663,7 @@ class WDiv extends StatelessWidget {
   List<int>? _resolveColSpans(int cols, BuildContext context) {
     // A grid styled through an explicit `style` needs no theme, so a missing
     // one means no aliases rather than an error.
-    final aliases = WindTheme.maybeDataOf(context)?.aliases ?? const {};
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
     final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
       context,
     )?.customStates;
@@ -1668,7 +1673,10 @@ class WDiv extends StatelessWidget {
       final baseStyle = _extractChildStyle(children![i]);
       int? colSpan = baseStyle?.gridColSpan;
       if (className != null &&
-          expandAliases(className, aliases).contains('col-span-')) {
+          (theme == null
+                  ? className
+                  : WindParser.expandedClassName(className, theme))
+              .contains('col-span-')) {
         colSpan = WindParser.parse(
           className,
           context,

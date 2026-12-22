@@ -304,6 +304,51 @@ void main() {
       );
     });
 
+    test('a className is expanded once per theme and set of aliases', () {
+      final WindThemeData theme = WindThemeData(
+        aliases: const {'card': 'p-4 rounded-lg'},
+      );
+      final String expanded = WindParser.expandedClassName('card gap-2', theme);
+
+      expect(expanded, 'p-4 rounded-lg gap-2');
+      // An equal theme built again, as a host rebuilding its theme makes it.
+      expect(
+        identical(
+          WindParser.expandedClassName(
+            'card gap-2',
+            WindThemeData(aliases: const {'card': 'p-4 rounded-lg'}),
+          ),
+          expanded,
+        ),
+        isTrue,
+      );
+      expect(
+        WindParser.expandedClassName(
+          'card gap-2',
+          WindThemeData(aliases: const {'card': 'p-8'}),
+        ),
+        'p-8 gap-2',
+      );
+      expect(
+        WindParser.expandedClassName('card gap-2', WindThemeData()),
+        'card gap-2',
+      );
+    });
+
+    test('many themes never leave an expansion of another one behind', () {
+      for (int round = 0; round < 2; round++) {
+        for (int size = 0; size < 2 * WindContext.maxThemes; size++) {
+          expect(
+            WindParser.expandedClassName(
+              'card',
+              WindThemeData(aliases: {'card': 'p-$size'}),
+            ),
+            'p-$size',
+          );
+        }
+      }
+    });
+
     test('themes equal down to their shadows share the key', () {
       WindThemeData build(double blur) => WindThemeData(
         shadows: {

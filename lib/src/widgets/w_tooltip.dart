@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../state/wind_tooltip_semantics.dart';
 import 'w_div.dart';
 import 'w_popover.dart';
 import 'w_text.dart';
@@ -15,9 +17,15 @@ import 'w_text.dart';
 /// [hoverDelay], at once when the keyboard moves focus into the [child], or
 /// after a long press on touch devices. It hides when the pointer leaves, on
 /// blur and on Escape, which is consumed only while a tooltip is open. The
-/// tooltip never takes focus and is not a Tab stop. The message is also
-/// exposed as the [child]'s semantics tooltip. An empty [message] renders the
-/// bare [child]: no overlay, no semantics tooltip.
+/// tooltip never takes focus and is not a Tab stop. An empty [message] renders
+/// the bare [child]: no overlay, no semantics tooltip.
+///
+/// The message is also exposed as the [child]'s semantics tooltip. When the
+/// child is one `WAnchor`, `WButton` or a widget built on them, it is on that
+/// control's own node, beside its label and its tap. Around anything else (a
+/// row of controls, a control of another library, a `WPopover` whose trigger
+/// is not a button) it is on the node around the child; use
+/// [excludeFromSemantics] there when the control carries the text itself.
 ///
 /// Needs an [Overlay] ancestor, which any `MaterialApp` or `WidgetsApp`
 /// provides.
@@ -54,6 +62,11 @@ class WTooltip extends StatefulWidget {
   /// How long a mouse pointer must hover the [child] before the tooltip shows.
   final Duration hoverDelay;
 
+  /// Whether the message stays out of the semantics tree and is not announced
+  /// when the tooltip shows. For a control that carries the text itself, for
+  /// example as its hint, so a screen reader does not read it twice.
+  final bool excludeFromSemantics;
+
   const WTooltip({
     super.key,
     required this.message,
@@ -62,6 +75,7 @@ class WTooltip extends StatefulWidget {
     this.alignment = PopoverAlignment.bottomCenter,
     this.offset = const Offset(0, 4),
     this.hoverDelay = const Duration(milliseconds: 500),
+    this.excludeFromSemantics = false,
   });
 
   @override
@@ -103,26 +117,34 @@ class _WTooltipState extends State<WTooltip> {
   Widget build(BuildContext context) {
     return RawTooltip(
       key: _tooltipKey,
-      semanticsTooltip: widget.message,
+      // Empty renders the bare child. Null keeps RawTooltip's own node and
+      // announcement out: WindTooltipSemantics and _OpenTooltip do both.
+      semanticsTooltip: widget.message.isEmpty ? '' : null,
       hoverDelay: widget.hoverDelay,
       triggerMode: TooltipTriggerMode.longPress,
       enableTapToDismiss: !_scrollable,
       ignorePointer: false,
       positionDelegate: _position,
       tooltipBuilder: _buildTooltip,
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        includeSemantics: false,
-        onFocusChange: _onFocusChange,
-        child: MouseRegion(
-          onEnter: (_) => _overChild = true,
-          onExit: (_) => _overChild = false,
-          child: widget.child,
+      child: WindTooltipSemantics(
+        message: _semanticsMessage,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onFocusChange: _onFocusChange,
+          child: MouseRegion(
+            onEnter: (_) => _overChild = true,
+            onExit: (_) => _overChild = false,
+            child: widget.child,
+          ),
         ),
       ),
     );
   }
+
+  String get _semanticsMessage =>
+      widget.excludeFromSemantics ? '' : widget.message;
 
   /// Shows the tooltip at once when the keyboard moves focus into the child
   /// and hides it again on blur. Fires on every focus notification, so the
@@ -241,6 +263,7 @@ class _WTooltipState extends State<WTooltip> {
   Widget _buildTooltip(BuildContext context, Animation<double> animation) {
     return _OpenTooltip(
       animation: animation,
+      announcement: _semanticsMessage,
       onClosed: _handleClosed,
       child: MouseRegion(
         onEnter: (_) => _overBox = true,
@@ -282,6 +305,10 @@ class _WTooltipState extends State<WTooltip> {
 /// the Flutter versions whose [RawTooltip] does not do it itself (before 3.50).
 /// Escape is left alone otherwise and reaches the app's own shortcuts.
 ///
+/// Sends [announcement] to the platform as it mounts, which [RawTooltip] does
+/// only for a message it also puts on a node of its own. Android before API 28
+/// reads it out; other platforms ignore it. Empty sends nothing.
+///
 /// [onClosed] fires when the tooltip starts to hide, or at once when the
 /// overlay child is removed, so the owner never believes a closing tooltip is
 /// still open.
@@ -292,11 +319,13 @@ class _WTooltipState extends State<WTooltip> {
 /// where nothing has primary focus, which the focus manager never sees.
 class _OpenTooltip extends StatefulWidget {
   final Animation<double> animation;
+  final String announcement;
   final VoidCallback onClosed;
   final Widget child;
 
   const _OpenTooltip({
     required this.animation,
+    required this.announcement,
     required this.onClosed,
     required this.child,
   });
@@ -312,6 +341,9 @@ class _OpenTooltipState extends State<_OpenTooltip> {
     widget.animation.addStatusListener(_handleStatus);
     FocusManager.instance.addEarlyKeyEventHandler(_handleEarlyKeyEvent);
     HardwareKeyboard.instance.addHandler(_handleHardwareKeyEvent);
+    if (widget.announcement.isNotEmpty) {
+      SemanticsService.tooltip(widget.announcement);
+    }
   }
 
   @override

@@ -33,9 +33,11 @@ Widget _tooltip({
   PopoverAlignment alignment = PopoverAlignment.bottomCenter,
   Offset offset = const Offset(0, 4),
   Duration hoverDelay = const Duration(milliseconds: 500),
+  bool excludeFromSemantics = false,
 }) {
   return WTooltip(
     message: message,
+    excludeFromSemantics: excludeFromSemantics,
     className: className,
     alignment: alignment,
     offset: offset,
@@ -170,6 +172,85 @@ void _sizeView(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+}
+
+/// Every node the platform receives that satisfies [test].
+List<SemanticsNode> _nodes(
+  WidgetTester tester,
+  bool Function(SemanticsData data) test,
+) {
+  final List<SemanticsNode> nodes = [];
+
+  bool visit(SemanticsNode node) {
+    if (test(node.getSemanticsData())) {
+      nodes.add(node);
+    }
+    // A merging node already speaks for everything below it.
+    if (!node.mergeAllDescendantsIntoThisNode) {
+      node.visitChildren(visit);
+    }
+    return true;
+  }
+
+  visit(tester.getSemantics(find.byType(Scaffold)));
+  return nodes;
+}
+
+/// Every node whose tooltip is [message].
+List<SemanticsNode> _carriers(
+  WidgetTester tester, [
+  String message = _message,
+]) {
+  return _nodes(tester, (SemanticsData data) => data.tooltip == message);
+}
+
+/// Whether the one node that carries [message] is a button.
+bool _isOnButton(WidgetTester tester, [String message = _message]) {
+  return _carriers(
+    tester,
+    message,
+  ).single.getSemanticsData().flagsCollection.isButton;
+}
+
+/// A test with semantics on, whose handle is gone before the leak check.
+void _testSemantics(
+  String description,
+  Future<void> Function(WidgetTester tester) body,
+) {
+  testWidgets(description, (WidgetTester tester) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    try {
+      await body(tester);
+    } finally {
+      handle.dispose();
+    }
+  });
+}
+
+/// Records the text of every tooltip event sent to the platform, without the
+/// blank ones [RawTooltip] sends when it has no text of its own.
+List<String> _recordAnnouncements(WidgetTester tester) {
+  final List<String> messages = [];
+  final TestDefaultBinaryMessenger messenger =
+      tester.binding.defaultBinaryMessenger;
+  messenger.setMockDecodedMessageHandler<Object?>(
+    SystemChannels.accessibility,
+    (Object? event) async {
+      if (event
+          case {'type': 'tooltip', 'data': {'message': final String message}}
+          when message.isNotEmpty) {
+        messages.add(message);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => messenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      null,
+    ),
+  );
+  return messages;
 }
 
 void main() {
@@ -581,6 +662,273 @@ void main() {
           }
         },
       );
+
+      final Map<String, Widget> controls = {
+        'a WAnchor': WAnchor(onTap: () {}, child: const WText('Nuts')),
+        'a labelled WAnchor': WAnchor(
+          onTap: () {},
+          semanticLabel: 'Add nuts',
+          child: const WText('Nuts'),
+        ),
+        'a WButton': WButton(onTap: () {}, child: const WText('Nuts')),
+        'a labelled WButton': WButton(
+          onTap: () {},
+          semanticLabel: 'Add nuts',
+          child: const WIcon(Icons.add),
+        ),
+        'a placed and scaled WButton': WButton(
+          onTap: () {},
+          className: 'self-center scale-95 opacity-50',
+          child: const WText('Nuts'),
+        ),
+        'a disabled WButton': WButton(
+          onTap: () {},
+          disabled: true,
+          child: const WText('Nuts'),
+        ),
+        'a WButton without a callback': const WButton(child: WText('Nuts')),
+        'a labelled WButton without a callback': const WButton(
+          semanticLabel: 'Add nuts',
+          child: WText('Nuts'),
+        ),
+        'a WCheckbox': WCheckbox(value: true, onChanged: (_) {}),
+        'a WSwitch': WSwitch(
+          value: true,
+          onChanged: (_) {},
+          className: 'w-10 h-6',
+        ),
+        'a WRadio': WRadio<int>(value: 1, groupValue: 2, onChanged: (_) {}),
+        'a WPopover with a WButton trigger': WPopover(
+          triggerBuilder: (_, _, _) => const WButton(child: WText('Nuts')),
+          contentBuilder: (_, _) => const WText('Content'),
+        ),
+        'a styled WDiv around a WButton': WDiv(
+          className: 'p-2 hover:bg-gray-100 dark:hover:bg-gray-800',
+          child: WButton(onTap: () {}, child: const WText('Nuts')),
+        ),
+        'a WAnchor with a nested WAnchor': WAnchor(
+          onTap: () {},
+          child: WAnchor(onTap: () {}, child: const WText('Nuts')),
+        ),
+      };
+
+      for (final MapEntry<String, Widget> entry in controls.entries) {
+        _testSemantics(
+          'puts the message on the button of ${entry.key} (#413)',
+          (tester) async {
+            SemanticsData button() => _nodes(
+              tester,
+              (SemanticsData data) => data.flagsCollection.isButton,
+            ).single.getSemanticsData();
+
+            await tester.pumpWidget(wrapWithTheme(entry.value));
+            final SemanticsData bare = button();
+
+            await tester.pumpWidget(
+              wrapWithTheme(WTooltip(message: _message, child: entry.value)),
+            );
+
+            expect(_isOnButton(tester), isTrue);
+            expect(button().label, bare.label);
+            expect(button().flagsCollection, bare.flagsCollection);
+            expect(button().actions, bare.actions);
+          },
+        );
+      }
+
+      _testSemantics('runs the tap from the node with the message (#413)', (
+        tester,
+      ) async {
+        int taps = 0;
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WTooltip(
+              message: _message,
+              child: WAnchor(onTap: () => taps++, child: const WText('Nuts')),
+            ),
+          ),
+        );
+
+        final SemanticsNode carrier = _carriers(tester).single;
+        carrier.owner!.performAction(carrier.id, SemanticsAction.tap);
+
+        expect(taps, 1);
+      });
+
+      final Map<String, Widget> others = {
+        'a WText': const WText('Nuts'),
+        'a WIcon': const WIcon(Icons.add),
+        'several controls': WDiv(
+          className: 'flex',
+          children: [
+            WButton(onTap: () {}, child: const WText('Less')),
+            WButton(onTap: () {}, child: const WText('More')),
+          ],
+        ),
+        'a field with a control inside': WInput(
+          placeholder: 'Search',
+          suffix: WButton(onTap: () {}, child: const WText('Clear')),
+        ),
+        'a control whose semantics are replaced': WDiv(
+          semanticLabel: 'Nuts',
+          child: WButton(onTap: () {}, child: const WText('Add')),
+        ),
+        'a control whose semantics are excluded': WDiv(
+          excludeSemantics: true,
+          child: WButton(onTap: () {}, child: const WText('Add')),
+        ),
+        'a control that is not a W widget': TextButton(
+          onPressed: () {},
+          child: const Text('Nuts'),
+        ),
+        'a WPopover with a plain trigger': WPopover(
+          triggerBuilder: (_, _, _) => const WText('Nuts'),
+          contentBuilder: (_, _) => const WText('Content'),
+        ),
+      };
+
+      for (final MapEntry<String, Widget> entry in others.entries) {
+        _testSemantics('keeps the message around ${entry.key} (#413)', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            wrapWithTheme(WTooltip(message: _message, child: entry.value)),
+          );
+
+          expect(_isOnButton(tester), isFalse);
+        });
+
+        _testSemantics('drops the message around ${entry.key} (#413)', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WTooltip(
+                message: _message,
+                excludeFromSemantics: true,
+                child: entry.value,
+              ),
+            ),
+          );
+
+          expect(_carriers(tester), isEmpty);
+        });
+      }
+
+      _testSemantics('leaves a button bare for an empty message (#413)', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(WTooltip(message: '', child: controls['a WButton']!)),
+        );
+
+        final SemanticsData button = tester
+            .getSemantics(find.byType(WButton))
+            .getSemanticsData();
+
+        expect(button.flagsCollection.isButton, isTrue);
+        expect(button.label, 'Nuts');
+        expect(button.tooltip, isEmpty);
+      });
+
+      _testSemantics('moves the message as the child and text change (#413)', (
+        tester,
+      ) async {
+        Future<void> pump(
+          Widget child, {
+          String message = _message,
+          bool excluded = false,
+        }) {
+          return tester.pumpWidget(
+            wrapWithTheme(
+              WTooltip(
+                message: message,
+                excludeFromSemantics: excluded,
+                child: child,
+              ),
+            ),
+          );
+        }
+
+        final Widget anchor = controls['a WAnchor']!;
+
+        await pump(const WText('Nuts'));
+        expect(_isOnButton(tester), isFalse);
+
+        await pump(anchor);
+        expect(_isOnButton(tester), isTrue);
+
+        await pump(anchor, excluded: true);
+        expect(_carriers(tester), isEmpty);
+
+        await pump(anchor, message: 'Other');
+        expect(_carriers(tester), isEmpty);
+        expect(_isOnButton(tester, 'Other'), isTrue);
+
+        await pump(const WText('Nuts'));
+        expect(_isOnButton(tester), isFalse);
+      });
+
+      _testSemantics('keeps the message off an open popover menu (#413)', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WTooltip(
+              message: _message,
+              child: WPopover(
+                triggerBuilder: (_, _, _) => const WText('Open'),
+                contentBuilder: (_, _) =>
+                    WButton(onTap: () {}, child: const WText('Item')),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.text('Item'), findsOneWidget);
+
+        expect(_isOnButton(tester), isFalse);
+      });
+
+      _testSemantics('gives each nested tooltip its own node (#413)', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WTooltip(
+              message: _message,
+              child: WTooltip(message: 'Inner', child: controls['a WButton']!),
+            ),
+          ),
+        );
+
+        expect(_isOnButton(tester), isFalse);
+        expect(_isOnButton(tester, 'Inner'), isTrue);
+      });
+
+      _testSemantics('announces the message once when it shows (#413)', (
+        tester,
+      ) async {
+        final List<String> announced = _recordAnnouncements(tester);
+        await tester.pumpWidget(wrapWithTheme(_tooltip()));
+
+        await _showByHover(tester);
+
+        expect(announced, [_message]);
+      });
+
+      _testSemantics('announces nothing when excluded (#413)', (tester) async {
+        final List<String> announced = _recordAnnouncements(tester);
+        await tester.pumpWidget(
+          wrapWithTheme(_tooltip(excludeFromSemantics: true)),
+        );
+
+        await _showByHover(tester);
+
+        expect(find.text(_message), findsOneWidget);
+        expect(announced, isEmpty);
+      });
     });
 
     group('Styling', () {

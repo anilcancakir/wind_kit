@@ -1015,13 +1015,14 @@ const WTooltip({
   PopoverAlignment alignment = PopoverAlignment.bottomCenter,
   Offset offset = const Offset(0, 4),      // trigger-to-tooltip gap
   Duration hoverDelay = const Duration(milliseconds: 500),
+  bool excludeFromSemantics = false,       // the control carries the text itself
 })
 ```
 
 - Triggers: hover shows it after `hoverDelay`; keyboard focus shows it at once (only while Flutter's focus highlight mode is the keyboard one, so a touch focus does not); a touch long press shows it and it stays 1.5 s after release.
 - Hides on pointer exit, blur or Escape. A blur closes the tooltip that focus opened, only while it is still open and the pointer is not over it (in either order of hover and focus; it then ends with the pointer); `RawTooltip` has no per-instance hide, so it also closes any other tooltip open at that moment. Escape is consumed only while a tooltip is open, so it still reaches the app's own shortcuts otherwise.
 - Never takes focus and is not a Tab stop, even with a `focus:` class in `className`: the child keeps its own focus behaviour.
-- `message` becomes the child's semantics tooltip. An empty `message` renders the bare child: no overlay, no semantics tooltip.
+- `message` becomes the child's semantics tooltip. Around one `WAnchor`, `WButton` or a widget built on them (an enabled `WCheckbox` or `WSwitch`, a `WPopover` with a `WButton` trigger) it is on the node that carries the tap, so do not repeat it in `semanticLabel`. Around a row or list, a `WSelect`, a `WDatePicker`, a `WPopover` with a plain trigger or another library's tappable widget it is on a node around the child; when that control carries the text itself (a `Semantics` hint), pass `excludeFromSemantics: true`. An empty `message` renders the bare child: no overlay, no semantics tooltip.
 - Default `className` is `bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs px-2 py-1 rounded-md`; a given `className` replaces it entirely, so carry the `dark:` pairs yourself.
 - Position goes through the popover helpers: the box flips to the other side and stays on screen, like `WPopover` with `autoFlip`. The box is capped at the overlay height less an 8 px margin on each side, and a longer message scrolls inside it, in a non-primary scroll view. While it scrolls, a pointer press does not dismiss the tooltip, so a drag inside it keeps it open.
 - Needs an `Overlay` ancestor (any `MaterialApp` or `WidgetsApp` has one).

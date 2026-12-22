@@ -1229,10 +1229,11 @@ class WDiv extends StatelessWidget {
   ///
   /// Only a text aligned away from the start: it needs the column's width to
   /// align in, where a box as narrow as its one line leaves it at the start
-  /// (#392). The alignment is the text's own, in any state or breakpoint
-  /// variant, or the column's when the text names none. A text aligned to the
-  /// start looks the same either way, so it keeps the bare tree, which some
-  /// trees read by position (a `WSpacer` next to a `WText`).
+  /// (#392). The alignment is the text's own, or the column's when the text
+  /// names none. One behind a state or a breakpoint counts while it is off
+  /// too, so switching it never changes the tree. A text aligned to the start
+  /// looks the same either way, so it keeps the bare tree, which some trees
+  /// read by position (a `WSpacer` next to a `WText`).
   static bool _shouldStretchText(
     WText text,
     WindStyle column,
@@ -1241,25 +1242,44 @@ class WDiv extends StatelessWidget {
     final String? className = _withThemeAliases(context, text.className);
     if (!_leavesCrossWidthOpen(className)) return false;
 
-    bool named = false;
-    for (final String raw in (className ?? '').split(_whitespaceRegex)) {
-      final String token = raw.split(':').last;
-      if (_endAlignTokens.contains(token)) return true;
-      named |= token == 'text-left' || token == 'text-start';
+    TextAlign? own;
+    for (final String token in (className ?? '').split(_whitespaceRegex)) {
+      final int prefix = token.lastIndexOf(':');
+      final TextAlign? align = _textAlignTokens[token.substring(prefix + 1)];
+      if (align == null) continue;
+      if (prefix == -1) {
+        // The last one wins, as in the text parser.
+        own = align;
+      } else if (_leavesTheStart(align, context)) {
+        return true;
+      }
     }
-    if (named) return false;
 
-    final TextAlign? align = text.style?.textAlign ?? column.textAlign;
-
-    return align != null && align != TextAlign.left && align != TextAlign.start;
+    return _leavesTheStart(
+      own ?? text.style?.textAlign ?? column.textAlign,
+      context,
+    );
   }
 
-  /// The `text-*` alignments that need a box wider than the text's own line.
-  static const Set<String> _endAlignTokens = {
-    'text-center',
-    'text-right',
-    'text-end',
-    'text-justify',
+  /// Whether [align] moves a line off the start edge of a wider box.
+  static bool _leavesTheStart(TextAlign? align, BuildContext context) {
+    bool rtl() => Directionality.maybeOf(context) == TextDirection.rtl;
+
+    return switch (align) {
+      null || TextAlign.start => false,
+      TextAlign.left => rtl(),
+      TextAlign.right => !rtl(),
+      TextAlign.center || TextAlign.end || TextAlign.justify => true,
+    };
+  }
+
+  static const Map<String, TextAlign> _textAlignTokens = {
+    'text-left': TextAlign.left,
+    'text-start': TextAlign.start,
+    'text-center': TextAlign.center,
+    'text-right': TextAlign.right,
+    'text-end': TextAlign.end,
+    'text-justify': TextAlign.justify,
   };
 
   /// Matches a numeric flex token (`flex-1`, `flex-2`, ...) after any prefix

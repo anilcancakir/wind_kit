@@ -38,6 +38,25 @@ void main() {
     }
   });
 
+  test('a mention is read off the text, whatever stands before it', () {
+    final Map<String, bool Function(WindClassFacts)> mentions = {
+      'hover:p-2': (facts) => facts.mentionsHover,
+      'focus:p-2': (facts) => facts.mentionsFocus,
+      'active:p-2': (facts) => facts.mentionsActive,
+      'tv:p-2': (facts) => facts.mentionsTv,
+      'self-center': (facts) => facts.mentionsSelf,
+      'col-span-2': (facts) => facts.mentionsColSpan,
+      'basis-1/2': (facts) => facts.mentionsBasis,
+      'order-2': (facts) => facts.mentionsOrder,
+    };
+    mentions.forEach((String token, bool Function(WindClassFacts) mentioned) {
+      for (final String other in mentions.keys) {
+        expect(mentioned(of('p-4 $other')), other == token, reason: other);
+        expect(mentioned(of('md:$other')), other == token, reason: other);
+      }
+    });
+  });
+
   test('no-shrink tokens count under a prefix', () {
     expect(of('shrink-0').neverShrinks, isTrue);
     expect(of('hover:flex-none').neverShrinks, isTrue);

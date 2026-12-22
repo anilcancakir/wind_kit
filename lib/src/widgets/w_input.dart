@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show RenderEditable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
@@ -752,10 +753,11 @@ class _WInputState extends State<WInput>
         : wWithoutPercentPadding(context, widget.className!);
     final bool focusAware =
         className != null &&
-        (windTheme == null
-                ? className
-                : WindParser.expandedClassName(className, windTheme))
-            .contains('focus:');
+        WindClassFacts.of(
+          windTheme == null
+              ? className
+              : WindParser.expandedClassName(className, windTheme),
+        ).mentionsFocus;
     final (
       style: WindStyle restStyles,
       shape: WindStateShape? shape,

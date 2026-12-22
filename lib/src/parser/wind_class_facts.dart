@@ -52,6 +52,31 @@ class WindClassFacts {
   /// Whether the text names `absolute`.
   late final bool isAbsolute = _className.contains('absolute');
 
+  /// Whether the text names the `hover:` prefix.
+  late final bool mentionsHover = _className.contains('hover:');
+
+  /// Whether the text names the `focus:` prefix.
+  late final bool mentionsFocus = _className.contains('focus:');
+
+  /// Whether the text names the `active:` prefix.
+  late final bool mentionsActive = _className.contains('active:');
+
+  /// Whether the text names the `tv:` prefix.
+  late final bool mentionsTv = _className.contains('tv:');
+
+  /// Whether the text names a `self-*` or `justify-self-*` placement.
+  late final bool mentionsSelf = _className.contains('self-');
+
+  /// Whether the text names a `col-span-*`.
+  late final bool mentionsColSpan = _className.contains('col-span-');
+
+  /// Whether the text names a `basis-*`.
+  late final bool mentionsBasis = _className.contains('basis-');
+
+  /// Whether the text names an `order-*`; a `border-*` counts too, so a true
+  /// answer still needs the parse.
+  late final bool mentionsOrder = _className.contains('order-');
+
   /// Whether a percentage padding is present, under any prefix.
   late final bool hasPercentPadding = PaddingParser.hasPercentToken(_className);
 

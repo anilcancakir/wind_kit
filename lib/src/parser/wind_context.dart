@@ -5,6 +5,7 @@ import '../core/platform_service.dart';
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../theme/wind_theme.dart';
+import 'wind_class_facts.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
 
@@ -113,7 +114,7 @@ class WindContext {
 
     return WindContext(
       theme: theme,
-      activeBreakpoint: _calculateActiveBreakpoint(screenWidth, theme.screens),
+      activeBreakpoint: _calculateActiveBreakpoint(screenWidth, theme),
       platform: platformService.platform,
       screenWidth: screenWidth,
       screenHeight: screenHeight,
@@ -122,16 +123,21 @@ class WindContext {
     );
   }
 
+  static final Expando<List<MapEntry<String, int>>> _sortedScreens = Expando();
+
+  /// The breakpoints of [theme] from narrow to wide, sorted once per instance.
+  @internal
+  static List<MapEntry<String, int>> sortedScreensOf(WindThemeData theme) =>
+      _sortedScreens[theme] ??= theme.screens.entries.toList()
+        ..sort((a, b) => a.value.compareTo(b.value));
+
   static String _calculateActiveBreakpoint(
     double screenWidth,
-    Map<String, int> screens,
+    WindThemeData theme,
   ) {
     String activeBreakpoint = 'base';
 
-    final sortedScreens = screens.entries.toList()
-      ..sort((a, b) => a.value.compareTo(b.value));
-
-    for (final entry in sortedScreens) {
+    for (final entry in sortedScreensOf(theme)) {
       if (screenWidth >= entry.value) {
         activeBreakpoint = entry.key;
       } else {
@@ -141,21 +147,13 @@ class WindContext {
     return activeBreakpoint;
   }
 
-  /// The classes `SizingParser` resolves against [screenWidth] and
-  /// [screenHeight]: the `*-screen` family, plus `min-w-full` / `min-h-full`,
-  /// which fall back to the screen size. A variant prefix (`md:`, `hover:`)
-  /// may stand in front.
-  static final RegExp _screenClassRegex = RegExp(
-    r'(?<![^\s:])(?:(?:w|h|size|min-w|max-w|min-h|max-h)-screen|min-[wh]-full)(?!\S)',
-  );
-
   /// Whether [className] holds a class that reads the screen size.
   ///
   /// The match ignores whether a variant prefix is active (`lg:h-screen` at
   /// `base`): evaluating prefixes here would duplicate the parser's work, and
   /// the price of a false positive is only a cache miss on a resize.
   static bool readsScreenSize(String? className) =>
-      className != null && _screenClassRegex.hasMatch(className);
+      className != null && WindClassFacts.of(className).readsScreenSize;
 
   /// The number of distinct themes the style caches hold at once. An app has
   /// one or two; a theme rebuilt with new values every frame would otherwise
@@ -174,7 +172,12 @@ class WindContext {
   /// The instance lookup answers a build in constant time; the theme's maps
   /// are compared once per new instance.
   @internal
-  int get themeId => _themeIdByInstance[theme] ??= _themeIdFor(theme);
+  int get themeId => themeIdOf(theme);
+
+  /// [themeId] for a caller that holds no context.
+  @internal
+  static int themeIdOf(WindThemeData theme) =>
+      _themeIdByInstance[theme] ??= _themeIdFor(theme);
 
   static int _themeIdFor(WindThemeData theme) {
     final int id = _themeIdByValue[theme] ??= ++_lastThemeId;

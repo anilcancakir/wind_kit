@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../parser/parsers/padding_parser.dart';
+import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../theme/wind_theme.dart';
@@ -18,7 +19,7 @@ String? wExpandThemeAliases(BuildContext context, String? className) {
   final WindThemeData? theme = WindTheme.maybeDataOf(context);
   return theme == null
       ? className
-      : WindParser.expandThemeAliases(className, theme);
+      : WindParser.expandedClassName(className, theme);
 }
 
 /// Whether the padding needs the containing block's width: [styles] carries a
@@ -30,7 +31,9 @@ bool wNeedsPercentPadding(
   required WindStyle styles,
 }) {
   return styles.paddingFraction != null ||
-      PaddingParser.hasPercentToken(wExpandThemeAliases(context, className));
+      (className != null &&
+          WindClassFacts.of(wExpandThemeAliases(context, className)!)
+              .hasPercentPadding);
 }
 
 /// Hands [builder] the [styles] with the percentage padding resolved against
@@ -98,6 +101,7 @@ Widget wPercentPadding({
 /// to 0. A className without one is returned as given.
 String wWithoutPercentPadding(BuildContext context, String className) {
   final String expanded = wExpandThemeAliases(context, className)!;
+  if (!WindClassFacts.of(expanded).hasPercentPadding) return className;
   final String kept = PaddingParser.withoutPercentTokens(expanded);
   return kept == expanded ? className : kept;
 }

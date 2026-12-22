@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../parser/alias_expander.dart';
-import '../parser/parsers/position_parser.dart';
+import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
@@ -1057,18 +1057,8 @@ class WDiv extends StatelessWidget {
   /// AND no shrink). Uses token-based matching to avoid false positives from
   /// substring matches (e.g. a hypothetical `no-shrink-0`). Matches both bare
   /// tokens and prefixed variants like `md:shrink-0` / `md:flex-none`.
-  static bool _hasShrinkZero(String? className) {
-    if (className == null || className.isEmpty) return false;
-    for (final token in className.split(_whitespaceRegex)) {
-      if (token == 'shrink-0' ||
-          token.endsWith(':shrink-0') ||
-          token == 'flex-none' ||
-          token.endsWith(':flex-none')) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static bool _hasShrinkZero(String? className) =>
+      className != null && WindClassFacts.of(className).neverShrinks;
 
   /// Resolves a child's `basis-*` main-axis size by parsing its className
   /// (cache-hit when the probe states match the child's own build). Returns
@@ -1149,20 +1139,8 @@ class WDiv extends StatelessWidget {
   /// `SizedBox`. Prefix-agnostic token scan: `hover:w-32` and `md:max-w-sm`
   /// count too, because a state-conditional width must still disable the
   /// stretch wrap (a parse without those states active would miss them).
-  static bool _hasExplicitCrossWidth(String? className) {
-    if (className == null || className.isEmpty) return false;
-    for (final raw in className.split(_whitespaceRegex)) {
-      if (raw.isEmpty) continue;
-      final token = raw.contains(':') ? raw.split(':').last : raw;
-      if (token.startsWith('w-') ||
-          token.startsWith('size-') ||
-          token.startsWith('min-w-') ||
-          token.startsWith('max-w-')) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static bool _hasExplicitCrossWidth(String? className) =>
+      className != null && WindClassFacts.of(className).setsCrossWidth;
 
   /// Whether a column child qualifies for smart cross-axis stretch: it must be
   /// a `WDiv`, must NOT already control its cross-axis width, must NOT self-wrap
@@ -1230,7 +1208,7 @@ class WDiv extends StatelessWidget {
     if (_selfWrapsInFlex(className)) return false;
     if (_hasExplicitCrossWidth(className)) return false;
 
-    return className == null || !className.contains('absolute');
+    return className == null || !WindClassFacts.of(className).isAbsolute;
   }
 
   /// Whether the column stretches its text leaf [text], or null when the text
@@ -1284,20 +1262,17 @@ class WDiv extends StatelessWidget {
     String? classes,
     BuildContext context,
   ) {
-    TextAlign? base;
-    bool away = false;
-    for (final String token in (classes ?? '').split(_whitespaceRegex)) {
-      final int prefix = token.lastIndexOf(':');
-      final TextAlign? align = _textAlignTokens[token.substring(prefix + 1)];
-      if (align == null) continue;
-      if (prefix == -1) {
-        base = align;
-      } else {
-        away = away || _leavesTheStart(align, context);
-      }
-    }
+    if (classes == null) return (base: null, away: false);
+    final WindClassFacts facts = WindClassFacts.of(classes);
 
-    return (base: base, away: away);
+    return (
+      base: facts.textAlign,
+      away:
+          facts.prefixedTextAligns?.any(
+            (TextAlign align) => _leavesTheStart(align, context),
+          ) ??
+          false,
+    );
   }
 
   /// Whether a `style` sets the width, the flex or the position that
@@ -1325,28 +1300,6 @@ class WDiv extends StatelessWidget {
     };
   }
 
-  static const Map<String, TextAlign> _textAlignTokens = {
-    'text-left': TextAlign.left,
-    'text-start': TextAlign.start,
-    'text-center': TextAlign.center,
-    'text-right': TextAlign.right,
-    'text-end': TextAlign.end,
-    'text-justify': TextAlign.justify,
-  };
-
-  /// Matches a numeric flex token (`flex-1`, `flex-2`, ...) after any prefix
-  /// has been stripped.
-  static final RegExp _numericFlexRegex = RegExp(r'^flex-[0-9]+$');
-
-  /// Splits a raw `className` into tokens.
-  ///
-  /// Any whitespace, not a single space: this project writes a className with
-  /// 3+ concerns as a triple-quoted string with one concern per line (see
-  /// `.claude/rules/widgets.md`), so a token that ends a line arrives as
-  /// `flex-1\n` and a single-space split never matches it. Hoisted to a field
-  /// because every caller runs inside the row/column composition path.
-  static final RegExp _whitespaceRegex = RegExp(r'\s+');
-
   /// Whether a child's className makes it self-wrap in `Expanded`/`Flexible`
   /// (i.e. sets `styles.flex` or `styles.flexFit`, see the composition pipeline
   /// at the bottom of `_buildCompositionPipeline`). Such a child must never be
@@ -1357,23 +1310,8 @@ class WDiv extends StatelessWidget {
   /// `hover:flex-1` are caught too. `grow-0`, `shrink-0`, and `flex-none` are
   /// deliberately NOT self-wrapping (they keep intrinsic main size without a
   /// `Flexible`), so they are absent here.
-  static bool _selfWrapsInFlex(String? className) {
-    if (className == null || className.isEmpty) return false;
-    for (final raw in className.split(_whitespaceRegex)) {
-      if (raw.isEmpty) continue;
-      final token = raw.contains(':') ? raw.split(':').last : raw;
-      if (token == 'grow' ||
-          token == 'flex-grow' ||
-          token == 'shrink' ||
-          token == 'flex-shrink' ||
-          token == 'flex-auto' ||
-          token == 'flex-initial' ||
-          _numericFlexRegex.hasMatch(token)) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static bool _selfWrapsInFlex(String? className) =>
+      className != null && WindClassFacts.of(className).selfWrapsInFlex;
 
   /// Whether [className] carries a bare (unprefixed) `w-full` token.
   ///
@@ -1382,13 +1320,8 @@ class WDiv extends StatelessWidget {
   /// unbounded main axis. A prefixed `md:w-full` is deliberately excluded: it is
   /// conditional, so wrapping it in `Expanded` unconditionally would break the
   /// responsive intent at breakpoints where it does not apply.
-  static bool _hasBareFullWidth(String? className) {
-    if (className == null || className.isEmpty) return false;
-    for (final raw in className.split(_whitespaceRegex)) {
-      if (raw == 'w-full') return true;
-    }
-    return false;
-  }
+  static bool _hasBareFullWidth(String? className) =>
+      className != null && WindClassFacts.of(className).hasBareFullWidth;
 
   /// Whether [child] takes a share of the row's free space.
   ///
@@ -1423,33 +1356,31 @@ class WDiv extends StatelessWidget {
     final String? className = _extractChildClassName(child);
     if (className == null || className.isEmpty) return false;
 
-    if (_hasBareFullWidth(className) && !_selfWrapsInFlex(className)) {
-      return true;
-    }
+    final WindClassFacts facts = WindClassFacts.of(className);
 
-    for (final token in className.split(_whitespaceRegex)) {
-      if (token.isEmpty || token.contains(':')) continue;
-      if (token == 'grow' ||
-          token == 'flex-grow' ||
-          token == 'flex-auto' ||
-          _numericFlexRegex.hasMatch(token)) {
-        return true;
-      }
-    }
-
-    return false;
+    return facts.growsUnprefixed ||
+        (facts.hasBareFullWidth && !facts.selfWrapsInFlex);
   }
 
   /// Extracts `className` from any Wind widget via dynamic access.
   static String? _extractChildClassName(Widget child) {
+    if (child is WDiv) return child.className;
+    if (child is WText) return child.className;
+    if (_classNameless.contains(child.runtimeType)) return null;
     try {
       final dynamic windChild = child;
       final Object? className = windChild.className;
       return className is String ? className : null;
-    } catch (_) {
+    } on NoSuchMethodError {
+      _classNameless.add(child.runtimeType);
+
       return null;
     }
   }
+
+  /// The widget types with no `className`: finding that out throws, which a
+  /// flex would otherwise pay for every such child on every build.
+  static final Set<Type> _classNameless = {};
 
   /// Extracts the explicit base [WindStyle] from any Wind widget via dynamic
   /// access; a widget whose `style` is another type (a `TextStyle`) yields null.
@@ -1589,9 +1520,9 @@ class WDiv extends StatelessWidget {
     // Decided from the text too, so `md:left-[50%]` keeps one wrapper on
     // both sides of the breakpoint instead of remounting the child.
     if (childStyles.hasPositionFraction ||
-        PositionParser.hasPercentToken(
-          wExpandThemeAliases(context, childClassName),
-        )) {
+        (childClassName != null &&
+            WindClassFacts.of(wExpandThemeAliases(context, childClassName)!)
+                .hasPercentInset)) {
       return Positioned.fill(
         child: CustomSingleChildLayout(
           delegate: _PercentInsetDelegate(

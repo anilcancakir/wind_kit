@@ -8,6 +8,7 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_span.dart';
+import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
@@ -551,6 +552,19 @@ class WText extends StatelessWidget {
       child: widgetToBuild,
       logger: logger,
     );
+
+    // The paint order inside a `relative` parent, below the flex wrapper, which
+    // has to stay the direct child of its flex.
+    final WindPlaceBox? place = WindPaintPlace.of(
+      context,
+      owner: this,
+      className: className,
+      style: style,
+    );
+    if (place != null) {
+      logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
+      widgetToBuild = place(widgetToBuild, styles: styles);
+    }
 
     // Step E: Flex (Expanded/Flexible), skipped inside a scrollable main axis.
     if (!skipFlexWrap) {

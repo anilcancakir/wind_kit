@@ -13,6 +13,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
@@ -172,6 +173,11 @@ class WButton extends StatelessWidget {
     final bool isInteractive = !isLoading && !disabled;
     final bool hasCallback =
         onTap != null || onLongPress != null || onDoubleTap != null;
+    final WindPlaceBox? place = WindPaintPlace.of(
+      context,
+      owner: this,
+      className: className,
+    );
 
     // The callbacks reach WAnchor even when the button is inert, because a
     // gestureless anchor reads as a styling wrapper and publishes no button
@@ -223,6 +229,7 @@ class WButton extends StatelessWidget {
               : (style: const WindStyle(), shape: null);
           final WindStyle styles = parsed.style;
           final WindStateShape? shape = parsed.shape;
+          if (place != null) WindPaintPlace.report(innerContext, styles);
 
           // Build content
           Widget content = isLoading ? _buildLoadingContent(styles) : child;
@@ -380,7 +387,9 @@ class WButton extends StatelessWidget {
     );
 
     if (hasCallback) {
-      return _placeSelf(context, anchor);
+      final Widget button = _placeSelf(context, anchor);
+
+      return place == null ? button : place(button);
     }
 
     // With no callback WAnchor is gestureless and publishes nothing, which is
@@ -389,7 +398,7 @@ class WButton extends StatelessWidget {
     // button publishes its own node, never enabled, since nothing can run.
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
     WindPerfCounters.recordWrapperEmission('Semantics');
-    return _placeSelf(
+    final Widget button = _placeSelf(
       context,
       MergeSemantics(
         child: WindTooltipTarget.wrap(
@@ -404,6 +413,8 @@ class WButton extends StatelessWidget {
         ),
       ),
     );
+
+    return place == null ? button : place(button);
   }
 
   /// Places [button] in its slot by `self-*`, `justify-self-*` or

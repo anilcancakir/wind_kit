@@ -151,8 +151,8 @@ Wind translates `relative` + child `absolute` into a Flutter `Stack` + `Position
 
 | Token | Effect |
 |:---|:---|
-| `relative` | Marks parent as Stack-host |
-| `absolute` | Removes child from flow; participates as `Positioned`. Requires a `relative` parent. |
+| `relative` | Marks parent as Stack-host. On an in-flow child of another `relative` box it also lifts the child's paint: over the `absolute` siblings before it, while it still sizes the box (copy over a scrim) |
+| `absolute` | Removes child from flow; participates as `Positioned`. Requires a `relative` parent. Painted over every in-flow sibling with neither `relative` nor `z-*`, wherever it stands in the list |
 | `top-N` / `right-N` / `bottom-N` / `left-N` | Directional offsets, theme scale |
 | `inset-N` | All four sides |
 | `inset-x-N` / `inset-y-N` | Axis pair |
@@ -288,13 +288,18 @@ Aspect ratio:
 | `aspect-video` | 16:9 |
 | `aspect-[4/3]` / `aspect-[21/9]` | Arbitrary ratio |
 
-Z-index:
+Z-index: orders the paint and the hit testing of the direct children of a `relative` `WDiv(children:)`, `absolute` and in-flow alike. No effect anywhere else (a plain flex, a Flutter `Stack`).
 
 | Token | Effect |
 |:---|:---|
 | `z-0` / `z-10` / `z-20` / `z-30` / `z-40` / `z-50` | Preset levels |
-| `z-[N]` | Arbitrary signed integer |
+| `z-[N]` | Arbitrary signed integer; a negative one goes under the in-flow siblings |
 | `z-auto` | Clears z-index |
+
+- Bottom up: negative `z-*`, plain in-flow children, `absolute` and `relative` children in list order, positive `z-*`.
+- Each `relative` box orders its own children only; an inner `z-50` never reaches over a sibling of the inner box.
+- An in-flow child is a `WDiv`, `WText`, `WButton` or a component that builds one directly; wrap anything else in `WDiv(className: 'relative')`.
+- `hover:z-*` / `focus:z-*` work on an in-flow child, not on an `absolute` one (read with its offsets: `states:`, breakpoints and `dark:` only). A changed `z-*` never remounts a child.
 
 Order: covered in §2.
 

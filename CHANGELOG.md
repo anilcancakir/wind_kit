@@ -311,7 +311,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.2...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.21.0...HEAD
+[1.21.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.21.0
 [1.20.2]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.2
 [1.20.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.1
 [1.20.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.0

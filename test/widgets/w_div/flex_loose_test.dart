@@ -85,6 +85,88 @@ void main() {
       }
     });
 
+    testWidgets('a WInput follows the flex classes that are active now', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+
+      for (final (String token, double screen, double expected) in [
+        ('md:flex-1', 400, 180),
+        ('md:flex-1', 900, 180),
+        ('md:shrink', 400, 180),
+        ('md:flex-loose-2', 400, 180),
+        ('md:flex-loose-2', 900, 240),
+        ('hover:shrink', 400, 180),
+        ('shrink md:shrink-0', 400, 180),
+        ('shrink md:shrink-0', 900, 180),
+        ('flex-1 md:flex-none', 900, 180),
+        ('w-[300px] md:shrink-0', 400, 180),
+        ('w-[300px] md:shrink-0', 900, 300),
+      ]) {
+        for (final String className in ['justify-between', 'overflow-hidden']) {
+          // An unprefixed grow claim turns the `justify-*` wrap off.
+          if (className == 'justify-between' && token.startsWith('flex-1')) {
+            continue;
+          }
+          tester.view.physicalSize = Size(screen, 600);
+          final width = await row(tester, className, [
+            WInput(key: const Key('a'), className: token),
+            WDiv(className: 'shrink', child: box('b', 1000)),
+          ]);
+
+          expect(width('a'), expected, reason: '$className, $token, $screen');
+        }
+      }
+    });
+
+    testWidgets('a WInput keeps its State when focus brings the share', (
+      tester,
+    ) async {
+      for (final String className in ['justify-between', 'overflow-hidden']) {
+        final width = await row(tester, className, [
+          WInput(key: Key('a $className'), className: 'focus:flex-loose-2'),
+          WDiv(className: 'shrink', child: box('b', 1000)),
+        ]);
+        final Finder field = find.byType(EditableText);
+        final State<StatefulWidget> state = tester.state(field);
+        expect(width('a $className'), 180, reason: '$className, idle');
+
+        await tester.tap(field);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(width('a $className'), 240, reason: '$className, focused');
+        expect(tester.state(field), same(state));
+      }
+    });
+
+    testWidgets('focus:flex-1 fills its share only while focused', (
+      tester,
+    ) async {
+      final width = await row(tester, 'justify-between', [
+        const WInput(key: Key('a'), className: 'focus:flex-1 max-w-[100px]'),
+        WDiv(className: 'shrink', child: box('b', 1000)),
+      ]);
+      expect(width('a'), 100);
+
+      await tester.tap(find.byType(EditableText));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .widget<Flexible>(
+              find
+                  .ancestor(
+                    of: find.byType(EditableText),
+                    matching: find.byType(Flexible),
+                  )
+                  .last,
+            )
+            .fit,
+        FlexFit.tight,
+      );
+    });
+
     testWidgets('it replaces an earlier tight share', (tester) async {
       final width = await row(tester, '', [
         WDiv(className: 'flex-1 flex-loose-5', child: box('a', 50)),

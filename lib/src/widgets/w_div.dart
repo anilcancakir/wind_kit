@@ -8,6 +8,7 @@ import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
+import '../state/wind_input_flex_scope.dart';
 import '../state/wind_min_width_scroll_scope.dart';
 import '../state/wind_motion_scope.dart';
 import '../theme/wind_theme.dart';
@@ -985,13 +986,22 @@ class WDiv extends StatelessWidget {
         // Don't wrap children that self-wrap in Expanded/Flexible
         // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
         // flex-loose-N, flex-shrink): wrapping them again asserts
-        // ParentDataWidget. Nor shrink-0 children, which keep their size; a
-        // WInput has none unless a class gives it one.
-        if (child is WDiv || child is WText || child is WInput) {
-          final bool keepsSize =
-              _hasShrinkZero(childClassName) &&
-              (child is! WInput || _setsFixedWidth(child, context));
-          if (keepsSize || _selfWrapsInFlex(childClassName)) return child;
+        // ParentDataWidget.
+        if (child is WDiv && _selfWrapsInFlex(child.className)) {
+          return child;
+        }
+        if (child is WText && _selfWrapsInFlex(child.className)) {
+          return child;
+        }
+        // Skip shrink-0 children (should not shrink, keep intrinsic size)
+        if (child is WDiv && _hasShrinkZero(child.className)) {
+          return child;
+        }
+        if (child is WText && _hasShrinkZero(child.className)) {
+          return child;
+        }
+        if (child is WInput) {
+          return WindInputFlexScope(key: _wrapperKey(child), child: child);
         }
         return Flexible(key: _wrapperKey(child), child: child);
       }).toList();
@@ -1071,20 +1081,6 @@ class WDiv extends StatelessWidget {
   /// tokens and prefixed variants like `md:shrink-0` / `md:flex-none`.
   static bool _hasShrinkZero(String? className) =>
       className != null && WindClassFacts.of(className).neverShrinks;
-
-  /// Whether the classes of [input] bound its width. An input fills what it is
-  /// given, so in a row, which gives a plain child no bound, one without a
-  /// width cannot be laid out.
-  static bool _setsFixedWidth(WInput input, BuildContext context) {
-    final WindStyle styles = WindParser.parse(
-      input.className ?? '',
-      context,
-      states: input.states,
-    );
-
-    return styles.width != null ||
-        (styles.constraints?.hasBoundedWidth ?? false);
-  }
 
   /// Resolves a child's `basis-*` main-axis size by parsing its className
   /// (cache-hit when the probe states match the child's own build). Returns

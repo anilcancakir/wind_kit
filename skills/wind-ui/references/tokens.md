@@ -65,7 +65,7 @@ Inline colour escape hatches that bypass the cache key:
 | `flex-row-reverse` / `flex-col-reverse` | Reverse main-axis order |
 | `flex-1` | `Expanded(flex: 1)` participation |
 | `flex-N` | Numeric flex (any integer) |
-| `flex-loose-N` | `Flexible(fit: loose, flex: N)`: up to N shares of the free space, smaller when the content is. No grow claim. Not Tailwind; replaces `shrink-[N]`, whose number means the reverse |
+| `flex-loose-N` | `Flexible(fit: loose, flex: N)`: up to N shares of the free space, smaller when the content is. No grow claim. Not Tailwind; used instead of `shrink-[N]`, whose number means the reverse |
 | `flex-auto` | `Flexible(fit: loose, flex: 1)` |
 | `flex-initial` | `Flexible(fit: loose)` like `flex-auto`, but it never claims a grow share in a row (CSS `flex: 0 1 auto`) |
 | `flex-none` | CSS `flex: 0 0 auto`: no grow and no shrink. Keeps intrinsic size (no `Flexible` wrap), like `shrink-0` |

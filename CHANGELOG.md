@@ -16,7 +16,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- **A `WInput` with `shrink`, `flex-1` or another flex class lays out in a `justify-*` or `overflow-hidden` row.** The row left a `WDiv` and a `WText` that wrap themselves alone but put a second `Flexible` around the input, which throws "Incorrect use of ParentDataWidget". A `WInput` with `shrink-0` and a width, such as `w-40`, keeps that width there too. `lib/src/widgets/w_div.dart`, `test/widgets/w_div/flex_loose_test.dart` (#434)
+- **A `WInput` with `shrink`, `flex-1` or another flex class lays out in a `justify-*` or `overflow-hidden` row.** The row left a `WDiv` and a `WText` that wrap themselves alone but put a second `Flexible` around the input, which throws "Incorrect use of ParentDataWidget". The input now does the wrapping for its row, because only it knows which of its breakpoint, state and `focus:` classes are active. A `WInput` with `shrink-0` and a width, such as `w-40`, keeps that width there too. `lib/src/state/wind_input_flex_scope.dart`, `lib/src/widgets/w_div.dart`, `lib/src/widgets/w_input.dart`, `test/widgets/w_div/flex_loose_test.dart` (#434)
 
 ## [1.20.2] - 2026-12-23
 

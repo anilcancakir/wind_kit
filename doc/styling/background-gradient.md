@@ -85,7 +85,7 @@ A percentage places a stop along the gradient. It is a class of its own beside t
 WDiv(className: 'absolute inset-0 bg-gradient-to-t from-black from-10% via-black/60 via-40% to-transparent')
 ```
 
-The rules are those of CSS:
+The rules are those of Tailwind v4:
 
 - A position left out is 0% for `from`, 50% for `via` and 100% for `to`.
 - A `from` or `to` position without its colour places the default colour of that stop, which is transparent. A `via` position without a `via` colour does nothing.
@@ -108,7 +108,7 @@ WDiv(className: 'bg-linear-[105deg] from-indigo-500 to-pink-500')
 WDiv(className: 'bg-radial-[at_50%_30%] from-sky-200 to-indigo-900 to-90%')
 ```
 
-A `transition` blends the colours of the two gradients. An angle and a radial centre switch halfway through instead of moving.
+With a [`duration-*`](../interactivity/transition.md) class, a change of gradient blends the colours of the two. An angle and a radial centre switch halfway through instead of moving.
 
 ### Color Opacity
 

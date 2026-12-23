@@ -113,6 +113,9 @@ While `WPopover` itself isn't a layout container, it supports various **Alignmen
 
 An open panel follows its trigger through a scroll, a page transition and an outer popover that moves, and it is held inside the window again wherever the trigger stops, with the side it opened on kept. While the trigger is not painted (a page faded out, `opacity-0`) the panel is hidden too.
 
+- A trigger that is shown only on hover (`opacity-0 hover:opacity-100`) hides its own menu once the pointer goes to the menu. Keep the trigger visible while `isOpen` is true.
+- The panel's height cap follows the room left at the trigger, so a panel that cannot scroll overflows when its trigger nears the window's edge. Give it `overflow-y-auto`.
+
 <x-preview path="widgets/w_popover_alignment" size="md" source="example/lib/pages/widgets/w_popover_alignment.dart"></x-preview>
 
 | Alignment | Description |

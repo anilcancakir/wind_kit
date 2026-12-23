@@ -38,8 +38,10 @@ Widget _popover({
   double bodyHeight = 60,
   Widget? body,
   VoidCallback? onBuild,
+  bool autoFlip = true,
 }) {
   return WPopover(
+    autoFlip: autoFlip,
     width: menuWidth,
     className: 'bg-white dark:bg-gray-800',
     triggerBuilder: (context, isOpen, isHovering) => const SizedBox(
@@ -338,6 +340,55 @@ void main() {
       expect(builds, settled);
     });
   });
+
+  for (final bool autoFlip in [true, false]) {
+    testWidgets('a hidden panel leaves the semantics tree and comes back '
+        '(autoFlip: $autoFlip)', (tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      try {
+        final ValueNotifier<double> opacity = ValueNotifier(1);
+        addTearDown(opacity.dispose);
+        await tester.pumpWidget(
+          _app(
+            ValueListenableBuilder<double>(
+              valueListenable: opacity,
+              // A faded trigger can keep its semantics, as `FadeTransition`
+              // allows; without them the framework drops the menu's too.
+              builder: (_, double value, Widget? child) => Opacity(
+                opacity: value,
+                alwaysIncludeSemantics: true,
+                child: child,
+              ),
+              child: Row(
+                children: [
+                  _popover(autoFlip: autoFlip),
+                  _select(),
+                ],
+              ),
+            ),
+          ),
+        );
+        await _open(tester, 'Trigger');
+        // Through the semantics action, so the open popover stays open.
+        tester.semantics.tap(find.semantics.byLabel('Select an option'));
+        await tester.pumpAndSettle();
+        expect(find.semantics.byLabel('Body'), findsOne);
+        expect(find.semantics.byLabel('Apple'), findsOne);
+
+        opacity.value = 0;
+        await tester.pumpAndSettle();
+        expect(find.semantics.byLabel('Body'), findsNothing);
+        expect(find.semantics.byLabel('Apple'), findsNothing);
+
+        opacity.value = 1;
+        await tester.pumpAndSettle();
+        expect(find.semantics.byLabel('Body'), findsOne);
+        expect(find.semantics.byLabel('Apple'), findsOne);
+      } finally {
+        semantics.dispose();
+      }
+    });
+  }
 
   testWidgets('a panel is not left in the corner while its trigger is not '
       'painted (#416)', (tester) async {

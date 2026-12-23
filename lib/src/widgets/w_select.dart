@@ -344,7 +344,8 @@ class _WSelectState<T> extends State<WSelect<T>> {
 
   /// Rebuilds the open menu when its trigger moved without rebuilding it.
   late final WindMenuPlacementWatch _placementWatch = WindMenuPlacementWatch(
-    onMoved: () => setState(() {}),
+    link: _layerLink,
+    onChanged: () => setState(() {}),
   );
 
   String _searchQuery = '';
@@ -1509,12 +1510,15 @@ class _WSelectState<T> extends State<WSelect<T>> {
                 ),
                 child: ClipRRect(
                   borderRadius: borderRadius,
-                  child: WDiv(
-                    className: 'flex flex-col',
-                    children: [
-                      if (widget.searchable) _buildSearchInput(),
-                      Flexible(child: _buildOptionsContent()),
-                    ],
+                  child: ExcludeSemantics(
+                    excluding: !_placementWatch.isTriggerPainted,
+                    child: WDiv(
+                      className: 'flex flex-col',
+                      children: [
+                        if (widget.searchable) _buildSearchInput(),
+                        Flexible(child: _buildOptionsContent()),
+                      ],
+                    ),
                   ),
                 ),
               ),

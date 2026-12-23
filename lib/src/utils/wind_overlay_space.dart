@@ -76,12 +76,19 @@ RenderBox? _movingPage(BuildContext context, RenderBox overlay) {
 /// slide or an outer menu that settles after a resize moves the trigger without
 /// one. The check runs at the end of the frames that are drawn anyway and asks
 /// for none itself, so an open menu at rest costs nothing (#416).
+///
+/// It watches for a trigger that is no longer painted too: the menu is hidden
+/// with it, and its build leaves the semantics tree by [isTriggerPainted].
 class WindMenuPlacementWatch {
-  /// Creates a watch that calls [onMoved] when the placement no longer holds.
-  WindMenuPlacementWatch({required this.onMoved});
+  /// Creates a watch over the menu that follows [link], which calls [onChanged]
+  /// when what the menu was built with no longer holds.
+  WindMenuPlacementWatch({required this.link, required this.onChanged});
+
+  /// The link between the trigger and its menu.
+  final LayerLink link;
 
   /// Rebuilds the menu, which then calls [follow] with its new placement.
-  final VoidCallback onMoved;
+  final VoidCallback onChanged;
 
   /// How far apart two placements are before the menu is rebuilt, in logical
   /// pixels: above the noise of a transform, below what an eye can see.
@@ -90,10 +97,14 @@ class WindMenuPlacementWatch {
   BuildContext? _menu;
   WindMenuPlacement? _placement;
   WindMenuPlacement? Function()? _measure;
+  bool _wasTriggerPainted = false;
   bool _isScheduled = false;
 
+  /// Whether the last drawn frame painted the trigger.
+  bool get isTriggerPainted => link.leader != null;
+
   /// Watches the menu built in [menu] at [placement]. [measure] works it out
-  /// again, or returns null when the trigger cannot be measured.
+  /// again, or returns null when there is nothing to compare with.
   void follow(
     BuildContext menu,
     WindMenuPlacement placement,
@@ -102,14 +113,8 @@ class WindMenuPlacementWatch {
     _menu = menu;
     _placement = placement;
     _measure = measure;
+    _wasTriggerPainted = isTriggerPainted;
     _schedule();
-  }
-
-  /// Ends the watch.
-  void stop() {
-    _menu = null;
-    _placement = null;
-    _measure = null;
   }
 
   void _schedule() {
@@ -124,7 +129,13 @@ class WindMenuPlacementWatch {
   void _check() {
     _isScheduled = false;
     final BuildContext? menu = _menu;
-    if (menu == null || !menu.mounted) return stop();
+    if (menu == null || !menu.mounted) {
+      _menu = null;
+      _placement = null;
+      _measure = null;
+
+      return;
+    }
 
     _schedule();
 
@@ -133,7 +144,10 @@ class WindMenuPlacementWatch {
     if (!TickerMode.getValuesNotifier(menu).value.enabled) return;
 
     final WindMenuPlacement? now = _measure!();
-    if (now != null && !_isSame(now, _placement!)) onMoved();
+    if (isTriggerPainted != _wasTriggerPainted ||
+        (now != null && !_isSame(now, _placement!))) {
+      onChanged();
+    }
   }
 
   static bool _isSame(WindMenuPlacement a, WindMenuPlacement b) =>

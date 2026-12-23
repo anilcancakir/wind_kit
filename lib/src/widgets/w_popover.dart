@@ -405,7 +405,8 @@ class _WPopoverState extends State<WPopover> {
 
   /// Rebuilds the open panel when its trigger moved without rebuilding it.
   late final WindMenuPlacementWatch _placementWatch = WindMenuPlacementWatch(
-    onMoved: () => setState(() {}),
+    link: _layerLink,
+    onChanged: () => setState(() {}),
   );
 
   /// Unique group ID for TapRegion to link trigger and overlay
@@ -1192,15 +1193,13 @@ class _WPopoverState extends State<WPopover> {
     final WindMenuPlacement placement = space == null
         ? (offset: baseOffset, maxHeight: widget.maxHeight)
         : placeIn(space);
-    if (space == null) {
-      _placementWatch.stop();
-    } else {
-      _placementWatch.follow(context, placement, () {
-        final WindOverlaySpace? now = _measureTrigger(context);
+    _placementWatch.follow(context, placement, () {
+      final WindOverlaySpace? now = widget.autoFlip
+          ? _measureTrigger(context)
+          : null;
 
-        return now == null ? null : placeIn(now);
-      });
-    }
+      return now == null ? null : placeIn(now);
+    });
     final double effectiveMaxHeight = placement.maxHeight;
 
     return CompositedTransformFollower(
@@ -1221,7 +1220,7 @@ class _WPopoverState extends State<WPopover> {
         child: Opacity(
           opacity: _measuring ? 0 : 1,
           child: ExcludeSemantics(
-            excluding: _measuring,
+            excluding: _measuring || !_placementWatch.isTriggerPainted,
             child: TapRegion(
               groupId: _tapRegionGroupId,
               onTapOutside: widget.closeOnOutsideTap

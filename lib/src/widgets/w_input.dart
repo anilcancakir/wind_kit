@@ -1538,10 +1538,9 @@ class _SignedDecimalTextInputFormatter extends TextInputFormatter {
   ) {
     if (_separator == null) return newValue;
 
-    // Assigning `controller.text` leaves no selection; typing then appends.
-    final TextSelection selection = oldValue.selection.isValid
-        ? oldValue.selection
-        : TextSelection.collapsed(offset: oldValue.text.length);
+    // Always valid here: `EditableText` puts the caret back at once when
+    // `controller.text` is assigned to a focused field.
+    final TextSelection selection = oldValue.selection;
     final TextSelection caret = newValue.selection;
     if (!caret.isCollapsed || caret.baseOffset != selection.start + 1) {
       return newValue;

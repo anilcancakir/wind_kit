@@ -2294,7 +2294,7 @@ void main() {
       ) async {
         final controller = await pumpFocused(tester);
 
-        // Assigning `text` leaves the controller with no selection.
+        // The value it assigns has no selection; the focused field adds one.
         controller.text = '2';
         await tester.pump();
         await keyboardSends(tester, '2.', caret: 2);

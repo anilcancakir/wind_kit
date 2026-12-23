@@ -39,7 +39,7 @@ void main() {
 
 ## 2. What the resolver exposes
 
-For each W-prefix widget with a non-empty `className`, the resolver returns a `Map<String, Object?>` with the fields below (`largeText` is present only when the className names `large-text:`, `bgColor` and `textColor` only when non-null):
+For each W-prefix widget with a non-empty `className`, the resolver returns a `Map<String, Object?>` with the fields below (`bgColor` and `textColor` are present only when non-null):
 
 | Field | Type | Source |
 |:---|:---|:---|
@@ -48,7 +48,6 @@ For each W-prefix widget with a non-empty `className`, the resolver returns a `M
 | `brightness` | `String` | `'light'` or `'dark'` |
 | `platform` | `String` | `'web'`, `'ios'`, `'android'`, `'macos'`, `'windows'`, `'linux'`, or `'unknown'` |
 | `states` | `List<String>` | Active states (e.g. `['hover', 'focus']`) |
-| `largeText` | `bool` | Whether the system text size turns `large-text:` on; a `large-text` state shows in `states` instead |
 | `bgColor` | `String?` | Resolved background colour as uppercase hex RGB (`#3B82F6`); present only when non-null |
 | `textColor` | `String?` | Resolved text colour as uppercase hex RGB; present only when non-null |
 
@@ -97,7 +96,7 @@ The parser caches every resolved `WindStyle` keyed by:
 expandedClassName + activeBreakpoint + theme + platform + sorted(activeStates).join(',')
 ```
 
-`expandedClassName` is the className after `WindThemeData.aliases` expansion. `theme` is a number standing for every value of the `WindThemeData`, brightness and `television` included; equal themes share it. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry, and one that names `large-text:` also keys on whether the text size is a large one. A call that passes a `baseStyle` skips the cache entirely.
+`expandedClassName` is the className after `WindThemeData.aliases` expansion. `theme` is a number standing for every value of the `WindThemeData`, brightness and `television` included; equal themes share it. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. A call that passes a `baseStyle` skips the cache entirely.
 
 Once warm, nearly every parse is a cache hit. The same className renders the same `WindStyle` regardless of how many times it's used. The cache survives hot reload (className edits during hot reload pick up the new value on the next frame because the key changes).
 

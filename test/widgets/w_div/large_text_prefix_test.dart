@@ -229,21 +229,38 @@ void main() {
       expect(inset(tester), 0);
     });
 
-    testWidgets('keeps the State of the children', (tester) async {
-      final notifier = await pumpScaled(
+    for (final String className in [
+      'large-text:p-8 large-text:bg-red-500 large-text:m-2 '
+          'large-text:w-40 large-text:opacity-50',
+      'p-8 m-2 large-text:p-0 large-text:m-0',
+    ]) {
+      testWidgets('keeps the State of the children of $className', (
         tester,
-        const WDiv(
-          className:
-              'large-text:p-8 large-text:bg-red-500 large-text:m-2 '
-              'large-text:w-40 large-text:opacity-50',
-          child: _Counter(),
-        ),
-      );
-      final State before = tester.state(find.byType(_Counter));
+      ) async {
+        final notifier = await pumpScaled(
+          tester,
+          WDiv(className: className, child: const _Counter()),
+        );
+        final State before = tester.state(find.byType(_Counter));
 
-      notifier.value = const TextScaler.linear(1.5);
-      await tester.pump();
-      expect(tester.state(find.byType(_Counter)), same(before));
+        for (final double scale in [1.5, 1]) {
+          notifier.value = TextScaler.linear(scale);
+          await tester.pump();
+          expect(tester.state(find.byType(_Counter)), same(before));
+        }
+      });
+    }
+
+    testWidgets('leaves a theme breakpoint of the same name a breakpoint', (
+      tester,
+    ) async {
+      await pumpScaled(
+        tester,
+        paddedBox(),
+        scaler: const TextScaler.linear(1.5),
+        theme: WindThemeData(screens: {'large-text': 9000}),
+      );
+      expect(inset(tester), 8);
     });
 
     testWidgets('rebuilds only the widgets that name the prefix', (
@@ -304,6 +321,14 @@ void main() {
       final WindStyle large = WindParser.parse('p-4 large-text:p-8', context);
       expect(WindPerfCounters.cacheMisses, 3);
       expect(large.padding, const EdgeInsets.all(32));
+      expect(
+        WindParser.parseBlind(
+          'p-4 large-text:p-8',
+          context,
+          states: const {},
+        ).padding,
+        const EdgeInsets.all(32),
+      );
     });
   });
 

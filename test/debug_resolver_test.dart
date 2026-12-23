@@ -32,6 +32,16 @@ Widget wrapWithTheme(Widget child, {Size size = const Size(1024, 768)}) {
   );
 }
 
+/// A className-bearing W widget that builds without a theme above it.
+class WUnthemed extends StatelessWidget {
+  const WUnthemed({super.key, required this.className});
+
+  final String className;
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
 /// Returns the first Element in the tree of type [T] (canonical fixture).
 Element _firstElementOf<T>(WidgetTester tester) {
   return tester.element(find.byType(T).first);
@@ -741,7 +751,7 @@ void main() {
     );
   });
 
-  group('largeText', () {
+  group('large-text state', () {
     Widget atScale(double scale, String className) => MaterialApp(
       home: WindTheme(
         data: WindThemeData(aliases: {'tile': 'p-2 large-text:p-8'}),
@@ -768,7 +778,11 @@ void main() {
             _firstElementOf<WDiv>(tester),
           );
 
-          expect(data['largeText'], isLarge, reason: '$className at $scale');
+          expect(
+            (data['states']! as List<String>).contains('large-text'),
+            isLarge,
+            reason: '$className at $scale',
+          );
         }
       }
     });
@@ -781,7 +795,7 @@ void main() {
         _firstElementOf<WDiv>(tester),
       );
 
-      expect(data.containsKey('largeText'), isFalse);
+      expect(data['states'], isEmpty);
     });
   });
 
@@ -789,6 +803,21 @@ void main() {
     tearDown(() {
       WindPerfCounters.enabled = false;
       WindPerfCounters.reset();
+    });
+
+    testWidgets('a failed resolve leaves counting on', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: WUnthemed(className: 'p-4')),
+      );
+      WindPerfCounters.enabled = true;
+
+      expect(
+        () => const WindDebugResolverImpl().resolve(
+          _firstElementOf<WUnthemed>(tester),
+        ),
+        throwsA(anything),
+      );
+      expect(WindPerfCounters.enabled, isTrue);
     });
 
     // The resolver runs in profile builds now, next to a measurement session.

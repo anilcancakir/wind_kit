@@ -50,9 +50,8 @@ import 'wind_style.dart';
 /// - `activeBreakpoint` - Current responsive breakpoint ('base', 'sm', 'md', etc.)
 /// - `theme` - A number standing for the values of the [WindThemeData], brightness and `television` included
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
-/// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
+/// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states, and 'large-text' for a className that names it)
 /// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
-/// - whether the text size is a large one - only for a className that names `large-text:`
 ///
 /// ### Prefix Resolution
 ///
@@ -381,8 +380,9 @@ class WindParser {
     );
   }
 
-  /// [parse] with [states] as the only active ones, whatever an enclosing
-  /// anchor holds: for an answer that must not change with a press or a hover.
+  /// [parse] with [states] as the only active ones besides the text size,
+  /// whatever an enclosing anchor holds: for an answer that must not change
+  /// with a press or a hover.
   @internal
   static WindStyle parseBlind(
     String className,
@@ -392,7 +392,10 @@ class WindParser {
   }) {
     final resolved = _resolve(className, context, blind: true);
     final String expanded = resolved.expanded;
-    final WindContext windContext = resolved.windContext.withStates(states);
+    final WindContext windContext = resolved.windContext.withStates({
+      ...states,
+      if (resolved.windContext.isLargeText) 'large-text',
+    });
     if (baseStyle != null) {
       WindPerfCounters.recordCacheBypass();
       return _parseClasses(expanded, windContext, baseStyle);
@@ -574,8 +577,12 @@ class WindParser {
   /// rather than from the context: the one rule both share, so the shape
   /// names exactly the prefixes a state can switch. The built-in states come
   /// first, so a screen named `focus` does not hide `focus:`; a platform,
-  /// `mobile`, `tv` or `large-text` that does not hold here is a custom state,
-  /// as `states: {'mobile'}` makes it.
+  /// `mobile` or `tv` that the device is not is a custom state, as
+  /// `states: {'mobile'}` makes it.
+  ///
+  /// `large-text` is a state too, one the system text size switches: the shape
+  /// then holds its wrappers on both sides of the boundary, so a text size
+  /// change never remounts the children.
   static bool _isStatePrefix(String prefix, WindContext context) {
     if (prefix == 'hover' ||
         prefix == 'focus' ||
@@ -583,18 +590,16 @@ class WindParser {
         prefix == 'disabled') {
       return true;
     }
-    if (_matchesAmbient(prefix, context) || prefix == 'dark') return false;
+    if (_matchesDevice(prefix, context) || prefix == 'dark') return false;
 
     return !context.theme.screens.containsKey(prefix);
   }
 
-  /// Whether [prefix] names the device the app runs on, or the large text size
-  /// it is read at.
-  static bool _matchesAmbient(String prefix, WindContext context) =>
+  /// Whether [prefix] names the device the app runs on.
+  static bool _matchesDevice(String prefix, WindContext context) =>
       prefix == context.platform ||
       (prefix == 'mobile' && context.isMobile) ||
-      (prefix == 'tv' && context.isTelevision) ||
-      (prefix == 'large-text' && context.isLargeText);
+      (prefix == 'tv' && context.isTelevision);
 
   /// [classes] parsed in [windContext] for a shape, outside the style cache:
   /// a shape parse is never a style a widget draws.
@@ -891,8 +896,8 @@ class WindParser {
   ///   (`tv:focus:`, `tv:dark:`, `tv:lg:`)
   ///
   /// **Text size prefix** (`large-text:`):
-  /// - Applied when [WindContext.isLargeText] is true, and under a `large-text`
-  ///   state at any text size
+  /// - Applied when [WindContext.isLargeText] is true: a state the system text
+  ///   size switches on, which a caller can also pass itself
   ///
   /// ### Examples:
   ///
@@ -943,8 +948,8 @@ class WindParser {
         if (_isStatePrefix(prefix, context)) {
           // A built-in or custom state: live only while it is active.
           if (!context.activeStates.contains(prefix)) isActive = false;
-        } else if (_matchesAmbient(prefix, context)) {
-          // The platform, mobile, television or text size matches, do nothing
+        } else if (_matchesDevice(prefix, context)) {
+          // The platform, mobile or television matches, do nothing
         } else if (prefix == 'dark') {
           if (context.theme.brightness != Brightness.dark) isActive = false;
         } else if (!activeBreakpoints.contains(prefix)) {

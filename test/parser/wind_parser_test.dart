@@ -22,7 +22,6 @@ WindContext createTestContext({
   String platform = 'unknown',
   bool isMobile = false,
   bool television = false,
-  bool isLargeText = false,
   Set<String>? customStates,
 }) {
   return WindContext(
@@ -30,7 +29,6 @@ WindContext createTestContext({
     activeBreakpoint: activeBreakpoint,
     platform: platform,
     isMobile: isMobile,
-    isLargeText: isLargeText,
     screenWidth: 400,
     screenHeight: 800,
     activeStates: {
@@ -475,7 +473,7 @@ void main() {
         expect(
           WindParser.resolveClasses(
             classes,
-            createTestContext(isLargeText: true),
+            createTestContext(customStates: {'large-text'}),
           ),
           equals(['grid-cols-4', 'grid-cols-2']),
         );
@@ -497,25 +495,18 @@ void main() {
           String activeBreakpoint = 'md',
           Brightness brightness = Brightness.dark,
           String platform = 'ios',
-          Set<String>? customStates,
         }) => createTestContext(
-          isLargeText: isLargeText,
           isHovering: isHovering,
           activeBreakpoint: activeBreakpoint,
           brightness: brightness,
           platform: platform,
-          customStates: customStates,
+          customStates: {if (isLargeText) 'large-text'},
         );
 
-        for (final context in [
-          contextFor(),
-          contextFor(isLargeText: false, customStates: {'large-text'}),
-        ]) {
-          expect(
-            WindParser.resolveClasses(classes, context),
-            equals(['p-1', 'p-2', 'p-3']),
-          );
-        }
+        expect(
+          WindParser.resolveClasses(classes, contextFor()),
+          equals(['p-1', 'p-2', 'p-3']),
+        );
         for (final context in [
           contextFor(isLargeText: false),
           contextFor(isHovering: false),

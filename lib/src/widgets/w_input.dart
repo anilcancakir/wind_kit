@@ -1250,7 +1250,7 @@ class _WInputState extends State<WInput>
       WindContext.build(
         context,
         states: states,
-        readsTextScale: WindContext.readsTextScale(className),
+        readsTextScale: WindClassFacts.of(className).mentionsLargeText,
       ),
     ).any((String token) => token == 'shrink-0' || token == 'flex-none');
   }

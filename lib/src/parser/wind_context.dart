@@ -17,7 +17,7 @@ import '../utils/wind_perf_counters.dart';
 /// 2.  **Responsiveness:** Current screen width and active breakpoint (sm, md, lg).
 /// 3.  **Platform:** Current OS (mobile vs web) for platform prefixes.
 /// 4.  **Interaction:** Active states (`hover`, `focus`) and custom states (`loading`).
-/// 5.  **Text size:** Whether the system text size is a large one ([isLargeText]).
+/// 5.  **Text size:** The `large-text` state, active at a large system text size.
 ///
 /// It acts as the "Input" state for the `WindParser`.
 ///
@@ -42,16 +42,9 @@ class WindContext {
   final String platform;
   final bool isMobile;
 
-  /// Whether the system text size turns the `large-text:` prefix on.
-  ///
-  /// [WindContext.build] sets it when 14 px text grows by at least
-  /// [WindThemeData.largeTextScale]. It stays false in a context built with
-  /// `readsTextScale: false`.
-  final bool isLargeText;
-
   /// Unified state set containing all active states.
   ///
-  /// Built-in states: `hover`, `focus`, `active`, `disabled`
+  /// Built-in states: `hover`, `focus`, `active`, `disabled`, `large-text`
   /// Custom states: Any string passed via `states` parameter
   final Set<String> activeStates;
 
@@ -62,7 +55,6 @@ class WindContext {
     required this.screenHeight,
     required this.platform,
     required this.isMobile,
-    this.isLargeText = false,
     this.activeStates = const {},
   });
 
@@ -74,6 +66,14 @@ class WindContext {
 
   /// Whether the element is disabled.
   bool get isDisabled => activeStates.contains('disabled');
+
+  /// The state [WindContext.build] activates at a large system text size.
+  static const String _largeText = 'large-text';
+
+  /// Whether the `large-text:` prefix is on: [WindContext.build] found 14 px
+  /// text to grow by [WindThemeData.largeTextScale] or more, or the caller
+  /// passed the state itself.
+  bool get isLargeText => activeStates.contains(_largeText);
 
   /// Whether the app runs on a television, which turns the `tv:` prefix on.
   ///
@@ -89,9 +89,10 @@ class WindContext {
   /// With [readsPress] false a press of the anchor neither rebuilds [context]
   /// nor shows in [activeStates]: for a caller whose classes name no `active:`.
   ///
-  /// With [readsTextScale] false a text size change does not rebuild [context]
-  /// and [isLargeText] is false: for a caller whose classes name no
-  /// `large-text:`.
+  /// With [readsTextScale] false a text size change neither rebuilds [context]
+  /// nor shows in [activeStates]: for a caller whose classes name no
+  /// `large-text:`. That also keeps one cache entry across text sizes for
+  /// them, because the active states are part of [cacheKey].
   factory WindContext.build(
     BuildContext context, {
     Set<String>? states,
@@ -123,6 +124,9 @@ class WindContext {
       if (pressableState.isFocused) 'focus',
       if (pressableState.isPressed) 'active',
       if (pressableState.isDisabled) 'disabled',
+      if (readsTextScale &&
+          _growsPast(theme.largeTextScale, MediaQuery.textScalerOf(context)))
+        _largeText,
       ...?states, // Merge custom states
     };
 
@@ -133,9 +137,6 @@ class WindContext {
       screenWidth: screenWidth,
       screenHeight: screenHeight,
       isMobile: platformService.isMobile,
-      isLargeText:
-          readsTextScale &&
-          _growsPast(theme.largeTextScale, MediaQuery.textScalerOf(context)),
       activeStates: builtStates,
     );
   }
@@ -158,7 +159,7 @@ class WindContext {
         ..sort((a, b) => a.value.compareTo(b.value));
 
   /// This context with [states] as the only active ones: what an enclosing
-  /// anchor holds right now is left out.
+  /// anchor holds right now is left out, and so is the text size.
   @internal
   WindContext withStates(Set<String> states) => WindContext(
     theme: theme,
@@ -167,7 +168,6 @@ class WindContext {
     screenHeight: screenHeight,
     platform: platform,
     isMobile: isMobile,
-    isLargeText: isLargeText,
     activeStates: states,
   );
 
@@ -194,11 +194,6 @@ class WindContext {
   /// the price of a false positive is only a cache miss on a resize.
   static bool readsScreenSize(String? className) =>
       className != null && WindClassFacts.of(className).readsScreenSize;
-
-  /// Whether [className] names the `large-text:` prefix; as with
-  /// [readsScreenSize], an alias counts only once it is expanded.
-  static bool readsTextScale(String? className) =>
-      className != null && WindClassFacts.of(className).mentionsLargeText;
 
   /// The number of distinct themes the style caches hold at once. An app has
   /// one or two; a theme rebuilt with new values every frame would otherwise
@@ -245,19 +240,12 @@ class WindContext {
   /// or wide the window is, so `h-screen` would keep the first height seen
   /// inside a breakpoint, while a size in every key would miss the cache for
   /// every widget on each resize.
-  ///
-  /// [isLargeText] joins the key only for a [className] that names
-  /// `large-text:` ([readsTextScale]), so every other className keeps one entry
-  /// across text sizes.
   String cacheKey(String? className, {bool screenSize = true}) {
     final sortedStates = activeStates.toList()..sort();
     final statesKey = sortedStates.isEmpty ? '' : ':${sortedStates.join(',')}';
     final screenKey = screenSize && readsScreenSize(className)
         ? ':${screenWidth}x$screenHeight'
         : '';
-    final textKey = isLargeText && readsTextScale(className)
-        ? ':text=large'
-        : '';
-    return "$className:$activeBreakpoint:$themeId:$platform$statesKey$screenKey$textKey";
+    return "$className:$activeBreakpoint:$themeId:$platform$statesKey$screenKey";
   }
 }

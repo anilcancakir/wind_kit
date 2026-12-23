@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:wind_kit_diagnostics_contracts/wind_kit_diagnostics_contracts.dart';
 
+import 'parser/wind_class_facts.dart';
 import 'parser/wind_context.dart';
 import 'parser/wind_parser.dart';
 // WindStyle is declared in parser/wind_style.dart and is NOT
@@ -11,10 +12,9 @@ import 'theme/wind_theme.dart';
 import 'utils/wind_perf_counters.dart';
 
 /// Concrete WindDebugResolver wired into the registry at app boot
-/// via `Wind.installDebugResolver()`. Resolves up to 8 fields (5 always
-/// present, `largeText` only for a className that names `large-text:`,
-/// `bgColor` + `textColor` only when non-null) per the
-/// wind_kit_diagnostics_contracts v1 contract, which allows added keys.
+/// via `Wind.installDebugResolver()`. Resolves up to 7 fields (5 always
+/// present, `bgColor` + `textColor` only when non-null) per the
+/// wind_kit_diagnostics_contracts v1 contract.
 class WindDebugResolverImpl implements WindDebugResolver {
   const WindDebugResolverImpl();
 
@@ -38,20 +38,22 @@ class WindDebugResolverImpl implements WindDebugResolver {
     WindPerfCounters.enabled = false;
     final WindContext ctx;
     final WindStyle style;
-    final bool readsTextScale = WindContext.readsTextScale(
-      WindParser.expandedClassName(className, WindTheme.dataOf(element)),
-    );
     try {
       // The text size is read only where the widget reads it: an inspected
       // element would otherwise rebuild on a change it does not follow.
-      ctx = WindContext.build(element, readsTextScale: readsTextScale);
+      ctx = WindContext.build(
+        element,
+        readsTextScale: WindClassFacts.of(
+          WindParser.expandedClassName(className, WindTheme.dataOf(element)),
+        ).mentionsLargeText,
+      );
       style = WindParser.parse(className, element);
     } finally {
       WindPerfCounters.enabled = counting;
     }
-    // 3. Build the field map: 5 fields always present, largeText where the
-    //    className reads it, bgColor + textColor conditional on non-null
-    //    resolved values (up to 8 total) when the widget is a valid W-widget.
+    // 3. Build the field map: 5 fields always present, bgColor + textColor
+    //    conditional on non-null resolved values (up to 7 total) when the
+    //    widget is a valid W-widget.
     final Map<String, Object?> data = <String, Object?>{
       'className': className,
       // WindContext.activeBreakpoint and .platform are `String`, not enums
@@ -61,7 +63,6 @@ class WindDebugResolverImpl implements WindDebugResolver {
       'brightness': ctx.theme.brightness == Brightness.dark ? 'dark' : 'light',
       'platform': ctx.platform,
       'states': ctx.activeStates.toList(growable: false),
-      if (readsTextScale) 'largeText': ctx.isLargeText,
     };
     final Color? bgColor = style.decoration?.color;
     if (bgColor != null) {

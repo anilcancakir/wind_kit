@@ -319,39 +319,6 @@ void main() {
     });
 
     group('isLargeText', () {
-      WindContext at({required bool isLargeText}) => WindContext(
-        theme: testTheme,
-        activeBreakpoint: 'md',
-        platform: 'macos',
-        isMobile: false,
-        isLargeText: isLargeText,
-        screenWidth: 800,
-        screenHeight: 600,
-      );
-
-      test('joins the key of a className that names large-text: only', () {
-        final large = at(isLargeText: true);
-        final regular = at(isLargeText: false);
-
-        for (final className in ['large-text:p-8', 'p-4 md:large-text:p-8']) {
-          expect(
-            large.cacheKey(className),
-            isNot(regular.cacheKey(className)),
-            reason: className,
-          );
-        }
-        for (final className in ['p-4', 'text-large', null]) {
-          expect(large.cacheKey(className), regular.cacheKey(className));
-        }
-      });
-
-      test('survives withStates', () {
-        expect(
-          at(isLargeText: true).withStates(const {'hover'}).isLargeText,
-          isTrue,
-        );
-      });
-
       testWidgets('build reads it unless told not to', (tester) async {
         late WindContext read;
         late WindContext unread;
@@ -376,6 +343,7 @@ void main() {
         );
 
         expect(read.isLargeText, isTrue);
+        expect(read.activeStates, {'large-text'});
         expect(unread.isLargeText, isFalse);
       });
     });

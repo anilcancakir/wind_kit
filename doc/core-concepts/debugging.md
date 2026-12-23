@@ -175,11 +175,11 @@ void main() {
 }
 ```
 
-After the call, any consumer of `WindDebugRegistry.current` (from the contracts package) can call `resolver.resolve(element)` on a Wind widget's `Element` to receive a map of debug fields: `className`, `breakpoint`, `brightness`, `platform`, `states`, `largeText`, `bgColor`, `textColor`. Tools read this without depending on Wind directly.
+After the call, any consumer of `WindDebugRegistry.current` (from the contracts package) can call `resolver.resolve(element)` on a Wind widget's `Element` to receive a map of debug fields: `className`, `breakpoint`, `brightness`, `platform`, `states`, `bgColor`, `textColor`. Tools read this without depending on Wind directly.
 
 ### What the contract emits
 
-`WindDebugResolverImpl.resolve(element)` returns at most eight fields per widget element:
+`WindDebugResolverImpl.resolve(element)` returns at most seven fields per widget element:
 
 | Field | Type | Notes |
 |:------|:-----|:------|
@@ -188,7 +188,6 @@ After the call, any consumer of `WindDebugRegistry.current` (from the contracts 
 | `brightness` | `String` | `'light'` or `'dark'` |
 | `platform` | `String` | `'web'` / `'android'` / `'ios'` / etc. |
 | `states` | `List<String>` | Active dynamic states (`hover`, `focus`, `active`, custom keys) |
-| `largeText` | `bool` | Whether the system text size turns `large-text:` on; present only when the className, aliases expanded, names that prefix |
 | `bgColor` | `String?` | Resolved background colour as `#RRGGBB` (6 digits, alpha dropped), read from the className only, so an inline prop is not reflected |
 | `textColor` | `String?` | Resolved foreground colour as `#RRGGBB` (alpha dropped), read from the className only |
 

@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.20.2] - 2026-12-23
+
 ### Fixed
 
 - **A `WPopover` with `enableTriggerOnTap: false` is no Tab or arrow-key stop of its own any more: the control inside its trigger is the one stop.** The popover's own focus node stayed in the traversal although it answers no key in that mode, so every row around a manually opened menu took two presses of Tab, and going up a list with a remote stopped on a box where select did nothing. The node is only skipped, not made unfocusable, because a close still hands the focus back to it. A trigger with no control of its own is then no stop at all, where it used to be a dead one. `lib/src/widgets/w_popover.dart`, `test/widgets/w_popover/keyboard_test.dart` (#429)
@@ -291,7 +293,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.1...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.2...HEAD
+[1.20.2]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.2
 [1.20.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.1
 [1.20.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.0
 [1.19.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.19.0

@@ -5,6 +5,110 @@ import 'package:wind_kit/wind_kit.dart';
 void main() {
   setUp(WindParser.clearCache);
 
+  group('Limits on an overflow box (issue #425)', () {
+    Future<Size> pumpSize(
+      WidgetTester tester,
+      String className, {
+      double childWidth = 10,
+      double childHeight = 10,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: WDiv(
+                className: className,
+                child: SizedBox(width: childWidth, height: childHeight),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return tester.getSize(find.byType(WDiv));
+    }
+
+    // A 1px border adds 2 to the free axis.
+    const cases = <({String className, Size size})>[
+      (className: 'min-w-40 overflow-hidden', size: Size(160, 10)),
+      (
+        className: 'min-w-40 overflow-hidden rounded-lg border',
+        size: Size(160, 12),
+      ),
+      (className: 'min-h-40 overflow-hidden', size: Size(10, 160)),
+      (
+        className: 'min-h-40 overflow-hidden rounded-lg border',
+        size: Size(12, 160),
+      ),
+      (className: 'min-w-40 min-h-20 overflow-hidden', size: Size(160, 80)),
+      (className: 'min-w-40 p-4 overflow-hidden', size: Size(160, 42)),
+      (
+        className: 'min-w-40 p-4 overflow-hidden bg-white dark:bg-black',
+        size: Size(160, 42),
+      ),
+      (className: 'min-h-40 p-4 overflow-hidden', size: Size(42, 160)),
+      // The background of a scrolled box stays at its content, so the box does.
+      (className: 'min-h-40 overflow-y-auto', size: Size(10, 10)),
+    ];
+
+    for (final (:className, :size) in cases) {
+      testWidgets('$className is $size', (tester) async {
+        expect(await pumpSize(tester, className), size);
+      });
+    }
+
+    testWidgets('max-w-* and max-h-* still bound the box', (tester) async {
+      expect(
+        await pumpSize(
+          tester,
+          'min-w-10 max-w-20 min-h-10 max-h-20 overflow-hidden',
+          childWidth: 300,
+          childHeight: 300,
+        ),
+        const Size(80, 80),
+      );
+    });
+
+    testWidgets('a minimum above the maximum wins', (tester) async {
+      final Size size = await pumpSize(
+        tester,
+        'min-w-40 max-w-10 overflow-hidden',
+      );
+
+      expect(size.width, 160);
+    });
+
+    testWidgets('a state that adds a minimum keeps the children', (
+      tester,
+    ) async {
+      Future<void> pump(Set<String> states) => tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: WindTheme(
+              data: WindThemeData(),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: WDiv(
+                  className: 'w-60 max-h-40 selected:min-h-20 overflow-hidden',
+                  states: states,
+                  child: const TextField(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await pump(const {});
+      final State<StatefulWidget> field = tester.state(find.byType(TextField));
+
+      await pump(const {'selected'});
+
+      expect(tester.state(find.byType(TextField)), same(field));
+    });
+  });
+
   group('Childless sizing (issue #123)', () {
     testWidgets('a childless WDiv honors size-* (renders a square box)', (
       tester,

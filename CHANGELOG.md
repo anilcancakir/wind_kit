@@ -8,6 +8,11 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A keyed child of a `WDiv` without `flex` or `grid` keeps its `State` and focus when the list goes from one child to several and back, as in a native `Column`.** Such a `WDiv` returns its only child directly and wraps two or more in a `Column`, so the child moved to another place in the tree and its `initState` ran again: an error line appearing above a keyed field emptied it. A `Column` around a keyed only child was rejected, because it loosens the child's width, unbounds its height and takes the `Expanded` of a `flex-1` child away from the outer flex. The layout of an only child is unchanged; the keyed child moves with a `GlobalKey` the `WDiv` holds. Two siblings with one key are still reported in debug, and in a release build both are drawn, as before. An unkeyed only child still gets no wrapper and still remounts when a sibling joins it. `lib/src/widgets/w_div.dart`, `test/widgets/w_div/keyed_child_test.dart` (#424)
+- **`min-w-*` and `min-h-*` hold together with `overflow-hidden`, with and without a border.** The box is clipped without its constraints, and the outer box put back after the clip restored only the maximum, so `min-w-40 overflow-hidden` measured the width of its content. The minimum counts the padding, so `min-w-40 p-4 overflow-hidden` is 160px wide with a background and without one. `min-w-full` and `min-h-full` mean the screen, as they do without the clip, so one that was silently ignored in a narrower parent can now overflow it. `overflow-scroll` and `overflow-auto` still ignore a minimum: their background lies inside the scroll view and would stay at the content. A finite `max-w-*` or `max-h-*` still sizes the box as before. `lib/src/widgets/w_div.dart`, `test/widgets/w_div/sizing_test.dart` (#425)
+
 ## [1.20.1] - 2026-12-23
 
 ### Fixed

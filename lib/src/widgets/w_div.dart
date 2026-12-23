@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_class_facts.dart';
@@ -1841,25 +1843,31 @@ class WDiv extends StatelessWidget {
 
   /// Builds a standard Block layout (`Column` or Single Widget).
   Widget _buildBlockStructure(WindStyle styles, WindLogger logger) {
-    // Optimization: Don't wrap a single child in a Column.
-    if (children!.length == 1) {
+    // Optimization: Don't wrap a single unkeyed child at all.
+    if (children!.length == 1 && children!.first.key == null) {
       logger.setCoreWidget("child: ${children!.first}");
       return children!.first;
     }
 
-    // Apply gaps for space-y-* classes
-    final gappedChildren = _buildGappedChildren(
-      children: children!,
-      direction: Axis.vertical,
-      gapX: null,
-      gapY: styles.gapY,
+    logger.setCoreWidget(
+      children!.length == 1
+          ? "child: ${children!.first}"
+          : "Column(children: [${children!.length}])",
     );
-
-    logger.setCoreWidget("Column(children: [${children!.length}])");
-    return Column(
-      mainAxisSize: styles.mainAxisSize ?? MainAxisSize.min,
-      crossAxisAlignment: styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-      children: gappedChildren,
+    return _BlockChildren(
+      children: children!,
+      column: (List<Widget> items) => Column(
+        mainAxisSize: styles.mainAxisSize ?? MainAxisSize.min,
+        crossAxisAlignment:
+            styles.crossAxisAlignment ?? CrossAxisAlignment.start,
+        // Gaps for space-y-* classes
+        children: _buildGappedChildren(
+          children: items,
+          direction: Axis.vertical,
+          gapX: null,
+          gapY: styles.gapY,
+        ),
+      ),
     );
   }
 
@@ -2543,19 +2551,39 @@ class WDiv extends StatelessWidget {
       }
     }
 
-    // Apply outer sizing for overflow cases
+    // Apply outer sizing for overflow cases: a finite maximum is the size, and
+    // without one a clipped box still keeps its minimum. A scrolled box does
+    // not: its background lies inside the scroll view, so the box would grow
+    // and the background stay at the content.
     if (outerConstraints != null) {
-      logger.wrapWith("SizedBox", "outer sizing for overflow");
-      WindPerfCounters.recordWrapperEmission('SizedBox');
-      widgetToBuild = SizedBox(
-        width: outerConstraints.maxWidth.isFinite
-            ? outerConstraints.maxWidth
-            : null,
-        height: outerConstraints.maxHeight.isFinite
-            ? outerConstraints.maxHeight
-            : null,
-        child: widgetToBuild,
+      // Padding no Container took goes around this box, and `min-*` holds for
+      // the two together.
+      final EdgeInsets outside = paddingConsumedByContainer
+          ? EdgeInsets.zero
+          : styles.padding ?? EdgeInsets.zero;
+      double minimum(double min, double max, double padding) {
+        if (max.isFinite) return max;
+
+        return hasOverflowScroll ? 0 : math.max(0, min - padding);
+      }
+
+      final BoxConstraints sizing = BoxConstraints(
+        minWidth: minimum(
+          outerConstraints.minWidth,
+          outerConstraints.maxWidth,
+          outside.horizontal,
+        ),
+        maxWidth: outerConstraints.maxWidth,
+        minHeight: minimum(
+          outerConstraints.minHeight,
+          outerConstraints.maxHeight,
+          outside.vertical,
+        ),
+        maxHeight: outerConstraints.maxHeight,
       );
+      logger.wrapWith("ConstrainedBox", "outer sizing for overflow");
+      WindPerfCounters.recordWrapperEmission('ConstrainedBox');
+      widgetToBuild = ConstrainedBox(constraints: sizing, child: widgetToBuild);
     }
 
     // 2. MIDDLE LAYER: Sizing & Spacing
@@ -2963,6 +2991,52 @@ class WDiv extends StatelessWidget {
       CrossAxisAlignment.center => WrapCrossAlignment.center,
       _ => WrapCrossAlignment.start,
     };
+  }
+}
+
+/// The children of a block `WDiv` with several of them, or with a keyed only
+/// one.
+///
+/// A keyed child keeps its `State` between one child and several by moving
+/// with a [GlobalKey] held here, not by putting a `Column` around an only
+/// child: a `Column` loosens the width, unbounds the height and takes the
+/// `Expanded` of a flex child (#424).
+class _BlockChildren extends StatefulWidget {
+  const _BlockChildren({required this.children, required this.column});
+
+  final List<Widget> children;
+
+  /// Lays out two or more children.
+  final Widget Function(List<Widget> children) column;
+
+  @override
+  State<_BlockChildren> createState() => _BlockChildrenState();
+}
+
+class _BlockChildrenState extends State<_BlockChildren> {
+  Map<Key, GlobalKey> _keys = const {};
+
+  @override
+  Widget build(BuildContext context) {
+    // The Column below cannot report two siblings with one key: only the first
+    // still carries it there.
+    assert(!debugChildrenHaveDuplicateKeys(widget, widget.children));
+
+    final Map<Key, GlobalKey> keys = {};
+    final List<Widget> items = [
+      for (final Widget child in widget.children)
+        // A GlobalKey moves its child by itself, and one shared by two
+        // siblings breaks the Column in a release build, so a repeated key
+        // goes to the first of them alone.
+        if (child.key case final Key key
+            when key is! GlobalKey && !keys.containsKey(key))
+          KeyedSubtree(key: keys[key] = _keys[key] ?? GlobalKey(), child: child)
+        else
+          child,
+    ];
+    _keys = keys;
+
+    return items.length == 1 ? items.single : widget.column(items);
   }
 }
 

@@ -532,16 +532,14 @@ class WText extends StatelessWidget {
 
     // A fraction of the parent (`w-full`, `w-1/2`), inside the padding and the
     // margin, which take their room from it. Without it a `w-full text-center`
-    // had only its own width to centre in (#446). A fixed width wins over it.
+    // had only its own width to centre in (#446).
     //
     // Decided from the text too, so `md:w-full` keeps the box on both sides of
     // the breakpoint: adding it there would remount a selectable text.
     final String? expanded = wExpandThemeAliases(context, className);
     if (styles.widthFactor != null ||
         (expanded != null && WindClassFacts.of(expanded).hasWidthFraction)) {
-      final double? widthFactor = styles.width == null
-          ? styles.widthFactor
-          : null;
+      final double? widthFactor = styles.widthFactor;
       logger.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
       widgetToBuild = WindFractionWidthBox(

@@ -312,12 +312,17 @@ void main() {
   });
 
   group('WText with another width class', () {
-    testWidgets('keeps a fixed width beside a fraction', (tester) async {
+    testWidgets('takes the last of a fixed width and a fraction', (
+      tester,
+    ) async {
       await pump(tester, column('w-full md:w-32'));
       expect(boxOf(tester).width, 128);
 
       await pump(tester, column('w-1/2 md:w-20'));
       expect(boxOf(tester).width, 80);
+
+      await pump(tester, column('w-32 md:w-full'));
+      expect(boxOf(tester).width, 400);
     });
 
     testWidgets('takes the share after its padding', (tester) async {

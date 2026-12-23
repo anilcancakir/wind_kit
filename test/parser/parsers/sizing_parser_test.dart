@@ -45,18 +45,18 @@ void main() {
     group('parse', () {
       test('parses width classes correctly', () {
         final styles = WindStyle();
-        final classes = ['w-100', 'w-[50%]'];
+        final classes = ['w-100', 'h-[50%]'];
         final updatedStyles = parser.parse(styles, classes, context);
         expect(updatedStyles.width, 400);
-        expect(updatedStyles.widthFactor, 0.5);
+        expect(updatedStyles.heightFactor, 0.5);
       });
 
       test('parses height classes correctly', () {
         final styles = WindStyle();
-        final classes = ['h-200', 'h-[25%]'];
+        final classes = ['h-200', 'w-[25%]'];
         final updatedStyles = parser.parse(styles, classes, context);
         expect(updatedStyles.height, 800);
-        expect(updatedStyles.heightFactor, 0.25);
+        expect(updatedStyles.widthFactor, 0.25);
       });
 
       test('parses size-N as both width and height (theme spacing)', () {
@@ -99,6 +99,44 @@ void main() {
         final styles = parser.parse(WindStyle(), ['size-2', 'w-10'], context);
         expect(styles.width, 40);
         expect(styles.height, 8);
+      });
+
+      test('the last class of an axis wins between a fixed size and a '
+          'fraction', () {
+        (double?, double?) width(List<String> classes) {
+          final style = parser.parse(WindStyle(), classes, context);
+
+          return (style.width, style.widthFactor);
+        }
+
+        (double?, double?) height(List<String> classes) {
+          final style = parser.parse(WindStyle(), classes, context);
+
+          return (style.height, style.heightFactor);
+        }
+
+        expect(width(['w-full', 'w-32']), (128, null));
+        expect(width(['w-32', 'w-full']), (null, 1.0));
+        expect(width(['w-1/2', 'w-[50px]']), (50, null));
+        expect(width(['w-[50px]', 'w-[50%]']), (null, 0.5));
+        expect(width(['w-full', 'w-screen']), (400, null));
+        expect(width(['w-screen', 'w-full']), (null, 1.0));
+        expect(width(['w-full', 'w-auto']), (null, 1.0));
+
+        expect(height(['h-full', 'h-10']), (40, null));
+        expect(height(['h-10', 'h-1/2']), (null, 0.5));
+        expect(height(['h-full', 'h-screen']), (800, null));
+
+        for (final axis in [width, height]) {
+          expect(axis(['size-full', 'size-4']), (16, null));
+          expect(axis(['size-4', 'size-full']), (null, 1.0));
+          expect(axis(['size-1/2', 'size-[20px]']), (20, null));
+          expect(axis(['size-screen', 'size-[50%]']), (null, 0.5));
+        }
+        expect(width(['size-full', 'w-4']), (16, null));
+        expect(height(['size-full', 'w-4']), (null, 1.0));
+        expect(width(['size-4', 'w-full']), (null, 1.0));
+        expect(height(['size-4', 'w-full']), (16, null));
       });
 
       test('a caller-appended w-full wins over a base w-1/2 (WIND-1 proof: '

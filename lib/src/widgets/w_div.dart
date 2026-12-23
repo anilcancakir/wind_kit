@@ -1004,7 +1004,9 @@ class WDiv extends StatelessWidget {
       // space distribution to distribute once a child grows, so the wrap here is
       // only ever about shrinking, which `overflow-hidden` still asks for
       // explicitly and keeps.
-      final bool hasGrowingChild = basisChildren.any(_claimsGrowShare);
+      final bool hasGrowingChild = basisChildren.any(
+        (Widget child) => _claimsGrowShare(child, context),
+      );
       final needsFlexible =
           ((needsSpaceDistribution && !hasGrowingChild) || hasOverflowClip) &&
           !isMainAxisScrollable;
@@ -1025,7 +1027,8 @@ class WDiv extends StatelessWidget {
         if (canExpandFullWidth &&
             childClassName != null &&
             _hasBareFullWidth(childClassName) &&
-            !_selfWrapsInFlex(childClassName)) {
+            !_selfWrapsInFlex(childClassName) &&
+            !_setsFixedWidth(child, context)) {
           hasFullWidthChild = true;
           return Expanded(key: _wrapperKey(child), child: child);
         }
@@ -1406,6 +1409,16 @@ class WDiv extends StatelessWidget {
   static bool _hasBareFullWidth(String? className) =>
       className != null && WindClassFacts.of(className).hasBareFullWidth;
 
+  /// Whether a later class gives [child] a fixed width over its bare `w-full`
+  /// (`w-full md:w-32` from `md` on), which a share of the row would override.
+  static bool _setsFixedWidth(Widget child, BuildContext context) =>
+      WindParser.parse(
+        _extractChildClassName(child)!,
+        context,
+        states: _extractChildStates(child),
+      ).width !=
+      null;
+
   /// Whether [child] takes a share of the row's free space.
   ///
   /// Narrower than [_selfWrapsInFlex]: the shrink-only tokens (`shrink`,
@@ -1434,7 +1447,7 @@ class WDiv extends StatelessWidget {
   /// pre-existing behaviour rather than a new regression, and the conservative
   /// direction when the alternative is removing shrink protection from
   /// siblings that never asked for it.
-  static bool _claimsGrowShare(Widget child) {
+  static bool _claimsGrowShare(Widget child, BuildContext context) {
     if (child is Expanded || child is Flexible) return true;
 
     final String? className = _extractChildClassName(child);
@@ -1443,7 +1456,9 @@ class WDiv extends StatelessWidget {
     final WindClassFacts facts = WindClassFacts.of(className);
 
     return facts.growsUnprefixed ||
-        (facts.hasBareFullWidth && !facts.selfWrapsInFlex);
+        (facts.hasBareFullWidth &&
+            !facts.selfWrapsInFlex &&
+            !_setsFixedWidth(child, context));
   }
 
   /// Extracts `className` from any Wind widget via dynamic access.

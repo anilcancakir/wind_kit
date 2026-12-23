@@ -119,6 +119,8 @@ WDiv(className: 'size-full bg-blue-500 dark:bg-blue-600')
 
 A later `w-*` or `h-*` overrides the matching axis: `size-4 w-8` is 32px wide, 16px tall.
 
+The last class of an axis wins whether it is a fixed size or a share of the parent: `w-full md:w-32` fills on a phone and is 128px from `md`, `w-32 md:w-full` the other way round.
+
 <a name="min--max-dimensions"></a>
 ## Min & Max Dimensions
 

@@ -94,7 +94,7 @@ State prefixes raise an in-flow child while the state is on, here a poster that 
 WDiv(className: 'hover:z-10 hover:scale-110 w-20 h-28 bg-white dark:bg-gray-800')
 ```
 
-The box reads the `z-*` of an `absolute` child together with its offsets, so there it follows the child's `states:`, the breakpoints and the brightness, but not the child's own `hover:` or `focus:`.
+The box reads the `z-*` of an `absolute` child together with its offsets, so there it follows the child's `states:`, the breakpoints and the brightness, but not the child's own `hover:` or `focus:`. A `WText` has no hover of its own: put it in a `WDiv` that carries the `hover:z-10`.
 
 <a name="responsive-design"></a>
 ## Responsive Design

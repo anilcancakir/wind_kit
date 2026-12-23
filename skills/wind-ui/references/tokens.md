@@ -304,7 +304,8 @@ Z-index: orders the paint and the hit testing of the direct children of a `relat
 - The semantics tree follows the same order. Opacity below 1 or a transform does not lift an in-flow child, unlike CSS.
 - Each `relative` box orders its own children only; an inner `z-50` never reaches over a sibling of the inner box.
 - An in-flow child is a `WDiv`, `WText`, `WButton` or a component that builds one directly; wrap anything else in `WDiv(className: 'relative')`.
-- `hover:z-*` / `focus:z-*` work on an in-flow child, not on an `absolute` one (read with its offsets: `states:`, breakpoints and `dark:` only). A changed `z-*` never remounts a child.
+- `hover:z-*` / `focus:z-*` work on an in-flow child, not on an `absolute` one (read with its offsets: `states:`, breakpoints and `dark:` only). A bare `WText` tracks no hover: put it in a `WDiv(className: 'hover:z-10')`.
+- A changed `z-*` keeps the child's state as long as the className names `relative` or a `z-*` all along: toggle `z-auto` and `z-10`, not no class and `z-10`.
 
 Order: covered in §2.
 

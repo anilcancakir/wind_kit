@@ -23,14 +23,14 @@ Widget _at(double left, double top, Widget child) {
   );
 }
 
-Widget _select() {
+Widget _select({String menuClassName = 'w-64'}) {
   return SizedBox(
     width: 128,
     child: WSelect<String>(
       options: const [SelectOption(value: 'apple', label: 'Apple')],
       onChange: (_) {},
       className: 'w-full p-3 border',
-      menuClassName: 'w-64',
+      menuClassName: menuClassName,
     ),
   );
 }
@@ -343,6 +343,21 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
       expect(builds, settled);
     });
+  });
+
+  testWidgets('an open select with no height cap is at rest', (tester) async {
+    _useWindow(tester, const Size(400, 600));
+    await tester.pumpWidget(
+      _app(_at(16, 100, _select(menuClassName: 'w-64 max-h-full'))),
+    );
+
+    await tester.tap(find.text('Select an option'));
+    for (int i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    expect(find.text('Apple'), findsOne);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   // Flutter gives such a trigger an all-zero transform, which has no place in

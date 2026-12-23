@@ -150,7 +150,10 @@ class WindMenuPlacementWatch {
     }
   }
 
+  // A menu without a height cap has an infinite one, and the difference of two
+  // of those is NaN.
   static bool _isSame(WindMenuPlacement a, WindMenuPlacement b) =>
       (a.offset - b.offset).distance <= _tolerance &&
-      (a.maxHeight - b.maxHeight).abs() <= _tolerance;
+      (a.maxHeight == b.maxHeight ||
+          (a.maxHeight - b.maxHeight).abs() <= _tolerance);
 }

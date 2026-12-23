@@ -122,7 +122,13 @@ class WFocusRegion extends StatefulWidget {
 /// )
 /// ```
 ///
-/// Outside a [WFocusRegion] it changes nothing.
+/// A region built anew uses the index too, so it returns to the counted
+/// control even while the marked one is there. Outside a [WFocusRegion] the
+/// marker changes nothing.
+///
+/// A flex `WDiv` reads the layout classes of its direct children, and a marker
+/// between the two hides them, as any wrapper does. Give the marker a `WDiv`
+/// of its own there: `WDiv(className: 'flex-1', child: WFocusUncounted(...))`.
 class WFocusUncounted extends StatelessWidget {
   /// The subtree whose focusable descendants are not counted.
   final Widget child;

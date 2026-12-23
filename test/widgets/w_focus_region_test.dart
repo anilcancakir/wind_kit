@@ -591,6 +591,71 @@ void main() {
         expect(focusedKey(), 'item2');
       });
 
+      testWidgets('lets traversal choose when only an uncounted stop was '
+          'visited and is gone', (tester) async {
+        await tester.pumpWidget(noticeRow(notice: true, stateKey: 'row'));
+        // Straight onto the notice, so no counted card was ever remembered.
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: find.byKey(const ValueKey('notice')),
+              matching: find.byType(SizedBox),
+            ),
+          ),
+        ).requestFocus();
+        await tester.pump();
+        expect(focusedKey(), 'notice');
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        // The same State: the live node is gone and no index was written.
+        await tester.pumpWidget(noticeRow(notice: false, stateKey: 'row'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'item1');
+      });
+
+      testWidgets('an uncounted button inside a WDiv keeps the column width', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: Scaffold(
+                body: WDiv(
+                  className: 'flex flex-col w-60',
+                  children: [
+                    WButton(
+                      key: const ValueKey('counted'),
+                      onTap: () {},
+                      child: const WText('Home'),
+                    ),
+                    WDiv(
+                      child: WFocusUncounted(
+                        child: WButton(
+                          key: const ValueKey('uncounted'),
+                          onTap: () {},
+                          child: const WText('Offer'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          tester.getSize(find.byKey(const ValueKey('counted'))).width,
+          240,
+        );
+        expect(
+          tester.getSize(find.byKey(const ValueKey('uncounted'))).width,
+          240,
+        );
+      });
+
       testWidgets('lets traversal choose for a new State with another '
           'restoreId', (tester) async {
         await tester.pumpWidget(harness(restoreId: 'home/row'));

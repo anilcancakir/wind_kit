@@ -136,8 +136,7 @@ A control that is there on one visit and gone on the next (a promoted card betwe
 ```dart
 WFocusRegion(
   restoreId: 'home/continue-row',
-  child: WDiv(
-    className: 'flex flex-row gap-3',
+  child: Row(
     children: [
       MovieCard(first),
       if (offer != null) WFocusUncounted(child: OfferCard(offer)),
@@ -147,7 +146,19 @@ WFocusRegion(
 )
 ```
 
-Arrows and Tab reach the control as before, and the region returns to it while it is still mounted. Only the index leaves it out: once it is gone, focus goes to the counted control the user was on last. `child` is its only prop, and outside a region the widget changes nothing.
+Arrows and Tab reach the control as before, and the region returns to it while it is still mounted. Only the index leaves it out: once the control is gone, or the region was built anew, focus goes to the counted control the user was on last. `child` is its only prop, and outside a region the widget changes nothing.
+
+A flex `WDiv` reads the layout classes of its direct children (`flex-1`, `w-full`, the stretch of a button in a column), and a marker between the two hides them, as any wrapper does. Give the marker a `WDiv` of its own there:
+
+```dart
+WDiv(
+  className: 'flex flex-col',
+  children: [
+    HomeButton(),
+    WDiv(child: WFocusUncounted(child: OfferButton())),
+  ],
+)
+```
 
 <a name="reveal"></a>
 ## Reveal

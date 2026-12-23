@@ -10,7 +10,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Added
 
-- **`WFocusUncounted` marks a control a `WFocusRegion` can reach but does not count.** The region remembers a position as an index, so a control that is there on one visit and gone on the next (a promoted card, a notice in a rail) sent focus one control too far. Arrows and Tab still reach a marked control and the region returns to it while it is mounted. (`lib/src/widgets/w_focus_region.dart`)
+- **`WFocusUncounted` marks a control a `WFocusRegion` can reach but does not count.** The region remembers a position as an index, so a control that is there on one visit and gone on the next (a promoted card, a notice in a rail) sent focus one control too far. Arrows and Tab still reach a marked control and the region returns to it while it is mounted. (`lib/src/widgets/w_focus_region.dart`) (#433)
 
 ## [1.20.2] - 2026-12-23
 

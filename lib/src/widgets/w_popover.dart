@@ -436,6 +436,10 @@ class _WPopoverState extends State<WPopover> {
   /// Keys the overlay's [ConstrainedBox], whose size is the panel's.
   final GlobalKey _panelKey = GlobalKey();
 
+  /// The panel's width in the measuring frame of the current open; null before
+  /// that frame and with [WPopover.autoFlip] off.
+  double? _measuredWidth;
+
   /// Computes effective alignment by flipping when overflow would occur.
   ///
   /// Returns [requested] alignment if it fits, or a flipped variant if
@@ -740,8 +744,10 @@ class _WPopoverState extends State<WPopover> {
       _suppressNextTapOutside = false;
     });
 
-    // Estimate the side from maxHeight for the measuring frame; the measured
-    // height settles it one frame later, before anything is painted.
+    // Estimate the side from maxHeight and the trigger's width for the measuring
+    // frame; the measured size settles it one frame later, before anything is
+    // painted.
+    _measuredWidth = null;
     if (widget.autoFlip) {
       _calculateEffectiveAlignment();
       final int generation = ++_openGeneration;
@@ -764,7 +770,7 @@ class _WPopoverState extends State<WPopover> {
     });
   }
 
-  /// Settles the side on the panel height laid out in the measuring frame and
+  /// Settles the side on the panel size laid out in the measuring frame and
   /// paints the panel there.
   void _revealMeasured(int generation) {
     if (!mounted || generation != _openGeneration || !_measuring) return;
@@ -773,6 +779,7 @@ class _WPopoverState extends State<WPopover> {
         _panelKey.currentContext?.findRenderObject() as RenderBox?;
     setState(() {
       if (panelBox != null && panelBox.hasSize) {
+        _measuredWidth = panelBox.size.width;
         _calculateEffectiveAlignment(popoverHeight: panelBox.size.height);
       }
       _measuring = false;
@@ -787,11 +794,9 @@ class _WPopoverState extends State<WPopover> {
     if (triggerBox != null && triggerBox.hasSize) {
       final space = measureInOverlay(context, triggerBox);
 
-      // Estimate the overlay width the way the overlay itself sizes it, so the
-      // flip decision matches the rendered box. A fixed width (`width` prop or a
-      // `w-*` token) pins it; otherwise it is the trigger width clamped to the
-      // upper bound (`maxWidth` prop, a `max-w-*` token, else the overlay width),
-      // so a trigger wider than the bound does not overestimate and over-flip.
+      // Size the overlay the way it renders, so the flip decision matches the
+      // box. The upper bound is the `maxWidth` prop, a `max-w-*` token, else the
+      // overlay width.
       double? fixedWidth = widget.width;
       double? classMaxWidth;
       if (widget.className != null) {
@@ -804,9 +809,7 @@ class _WPopoverState extends State<WPopover> {
           widget.maxWidth ?? classMaxWidth ?? space.bounds.width;
       final double popoverWidth =
           fixedWidth ??
-          (triggerBox.size.width > effectiveMaxWidth
-              ? effectiveMaxWidth
-              : triggerBox.size.width);
+          _unpinnedWidth(triggerBox.size.width, effectiveMaxWidth);
 
       _effectiveAlignment = computeEffectiveAlignment(
         requested: widget.alignment,
@@ -819,6 +822,15 @@ class _WPopoverState extends State<WPopover> {
     } else {
       _effectiveAlignment = widget.alignment;
     }
+  }
+
+  /// The width of a panel nothing pins: the measured one, or [triggerWidth]
+  /// before the measuring frame, never past [maxWidth] (which a resize since
+  /// the measurement may have lowered).
+  double _unpinnedWidth(double triggerWidth, double maxWidth) {
+    final double width = _measuredWidth ?? triggerWidth;
+
+    return width > maxWidth ? maxWidth : width;
   }
 
   /// Handles an outside tap reported by the overlay's [TapRegion].
@@ -1107,13 +1119,12 @@ class _WPopoverState extends State<WPopover> {
     // Horizontal viewport clamp: autoFlip only swaps the anchored side, so a
     // panel wider than the space on both sides still spills off-screen after the
     // flip (a wide popover next to a near-centered trigger on a narrow phone).
-    // Pull it back inside the viewport using the same width estimate the overlay
-    // renders. Gated on autoFlip: that flag already promises "keep me on screen".
+    // Pull it back inside the viewport by the width the overlay renders. Gated on
+    // autoFlip: that flag already promises "keep me on screen".
     Offset effectiveOffset = baseOffset;
     if (space != null) {
       final double popoverWidth =
-          fixedWidth ??
-          (triggerWidth > effectiveMaxWidth ? effectiveMaxWidth : triggerWidth);
+          fixedWidth ?? _unpinnedWidth(triggerWidth, effectiveMaxWidth);
       final double dxCorrection = computeHorizontalClamp(
         alignment: effectiveAlignment,
         triggerPosition: space.position,

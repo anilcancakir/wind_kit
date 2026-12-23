@@ -991,7 +991,7 @@ class PopoverController extends ChangeNotifier {
 }
 ```
 
-With `autoFlip` on, `open()` first lays the panel out for one frame at zero opacity, ignoring pointers and semantics (the content keeps its state when revealed), reads its real size and opens on the requested side whenever the panel fits there; the `maxHeight` estimate only picks the side for that frame. The panel is hittable and visible to semantics one frame after it opens, so a widget test pumps a second frame (or `pumpAndSettle`) before tapping inside it. `autoFlip: false` skips the measuring frame.
+With `autoFlip` on, `open()` first lays the panel out for one frame at zero opacity, ignoring pointers and semantics (the content keeps its state when revealed), reads its real size and opens on the requested side whenever the panel fits there; the `maxHeight` and trigger-width estimates only place that frame. The same measured width holds a panel with no `width` or `w-*` inside the window horizontally, so a menu wider than its icon trigger needs no pinned width. The panel is hittable and visible to semantics one frame after it opens, so a widget test pumps a second frame (or `pumpAndSettle`) before tapping inside it. `autoFlip: false` skips the measuring frame.
 
 `computeEffectiveAlignment` (a top-level function) is exposed as a standalone utility for pre-calculating the flipped alignment before showing an overlay.
 

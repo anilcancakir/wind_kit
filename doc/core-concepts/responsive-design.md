@@ -122,7 +122,7 @@ WindTheme(
 
 The growth is read at the size of body text because Android 14 and newer enlarge small text more than large text, so one factor does not describe every size. The nearest `MediaQuery` decides, so `MediaQuery.withClampedTextScaling` around a subtree counts there.
 
-`large-text:` stacks with every other prefix in any order (`md:large-text:hover:`). A widget whose `className` does not name it, an alias included, does not rebuild when the text size changes. Passing `states: {'large-text'}` turns the prefix on at any text size.
+`large-text:` stacks with every other prefix in any order (`md:large-text:hover:`). A widget whose `className` does not name it, an alias included, does not rebuild when the text size changes. Passing `states: {'large-text'}` turns the prefix on at any text size. A theme whose `screens` names a `large-text` breakpoint keeps it: there the prefix follows the width, not the text size or the state.
 
 <a name="combining-modifiers"></a>
 ## Combining Modifiers

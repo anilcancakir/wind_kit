@@ -40,7 +40,7 @@ void main() {
 
 **Prefix stack** in a className: `<state>:<breakpoint>:<dark>:<platform>:<utility>`. The last class in a family wins. An unknown family is dropped with a one-time `kDebugMode` hint (release builds stay silent); a known family with an unsupported value drops silently. Every colour token (`bg-` / `text-` / `border-` / `fill-` / `ring-` / `shadow-`) carries a `dark:` pair in the same className.
 
-**Parser cache key**: the alias-expanded `className + activeBreakpoint + theme + platform + sorted(activeStates)`, where `theme` stands for every value of the `WindThemeData`, plus the screen size for a className with a screen-reading class (one entry per such className) and the large text size for a className that names `large-text:`. A call that passes a `baseStyle` skips the cache. Call `WindParser.clearCache()` in test `setUp`; a theme change needs no call.
+**Parser cache key**: the alias-expanded `className + activeBreakpoint + theme + platform + sorted(activeStates)`, where `theme` stands for every value of the `WindThemeData`, plus the screen size for a className with a screen-reading class (one entry per such className). A large system text size is the active state `large-text`, read only for a className that names that prefix. A call that passes a `baseStyle` skips the cache. Call `WindParser.clearCache()` in test `setUp`; a theme change needs no call.
 
 ## API
 

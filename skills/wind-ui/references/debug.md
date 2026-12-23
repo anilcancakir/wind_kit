@@ -47,7 +47,7 @@ For each W-prefix widget with a non-empty `className`, the resolver returns a `M
 | `breakpoint` | `String` | Active breakpoint at render time: `'base'`, or a key of `theme.screens` (`'sm'`, `'md'`, `'lg'`, `'xl'`, `'2xl'` by default; a custom `screens` map changes them) |
 | `brightness` | `String` | `'light'` or `'dark'` |
 | `platform` | `String` | `'web'`, `'ios'`, `'android'`, `'macos'`, `'windows'`, `'linux'`, or `'unknown'` |
-| `states` | `List<String>` | Active states (e.g. `['hover', 'focus']`) |
+| `states` | `List<String>` | Active states (e.g. `['hover', 'focus']`), and `large-text` at a large system text size when the className names that prefix. Read from the context: a state passed to the widget's own `states:` is not listed |
 | `bgColor` | `String?` | Resolved background colour as uppercase hex RGB (`#3B82F6`); present only when non-null |
 | `textColor` | `String?` | Resolved text colour as uppercase hex RGB; present only when non-null |
 
@@ -96,7 +96,7 @@ The parser caches every resolved `WindStyle` keyed by:
 expandedClassName + activeBreakpoint + theme + platform + sorted(activeStates).join(',')
 ```
 
-`expandedClassName` is the className after `WindThemeData.aliases` expansion. `theme` is a number standing for every value of the `WindThemeData`, brightness and `television` included; equal themes share it. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. A call that passes a `baseStyle` skips the cache entirely.
+`expandedClassName` is the className after `WindThemeData.aliases` expansion. `theme` is a number standing for every value of the `WindThemeData`, brightness and `television` included; equal themes share it. A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. A large system text size is the active state `large-text`, read only for a className that names the prefix. A call that passes a `baseStyle` skips the cache entirely.
 
 Once warm, nearly every parse is a cache hit. The same className renders the same `WindStyle` regardless of how many times it's used. The cache survives hot reload (className edits during hot reload pick up the new value on the next frame because the key changes).
 

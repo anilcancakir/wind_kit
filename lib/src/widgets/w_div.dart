@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_class_facts.dart';
@@ -2550,16 +2552,33 @@ class WDiv extends StatelessWidget {
     }
 
     // Apply outer sizing for overflow cases: a finite maximum is the size, and
-    // without one the minimum still holds.
+    // without one a clipped box still keeps its minimum. A scrolled box does
+    // not: its background lies inside the scroll view, so the box would grow
+    // and the background stay at the content.
     if (outerConstraints != null) {
+      // Padding no Container took goes around this box, and `min-*` holds for
+      // the two together.
+      final EdgeInsets outside = paddingConsumedByContainer
+          ? EdgeInsets.zero
+          : styles.padding ?? EdgeInsets.zero;
+      double minimum(double min, double max, double padding) {
+        if (max.isFinite) return max;
+
+        return hasOverflowScroll ? 0 : math.max(0, min - padding);
+      }
+
       final BoxConstraints sizing = BoxConstraints(
-        minWidth: outerConstraints.maxWidth.isFinite
-            ? outerConstraints.maxWidth
-            : outerConstraints.minWidth,
+        minWidth: minimum(
+          outerConstraints.minWidth,
+          outerConstraints.maxWidth,
+          outside.horizontal,
+        ),
         maxWidth: outerConstraints.maxWidth,
-        minHeight: outerConstraints.maxHeight.isFinite
-            ? outerConstraints.maxHeight
-            : outerConstraints.minHeight,
+        minHeight: minimum(
+          outerConstraints.minHeight,
+          outerConstraints.maxHeight,
+          outside.vertical,
+        ),
         maxHeight: outerConstraints.maxHeight,
       );
       logger.wrapWith("ConstrainedBox", "outer sizing for overflow");
@@ -2999,16 +3018,19 @@ class _BlockChildrenState extends State<_BlockChildren> {
 
   @override
   Widget build(BuildContext context) {
+    // The Column below cannot report two siblings with one key: only the first
+    // still carries it there.
+    assert(!debugChildrenHaveDuplicateKeys(widget, widget.children));
+
     final Map<Key, GlobalKey> keys = {};
     final List<Widget> items = [
       for (final Widget child in widget.children)
-        // A GlobalKey moves its child by itself. Two siblings with one key
-        // share a GlobalKey, so the Column still reports them.
-        if (child.key case final Key key when key is! GlobalKey)
-          KeyedSubtree(
-            key: keys.putIfAbsent(key, () => _keys[key] ?? GlobalKey()),
-            child: child,
-          )
+        // A GlobalKey moves its child by itself, and one shared by two
+        // siblings breaks the Column in a release build, so a repeated key
+        // goes to the first of them alone.
+        if (child.key case final Key key
+            when key is! GlobalKey && !keys.containsKey(key))
+          KeyedSubtree(key: keys[key] = _keys[key] ?? GlobalKey(), child: child)
         else
           child,
     ];

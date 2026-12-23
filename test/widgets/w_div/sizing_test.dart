@@ -43,7 +43,14 @@ void main() {
         size: Size(12, 160),
       ),
       (className: 'min-w-40 min-h-20 overflow-hidden', size: Size(160, 80)),
-      (className: 'min-h-40 overflow-y-auto', size: Size(10, 160)),
+      (className: 'min-w-40 p-4 overflow-hidden', size: Size(160, 42)),
+      (
+        className: 'min-w-40 p-4 overflow-hidden bg-white dark:bg-black',
+        size: Size(160, 42),
+      ),
+      (className: 'min-h-40 p-4 overflow-hidden', size: Size(42, 160)),
+      // The background of a scrolled box stays at its content, so the box does.
+      (className: 'min-h-40 overflow-y-auto', size: Size(10, 10)),
     ];
 
     for (final (:className, :size) in cases) {

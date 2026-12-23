@@ -944,15 +944,16 @@ class _CalendarGrid extends StatelessWidget {
   List<DateTime> _getCalendarDates() {
     final firstDayOfMonth = DateTime(focusedMonth.year, focusedMonth.month, 1);
 
-    // Get weekday (1 = Monday, 7 = Sunday)
-    // Adjust to make Monday = 0
-    int startWeekday = firstDayOfMonth.weekday - 1; // 0 = Monday
+    // The day of the month the first cell stands for: 1 when the month starts
+    // on a Monday, else zero or below, which is a day of the month before.
+    final int firstDay = 2 - firstDayOfMonth.weekday;
 
-    // First date to show (may be from previous month)
-    final firstDate = firstDayOfMonth.subtract(Duration(days: startWeekday));
-
-    // Generate 42 dates
-    return List.generate(42, (i) => firstDate.add(Duration(days: i)));
+    // By the calendar, never by a Duration: a day of a clock change has 23 or
+    // 25 hours, so 24-hour steps repeat a date or skip one.
+    return List.generate(
+      42,
+      (i) => DateTime(focusedMonth.year, focusedMonth.month, firstDay + i),
+    );
   }
 
   /// Whether a date is selectable.

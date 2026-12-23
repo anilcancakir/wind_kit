@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-24
+
 ### Fixed
 
 - **A `WText` takes `w-full` and the width fractions (`w-1/2`), so `w-full text-center` centres in a column that starts its children.** The class was dropped without a word and the text stayed as wide as its content. A text that carries one today can look different: with `text-center` or `text-right` it goes to its place, and its own `bg-*` spans the width. Three cases change without either: in an `items-center` or `items-end` column a start-aligned text moves to the start; a parent sized to its content (a `bg-* p-2` box, a `WButton`) grows to the full width; in a `wrap` the text takes a line of its own. Remove the class where that is not wanted. A fixed width beside a fraction still wins (`w-full md:w-32`). Where the parent sets no width (a Flutter `Row`, a horizontal scroll) the text keeps its content width; the `SizedBox` that `WDiv` uses was rejected because it fails there. `lib/src/widgets/w_text.dart`, `lib/src/widgets/wind_fraction_width.dart`, `lib/src/parser/wind_class_facts.dart`, `test/widgets/w_text/width_test.dart`, `doc/widgets/w-text.md`, `doc/typography/text-align.md` (#447)
@@ -336,7 +338,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.22.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.23.0...HEAD
+[1.23.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.23.0
 [1.22.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.22.0
 [1.21.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.21.0
 [1.20.2]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.2

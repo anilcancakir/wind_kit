@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 
 import 'class_tokens.dart';
+import 'parsers/flexbox_grid_parser.dart';
 import 'parsers/padding_parser.dart';
 import 'parsers/position_parser.dart';
 
@@ -140,6 +141,7 @@ class _TokenFacts {
           token == 'flex-auto' ||
           _numericFlex.hasMatch(token);
       if (grows ||
+          FlexboxGridParser.looseWeight(token) != null ||
           token == 'shrink' ||
           token == 'flex-shrink' ||
           token == 'flex-initial') {

@@ -8,6 +8,7 @@ import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
+import '../state/wind_input_flex_scope.dart';
 import '../state/wind_min_width_scroll_scope.dart';
 import '../state/wind_motion_scope.dart';
 import '../theme/wind_theme.dart';
@@ -18,6 +19,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_button.dart';
+import 'w_input.dart';
 import 'w_text.dart';
 import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
@@ -1038,7 +1040,8 @@ class WDiv extends StatelessWidget {
         }
         // Don't wrap children that self-wrap in Expanded/Flexible
         // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
-        // flex-shrink): wrapping them again asserts ParentDataWidget.
+        // flex-loose-N, flex-shrink): wrapping them again asserts
+        // ParentDataWidget.
         if (child is WDiv && _selfWrapsInFlex(child.className)) {
           return child;
         }
@@ -1051,6 +1054,9 @@ class WDiv extends StatelessWidget {
         }
         if (child is WText && _hasShrinkZero(child.className)) {
           return child;
+        }
+        if (child is WInput) {
+          return WindInputFlexScope(key: _wrapperKey(child), child: child);
         }
         return Flexible(key: _wrapperKey(child), child: child);
       }).toList();
@@ -1401,9 +1407,10 @@ class WDiv extends StatelessWidget {
   /// Whether [child] takes a share of the row's free space.
   ///
   /// Narrower than [_selfWrapsInFlex]: the shrink-only tokens (`shrink`,
-  /// `flex-shrink`, `flex-initial` = CSS `flex: 0 1 auto`) self-wrap in a
-  /// `Flexible` to shrink on overflow but never grow, so they leave the free
-  /// space to a sibling. `flex-auto` (CSS `flex: 1 1 auto`) does grow and counts.
+  /// `flex-shrink`, `flex-initial` = CSS `flex: 0 1 auto`) and `flex-loose-N`
+  /// self-wrap in a `Flexible` that caps them but never grows them, so they
+  /// leave the free space to a sibling. `flex-auto` (CSS `flex: 1 1 auto`) does
+  /// grow and counts.
   ///
   /// A bare `w-full` counts too, because the Row composer above turns exactly
   /// that child into an `Expanded`. Leaving it out would starve it at half the
@@ -2133,9 +2140,11 @@ class WDiv extends StatelessWidget {
           child: widgetToBuild ?? const SizedBox.shrink(),
         );
       } else if (styles.flexFit != null) {
-        logger.wrapWith("Flexible", "fit: ${styles.flexFit}");
+        final int weight = styles.flexLooseWeight ?? 1;
+        logger.wrapWith("Flexible", "flex: $weight, fit: ${styles.flexFit}");
         WindPerfCounters.recordWrapperEmission('Flexible');
         widgetToBuild = Flexible(
+          flex: weight,
           fit: styles.flexFit!,
           child: widgetToBuild ?? const SizedBox.shrink(),
         );

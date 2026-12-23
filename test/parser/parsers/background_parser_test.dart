@@ -376,6 +376,145 @@ void main() {
     });
   });
 
+  group('BackgroundParser.parseGradient', () {
+    Gradient? gradient(String classes) =>
+        BackgroundParser.parseGradient(classes.split(' '), WindThemeData());
+
+    test('leaves the stops to Flutter when no class places one', () {
+      expect(
+        gradient('bg-gradient-to-r from-red-500 via-white to-blue-500')!.stops,
+        isNull,
+      );
+    });
+
+    test('fills the positions left out with 0, 50 and 100', () {
+      expect(
+        gradient('bg-gradient-to-r from-red-500 via-white to-black to-90%')!
+            .stops,
+        [0, 0.5, 0.9],
+      );
+      expect(
+        gradient('bg-gradient-to-r from-red-500 from-[12.5%] to-black')!.stops,
+        [0.125, 1],
+      );
+    });
+
+    test('the last position of a stop wins, apart from its colour', () {
+      expect(
+        gradient('bg-gradient-to-r from-10% from-20% from-red-500 to-black')!
+            .stops,
+        [0.2, 1],
+      );
+    });
+
+    test('a position without its colour places the default colour', () {
+      final Gradient noTo = gradient('bg-gradient-to-r from-[#ff0000] to-80%')!;
+      expect(noTo.colors.last, const Color(0x00FF0000));
+      expect(noTo.stops, [0, 0.8]);
+
+      final Gradient noFrom = gradient(
+        'bg-gradient-to-r from-20% to-[#ff0000]',
+      )!;
+      expect(noFrom.colors.first, Colors.transparent);
+      expect(noFrom.stops, [0.2, 1]);
+    });
+
+    test('a via position without a via colour adds no stop', () {
+      final Gradient result = gradient(
+        'bg-gradient-to-r from-red-500 via-40% to-black',
+      )!;
+      expect(result.colors, hasLength(2));
+      expect(result.stops, isNull);
+    });
+
+    test('positions without a colour draw nothing', () {
+      expect(gradient('bg-gradient-to-r from-10% to-90%'), isNull);
+    });
+
+    test('raises an earlier position to the one before it', () {
+      expect(
+        gradient('bg-gradient-to-r from-red-500 from-60% via-white to-black')!
+            .stops,
+        [0.6, closeTo(0.6, 0.001), 1],
+      );
+    });
+
+    test('no two stops share a place, so a transition keeps the edge', () {
+      for (final String classes in [
+        'from-60% via-white via-20% to-0%',
+        'from-100%',
+        'from-100% via-white via-100%',
+        'from-0% to-0%',
+        'from-[-50%] via-white via-100% to-150%',
+      ]) {
+        final List<double> stops = gradient(
+          'bg-gradient-to-r from-red-500 to-black $classes',
+        )!.stops!;
+        expect(stops.first, greaterThanOrEqualTo(0), reason: '$stops');
+        expect(stops.last, lessThanOrEqualTo(1), reason: '$stops');
+        for (var i = 1; i < stops.length; i++) {
+          expect(stops[i], greaterThan(stops[i - 1]), reason: '$stops');
+        }
+      }
+    });
+
+    test('a number too long for a double is ignored', () {
+      final String huge = '9' * 400;
+      expect(gradient('bg-linear-[${huge}deg] from-red-500'), isNull);
+      expect(gradient('bg-radial-[at_$huge%_0%] from-red-500'), isNull);
+      expect(gradient('bg-radial-[at_0%_-$huge%] from-red-500'), isNull);
+      for (final String position in ['from-$huge%', 'from-[-$huge%]']) {
+        expect(
+          gradient('bg-gradient-to-r from-red-500 $position')!.stops,
+          isNull,
+        );
+      }
+      expect(gradient('bg-linear-[.5deg] from-red-500'), isNotNull);
+      expect(gradient('bg-linear-[33.33333333333deg] from-red-500'), isNotNull);
+    });
+
+    test('a value that is no percentage is ignored', () {
+      expect(
+        gradient('bg-gradient-to-r from-red-500 from-[20px] to-[x%] to-black')!
+            .stops,
+        isNull,
+      );
+    });
+
+    test('the last shape wins', () {
+      expect(
+        gradient('bg-radial bg-gradient-to-r from-red-500'),
+        isA<LinearGradient>(),
+      );
+      expect(
+        gradient('bg-linear-[45deg] bg-radial from-red-500'),
+        isA<RadialGradient>(),
+      );
+    });
+
+    test('a shape that does not parse is ignored', () {
+      expect(gradient('bg-linear-[45] from-red-500'), isNull);
+      expect(gradient('bg-radial-[circle] from-red-500'), isNull);
+    });
+
+    test('equal classes give equal gradients', () {
+      for (final String shape in [
+        'bg-linear-[105deg]',
+        'bg-radial',
+        'bg-radial-[at_50%_30%]',
+      ]) {
+        final Gradient a = gradient('$shape from-red-500 from-10%')!;
+        final Gradient b = gradient('$shape from-red-500 from-10%')!;
+        expect(a, b, reason: shape);
+        expect(a.hashCode, b.hashCode, reason: shape);
+      }
+      expect(
+        gradient('bg-linear-[105deg] from-red-500'),
+        isNot(gradient('bg-linear-[104deg] from-red-500')),
+      );
+    });
+  });
+
   group('BackgroundParser.canParse', () {
     late BackgroundParser parser;
 

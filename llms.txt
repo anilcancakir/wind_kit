@@ -137,7 +137,7 @@ Android, iOS, web, macOS, Windows and Linux; the web build is WebAssembly-ready.
 ### Styling
 
 - [Background Colour](https://anilcancakir.com/wind_kit/docs/styling/background-color.md): Utilities for controlling an element's background colour.
-- [Background Gradient](https://anilcancakir.com/wind_kit/docs/styling/background-gradient.md): Utilities for creating linear gradients with customisable directions and colour stops.
+- [Background Gradient](https://anilcancakir.com/wind_kit/docs/styling/background-gradient.md): Utilities for creating linear and radial gradients with customisable directions, colour stops and stop positions.
 - [Background Image](https://anilcancakir.com/wind_kit/docs/styling/background-image.md): Utilities for controlling background images, sizing, positioning, and repeat behaviour.
 - [Opacity](https://anilcancakir.com/wind_kit/docs/styling/opacity.md): Utilities for controlling the opacity of an element.
 - [Shadow](https://anilcancakir.com/wind_kit/docs/styling/shadow.md): Utilities for controlling the box shadow of an element.

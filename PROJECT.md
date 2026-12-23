@@ -23,7 +23,7 @@ A className resolves to the widget tree its tokens describe, in light and dark m
 
 - CSS filters and transforms (`blur-*`, `backdrop-blur-*`, `rotate-*`, `translate-*`): unsupported apart from the uniform `scale-*`; `skills/wind-ui/references/tailwind-divergence.md` lists what is absent.
 - `!important`, container queries, `group-*` and `peer-*`, `@apply`: unsupported, because Flutter's layout model does not allow the same thing (`ARCHITECTURE.md`, Where Wind differs from Tailwind; `!important` is listed in `skills/wind-ui/references/tailwind-divergence.md`). That catalogue names the substitutes: `states:` for `group-*` and `peer-*`, viewport breakpoints for container queries, `WindThemeData.aliases` for reusable class sets.
-- Tailwind v4 renames (`shadow-xs`, `rounded-xs`, `bg-linear-*`): unsupported; Wind keeps the v3 names (`skills/wind-ui/references/tailwind-divergence.md`, section 5).
+- Tailwind v4 renames (`shadow-xs`, `rounded-xs`, `bg-linear-to-*`): unsupported; Wind keeps the v3 names (`skills/wind-ui/references/tailwind-divergence.md`, section 5). A v4 class that renames nothing, such as `bg-linear-[105deg]` or `bg-radial`, is in scope.
 - State management, routing and mocking: the runtime surface is `flutter_svg`, `material_ui` and `wind_kit_diagnostics_contracts`, and nothing else is added for them (`pubspec.yaml`; the README's Dependencies section).
 
 ## Constraints
@@ -46,7 +46,7 @@ A className resolves to the widget tree its tokens describe, in light and dark m
 | The docs site builds and serves the gallery; this repository does not deploy it | The docs site builds the gallery and serves it itself (`wind-demo.anilcancakir.com`) | A second deploy job here: it would publish a stale copy | Active |
 | The lockfile is not tracked | A library's consumers resolve their own dependency graph | Tracking it: CI would pin versions no consumer resolves and hide a breaking upper bound | Active |
 | `WInput` draws its own selection handles and toolbar | The package no longer imports `cupertino_ui`, and a bare `WidgetsApp` root still gets handles and a menu | The Cupertino handles and toolbar, which were the only use of `cupertino_ui` | Active |
-| Shadow, radius, ring and gradient names follow Tailwind v3 | Wind 1.0 is anchored to Tailwind v3 semantics (`skills/wind-ui/references/tailwind-divergence.md`) | Adopting the v4 renames | Active |
+| Shadow, radius, ring and gradient names follow Tailwind v3, except `bg-linear-[Ndeg]` and `bg-radial`, which take their v4 names | Wind 1.0 is anchored to Tailwind v3 semantics (`skills/wind-ui/references/tailwind-divergence.md`); a free angle and a radial gradient have no v3 name | Adopting the v4 renames; inventing a v3-style name such as `bg-gradient-[Ndeg]` | Active |
 
 ## Where to look
 

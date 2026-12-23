@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-24
+
 ### Added
 
 - **`WAnchor` and `WButton` take `selected`, `toggled`, `checked` and `expanded`, so a screen reader hears the state on the control itself.** A `Semantics` around the control said it only when the control had a `semanticLabel`: without one the state stayed outside the control's node. The four turn on no class (that is `states`), and any of them makes a button node of an anchor with no gesture. `toggled` together with `checked` asserts, since a control is a switch or a tick. `lib/src/widgets/w_anchor.dart`, `lib/src/widgets/w_button.dart`, `test/widgets/w_anchor/semantics_node_test.dart`, `doc/widgets/w-anchor.md`, `doc/widgets/w-button.md`, `skills/wind-ui/references/widgets.md` (#451)

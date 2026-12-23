@@ -13,17 +13,28 @@ class WindControlNode extends SingleChildRenderObjectWidget {
   const WindControlNode({super.key, required super.child});
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderControlNode();
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderControlNode(Directionality.maybeOf(context));
 
-  /// A `Semantics` that starts to state something rebuilds the control below
-  /// it, whose answer is otherwise kept.
+  /// A `Semantics` that starts to state something usually rebuilds the control
+  /// below it, whose answer is otherwise kept. A control it takes from a cached
+  /// `child` is not rebuilt and keeps the old answer.
   @override
-  void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    renderObject.markNeedsSemanticsUpdate();
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    (renderObject as _RenderControlNode)
+      .._textDirection = Directionality.maybeOf(context)
+      ..markNeedsSemanticsUpdate();
   }
 }
 
 class _RenderControlNode extends RenderProxyBox {
+  _RenderControlNode(this._textDirection);
+
+  TextDirection? _textDirection;
+
   /// A move to another parent keeps the configuration, and with it the answer
   /// for the last place.
   @override
@@ -35,7 +46,12 @@ class _RenderControlNode extends RenderProxyBox {
   @override
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
-    config.isSemanticBoundary = !_foldsUp();
+    // The direction is the control's own anyway. Annotated, this object and
+    // not one below it owns the node when two controls in one row keep apart,
+    // so a lookup from the control finds its node.
+    config
+      ..isSemanticBoundary = !_foldsUp()
+      ..textDirection = _textDirection;
   }
 
   /// Whether an ancestor up to the next node has something for this control.

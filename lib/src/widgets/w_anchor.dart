@@ -110,10 +110,12 @@ class WAnchor extends StatefulWidget {
   /// [states]. Any of them makes a button node of an anchor with no gesture.
   final bool? selected;
 
-  /// Whether the control reads as switched on (a favourite, mute).
+  /// Whether the control reads as switched on (a favourite, mute). Not with
+  /// [checked]: a control is a switch or a tick, never both.
   final bool? toggled;
 
-  /// Whether the control reads as ticked (a checkbox, a radio).
+  /// Whether the control reads as ticked (a checkbox, a radio). Not with
+  /// [toggled].
   final bool? checked;
 
   /// Whether the control reads as expanded (a disclosure, a menu button).
@@ -173,7 +175,10 @@ class WAnchor extends StatefulWidget {
     this.trackFocus = true,
     this.focusNode,
     this.autofocus = false,
-  });
+  }) : assert(
+         toggled == null || checked == null,
+         'A control is a switch (toggled) or a tick (checked), not both.',
+       );
 
   @override
   State<WAnchor> createState() => _WAnchorState();

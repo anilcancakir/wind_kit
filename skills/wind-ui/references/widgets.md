@@ -271,7 +271,7 @@ const WAnchor({
   MouseCursor? mouseCursor,           // click with gestures, basic when disabled, MouseCursor.defer with none
   String? semanticLabel,              // accessible name for icon-only anchors (no child text for Semantics to absorb)
   bool? selected,                     // these four: the state read on the control's own node; no class turns on (that is `states`)
-  bool? toggled,
+  bool? toggled,                      // not together with checked (asserts)
   bool? checked,
   bool? expanded,
   bool trackFocus = true,             // gestureless only: false drops the Focus node (WDiv passes false without focus:)
@@ -286,7 +286,7 @@ Three accessibility paths, checked in this order:
 2. No label, no gesture and no stated `selected` / `toggled` / `checked` / `expanded`: no node of its own.
 3. No label, with a gesture or a stated one of those four: `MergeSemantics` → `Semantics(button: true, enabled: !isDisabled, ...)` → the rest below.
 
-A labelled control is a node of its own, so a text beside it is read apart. It gives that up, and folds upwards, for an annotation directly around it (`Semantics(selected: x, child: WAnchor(semanticLabel: ...))`) and for a `selected` / `toggled` / `checked` / `expanded` annotation around its row. Prefer the properties over such a wrapper: they keep the text beside the control apart, and they are the only form that works on an unlabelled anchor.
+A labelled control is a node of its own, so a text beside it is read apart. It gives that up, and folds upwards, for an annotation directly around it (`Semantics(selected: x, child: WAnchor(semanticLabel: ...))`) and for a `selected` / `toggled` / `checked` / `expanded` annotation around its row. Prefer the properties over such a wrapper: they keep the text beside the control apart, and they are the only form that works on an unlabelled anchor and on one that is the cached `child` of a builder. `WTooltip` keeps the control's node; Flutter's `Tooltip` folds the text beside it in.
 
 The rest, in all three: `MouseRegion(onEnter/onExit)` → `WindAnchorStateProvider` (broadcasts hover/focus/press/disabled state) → optional `GestureDetector` and `Actions` (both only if any callback is non-null) → `Focus` (with a gesture, or when `trackFocus` is true, or when `focusNode` / `autofocus` is given) → `child`.
 

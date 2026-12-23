@@ -183,6 +183,33 @@ void main() {
       expect(read(tester), ['Clear | button | selected']);
     });
 
+    testWidgets('leaves two controls in one row their own nodes', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        Semantics(
+          selected: true,
+          child: row([
+            clear(),
+            WAnchor(onTap: _nothing, semanticLabel: 'Star', child: icon),
+          ]),
+        ),
+      );
+
+      expect(read(tester), ['Clear | button', 'Star | button']);
+      expect(
+        [
+          for (final Element anchor in find.byType(WAnchor).evaluate())
+            tester
+                .getSemantics(find.byWidget(anchor.widget))
+                .getSemanticsData()
+                .label,
+        ],
+        ['Clear', 'Star'],
+      );
+    });
+
     testWidgets('folds under a node or a list item that holds it alone', (
       tester,
     ) async {
@@ -294,6 +321,17 @@ void main() {
           expect(read(tester), [said]);
         }
       }
+    });
+
+    test('is a switch or a tick, not both', () {
+      expect(
+        () => WAnchor(toggled: true, checked: false, child: const Text('Name')),
+        throwsAssertionError,
+      );
+      expect(
+        () => WButton(toggled: true, checked: false, child: const Text('Name')),
+        throwsAssertionError,
+      );
     });
 
     testWidgets('makes a control of an anchor without a gesture', (

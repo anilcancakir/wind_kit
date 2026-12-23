@@ -133,10 +133,12 @@ class WButton extends StatelessWidget {
   /// nothing about it. See [WAnchor.selected] for this and the three below.
   final bool? selected;
 
-  /// Whether the button reads as switched on. See [WAnchor.toggled].
+  /// Whether the button reads as switched on. Not with [checked]. See
+  /// [WAnchor.toggled].
   final bool? toggled;
 
-  /// Whether the button reads as ticked. See [WAnchor.checked].
+  /// Whether the button reads as ticked. Not with [toggled]. See
+  /// [WAnchor.checked].
   final bool? checked;
 
   /// Whether the button reads as expanded. See [WAnchor.expanded].
@@ -181,7 +183,10 @@ class WButton extends StatelessWidget {
     this.expanded,
     this.focusNode,
     this.autofocus = false,
-  });
+  }) : assert(
+         toggled == null || checked == null,
+         'A button is a switch (toggled) or a tick (checked), not both.',
+       );
 
   @override
   Widget build(BuildContext context) {

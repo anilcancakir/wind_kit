@@ -303,9 +303,11 @@ WAnchor(
 )
 ```
 
-They do not turn on a `selected:` or `checked:` class; that is what `states` is for. Any of them, `false` included, makes a button node of an anchor with no gesture.
+They do not turn on a `selected:` or `checked:` class; that is what `states` is for. Any of them, `false` included, makes a button node of an anchor with no gesture. `toggled` and `checked` exclude each other: a control is a switch or a tick, and both at once assert.
 
-An outer `Semantics(selected: ..., child: WAnchor(semanticLabel: ...))` still folds into the control's node: the anchor gives up its own node when an annotation is directly around it, or when one with a `selected`, `toggled`, `checked` or `expanded` is around the row it stands in. The text beside such a wrapper folds in too, so prefer the properties. Around an anchor without a label the wrapper stays outside its node; there only the properties work.
+An outer `Semantics(selected: ..., child: WAnchor(semanticLabel: ...))` still folds into the control's node: the anchor gives up its own node when an annotation is directly around it, or when one with a `selected`, `toggled`, `checked` or `expanded` is around the row it stands in. The text beside such a wrapper folds in too, so prefer the properties. Use them always in two cases, where the wrapper does not reach the control: an anchor without a label, which stays a node inside the wrapper, and an anchor passed as the cached `child` of a builder (`ListenableBuilder(child: anchor)`), which is not rebuilt when the wrapper starts to state something, so the state lands on the text beside it.
+
+A `WTooltip` around the control leaves it a node of its own. Flutter's `Tooltip` counts as an annotation directly around it, so there the text beside it still folds in.
 
 ```dart
 // One button node named "Save".

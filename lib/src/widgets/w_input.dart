@@ -820,11 +820,21 @@ class _WInputState extends State<WInput>
     final Color baselineColor = brightness == Brightness.dark
         ? const Color(0xFFFFFFFF)
         : const Color(0xFF000000);
-    // EditableText reads no DefaultTextStyle, so a field with no `text-*`
-    // size paints at kDefaultFontSize; an em `tracking-*` resolves there.
-    final TextStyle parsedTextStyle = styles.toTextStyle(
-      inheritedFontSize: kDefaultFontSize,
-    );
+    // EditableText reads no DefaultTextStyle, so the field takes the ambient
+    // face itself, as the `Text` of a label does: the family unless the
+    // className names one, and the fallback, which no class can name, always.
+    // The size stays out: a field with no `text-*` size paints at
+    // kDefaultFontSize, and an em `tracking-*` resolves there.
+    final TextStyle ambientStyle = DefaultTextStyle.of(context).style;
+    WindPerfCounters.recordInheritedRead(WindInheritedRead.defaultTextStyle);
+    final String? fontFamily = styles.fontFamily ?? ambientStyle.fontFamily;
+    final List<String>? fontFamilyFallback = ambientStyle.fontFamilyFallback;
+    final TextStyle parsedTextStyle = styles
+        .toTextStyle(inheritedFontSize: kDefaultFontSize)
+        .copyWith(
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
+        );
     final TextStyle textStyle = parsedTextStyle.color == null
         ? parsedTextStyle.copyWith(color: baselineColor)
         : parsedTextStyle;
@@ -860,7 +870,8 @@ class _WInputState extends State<WInput>
       fontSize: styles.fontSize,
       fontWeight: styles.fontWeight,
       fontStyle: styles.fontStyle,
-      fontFamily: styles.fontFamily,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
     );
 
     // `text-left`, `text-center` and the rest align the typed text and the

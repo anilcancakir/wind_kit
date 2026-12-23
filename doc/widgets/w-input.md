@@ -273,6 +273,8 @@ WInput(
 
 A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one.
 
+Without a `font-{family}` class the typed text and the placeholder draw in the family of the surrounding text (`DefaultTextStyle`), as a `WText` does. The surrounding size does not carry over: set it with `text-{size}`.
+
 <a name="customizing-theme"></a>
 ## Customizing Theme
 

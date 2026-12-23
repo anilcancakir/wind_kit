@@ -48,9 +48,9 @@ class WindClassFacts {
   /// `w-[50%]`) is present, under any prefix.
   bool get hasWidthFraction => _tokens.hasWidthFraction;
 
-  /// Whether a share of the parent and a fixed width are both present, under
-  /// any prefix, so a breakpoint or a state can change the kind.
-  bool get mixesWidthKinds => _tokens.hasWidthFraction && _tokens.hasFixedWidth;
+  /// Whether a width that is no such share (`w-32`, `size-4`, `w-screen`) is
+  /// present, under any prefix.
+  bool get hasFixedWidth => _tokens.hasFixedWidth;
 
   /// The prefixes of each prefixed [hasWidthFraction] class that a state can
   /// turn on; one behind another device or text size is left out, since no

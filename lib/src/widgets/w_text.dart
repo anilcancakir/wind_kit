@@ -505,11 +505,18 @@ class WText extends StatelessWidget {
 
     // Step A: Decoration (Background Color / Border)
     // Text can have a background color via `bg-` classes.
-    // Decided from the text where a fixed width and a fraction meet
-    // (`w-32 md:w-full`): dropping the box there would remount the text.
+    // Decided from the text and the base style where a fixed width and a
+    // fraction meet (`w-32 md:w-full`): dropping the box there would remount
+    // the text.
     final String? expanded = wExpandThemeAliases(context, className);
+    final WindClassFacts? facts = expanded == null
+        ? null
+        : WindClassFacts.of(expanded);
+    final bool holdsFraction =
+        style?.widthFactor != null || (facts?.hasWidthFraction ?? false);
     final bool holdsWidth =
-        expanded != null && WindClassFacts.of(expanded).mixesWidthKinds;
+        holdsFraction &&
+        (style?.width != null || (facts?.hasFixedWidth ?? false));
     final bool needsContainer =
         holdsWidth ||
         styles.decoration != null ||
@@ -540,10 +547,9 @@ class WText extends StatelessWidget {
     // margin, which take their room from it. Without it a `w-full text-center`
     // had only its own width to centre in (#446).
     //
-    // Decided from the text too, so `md:w-full` keeps the box on both sides of
-    // the breakpoint: adding it there would remount a selectable text.
-    if (styles.widthFactor != null ||
-        (expanded != null && WindClassFacts.of(expanded).hasWidthFraction)) {
+    // Decided as above, so `md:w-full` keeps the box on both sides of the
+    // breakpoint: adding it there would remount a selectable text.
+    if (holdsFraction) {
       final double? widthFactor = styles.widthFactor;
       logger.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');

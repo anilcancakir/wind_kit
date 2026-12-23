@@ -313,6 +313,35 @@ void main() {
     });
   });
 
+  testWidgets('WText keeps its state when a class changes the width of its '
+      'base style', (tester) async {
+    for (final (WindStyle base, String className, double off, double on) in [
+      (const WindStyle(width: 128), 'selected:w-full', 128.0, 400.0),
+      (const WindStyle(widthFactor: 1), 'selected:w-32', 400.0, 128.0),
+    ]) {
+      Widget text(Set<String> states) => WText(
+        'Hi',
+        style: base,
+        className: className,
+        states: states,
+        selectable: true,
+      );
+
+      await pump(tester, text(const {}));
+      final State before = tester.state(find.byType(EditableText));
+      expect(boxOf(tester).width, off, reason: className);
+
+      await pump(tester, text(const {'selected'}));
+      expect(boxOf(tester).width, on, reason: className);
+      expect(
+        tester.state(find.byType(EditableText)),
+        same(before),
+        reason: className,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   group('WText with another width class', () {
     testWidgets('takes the last of a fixed width and a fraction', (
       tester,

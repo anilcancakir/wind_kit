@@ -44,6 +44,10 @@ class WindClassFacts {
   /// Whether a width class is present, under any prefix.
   bool get setsCrossWidth => _tokens.setsCrossWidth;
 
+  /// Whether a width that is a share of the parent (`w-full`, `size-1/2`,
+  /// `w-[50%]`) is present, under any prefix.
+  bool get hasWidthFraction => _tokens.hasWidthFraction;
+
   /// The last unprefixed text alignment, as in the text parser.
   TextAlign? get textAlign => _tokens.textAlign;
 
@@ -159,6 +163,7 @@ class _TokenFacts {
           token.startsWith('max-w-')) {
         setsCrossWidth = true;
       }
+      if (_widthFraction.hasMatch(token)) hasWidthFraction = true;
 
       final TextAlign? align = _textAligns[token];
       if (align == null) continue;
@@ -171,6 +176,10 @@ class _TokenFacts {
   }
 
   static final RegExp _numericFlex = RegExp(r'^flex-[0-9]+$');
+
+  static final RegExp _widthFraction = RegExp(
+    r'^(?:w|size)-(?:full|[0-9.]+/[0-9.]+|\[[0-9.]+%\])$',
+  );
 
   static const Map<String, TextAlign> _textAligns = {
     'text-left': TextAlign.left,
@@ -186,6 +195,7 @@ class _TokenFacts {
   bool neverShrinks = false;
   bool hasBareFullWidth = false;
   bool setsCrossWidth = false;
+  bool hasWidthFraction = false;
   TextAlign? textAlign;
   Set<TextAlign>? prefixedTextAligns;
 }

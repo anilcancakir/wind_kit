@@ -108,6 +108,17 @@ void main() {
     expect(of('h-4 min-h-4 border-w').setsCrossWidth, isFalse);
   });
 
+  test('a share of the parent width counts under any prefix', () {
+    for (final String token in ['w-full', 'size-1/2', 'w-[50%]']) {
+      expect(of(token).hasWidthFraction, isTrue, reason: token);
+      expect(of('md:$token').hasWidthFraction, isTrue, reason: token);
+    }
+    expect(
+      of('w-4 w-[50px] max-w-full min-w-full h-full h-1/2').hasWidthFraction,
+      isFalse,
+    );
+  });
+
   test('the last bare alignment wins and the prefixed ones are kept apart', () {
     final WindClassFacts facts = of(
       'text-left md:text-center text-right hover:text-end text-lg',

@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-23
+
 ### Added
 
 - **`grayscale` draws a `WDiv`, `WButton`, `WImage` or `WSvg` without its colour, `grayscale-[0.5]` takes half of it away and `grayscale-0` keeps it, behind every prefix (`past:grayscale`, `hover:grayscale-0`, `dark:grayscale`).** One filter with the factors of the CSS filter (Rec. 709) covers the box, border, ring, shadow and children; `opacity-*` and `scale-*` apply to the result, a `WSvg` is tinted first, and a `WImage` greys its placeholder and error builder too. The amount animates under `duration-*`, and under reduced motion as well, since it moves nothing. A value outside 0 to 1, a percentage or a named step (`grayscale-50`) is dropped rather than clamped. Each filtered element is painted into a buffer of its own on every frame, so in a long list put one class on the group. Flutter's `ColorFiltered` was rejected: it pushes a layer whatever its filter, and adding or removing it remounts the child, while this one keeps its place in the tree for every prefix and pushes a layer only above 0. `lib/src/parser/parsers/grayscale_parser.dart`, `lib/src/widgets/wind_grayscale.dart`, `lib/src/parser/wind_parser.dart`, `lib/src/parser/wind_style.dart`, `lib/src/widgets/w_div.dart`, `lib/src/widgets/w_button.dart`, `lib/src/widgets/w_image.dart`, `lib/src/widgets/w_svg.dart`, `test/widgets/grayscale_test.dart`, `doc/styling/grayscale.md`, `example/lib/pages/effects/grayscale.dart` (#440)
@@ -327,7 +329,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.21.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.22.0...HEAD
+[1.22.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.22.0
 [1.21.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.21.0
 [1.20.2]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.2
 [1.20.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.1

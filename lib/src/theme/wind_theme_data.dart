@@ -198,6 +198,18 @@ class WindThemeData {
   /// Defaults to false.
   final bool television;
 
+  /// How much body text has to grow with the system text size for the
+  /// `large-text:` className prefix to apply (`grid-cols-4
+  /// large-text:grid-cols-2`).
+  ///
+  /// The growth is measured on 14 px text, `TextScaler.scale(14) / 14`, not on
+  /// `TextScaler.scale(1)`: Android 14 and newer scale small text more than
+  /// large text, so no single factor describes the scaler, and the body size is
+  /// where a layout runs out of room first.
+  ///
+  /// Defaults to 1.3.
+  final double largeTextScale;
+
   /// The scale a focused `WDiv` whose className carries a `focus:` class is
   /// drawn at, around its centre, so focus reads from across a room.
   ///
@@ -239,6 +251,7 @@ class WindThemeData {
     Map<String, String>? aliases,
     this.remoteNavigation = false,
     this.television = false,
+    this.largeTextScale = 1.3,
     this.focusScale = 1.0,
   }) : colors = (Map<String, MaterialColor>.from(_initColors())
          ..addAll(colors ?? {})),
@@ -436,6 +449,7 @@ class WindThemeData {
     Map<String, String>? aliases,
     bool? remoteNavigation,
     bool? television,
+    double? largeTextScale,
     double? focusScale,
   }) {
     return WindThemeData(
@@ -507,6 +521,7 @@ class WindThemeData {
           : this.aliases,
       remoteNavigation: remoteNavigation ?? this.remoteNavigation,
       television: television ?? this.television,
+      largeTextScale: largeTextScale ?? this.largeTextScale,
       focusScale: focusScale ?? this.focusScale,
     );
   }
@@ -670,6 +685,7 @@ class WindThemeData {
         other.ringColor == ringColor &&
         other.remoteNavigation == remoteNavigation &&
         other.television == television &&
+        other.largeTextScale == largeTextScale &&
         other.focusScale == focusScale &&
         mapEquals(other.colors, colors) &&
         mapEquals(other.screens, screens) &&
@@ -717,6 +733,7 @@ class WindThemeData {
     ringColor,
     remoteNavigation,
     television,
+    largeTextScale,
     focusScale,
   );
 }

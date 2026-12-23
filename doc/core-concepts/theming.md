@@ -328,6 +328,12 @@ WDiv(className: 'bg-brand/50 p-4')
 | `ringWidths` | `Map<String, double>` | `0,1,2,DEFAULT=3,4,8` | Ring width scale (`ring`, `ring-2`, etc.) |
 | `ringOffsets` | `Map<String, double>` | `0,1,2,4,8` | Ring offset scale (`ring-offset-2`, etc.) |
 
+### Text Size
+
+| Property | Type | Default | Description |
+|:---------|:-----|:--------|:------------|
+| `largeTextScale` | `double` | `1.3` | How much 14 px text has to grow with the system text size for the `large-text:` prefix to apply (`grid-cols-4 large-text:grid-cols-2`). See [Text Size Prefix](./responsive-design.md#text-size-prefix). |
+
 ### TV Remote
 
 | Property | Type | Default | Description |

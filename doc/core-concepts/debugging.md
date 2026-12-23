@@ -187,7 +187,7 @@ After the call, any consumer of `WindDebugRegistry.current` (from the contracts 
 | `breakpoint` | `String` | The currently-active named breakpoint (`sm` / `md` / `lg` / `xl` / `2xl` / `base`) |
 | `brightness` | `String` | `'light'` or `'dark'` |
 | `platform` | `String` | `'web'` / `'android'` / `'ios'` / etc. |
-| `states` | `List<String>` | Active dynamic states (`hover`, `focus`, `active`, custom keys) |
+| `states` | `List<String>` | Active dynamic states (`hover`, `focus`, `active`, custom keys), and `large-text` at a large system text size when the className names that prefix |
 | `bgColor` | `String?` | Resolved background colour as `#RRGGBB` (6 digits, alpha dropped), read from the className only, so an inline prop is not reflected |
 | `textColor` | `String?` | Resolved foreground colour as `#RRGGBB` (alpha dropped), read from the className only |
 

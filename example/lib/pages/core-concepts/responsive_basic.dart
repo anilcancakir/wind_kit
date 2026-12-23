@@ -74,6 +74,14 @@ class ResponsiveBasicExamplePage extends StatelessWidget {
             ],
           ),
         ),
+        const ExampleSection(
+          title: 'Text Size Prefix',
+          description: 'large-text: applies when the system text size makes body text 1.3 times larger or more. The same className at two text sizes.',
+          child: WDiv(
+            className: 'flex flex-col gap-4',
+            children: [_TextSizeSample(scale: 1), _TextSizeSample(scale: 1.5)],
+          ),
+        ),
         ExampleSection(
           title: 'Combining Modifiers',
           description: 'Chain breakpoint, mode, and state prefixes. Order is strict: breakpoint first, then state.',
@@ -202,6 +210,38 @@ class _BreakpointTile extends StatelessWidget {
         ),
         WText(use, className: 'text-xs text-slate-500 dark:text-slate-400'),
       ],
+    );
+  }
+}
+
+class _TextSizeSample extends StatelessWidget {
+  /// The linear text scale the sample is drawn at.
+  final double scale;
+
+  const _TextSizeSample({required this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
+      child: WDiv(
+        className: 'grid grid-cols-4 large-text:grid-cols-2 gap-2',
+        children: [
+          for (final day in const ['Monday', 'Tuesday', 'Friday', 'Sunday'])
+            WDiv(
+              className: '''
+                p-2 rounded-lg
+                bg-slate-50 dark:bg-slate-700/40
+                border border-slate-200 dark:border-slate-700
+              ''',
+              child: WText(
+                day,
+                className: 'text-xs text-slate-700 dark:text-slate-300',
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

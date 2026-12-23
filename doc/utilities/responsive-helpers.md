@@ -127,7 +127,10 @@ if (wind.isMobile) {
 }
 
 print(wind.platform); // 'ios', 'android', 'web', 'macos', etc.
+print(wind.isLargeText); // whether `large-text:` applies here
 ```
+
+`WindContext.build` depends on the text size, so a change of it rebuilds the widget. Pass `readsTextScale: false` where the answer is not needed: the widget then stays out of it, and `isLargeText` is `false`.
 
 <a name="related-documentation"></a>
 ## Related Documentation

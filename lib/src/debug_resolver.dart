@@ -1,12 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:wind_kit_diagnostics_contracts/wind_kit_diagnostics_contracts.dart';
 
+import 'parser/wind_class_facts.dart';
 import 'parser/wind_context.dart';
 import 'parser/wind_parser.dart';
 // WindStyle is declared in parser/wind_style.dart and is NOT
 // transitively re-exported by wind_parser.dart. Importing it here
 // is mandatory; without it Dart fails with "Undefined name 'WindStyle'".
 import 'parser/wind_style.dart';
+import 'theme/wind_theme.dart';
 import 'utils/wind_perf_counters.dart';
 
 /// Concrete WindDebugResolver wired into the registry at app boot
@@ -37,7 +39,14 @@ class WindDebugResolverImpl implements WindDebugResolver {
     final WindContext ctx;
     final WindStyle style;
     try {
-      ctx = WindContext.build(element);
+      // The text size is read only where the widget reads it: an inspected
+      // element would otherwise rebuild on a change it does not follow.
+      ctx = WindContext.build(
+        element,
+        readsTextScale: WindClassFacts.of(
+          WindParser.expandedClassName(className, WindTheme.dataOf(element)),
+        ).mentionsLargeText,
+      );
       style = WindParser.parse(className, element);
     } finally {
       WindPerfCounters.enabled = counting;

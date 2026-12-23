@@ -56,6 +56,7 @@ void main() {
       'focus:p-2': (facts) => facts.mentionsFocus,
       'active:p-2': (facts) => facts.mentionsActive,
       'tv:p-2': (facts) => facts.mentionsTv,
+      'large-text:p-2': (facts) => facts.mentionsLargeText,
       'self-center': (facts) => facts.mentionsSelf,
       'col-span-2': (facts) => facts.mentionsColSpan,
       'basis-1/2': (facts) => facts.mentionsBasis,

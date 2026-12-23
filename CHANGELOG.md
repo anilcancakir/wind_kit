@@ -8,8 +8,11 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-24
+
 ### Fixed
 
+- **A `WText` takes `w-full` and the width fractions (`w-1/2`), so `w-full text-center` centres in a column that starts its children.** The class was dropped without a word and the text stayed as wide as its content. A text that carries one today can look different: with `text-center` or `text-right` it goes to its place, and its own `bg-*` spans the width. Three cases change without either: in an `items-center` or `items-end` column a start-aligned text moves to the start; a parent sized to its content (a `bg-* p-2` box, a `WButton`) grows to the full width; in a `wrap` the text takes a line of its own. Remove the class where that is not wanted. A fixed width beside a fraction still wins (`w-full md:w-32`). Where the parent sets no width (a Flutter `Row`, a horizontal scroll) the text keeps its content width; the `SizedBox` that `WDiv` uses was rejected because it fails there. `lib/src/widgets/w_text.dart`, `lib/src/widgets/wind_fraction_width.dart`, `lib/src/parser/wind_class_facts.dart`, `test/widgets/w_text/width_test.dart`, `doc/widgets/w-text.md`, `doc/typography/text-align.md` (#447)
 - **A `WInput` with no `font-*` class draws in the font of the text around it, as a `WText` does.** In an app with its own body font such fields, `WFormInput` and the search field of `WSelect` included, change from the platform's font to the app's, and one without a `leading-*` class can become a little taller or shorter. The family and its fallback come from the ambient `DefaultTextStyle` for the typed text, its strut and the placeholder; a `font-*` class still wins. The ambient size is left out, because it would resize every field without a `text-*` class. `lib/src/widgets/w_input.dart`, `test/widgets/w_input/ambient_font_test.dart`, `doc/widgets/w-input.md` (#445)
 - **The placeholder of a `WInput` with no `text-*` class draws at the size of the typed text, 14 px.** It took the size of the text around it (17 px under a `CupertinoApp`), so the text changed size when typing started. `lib/src/widgets/w_input.dart`, `test/widgets/w_input/ambient_font_test.dart` (#445)
 - **A `.` or `,` typed into an `InputType.number` field with a stated `decimalSeparator` becomes that mark instead of vanishing.** A number keyboard may offer only the other mark, so with `decimalSeparator: ','` typing `2`, `.`, `5` read `25`, ten times what was meant. Only a single character at the caret or over a selection is converted; a longer insert with the other mark is still refused, so a pasted `1.234` never turns into another number. `decimalSeparator` on `WInput` and `WFormInput` is now a `String?` that defaults to `null`, which holds a `.` and drops a typed `,` as before, so `1,234` typed with a thousands comma still reads `1234`. Stating `'.'` turns the conversion on. `lib/src/widgets/w_input.dart`, `lib/src/widgets/w_form_input.dart`, `test/widgets/w_input_test.dart`, `test/widgets/w_form_input_test.dart`, `doc/widgets/w-input.md`, `doc/widgets/w-form-input.md`, `skills/wind-ui/SKILL.md`, `skills/wind-ui/references/widgets.md` (#443)
@@ -335,7 +338,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.22.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.23.0...HEAD
+[1.23.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.23.0
 [1.22.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.22.0
 [1.21.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.21.0
 [1.20.2]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.2

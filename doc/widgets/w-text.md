@@ -234,6 +234,13 @@ WText(
 | **Decoration** | `underline`, `line-through`, `no-underline` |
 | **Spacing** | `leading-{size}` (Line Height), `tracking-{size}` (Letter Spacing) |
 | **Overflow** | `truncate`, `text-ellipsis`, `line-clamp-{n}` |
+| **Width** | `w-full`, `w-1/2`, `w-{size}`, `max-w-{size}` |
+
+A text is as wide as its content. `w-full` or a fraction gives it that share of its parent, so `text-center` and `text-right` have room to align in: `WText('Done', className: 'w-full text-center')`. The share is taken of what the padding and the margin leave, and they come on top: `w-1/2 px-4` in 400 px is 216 wide. A fixed width beside a fraction wins: `w-full md:w-32` is 128 px from `md`.
+
+Where the parent sets no width (a Flutter `Row`, a horizontal scroll) the text keeps its content width. A `flex flex-row` sets none either: `w-full` takes the free space there, but `w-1/2` and `md:w-full` do nothing, and in a `justify-between` or `overflow-hidden` row `w-1/2` is half of the equal share the text gets, not half of the row. In a row use `basis-1/2`, `flex-1` or `md:flex-1`.
+
+A height fraction (`h-full`) has no effect on a text.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

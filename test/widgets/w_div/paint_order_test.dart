@@ -419,6 +419,99 @@ void main() {
     });
   });
 
+  group('semantics follow the paint order', () {
+    Widget tappable(String name, String className, List<String> taps) => WDiv(
+      className: className,
+      child: Semantics(
+        container: true,
+        label: name,
+        onTap: () => taps.add(name),
+        child: const SizedBox(width: 40, height: 40),
+      ),
+    );
+
+    testWidgets('a label that changes in a lifted child is announced once', (
+      tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      try {
+        final ValueNotifier<String> label = ValueNotifier('before');
+        addTearDown(label.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WDiv(
+              className: 'relative',
+              children: [
+                const WDiv(className: 'absolute inset-0'),
+                const WText('plain'),
+                WDiv(
+                  className: 'relative',
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: label,
+                    builder: (_, String value, _) => Semantics(
+                      container: true,
+                      label: value,
+                      child: const SizedBox(width: 40, height: 40),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        expect(find.semantics.byLabel('before'), findsOne);
+
+        label.value = 'after';
+        await tester.pump();
+
+        expect(find.semantics.byLabel('before'), findsNothing);
+        expect(find.semantics.byLabel('after'), findsOne);
+        expect(find.semantics.byLabel(RegExp('plain')), findsOne);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('a z-* that changes moves the child in the tree', (
+      tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      try {
+        final List<String> taps = [];
+        final double ratio = tester.view.devicePixelRatio;
+        Future<String> top(String copy) async {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WDiv(
+                className: 'relative',
+                children: [
+                  tappable('scrim', 'absolute inset-0', taps),
+                  tappable('copy', copy, taps),
+                ],
+              ),
+            ),
+          );
+          taps.clear();
+          tester.binding.renderViews.first.owner!.semanticsOwner!
+              .performActionAt(
+                const Offset(20, 20) * ratio,
+                SemanticsAction.tap,
+              );
+
+          return taps.single;
+        }
+
+        expect(await top('w-10'), 'scrim');
+        expect(await top('relative'), 'copy');
+        expect(await top('z-[-1]'), 'scrim');
+        expect(await top('z-10'), 'copy');
+        expect(await top('z-auto'), 'scrim');
+      } finally {
+        semantics.dispose();
+      }
+    });
+  });
+
   group('state', () {
     testWidgets('a state class that changes the order keeps every child', (
       tester,

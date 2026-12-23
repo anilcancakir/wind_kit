@@ -42,6 +42,8 @@ The in-flow children of a `relative` box sit at its top-start corner, the `Stack
 
 As in CSS, `absolute` children are painted over the in-flow ones, wherever they stand in the list. An in-flow child marked `relative` joins them in list order, so it is painted over the `absolute` siblings before it and still sizes the box, and a `z-*` on either kind decides first. See [Paint Order](./z-index.md#paint-order).
 
+A component whose own root is `relative` counts as such a child: listed after an `absolute` close button, it covers the button and takes its tap. List the overlay last or give it `z-10`.
+
 ```dart
 WDiv(
   className: 'relative w-32 h-32 bg-gray-100',

@@ -27,7 +27,7 @@ WDiv(className: 'z-[-1]')
 <a name="basic-usage"></a>
 ## Basic Usage
 
-`z-*` orders the children of a `relative` `WDiv`, whatever their order in the list. It works on `absolute` and on in-flow children, and taps follow the order they are painted in.
+`z-*` orders the children of a `relative` `WDiv`, whatever their order in the list. It works on `absolute` and on in-flow children, and taps and the semantics tree follow the order they are painted in.
 
 ```dart
 // The green box ends up on top, although it is listed first
@@ -63,6 +63,7 @@ WDiv(
 )
 ```
 
+- In CSS an in-flow child with an opacity below 1 or a transform joins the positioned ones; here it does not, so mark it `relative`.
 - Only the direct children of the box take part: a `relative` or `z-*` child of a plain `WDiv` inside the box is painted with that `WDiv`.
 - Every `relative` box orders its own children only, so a `z-50` in an inner box never reaches over a sibling of that box. In CSS an inner box with no `z-index` lets it through.
 - An in-flow child is a `WDiv`, a `WText`, a `WButton`, or a widget that builds one of them directly (a `WCard`, your own component). Put any other widget in a `WDiv(className: 'relative')`.

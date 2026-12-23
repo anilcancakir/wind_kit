@@ -26,8 +26,9 @@ int? wLiftedZIndex(WindStyle styles) =>
     styles.zIndex ??
     (styles.positionType == WindPositionType.relative ? 0 : null);
 
-/// The [Stack] of a `relative` box, which paints and hit tests its children by
-/// [WindPaintRank] instead of their order in the tree.
+/// The [Stack] of a `relative` box, which paints and hit tests its children,
+/// and hands them to semantics, by [WindPaintRank] instead of their order in
+/// the tree.
 ///
 /// The order is the render object's alone: a `z-*` that a state or a breakpoint
 /// changes moves no element, so no child loses its State. Every `relative` box
@@ -89,14 +90,19 @@ class RenderPaintOrderStack extends RenderStack {
   set siblings(List<Widget> value) {
     if (identical(_siblings, value)) return;
     _siblings = value;
-    if (_places.isNotEmpty) markNeedsPaint();
+    if (_places.isNotEmpty) _markOrderChanged();
   }
 
   List<WindPaintRank> _ranks;
   set ranks(List<WindPaintRank> value) {
     if (listEquals(_ranks, value)) return;
     _ranks = value;
+    _markOrderChanged();
+  }
+
+  void _markOrderChanged() {
     markNeedsPaint();
+    markNeedsSemanticsUpdate();
   }
 
   /// The in-flow children that can be lifted, in the order they were mounted.
@@ -158,6 +164,16 @@ class RenderPaintOrderStack extends RenderStack {
 
     for (final layer in _layers()) {
       context.paintChild(layer.box, offset + layer.offset);
+    }
+  }
+
+  // Assistive technology takes the last visited box for the top one.
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (_isInTreeOrder) return super.visitChildrenForSemantics(visitor);
+
+    for (final layer in _layers()) {
+      visitor(layer.box);
     }
   }
 
@@ -318,6 +334,7 @@ class RenderPaintPlace extends RenderProxyBox {
     if (_zIndex == value) return;
     _zIndex = value;
     markNeedsPaint();
+    markNeedsSemanticsUpdate();
   }
 
   RenderPaintOrderStack? _stack;
@@ -345,6 +362,11 @@ class RenderPaintPlace extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     if (!isLifted) super.paint(context, offset);
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (!isLifted) super.visitChildrenForSemantics(visitor);
   }
 
   @override

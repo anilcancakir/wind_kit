@@ -559,7 +559,7 @@ class WText extends StatelessWidget {
         WindPerfCounters.recordWrapperEmission('Expanded');
         widgetToBuild = Expanded(flex: styles.flex!, child: widgetToBuild);
       } else if (styles.flexFit != null) {
-        final int weight = styles.flexShrink ?? 1;
+        final int weight = styles.flexLooseWeight ?? 1;
         logger.wrapWith("Flexible", "flex: $weight, fit: ${styles.flexFit}");
         WindPerfCounters.recordWrapperEmission('Flexible');
         widgetToBuild = Flexible(

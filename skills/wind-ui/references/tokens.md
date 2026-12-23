@@ -65,13 +65,13 @@ Inline colour escape hatches that bypass the cache key:
 | `flex-row-reverse` / `flex-col-reverse` | Reverse main-axis order |
 | `flex-1` | `Expanded(flex: 1)` participation |
 | `flex-N` | Numeric flex (any integer) |
+| `flex-loose-N` | `Flexible(fit: loose, flex: N)`: up to N shares of the free space, smaller when the content is. No grow claim. Not Tailwind; replaces `shrink-[N]`, whose number means the reverse |
 | `flex-auto` | `Flexible(fit: loose, flex: 1)` |
 | `flex-initial` | `Flexible(fit: loose)` like `flex-auto`, but it never claims a grow share in a row (CSS `flex: 0 1 auto`) |
 | `flex-none` | CSS `flex: 0 0 auto`: no grow and no shrink. Keeps intrinsic size (no `Flexible` wrap), like `shrink-0` |
 | `flex-grow` / `grow` | `flex: 1` (Expanded). Both Tailwind v3 + v4 names supported |
 | `grow-0` | No grow (intrinsic main size) |
 | `flex-shrink` / `shrink` | Both supported |
-| `shrink-[N]` | `Flexible(fit: loose, flex: N)`: up to N shares of the free space, smaller when the content is. A larger N is a larger share, the reverse of CSS. No grow claim; `flex-N` on the same child wins |
 | `shrink-0` | No shrink |
 | `basis-1/2` / `-1/3` / `-1/4` / `-full` | Fractional flex-basis: initial main-axis size (width in a row, height in a column). Approximates CSS `flex-basis`, ignores grow/shrink interplay |
 | `basis-[Npx]` | Fixed flex-basis: a fixed main-axis size in logical pixels |
@@ -505,7 +505,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `flex-nowrap` (default; omit `wrap`)
 - `flex-wrap-reverse`
 - `place-content-*`, `place-items-stretch`, `place-items-baseline` (unclaimed, so the debug build reports them as unknown; `place-self-*` and `place-items-start|center|end` are wired)
-- `flex-shrink-0` / `flex-grow-0` and numeric `shrink-N` / `grow-N` with N above 0 (only `shrink`, `shrink-0`, `shrink-[N]`, `flex-shrink`, `grow`, `grow-0` and `flex-grow` are wired)
+- `flex-shrink-0` / `flex-grow-0` and numeric `shrink-N` / `shrink-[N]` / `grow-N` with N above 0 (only `shrink`, `shrink-0`, `flex-shrink`, `grow`, `grow-0` and `flex-grow` are wired; a weighted loose share is `flex-loose-N`)
 
 (`flex-wrap` is not in this list: it is aliased to `wrap` and resolves, printing a one-time `kDebugMode` hint that points at the canonical `wrap`.)
 

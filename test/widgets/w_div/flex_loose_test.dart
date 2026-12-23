@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
 
-/// `shrink-[N]`: a loose flex share of weight N.
+/// `flex-loose-N`: a loose flex share of weight N.
 void main() {
   setUp(WindParser.clearCache);
 
@@ -40,13 +40,65 @@ void main() {
   Widget box(String key, double width) =>
       SizedBox(key: Key(key), width: width, height: 10);
 
-  group('shrink-[N]', () {
+  group('flex-loose-N', () {
+    testWidgets('a row leaves the wrapping of a WInput to the WInput', (
+      tester,
+    ) async {
+      for (final String className in ['justify-between', 'overflow-hidden']) {
+        for (final (String token, double expected) in [
+          ('shrink', 180.0),
+          ('flex-loose-2', 240.0),
+          ('flex-1', 180.0),
+        ]) {
+          final width = await row(tester, className, [
+            WInput(key: const Key('a'), className: token),
+            WDiv(className: 'shrink', child: box('b', 1000)),
+          ]);
+
+          expect(width('a'), expected, reason: '$className, $token');
+        }
+      }
+    });
+
+    testWidgets('a row keeps a shrink-0 WInput at its own width', (
+      tester,
+    ) async {
+      final width = await row(tester, 'overflow-hidden', [
+        const WInput(key: Key('a'), className: 'w-[300px] shrink-0'),
+        WDiv(child: box('b', 1000)),
+      ]);
+
+      expect(width('a'), 300);
+      expect(width('b'), 60);
+    });
+
+    testWidgets('a shrink-0 WInput without a width still gets one', (
+      tester,
+    ) async {
+      for (final String token in ['shrink-0', 'min-w-10 shrink-0']) {
+        final width = await row(tester, 'justify-between', [
+          WInput(key: const Key('a'), className: token),
+          WDiv(child: box('b', 1000)),
+        ]);
+
+        expect(width('a'), 180, reason: token);
+      }
+    });
+
+    testWidgets('it replaces an earlier tight share', (tester) async {
+      final width = await row(tester, '', [
+        WDiv(className: 'flex-1 flex-loose-5', child: box('a', 50)),
+      ]);
+
+      expect(width('a'), 50);
+    });
+
     testWidgets('two loose shares split the row by weight at most', (
       tester,
     ) async {
       final width = await row(tester, '', [
-        WDiv(className: 'grow-0 shrink-[5]', child: box('a', 1000)),
-        WDiv(className: 'shrink-[4]', child: box('b', 1000)),
+        WDiv(className: 'grow-0 flex-loose-5', child: box('a', 1000)),
+        WDiv(className: 'flex-loose-4', child: box('b', 1000)),
       ]);
 
       expect(width('a'), 200);
@@ -55,8 +107,8 @@ void main() {
 
     testWidgets('a child smaller than its share stays smaller', (tester) async {
       final width = await row(tester, '', [
-        WDiv(className: 'shrink-[5]', child: box('a', 50)),
-        WDiv(className: 'shrink-[4]', child: box('b', 1000)),
+        WDiv(className: 'flex-loose-5', child: box('a', 50)),
+        WDiv(className: 'flex-loose-4', child: box('b', 1000)),
       ]);
 
       expect(width('a'), 50);
@@ -68,7 +120,7 @@ void main() {
       tester,
     ) async {
       final width = await row(tester, '', [
-        WDiv(className: 'shrink-[2]', child: box('a', 1000)),
+        WDiv(className: 'flex-loose-2', child: box('a', 1000)),
         WDiv(className: 'shrink', child: box('b', 1000)),
         WDiv(className: 'flex-auto', child: box('c', 1000)),
       ]);
@@ -83,7 +135,7 @@ void main() {
     ) async {
       final width = await row(tester, 'justify-between', [
         WDiv(className: 'flex-1', child: box('a', 1000)),
-        WDiv(className: 'shrink-[2]', child: box('b', 1000)),
+        WDiv(className: 'flex-loose-2', child: box('b', 1000)),
       ]);
 
       expect(width('a'), 120);
@@ -94,7 +146,7 @@ void main() {
       tester,
     ) async {
       final width = await row(tester, 'justify-between', [
-        WDiv(className: 'shrink-[3]', child: box('a', 1000)),
+        WDiv(className: 'flex-loose-3', child: box('a', 1000)),
         WDiv(child: box('b', 1000)),
       ]);
 
@@ -104,8 +156,8 @@ void main() {
 
     testWidgets('justify-* spreads what loose shares leave', (tester) async {
       await row(tester, 'justify-between', [
-        WDiv(className: 'shrink-[5]', child: box('a', 50)),
-        WDiv(className: 'shrink-[4]', child: box('b', 60)),
+        WDiv(className: 'flex-loose-5', child: box('a', 50)),
+        WDiv(className: 'flex-loose-4', child: box('b', 60)),
       ]);
 
       expect(tester.getTopRight(find.byKey(const Key('b'))).dx, 360);
@@ -113,8 +165,8 @@ void main() {
 
     testWidgets('overflow-hidden does not wrap it again', (tester) async {
       final width = await row(tester, 'overflow-hidden', [
-        WDiv(className: 'shrink-[5]', child: box('a', 1000)),
-        WDiv(className: 'md:shrink-[4]', child: box('b', 1000)),
+        WDiv(className: 'flex-loose-5', child: box('a', 1000)),
+        WDiv(className: 'md:flex-loose-4', child: box('b', 1000)),
       ]);
 
       expect(width('a'), 200);
@@ -130,11 +182,11 @@ void main() {
               className: 'flex flex-col h-full',
               children: [
                 WDiv(
-                  className: 'shrink-[5]',
+                  className: 'flex-loose-5',
                   child: SizedBox(key: Key('a'), height: 500),
                 ),
                 WDiv(
-                  className: 'shrink-[4]',
+                  className: 'flex-loose-4',
                   child: SizedBox(key: Key('b'), height: 500),
                 ),
               ],
@@ -148,11 +200,11 @@ void main() {
       expect(tester.getSize(find.byKey(const Key('b'))).height, 40);
     });
 
-    testWidgets('shrink-[0] keeps the content size, like shrink-0', (
+    testWidgets('flex-loose-0 keeps the content size, like shrink-0', (
       tester,
     ) async {
       final width = await row(tester, 'justify-between', [
-        WDiv(className: 'shrink-[0]', child: box('a', 300)),
+        WDiv(className: 'flex-loose-0', child: box('a', 300)),
         WDiv(child: box('b', 1000)),
       ]);
 
@@ -162,8 +214,11 @@ void main() {
 
     testWidgets('WText and WInput carry the weight', (tester) async {
       await row(tester, '', [
-        WText('word ' * 80, key: const Key('a'), className: 'shrink-[5]'),
-        const WInput(key: Key('b'), className: 'shrink-[4] focus:shrink-[2]'),
+        WText('word ' * 80, key: const Key('a'), className: 'flex-loose-5'),
+        const WInput(
+          key: Key('b'),
+          className: 'flex-loose-4 focus:flex-loose-2',
+        ),
       ]);
 
       int flexOf(String key) => tester

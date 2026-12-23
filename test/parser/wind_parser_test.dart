@@ -244,6 +244,22 @@ void main() {
       expect(logs.where((l) => l.contains("'not-a-real-token'")), hasLength(1));
     });
 
+    test('a weighted shrink names the class for a loose share', () {
+      final logs = <String>[];
+      final original = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
+
+      try {
+        WindParser.findAndGroupClasses('md:shrink-[5]', createTestContext());
+        WindParser.findAndGroupClasses('shrink-[5]', createTestContext());
+      } finally {
+        debugPrint = original;
+      }
+
+      expect(logs.single, contains("'shrink-[5]' was ignored"));
+      expect(logs.single, contains('flex-loose-5'));
+    });
+
     test('does not warn on valid tokens handled outside the parser map '
         '(widget-consumed object-fit + inert compat tokens)', () {
       final logs = <String>[];

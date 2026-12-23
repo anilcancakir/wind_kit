@@ -67,7 +67,7 @@ class FlexGrowExamplePage extends StatelessWidget {
         ),
         ExampleSection(
           title: 'Loose Shares',
-          description: 'shrink-[5] and shrink-[4] split the row 5 to 4 at most. The second one stays as narrow as its text.',
+          description: 'flex-loose-5 and flex-loose-4 split the row 5 to 4 at most. The second one stays as narrow as its text.',
           child: WDiv(
             className: '''
               flex gap-2 p-2 rounded-lg
@@ -75,16 +75,18 @@ class FlexGrowExamplePage extends StatelessWidget {
             ''',
             children: const [
               WDiv(
-                className: 'shrink-[5] p-3 rounded bg-orange-500 dark:bg-orange-600',
+                className:
+                    'flex-loose-5 p-3 rounded bg-orange-500 dark:bg-orange-600',
                 child: WText(
-                  'shrink-[5]: this text is long enough to wrap inside its five ninths of the row, whatever the width',
+                  'flex-loose-5: this text is long enough to wrap inside its five ninths of the row, whatever the width',
                   className: 'text-white font-mono text-sm',
                 ),
               ),
               WDiv(
-                className: 'shrink-[4] p-3 rounded bg-red-500 dark:bg-red-600',
+                className:
+                    'flex-loose-4 p-3 rounded bg-red-500 dark:bg-red-600',
                 child: WText(
-                  'shrink-[4]',
+                  'flex-loose-4',
                   className: 'text-white font-mono text-sm',
                 ),
               ),
@@ -185,7 +187,7 @@ class FlexGrowExamplePage extends StatelessWidget {
               _RefRow(cls: 'grow-0', desc: 'Keep intrinsic size, no growing'),
               _RefRow(cls: 'shrink', desc: 'Allow shrinking (FlexFit.loose)'),
               _RefRow(
-                cls: 'shrink-[{n}]',
+                cls: 'flex-loose-{n}',
                 desc: 'A loose share: up to n parts, less if the content is',
               ),
               _RefRow(

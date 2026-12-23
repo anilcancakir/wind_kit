@@ -210,43 +210,53 @@ void main() {
     });
 
     group('Flex Shrink & Baseline', () {
-      test('shrink-[N] sets a loose fit of weight N', () {
-        final styles = parser.parse(WindStyle(), ['shrink-[5]'], context);
+      test('flex-loose-N sets a loose fit of weight N', () {
+        final styles = parser.parse(WindStyle(), ['flex-loose-5'], context);
         expect(styles.flexFit, FlexFit.loose);
-        expect(styles.flexShrink, 5);
+        expect(styles.flexLooseWeight, 5);
         expect(styles.flex, isNull);
       });
 
-      test('the last shrink token decides the weight', () {
-        for (final (List<String> classes, FlexFit? fit, int? weight) in [
-          (['shrink-[5]', 'shrink-[2]'], FlexFit.loose, 2),
-          (['shrink-[5]', 'shrink'], FlexFit.loose, 1),
-          (['shrink-[5]', 'flex-auto'], FlexFit.loose, 1),
-          (['flex-initial', 'shrink-[5]'], FlexFit.loose, 5),
-          (['shrink-[5]', 'shrink-0'], null, null),
-          (['shrink-[5]', 'shrink-[0]'], null, null),
-          (['shrink-0', 'shrink-[5]'], FlexFit.loose, 5),
-        ]) {
+      test('the last flex token decides the share', () {
+        for (final (List<String> classes, int? flex, FlexFit? fit, int? weight)
+            in [
+              (['flex-loose-5', 'flex-loose-2'], null, FlexFit.loose, 2),
+              (['flex-loose-5', 'shrink'], null, FlexFit.loose, 1),
+              (['flex-loose-5', 'flex-auto'], null, FlexFit.loose, 1),
+              (['flex-initial', 'flex-loose-5'], null, FlexFit.loose, 5),
+              (['flex-1', 'flex-loose-5'], null, FlexFit.loose, 5),
+              (['flex-loose-5', 'grow-0'], null, FlexFit.loose, 5),
+              (['flex-loose-5', 'shrink-0'], null, null, null),
+              (['flex-loose-5', 'flex-none'], null, null, null),
+              (['shrink-0', 'flex-loose-5'], null, FlexFit.loose, 5),
+              (['flex-loose-5', 'flex-2'], 2, FlexFit.loose, 5),
+            ]) {
           final styles = parser.parse(WindStyle(), classes, context);
+          expect(styles.flex, flex, reason: '$classes');
           expect(styles.flexFit, fit, reason: '$classes');
-          expect(styles.flexShrink, weight, reason: '$classes');
+          expect(styles.flexLooseWeight, weight, reason: '$classes');
         }
       });
 
-      test('a weight that is no whole number is not a class', () {
+      test('a weight that is no whole number sets nothing', () {
         for (final String token in [
-          'shrink-[0.5]',
-          'shrink-[-1]',
-          'shrink-5',
+          'flex-loose',
+          'flex-loose-x',
+          'flex-loose-[5]',
         ]) {
-          expect(parser.canParse(token), isFalse, reason: token);
+          final styles = parser.parse(WindStyle(), [token], context);
+          expect(styles, WindStyle(), reason: token);
         }
+      });
+
+      test('shrink-[N] stays unknown: CSS reads the number another way', () {
+        expect(parser.canParse('shrink-[5]'), isFalse);
       });
 
       test('a plain class resets the weight of a base style', () {
-        const base = WindStyle(flexFit: FlexFit.loose, flexShrink: 5);
-        expect(parser.parse(base, ['shrink'], context).flexShrink, 1);
-        expect(parser.parse(base, ['p-4'], context).flexShrink, 5);
+        const base = WindStyle(flexFit: FlexFit.loose, flexLooseWeight: 5);
+        expect(parser.parse(base, ['shrink'], context).flexLooseWeight, 1);
+        expect(parser.parse(base, ['p-4'], context).flexLooseWeight, 5);
         expect(base, isNot(const WindStyle(flexFit: FlexFit.loose)));
       });
 

@@ -1177,13 +1177,13 @@ class _WInputState extends State<WInput>
       // A `focus:flex-1` is a flex child only while focused. `Flexible` with a
       // zero flex and loose fit is how a plain child already sits in a flex, so
       // the wrapper stays and only the flex it carries changes. `flex-auto`,
-      // `flex-initial` and `shrink` set a fit and a `flexShrink` weight, as in
+      // `flex-initial` and `shrink` set a fit and a `flexLooseWeight`, as in
       // the last branch below.
       WindPerfCounters.recordWrapperEmission('Flexible');
       result = Flexible(
         flex:
             styles.flex ??
-            (styles.flexFit != null ? styles.flexShrink ?? 1 : 0),
+            (styles.flexFit != null ? styles.flexLooseWeight ?? 1 : 0),
         fit: styles.flex != null
             ? FlexFit.tight
             : styles.flexFit ?? FlexFit.loose,
@@ -1195,7 +1195,7 @@ class _WInputState extends State<WInput>
     } else if (styles.flexFit != null) {
       WindPerfCounters.recordWrapperEmission('Flexible');
       result = Flexible(
-        flex: styles.flexShrink ?? 1,
+        flex: styles.flexLooseWeight ?? 1,
         fit: styles.flexFit!,
         child: result,
       );

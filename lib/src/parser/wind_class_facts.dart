@@ -35,8 +35,7 @@ class WindClassFacts {
   /// Whether an unprefixed token takes a share of a row's free space.
   bool get growsUnprefixed => _tokens.growsUnprefixed;
 
-  /// Whether `shrink-0`, `shrink-[0]` or `flex-none` is present, under any
-  /// prefix.
+  /// Whether `shrink-0` or `flex-none` is present, under any prefix.
   bool get neverShrinks => _tokens.neverShrinks;
 
   /// Whether an unprefixed `w-full` is present.
@@ -132,18 +131,15 @@ class _TokenFacts {
           token == 'flex-grow' ||
           token == 'flex-auto' ||
           _numericFlex.hasMatch(token);
-      final int? shrinkWeight = FlexboxGridParser.shrinkWeight(token);
       if (grows ||
-          (shrinkWeight != null && shrinkWeight > 0) ||
+          FlexboxGridParser.looseWeight(token) != null ||
           token == 'shrink' ||
           token == 'flex-shrink' ||
           token == 'flex-initial') {
         selfWrapsInFlex = true;
       }
       if (grows && bare) growsUnprefixed = true;
-      if (token == 'shrink-0' || shrinkWeight == 0 || token == 'flex-none') {
-        neverShrinks = true;
-      }
+      if (token == 'shrink-0' || token == 'flex-none') neverShrinks = true;
       if (raw == 'w-full') hasBareFullWidth = true;
       if (token.startsWith('w-') ||
           token.startsWith('size-') ||

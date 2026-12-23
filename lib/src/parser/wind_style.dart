@@ -126,9 +126,9 @@ class WindStyle {
   /// Flex fit for flex display type e.g., flex-auto, flex-none
   final FlexFit? flexFit;
 
-  /// The weight of a loose flex share, from `shrink-[5]`; read only while
+  /// The weight of a loose flex share, from `flex-loose-5`; read only while
   /// [flex] is null and [flexFit] is set, where null counts as 1.
-  final int? flexShrink;
+  final int? flexLooseWeight;
 
   /// Fractional flex-basis along the parent's MAIN axis e.g., `basis-1/2`,
   /// `basis-full`. Resolved by the parent flex (`WDiv`) into a width factor
@@ -383,7 +383,7 @@ class WindStyle {
     this.mainAxisSize,
     this.flex,
     this.flexFit,
-    this.flexShrink,
+    this.flexLooseWeight,
     this.basisFactor,
     this.basisSize,
     this.alignSelf,
@@ -475,7 +475,7 @@ class WindStyle {
     MainAxisSize? mainAxisSize,
     int? flex,
     FlexFit? flexFit,
-    int? flexShrink,
+    int? flexLooseWeight,
     double? basisFactor,
     double? basisSize,
     WindSelfPlacement? alignSelf,
@@ -588,7 +588,7 @@ class WindStyle {
       mainAxisSize: mainAxisSize ?? this.mainAxisSize,
       flex: flex ?? this.flex,
       flexFit: flexFit ?? this.flexFit,
-      flexShrink: flexShrink ?? this.flexShrink,
+      flexLooseWeight: flexLooseWeight ?? this.flexLooseWeight,
       basisFactor: basisFactor ?? this.basisFactor,
       basisSize: basisSize ?? this.basisSize,
       alignSelf: alignSelf ?? this.alignSelf,
@@ -708,7 +708,7 @@ class WindStyle {
           mainAxisSize == other.mainAxisSize &&
           flex == other.flex &&
           flexFit == other.flexFit &&
-          flexShrink == other.flexShrink &&
+          flexLooseWeight == other.flexLooseWeight &&
           basisFactor == other.basisFactor &&
           basisSize == other.basisSize &&
           alignSelf == other.alignSelf &&
@@ -795,7 +795,7 @@ class WindStyle {
       mainAxisSize.hashCode ^
       flex.hashCode ^
       flexFit.hashCode ^
-      flexShrink.hashCode ^
+      flexLooseWeight.hashCode ^
       basisFactor.hashCode ^
       basisSize.hashCode ^
       alignSelf.hashCode ^
@@ -1032,7 +1032,7 @@ class WindStyle {
         'mainAxisSize: $mainAxisSize, '
         'flex: $flex, '
         'flexFit: $flexFit, '
-        'flexShrink: $flexShrink, '
+        'flexLooseWeight: $flexLooseWeight, '
         'basisFactor: $basisFactor, '
         'basisSize: $basisSize, '
         'alignSelf: $alignSelf, '

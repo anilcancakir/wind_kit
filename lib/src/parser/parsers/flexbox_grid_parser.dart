@@ -20,7 +20,8 @@ import 'wind_parser_interface.dart';
 /// - **Gap & Spacing:** `gap-*`, `gap-x-*`, `gap-y-*`, `space-x-*`, `space-y-*` (Supports theme values and arbitrary `-[...]`)
 /// - **Flex:** `flex-*` (numeric), `flex-1`, `flex-grow`, `grow`, `grow-0`, `flex-auto`, `flex-initial`, `flex-none`
 /// - **Flex Basis:** `basis-1/2`, `basis-1/3`, `basis-1/4`, `basis-full`, `basis-[Npx]` (approximates CSS `flex-basis`: initial MAIN-axis size, ignores grow/shrink interplay)
-/// - **Flex Sizing:** `shrink`, `shrink-[5]` (a loose share of that weight), `shrink-0`, `flex-shrink`
+/// - **Loose Flex:** `flex-loose-*` (numeric): a share of that weight the child may leave partly unused
+/// - **Flex Sizing:** `shrink`, `shrink-0`, `flex-shrink`
 /// - **Align Self:** `align-self-start`, `align-self-end`, `align-self-center`, `align-self-stretch`, `align-self-auto`
 ///   plus the Tailwind shorthand `self-start`, `self-end`, `self-center`, `self-stretch`, `self-auto`
 /// - **Justify / Place Self:** `justify-self-*` and `place-self-*` with the same five values
@@ -75,17 +76,17 @@ class FlexboxGridParser implements WindParserInterface {
   /// Matches theme-based flex classes (e.g., `flex-1`, `flex-2`)
   static final RegExp _flexValueRegex = RegExp(r'^flex-(?<value>[0-9]+)$');
 
-  /// Matches weighted shrink classes (e.g., `shrink-[5]`)
-  static final RegExp _shrinkWeightRegex = RegExp(
-    r'^shrink-\[(?<value>[0-9]+)\]$',
+  /// Matches weighted loose shares (e.g., `flex-loose-5`)
+  static final RegExp _flexLooseRegex = RegExp(
+    r'^flex-loose-(?<value>[0-9]+)$',
   );
 
-  /// The weight a `shrink-[N]` class carries, or null for any other class.
+  /// The weight a `flex-loose-N` class carries, or null for any other class.
   ///
   /// `WindClassFacts` asks this too: a class the parser turns into a `Flexible`
   /// must count there as one, or a parent wraps the child a second time.
-  static int? shrinkWeight(String className) {
-    final match = _shrinkWeightRegex.firstMatch(className);
+  static int? looseWeight(String className) {
+    final match = _flexLooseRegex.firstMatch(className);
 
     return match == null ? null : int.tryParse(match.namedGroup('value')!);
   }
@@ -246,7 +247,7 @@ class FlexboxGridParser implements WindParserInterface {
     MainAxisSize? mainAxisSize;
     int? flex;
     FlexFit? flexFit;
-    int? flexShrink;
+    int? flexLooseWeight;
     // The flex/flexFit slots can win last-class-wins with a NULL (intrinsic)
     // value via no-grow/no-shrink tokens (`grow-0`, `shrink-0`, `flex-none`),
     // so a plain `flex == null` guard cannot tell "unset" from "explicitly
@@ -337,16 +338,16 @@ class FlexboxGridParser implements WindParserInterface {
         flexResolved = true;
       } else if (!flexFitResolved && _flexFitMap.containsKey(className)) {
         flexFit = _flexFitMap[className];
-        flexShrink = 1;
+        flexLooseWeight = 1;
         flexFitResolved = true;
-      } else if (!flexFitResolved && shrinkWeight(className) != null) {
-        final weight = shrinkWeight(className)!;
-        // A weight of 0 is `shrink-0`: the slot is claimed and stays null.
-        if (weight > 0) {
+      } else if (looseWeight(className) case final int weight) {
+        if (!flexFitResolved) {
           flexFit = FlexFit.loose;
-          flexShrink = weight;
+          flexLooseWeight = weight;
+          flexFitResolved = true;
         }
-        flexFitResolved = true;
+        // Claims the tight slot too, or an earlier `flex-1` would win over it.
+        flexResolved = true;
       } else if (_selfPlacement(className) case (
         final ({bool cross, bool inline}) axes,
         final WindSelfPlacement placement,
@@ -483,7 +484,7 @@ class FlexboxGridParser implements WindParserInterface {
       mainAxisSize: mainAxisSize,
       flex: flex,
       flexFit: flexFit,
-      flexShrink: flexShrink,
+      flexLooseWeight: flexLooseWeight,
       basisFactor: basisFactor,
       basisSize: basisSize,
       alignSelf: crossPlacement,
@@ -507,7 +508,6 @@ class FlexboxGridParser implements WindParserInterface {
         className == 'hidden' ||
         className == 'shrink' ||
         className == 'shrink-0' ||
-        shrinkWeight(className) != null ||
         className == 'grow' ||
         className == 'grow-0' ||
         className.startsWith('basis-') ||

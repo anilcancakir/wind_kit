@@ -355,13 +355,13 @@ Control how individual children resize to fill available space.
 | `flex-grow` / `grow` | Alias for `flex-1` (Tailwind v3 and v4 names). |
 | `grow-0` | Do not grow: child keeps its intrinsic main-axis size. |
 | `flex-{n}` | Specific flex factor (e.g., `flex-2`). |
+| `flex-loose-{n}` | A loose share of weight `n`: the child may take up to that share of the free space and stays smaller when its content is (`Flexible(flex: n)`). |
 | `flex-auto` / `flex-initial` | Both wrap the child in a loose `Flexible`; only `flex-auto` counts as a grow claim. |
 | `shrink` | Allow child to shrink if needed (`FlexFit.loose`). |
-| `shrink-[{n}]` | A loose share of weight `n`: the child may take up to that share of the free space and stays smaller when its content is (`Flexible(flex: n)`). Whole numbers only; `shrink-[0]` is `shrink-0`. |
 | `shrink-0` | Preserve intrinsic size: no Flexible wrapper, child keeps its natural dimensions. |
 | `flex-none` | CSS `flex: 0 0 auto`: do not grow AND do not shrink. Keeps intrinsic size (same no-shrink path as `shrink-0`). |
 | `flex-shrink-0` / `flex-grow-0` | Not wired: dropped silently. Write `shrink-0` or `grow-0`. |
-| `shrink-{n}` / `grow-{n}` with `n` above 0 | Not wired: dropped silently. `shrink-1` and `grow-1` are written `shrink` and `grow`; write another factor as `shrink-[{n}]` or `flex-{n}`. |
+| `shrink-{n}` / `shrink-[{n}]` / `grow-{n}` with `n` above 0 | Not wired: dropped, with a debug message. `shrink-1` and `grow-1` are written `shrink` and `grow`; write another grow factor as `flex-{n}`. Flutter has no shrink factor, see [below](#weighted-loose-shares). |
 | `basis-1/2` / `basis-1/3` / `basis-1/4` / `basis-full` | Fractional flex-basis: initial main-axis size (width in a row, height in a column). Approximates CSS `flex-basis`; ignores grow/shrink interplay. |
 | `basis-[Npx]` | Fixed flex-basis: a fixed main-axis size in logical pixels (e.g., `basis-[120px]`). |
 
@@ -387,24 +387,24 @@ WDiv(
 
 ### Weighted Loose Shares
 
-`flex-{n}` children always fill their share. Use `shrink-[{n}]` when a child may stay narrower than its share. These two columns split the row 5 to 4 at most:
+`flex-{n}` children always fill their share. Use `flex-loose-{n}` when a child may stay narrower than its share. These two columns split the row 5 to 4 at most:
 
 ```dart
 WDiv(
   className: 'flex justify-between',
   children: [
-    WDiv(className: 'shrink-[5]', child: WText('A long title that wraps in its five ninths')),
-    WDiv(className: 'shrink-[4]', child: WText('Short')),
+    WDiv(className: 'flex-loose-5', child: WText('A long title that wraps in its five ninths')),
+    WDiv(className: 'flex-loose-4', child: WText('Short')),
   ],
 )
 ```
 
-- `shrink` and `flex-auto` have a weight of 1, and a later one resets an earlier `shrink-[{n}]`.
+- `shrink` and `flex-auto` have a weight of 1, and a later one resets an earlier `flex-loose-{n}`.
 - What a child leaves of its share stays empty, or goes to `justify-*`. A sibling does not take it, not even a `flex-1`: Flutter divides the free space by weight once.
-- A `flex-{n}` or `grow` on the same child wins and keeps the share tight. Add `grow-0` after it to go back to the loose one.
+- Of `flex-{n}` and `flex-loose-{n}` on one child, the last wins: `flex-1 md:flex-loose-2` is tight below `md` and loose from there.
 - Like `shrink`, it is no grow claim, so `justify-*` still wraps its plain siblings, each with a weight of 1.
 
-In CSS the number says how fast an item gives up width, so `shrink-[5]` ends up narrower than `shrink-[4]`. Here a larger weight means a larger share.
+Tailwind's `shrink-[{n}]` is another thing: its number says how fast an item gives up width, so `shrink-[5]` ends up narrower than `shrink-[4]`. Flutter has no such factor, so Wind drops the class and names `flex-loose-{n}` in the debug message, where a larger number is a larger share.
 
 <a name="gap--spacing"></a>
 ## Gap & Spacing

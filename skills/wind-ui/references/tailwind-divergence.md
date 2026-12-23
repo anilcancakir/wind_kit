@@ -204,13 +204,13 @@ Wind 1.0 is anchored to Tailwind v3 semantics for shadow / radius / blur / ring 
 | `rounded-xs` | `rounded-sm` |
 | `rounded-sm` | `rounded` |
 | `bg-linear-to-r` | `bg-gradient-to-r`. A corner direction (`-to-br`) runs from corner to corner; CSS turns it on a box that is not square |
-| `bg-linear-65` / `bg-linear-[65deg]` | only the bracket form in `deg`, `bg-linear-[65deg]`; it matches CSS on any box |
+| `bg-linear-65` / `bg-linear-[65deg]` | only the bracket form in `deg`, `bg-linear-[65deg]`; it matches CSS on any box, apart from a border (Flutter paints from the border edge, CSS from inside it) |
 | `from-10%` / `via-[62%]` | Same syntax, same semantics; a length (`from-[20px]`) drops silently |
 | gradient interpolation (`oklab`, `/oklch`) | always sRGB, no modifier; a fade to `transparent` passes through black, so fade a light colour to its own `/0` |
 | `bg-conic-*` | not implemented |
 | `bg-radial` / `bg-radial-[at_50%_30%]` | Same, with the centre in two percentages; keywords (`at_top`), `circle` and size forms drop silently |
-| `shrink-*` | only `shrink`, `shrink-0`, `shrink-[N]` and `flex-shrink` are wired; `flex-shrink-0` and bare numeric variants above 0 drop silently |
-| `shrink-[5]` | **The number means the opposite.** CSS: how fast the item gives up width, so 5 ends narrower than 4. Wind: the weight of a loose share, so 5 ends wider than 4 |
+| `shrink-*` | only `shrink`, `shrink-0` and `flex-shrink` are wired; `flex-shrink-0` drops silently |
+| `shrink-5` / `shrink-[5]` | dropped, with a debug message naming `flex-loose-5`. Flutter has no shrink factor, only a share of the free space, and the two run opposite ways: in CSS a 5 gives up more width than a 4, while `flex-loose-5` may take more than `flex-loose-4`. Accepting the Tailwind name would turn pasted markup into wrong proportions, so do not translate the number as it stands |
 | `grow-*` | only `grow`, `grow-0` and `flex-grow` are wired; `flex-grow-0` and numeric variants above 0 drop silently |
 | `outline-hidden` | not implemented (use `outline-none` if you need it; not wired either) |
 | `ring-3` (explicit width to get the v3 default) | `ring` produces 3 px (matches v3) |

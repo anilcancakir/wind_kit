@@ -31,7 +31,7 @@ void main() {
     }
     for (final String token in [
       'shrink',
-      'shrink-[5]',
+      'flex-loose-5',
       'flex-shrink',
       'flex-initial',
     ]) {
@@ -41,8 +41,8 @@ void main() {
     for (final String token in [
       'grow-0',
       'shrink-0',
-      'shrink-[0]',
-      'shrink-[x]',
+      'shrink-[5]',
+      'flex-loose-x',
       'flex-none',
       'flex',
     ]) {
@@ -88,8 +88,7 @@ void main() {
 
   test('no-shrink tokens count under a prefix', () {
     expect(of('shrink-0').neverShrinks, isTrue);
-    expect(of('md:shrink-[0]').neverShrinks, isTrue);
-    expect(of('shrink-[5]').neverShrinks, isFalse);
+    expect(of('flex-loose-5').neverShrinks, isFalse);
     expect(of('hover:flex-none').neverShrinks, isTrue);
     expect(of('no-shrink-0').neverShrinks, isFalse);
   });

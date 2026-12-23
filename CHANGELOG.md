@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-23
+
 ### Added
 
 - **A gradient stop takes a position (`from-10%`, `via-[62%]`, `to-90%`), and a gradient can run at any angle (`bg-linear-[105deg]`) or from a point (`bg-radial`, `bg-radial-[at_50%_30%]`).** A scrim that stays clear for a share of its height needed a native `DecoratedBox`. The syntax and the rules are Tailwind v4's: a position is a class of its own that takes `dark:` and state prefixes, one below the stop before it makes a hard edge, and one outside 0 to 100 is cut off by the box. The angle and the ellipse are fitted to the box when it is painted, because an `Alignment` turns an angle with the proportions of the box; both were compared with the CSS formulas by pixel on a 300 by 60 box. A transition blends the colours and switches an angle or a centre halfway. A gradient without a position is unchanged. `bg-linear-65`, `at_top`, `circle` and colour interpolation modifiers are not read. `lib/src/parser/parsers/background_parser.dart`, `test/widgets/w_div/gradient_paint_test.dart` (#434)
@@ -309,7 +311,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.20.2...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.21.0...HEAD
+[1.21.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.21.0
 [1.20.2]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.2
 [1.20.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.1
 [1.20.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.20.0

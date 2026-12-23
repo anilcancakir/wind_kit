@@ -53,9 +53,9 @@ class WindClassFacts {
   bool get hasFixedWidth => _tokens.hasFixedWidth;
 
   /// The prefixes of each prefixed [hasWidthFraction] class that a state can
-  /// turn on; one behind another device or text size is left out, since no
-  /// state does. A breakpoint stays in and is no state either: a parse reads
-  /// it from the window.
+  /// turn on, without those of the device and text size, which a parse reads
+  /// from the context; a class with no other prefix is left out. A breakpoint
+  /// stays in and is no state either: a parse reads it from the window.
   List<Set<String>> get stateWidthFractions => _tokens.stateWidthFractions;
 
   /// The last unprefixed text alignment, as in the text parser.
@@ -180,9 +180,8 @@ class _TokenFacts {
               .substring(0, prefix)
               .split(':')
               .toSet();
-          if (!prefixes.any(_devicePrefixes.contains)) {
-            stateWidthFractions.add(prefixes);
-          }
+          final Set<String> states = prefixes.difference(_devicePrefixes);
+          if (states.isNotEmpty) stateWidthFractions.add(states);
         }
       } else if (token.startsWith('w-') || token.startsWith('size-')) {
         hasFixedWidth = true;

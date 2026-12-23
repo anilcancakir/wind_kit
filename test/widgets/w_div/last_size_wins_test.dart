@@ -6,7 +6,12 @@ void main() {
   setUp(WindParser.clearCache);
 
   /// [child] in a 400 by 300 box, on a page [page] wide.
-  Future<void> pump(WidgetTester tester, Widget child, {double page = 900}) {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    double page = 900,
+    bool television = false,
+  }) {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(page, 600);
     addTearDown(tester.view.reset);
@@ -14,7 +19,7 @@ void main() {
     return tester.pumpWidget(
       MaterialApp(
         home: WindTheme(
-          data: WindThemeData(syncWithSystem: false),
+          data: WindThemeData(syncWithSystem: false, television: television),
           child: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
@@ -232,6 +237,66 @@ void main() {
         expect(sizeOf(tester).width, 400, reason: className);
       }
     });
+
+    for (final (bool television, double width) in [
+      (true, 400.0),
+      (false, 128.0),
+    ]) {
+      testWidgets('and reads tv:focus:w-full with television $television', (
+        tester,
+      ) async {
+        final FocusNode focus = FocusNode();
+        addTearDown(focus.dispose);
+        await pump(
+          tester,
+          television: television,
+          WDiv(
+            className: 'flex flex-row w-full',
+            children: [
+              WButton(
+                key: box,
+                focusNode: focus,
+                onTap: () {},
+                className: 'w-full w-32 h-4 tv:focus:w-full',
+                child: const SizedBox(),
+              ),
+            ],
+          ),
+        );
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+
+        expect(focus.hasFocus, isTrue);
+        expect(tester.takeException(), isNull);
+        expect(sizeOf(tester).width, width);
+      });
+    }
+
+    // The test platform is Android, so `web:` never holds here.
+    for (final (String className, String state, double width) in [
+      ('w-full w-32 android:picked:w-full', 'picked', 400.0),
+      ('w-full w-32 mobile:picked:w-full', 'picked', 400.0),
+      ('w-full w-32 web:hover:w-full', 'hover', 128.0),
+    ]) {
+      testWidgets('and reads $className under an anchor with $state', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          WAnchor(
+            onTap: () {},
+            states: {state},
+            child: WDiv(
+              className: 'flex flex-row w-full',
+              children: [WDiv(key: box, className: '$className h-4')],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(sizeOf(tester).width, width);
+      });
+    }
 
     testWidgets('and takes the fixed width of a row child no state widens', (
       tester,

@@ -12,6 +12,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 - **`WFocusUncounted` marks a control a `WFocusRegion` can reach but does not count.** The region remembers a position as an index, so a control that is there on one visit and gone on the next (a promoted card, a notice in a rail) sent focus one control too far. Arrows and Tab still reach a marked control and the region returns to it while it is mounted. (`lib/src/widgets/w_focus_region.dart`) (#433)
 
+### Fixed
+
+- **An open `WPopover` or `WSelect` stays on its trigger through a page transition, a scroll and an outer menu that moves.** The link moved the menu along, but the correction that keeps it inside the window was worked out in the menu's build only: a rebuild halfway through a slide kept a correction for a place the trigger had left (108 px right of it after a pop), and a menu inside another one kept the place from before the outer one moved. The trigger is now measured where its page rests, and an open menu checks its placement at the end of the frames that are drawn anyway: it rebuilds only when the result differs and asks for no frame of its own. A capped popover follows the room beside a scrolled trigger the same way; the side it opened on is kept. While the trigger is not painted (a page faded out, `opacity-0`) the menu is hidden, where it used to jump to the window's top left corner. (`lib/src/utils/wind_overlay_space.dart`, `lib/src/widgets/w_popover.dart`, `lib/src/widgets/w_select.dart`) (#416)
+
 ## [1.20.2] - 2026-12-23
 
 ### Fixed

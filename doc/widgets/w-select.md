@@ -154,6 +154,8 @@ An open menu stays inside the window horizontally. When the menu is wider than t
 
 The edges are those of the `Overlay` the menu opens in, so a nested `Overlay` or navigator that is smaller than the window bounds the menu, both sideways and when choosing to open upward. A scaling ancestor (a `FittedBox` around a fixed-size canvas) does not move the menu.
 
+An open menu follows its trigger through a scroll, a page transition and an open `WPopover` around it that moves, and it is held inside the edges again wherever the trigger stops. While the trigger is not painted (a page faded out, `opacity-0`) the menu is hidden too.
+
 <a name="event-handling"></a>
 ## Event Handling
 

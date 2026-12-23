@@ -341,6 +341,12 @@ class _WSelectState<T> extends State<WSelect<T>> {
   /// being treated as an outside tap. The opening-tap self-close is handled
   /// separately by deferring the overlay mount one frame (see [_toggleMenu]).
   final Object _tapGroupId = Object();
+
+  /// Rebuilds the open menu when its trigger moved without rebuilding it.
+  late final WindMenuPlacementWatch _placementWatch = WindMenuPlacementWatch(
+    onMoved: () => setState(() {}),
+  );
+
   String _searchQuery = '';
   List<SelectOption<T>> _filteredOptions = [];
   bool _isSearching = false;
@@ -1445,10 +1451,13 @@ class _WSelectState<T> extends State<WSelect<T>> {
     // the room to the right of the trigger would run off the overlay. The same
     // clamp WPopover applies pulls it back 8px inside the edge.
     final Offset baseOffset = Offset(0, _openUpward ? -4 : 4);
-    double dx = 0;
-    if (triggerBox != null && triggerBox.hasSize) {
-      final space = measureInOverlay(context, triggerBox);
-      dx = computeHorizontalClamp(
+    WindMenuPlacement? place() {
+      final RenderBox? trigger =
+          _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+      if (trigger == null || !trigger.hasSize) return null;
+
+      final WindOverlaySpace space = measureInOverlay(context, trigger);
+      final double dx = computeHorizontalClamp(
         alignment: _openUpward
             ? PopoverAlignment.topLeft
             : PopoverAlignment.bottomLeft,
@@ -1458,13 +1467,22 @@ class _WSelectState<T> extends State<WSelect<T>> {
         screenSize: space.bounds,
         offset: baseOffset,
       );
+
+      return (offset: Offset(dx, baseOffset.dy), maxHeight: maxHeight);
     }
+
+    final WindMenuPlacement placement =
+        place() ?? (offset: baseOffset, maxHeight: maxHeight);
+    _placementWatch.follow(context, placement, place);
 
     return CompositedTransformFollower(
       link: _layerLink,
+      // An unpainted trigger has no place to follow, and the overlay's corner
+      // is not one.
+      showWhenUnlinked: false,
       targetAnchor: _openUpward ? Alignment.topLeft : Alignment.bottomLeft,
       followerAnchor: _openUpward ? Alignment.bottomLeft : Alignment.topLeft,
-      offset: Offset(dx, baseOffset.dy),
+      offset: placement.offset,
       child: Align(
         alignment: _openUpward ? Alignment.bottomLeft : Alignment.topLeft,
         widthFactor: 1,

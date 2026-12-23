@@ -403,6 +403,11 @@ class _WPopoverState extends State<WPopover> {
         ),
       };
 
+  /// Rebuilds the open panel when its trigger moved without rebuilding it.
+  late final WindMenuPlacementWatch _placementWatch = WindMenuPlacementWatch(
+    onMoved: () => setState(() {}),
+  );
+
   /// Unique group ID for TapRegion to link trigger and overlay
   late final Object _tapRegionGroupId = Object();
 
@@ -571,9 +576,11 @@ class _WPopoverState extends State<WPopover> {
     // Only intervene on genuine off-screen overflow; a popover already fully
     // within [0, screenWidth] is left untouched (no forced inset that would nudge
     // an edge-anchored popover away from its trigger). When pulling an overflowing
-    // popover in, seat it [margin] px from the edge for breathing room.
+    // popover in, seat it [margin] px from the edge for breathing room. A
+    // rounding error is not overflow: a panel flush with an edge stays there
+    // when its trigger is measured through a moving page.
     double correction = 0;
-    if (followerRight > screenSize.width) {
+    if (followerRight > screenSize.width + precisionErrorTolerance) {
       correction = (screenSize.width - margin) - followerRight;
     }
     // Re-check the left edge after any right-edge pull. When the panel is too wide
@@ -582,7 +589,7 @@ class _WPopoverState extends State<WPopover> {
     // left inset at the point that keeps the right edge flush to the viewport
     // (giving up the tighter margin rather than re-overflowing). A panel wider than
     // the viewport itself keeps its start (top-left) on-screen.
-    if (followerLeft + correction < 0) {
+    if (followerLeft + correction < -precisionErrorTolerance) {
       final double leftSeat = margin - followerLeft;
       if (popoverWidth <= screenSize.width) {
         final double minShift = -followerLeft; // left edge flush at 0
@@ -1048,6 +1055,16 @@ class _WPopoverState extends State<WPopover> {
     return trigger;
   }
 
+  /// The trigger's place in the overlay, or null before it is laid out.
+  WindOverlaySpace? _measureTrigger(BuildContext context) {
+    final RenderBox? trigger =
+        _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+
+    return trigger != null && trigger.hasSize
+        ? measureInOverlay(context, trigger)
+        : null;
+  }
+
   Widget _buildOverlay(BuildContext context) {
     // Get trigger width for fallback - safely check if hasSize
     final RenderBox? triggerBox =
@@ -1095,8 +1112,8 @@ class _WPopoverState extends State<WPopover> {
         : null;
     // Null without autoFlip, which positions by nothing and keeps the
     // `MediaQuery` width as its cap.
-    final space = widget.autoFlip && triggerBox != null && triggerBox.hasSize
-        ? measureInOverlay(context, triggerBox)
+    final WindOverlaySpace? space = widget.autoFlip
+        ? _measureTrigger(context)
         : null;
     final double overlayWidth =
         space?.bounds.width ?? MediaQuery.sizeOf(context).width;
@@ -1128,40 +1145,34 @@ class _WPopoverState extends State<WPopover> {
         ? Offset(widget.offset.dx, -widget.offset.dy)
         : widget.offset;
 
-    // Horizontal viewport clamp: autoFlip only swaps the anchored side, so a
-    // panel wider than the space on both sides still spills off-screen after the
-    // flip (a wide popover next to a near-centered trigger on a narrow phone).
-    // Pull it back inside the viewport by the width the overlay renders. Gated on
-    // autoFlip: that flag already promises "keep me on screen".
-    Offset effectiveOffset = baseOffset;
-    if (space != null) {
-      // The overlay lays the panel out no wider than itself, also after a
-      // window narrowed under an open one.
-      final double popoverWidth = math.min(
-        fixedWidth ?? _unpinnedWidth(triggerWidth, effectiveMaxWidth),
-        space.bounds.width,
-      );
+    final bool isMeasuring = _measuring;
+    WindMenuPlacement placeIn(WindOverlaySpace space) {
+      // Horizontal viewport clamp: autoFlip only swaps the anchored side, so a
+      // panel wider than the space on both sides still spills off-screen after
+      // the flip (a wide popover next to a near-centered trigger on a narrow
+      // phone). Pull it back inside the viewport by the width the overlay
+      // renders. Gated on autoFlip: that flag already promises "keep me on
+      // screen". The overlay lays the panel out no wider than itself, also
+      // after a window narrowed under an open one.
       final double dxCorrection = computeHorizontalClamp(
         alignment: effectiveAlignment,
         triggerPosition: space.position,
         triggerSize: space.size,
-        popoverWidth: popoverWidth,
+        popoverWidth: math.min(
+          fixedWidth ?? _unpinnedWidth(triggerWidth, effectiveMaxWidth),
+          space.bounds.width,
+        ),
         screenSize: space.bounds,
         offset: baseOffset,
       );
-      if (dxCorrection != 0) {
-        effectiveOffset = Offset(baseOffset.dx + dxCorrection, baseOffset.dy);
-      }
-    }
 
-    // Vertical viewport clamp: the flip picks the roomier side, but a popover
-    // taller than both sides still ran off the window (a 480px menu under a
-    // control band at y=256 of a 600px desktop window). Cap the overlay at the
-    // room on its side so the content scrolls. Gated on autoFlip, like the
-    // horizontal clamp. The measuring frame skips the cap, so the measured
-    // height is the panel's own up to maxHeight, not the room on a guessed side.
-    double effectiveMaxHeight = widget.maxHeight;
-    if (!_measuring && space != null) {
+      // Vertical viewport clamp: the flip picks the roomier side, but a popover
+      // taller than both sides still ran off the window (a 480px menu under a
+      // control band at y=256 of a 600px desktop window). Cap the overlay at
+      // the room on its side so the content scrolls. Gated on autoFlip, like
+      // the horizontal clamp. The measuring frame skips the cap, so the
+      // measured height is the panel's own up to maxHeight, not the room on a
+      // guessed side.
       final double available = computeAvailableHeight(
         alignment: effectiveAlignment,
         triggerPosition: space.position,
@@ -1169,14 +1180,37 @@ class _WPopoverState extends State<WPopover> {
         screenSize: space.bounds,
         offset: widget.offset,
       );
-      if (available < effectiveMaxHeight) effectiveMaxHeight = available;
+
+      return (
+        offset: baseOffset + Offset(dxCorrection, 0),
+        maxHeight: isMeasuring
+            ? widget.maxHeight
+            : math.min(widget.maxHeight, available),
+      );
     }
+
+    final WindMenuPlacement placement = space == null
+        ? (offset: baseOffset, maxHeight: widget.maxHeight)
+        : placeIn(space);
+    if (space == null) {
+      _placementWatch.stop();
+    } else {
+      _placementWatch.follow(context, placement, () {
+        final WindOverlaySpace? now = _measureTrigger(context);
+
+        return now == null ? null : placeIn(now);
+      });
+    }
+    final double effectiveMaxHeight = placement.maxHeight;
 
     return CompositedTransformFollower(
       link: _layerLink,
+      // An unpainted trigger has no place to follow, and the overlay's corner
+      // is not one.
+      showWhenUnlinked: false,
       targetAnchor: _targetAnchorFor(effectiveAlignment),
       followerAnchor: _followerAnchorFor(effectiveAlignment),
-      offset: effectiveOffset,
+      offset: placement.offset,
       child: Align(
         alignment: _overlayAlignmentFor(effectiveAlignment),
         widthFactor: 1,

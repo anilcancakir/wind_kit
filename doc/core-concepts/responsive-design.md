@@ -6,6 +6,7 @@ Building interfaces that adapt to any screen size is a core requirement for mode
 - [Breakpoint Reference](#breakpoint-reference)
 - [Platform Prefixes](#platform-prefixes)
 - [Television Prefix](#television-prefix)
+- [Text Size Prefix](#text-size-prefix)
 - [Combining Modifiers](#combining-modifiers)
 - [Customizing Breakpoints](#customizing-breakpoints)
 - [Related Documentation](#related-documentation)
@@ -93,6 +94,35 @@ WindTheme(
 ```
 
 `tv:` stacks with every other prefix (`tv:dark:`, `tv:focus:`, `tv:lg:`) and is inactive when `television` is `false` unless a widget passes a `tv` state, so the same className serves the phone and the television. A theme whose `screens` names a `tv` breakpoint changes that: with `television` off, `tv:` is read as that breakpoint and applies from its width up, even where a widget passes a `tv` state; with `television` on, the television wins and `tv:` classes apply at every width, ignoring the breakpoint. `television` is the form factor; `remoteNavigation` is about input, and an app that runs on a television usually sets both (see [Theme Configuration](./theming.md#tv-remote)).
+
+<a name="text-size-prefix"></a>
+## Text Size Prefix
+
+Text follows the text size the user sets in the system, and from some size up a layout has to change rather than only grow. `large-text:` applies its class from that size on:
+
+```dart
+// Four columns, two once the text is large
+WDiv(
+  className: 'grid grid-cols-4 large-text:grid-cols-2 gap-2',
+  children: tiles,
+)
+
+// Drops the word beside an icon when it would no longer fit
+WText('Calories', className: 'text-base large-text:hidden')
+```
+
+The prefix is active when 14 px text is drawn at least 1.3 times larger. Set another boundary with `largeTextScale`:
+
+```dart
+WindTheme(
+  data: WindThemeData(largeTextScale: 1.6),
+  child: MyApp(),
+)
+```
+
+The growth is read at the size of body text because Android 14 and newer enlarge small text more than large text, so one factor does not describe every size. The nearest `MediaQuery` decides, so `MediaQuery.withClampedTextScaling` around a subtree counts there.
+
+`large-text:` stacks with every other prefix in any order (`md:large-text:hover:`). A widget whose `className` does not name it, an alias included, does not rebuild when the text size changes. Passing `states: {'large-text'}` turns the prefix on at any text size.
 
 <a name="combining-modifiers"></a>
 ## Combining Modifiers

@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`large-text:` applies its class from a system text size up, so a layout changes shape for large text in the className alone (`grid-cols-4 large-text:grid-cols-2`, `text-base large-text:hidden`).** The breakpoints, `dark:` and the platform already resolved from the context, but the text size did not: each widget read `MediaQuery.textScalerOf`, compared it with a constant and passed `states: {'large-text'}` or fed a recipe a text-size variant. `WindThemeData.largeTextScale` (default 1.3) holds the boundary, and `WindContext.isLargeText` the answer. The growth is measured on 14 px text rather than with `TextScaler.scale(1)`, because Android 14 and newer enlarge small text more than large text: at its 1.3 setting 14 px text grows by 1.34 and 16 px text by 1.26. A className that does not name the prefix, an alias included, neither depends on the text scaler nor keys on it: a text size change rebuilt 2 of 24 widgets in the test, the two that name the prefix, and cost the others no cache miss. Reading the scaler in every `WindContext.build` was rejected for that reason. `states: {'large-text'}` still forces the prefix on, the children keep their `State` across the boundary, and the debug resolver reports `largeText` for a className that names the prefix. `lib/src/theme/wind_theme_data.dart`, `lib/src/parser/wind_context.dart`, `lib/src/parser/wind_parser.dart`, `lib/src/parser/wind_class_facts.dart`, `lib/src/debug_resolver.dart`, `lib/src/widgets/w_breakpoint.dart`, `lib/src/widgets/w_input.dart`, `test/widgets/w_div/large_text_prefix_test.dart`, `doc/core-concepts/responsive-design.md`, `doc/core-concepts/theming.md`, `example/lib/pages/core-concepts/responsive_basic.dart` (#437)
+
 ## [1.21.0] - 2026-12-23
 
 ### Added

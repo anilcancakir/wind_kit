@@ -86,6 +86,7 @@ Wind uses an internal memoisation system to ensure that parsing is extremely fas
 4. The target platform (iOS/Android/Web).
 5. The active interaction states (`hover`, `focus`, etc.).
 6. The screen width and height, only for a `className` with a class that reads them (`w-screen`, `h-screen`, `size-screen`, `min-*-screen`, `max-*-screen`, `min-w-full`, `min-h-full`), so a window resized inside one breakpoint redraws those boxes at the new size while every other `className` keeps its cache entry. Such a `className` holds only the entry of the latest size.
+7. Whether the system text size is a large one, only for a `className` that names `large-text:`.
 
 > [!NOTE]
 > Because of this caching, calling `wStyle` multiple times with the same parameters in a build method has negligible performance impact.

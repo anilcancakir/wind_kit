@@ -200,7 +200,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Transitions / animations**: `duration-{75|100|150|200|300|500|700|1000}` plus arbitrary `duration-[500ms]`. `ease-linear` `ease-in` `ease-out` `ease-in-out`. `scale-{0|50|75|90|95|100|105|110|125|150}` and `scale-[0.97]` on `WDiv` and `WButton`, paint only, behind any prefix (`active:scale-[0.97]` for a press). `animate-spin` `animate-pulse` `animate-ping` `animate-bounce` `animate-none`. The bare `transition` / `transition-all` / `transition-colors` tokens are recognised in docs but not wired in the parser; pair `duration-*` + `ease-*` to enable transitions on `opacity`, scale and colour changes. Under the user's reduced-motion setting only the opacity fade (a twentieth of its length on Android), `animate-spin` and `animate-pulse` still run.
 
-**Prefixes**: Responsive `sm:` `md:` `lg:` `xl:` `2xl:` (default 640 / 768 / 1024 / 1280 / 1536 px, customisable via `WindThemeData.screens`). Dark `dark:`. Platform `ios:` `android:` `macos:` `web:` `mobile:` `windows:` `linux:`. Form factor `tv:` (active when `WindThemeData.television` is true). State (Core Laws §3). Stackable freely.
+**Prefixes**: Responsive `sm:` `md:` `lg:` `xl:` `2xl:` (default 640 / 768 / 1024 / 1280 / 1536 px, customisable via `WindThemeData.screens`). Dark `dark:`. Platform `ios:` `android:` `macos:` `web:` `mobile:` `windows:` `linux:`. Form factor `tv:` (active when `WindThemeData.television` is true). Text size `large-text:` (active when the system text size grows 14 px text by `WindThemeData.largeTextScale`, default 1.3, or more; `states: {'large-text'}` forces it on). State (Core Laws §3). Stackable freely.
 
 ## 5. Wind ≠ Tailwind (the cheat sheet a web developer needs first)
 
@@ -227,7 +227,7 @@ A developer fluent in Tailwind v3 or v4 will default to assumptions Wind partial
 | `w-auto` / `h-auto` | Silently skipped. Omit the token (Flutter defaults to intrinsic sizing). |
 | `shadow-sm` / `shadow` / `rounded-sm` / `rounded` semantics | Match Tailwind v3 (Wind has not rolled the v4 rename one step down). |
 
-**Wind-only additions Tailwind lacks**: `ios:` `android:` `macos:` `windows:` `linux:` `web:` `mobile:` platform prefixes and the `tv:` form-factor prefix. `axis-min` / `axis-max` for Flutter `MainAxisSize`. Inline colour props (`WDiv.backgroundColor`, `WText.foregroundColor`) that bypass the cache key. `WBreakpoint` for per-breakpoint widget builders. `WDynamic` for JSON-driven trees. `preserve-colors` token for `WSvg`.
+**Wind-only additions Tailwind lacks**: `ios:` `android:` `macos:` `windows:` `linux:` `web:` `mobile:` platform prefixes, the `tv:` form-factor prefix and the `large-text:` text-size prefix. `axis-min` / `axis-max` for Flutter `MainAxisSize`. Inline colour props (`WDiv.backgroundColor`, `WText.foregroundColor`) that bypass the cache key. `WBreakpoint` for per-breakpoint widget builders. `WDynamic` for JSON-driven trees. `preserve-colors` token for `WSvg`.
 
 ## 6. Flutter constraint reality (the six layout rules CSS does not have)
 

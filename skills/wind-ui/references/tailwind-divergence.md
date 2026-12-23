@@ -160,6 +160,7 @@ Wind adds a small set of tokens for Flutter-specific scenarios.
 - `mobile:` (iOS or Android)
 - `web:` (web build)
 - `tv:` (form factor: active when `WindThemeData.television` is true)
+- `large-text:` (system text size: active from `WindThemeData.largeTextScale` up)
 
 ### Order scale starts at zero
 - `order-0`: Wind supports `order-0` through `order-12`; Tailwind's default scale starts at `order-1` (`order-0` is a Wind addition)

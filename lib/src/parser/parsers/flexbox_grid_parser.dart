@@ -20,7 +20,7 @@ import 'wind_parser_interface.dart';
 /// - **Gap & Spacing:** `gap-*`, `gap-x-*`, `gap-y-*`, `space-x-*`, `space-y-*` (Supports theme values and arbitrary `-[...]`)
 /// - **Flex:** `flex-*` (numeric), `flex-1`, `flex-grow`, `grow`, `grow-0`, `flex-auto`, `flex-initial`, `flex-none`
 /// - **Flex Basis:** `basis-1/2`, `basis-1/3`, `basis-1/4`, `basis-full`, `basis-[Npx]` (approximates CSS `flex-basis`: initial MAIN-axis size, ignores grow/shrink interplay)
-/// - **Flex Sizing:** `shrink`, `shrink-0`, `flex-shrink`
+/// - **Flex Sizing:** `shrink`, `shrink-[5]` (a loose share of that weight), `shrink-0`, `flex-shrink`
 /// - **Align Self:** `align-self-start`, `align-self-end`, `align-self-center`, `align-self-stretch`, `align-self-auto`
 ///   plus the Tailwind shorthand `self-start`, `self-end`, `self-center`, `self-stretch`, `self-auto`
 /// - **Justify / Place Self:** `justify-self-*` and `place-self-*` with the same five values
@@ -74,6 +74,21 @@ class FlexboxGridParser implements WindParserInterface {
 
   /// Matches theme-based flex classes (e.g., `flex-1`, `flex-2`)
   static final RegExp _flexValueRegex = RegExp(r'^flex-(?<value>[0-9]+)$');
+
+  /// Matches weighted shrink classes (e.g., `shrink-[5]`)
+  static final RegExp _shrinkWeightRegex = RegExp(
+    r'^shrink-\[(?<value>[0-9]+)\]$',
+  );
+
+  /// The weight a `shrink-[N]` class carries, or null for any other class.
+  ///
+  /// `WindClassFacts` asks this too: a class the parser turns into a `Flexible`
+  /// must count there as one, or a parent wraps the child a second time.
+  static int? shrinkWeight(String className) {
+    final match = _shrinkWeightRegex.firstMatch(className);
+
+    return match == null ? null : int.tryParse(match.namedGroup('value')!);
+  }
 
   /// Matches theme-based grid-cols classes (e.g., `grid-cols-3`)
   static final RegExp _gridColsRegex = RegExp(r'^grid-cols-(?<value>[0-9]+)$');
@@ -231,6 +246,7 @@ class FlexboxGridParser implements WindParserInterface {
     MainAxisSize? mainAxisSize;
     int? flex;
     FlexFit? flexFit;
+    int? flexShrink;
     // The flex/flexFit slots can win last-class-wins with a NULL (intrinsic)
     // value via no-grow/no-shrink tokens (`grow-0`, `shrink-0`, `flex-none`),
     // so a plain `flex == null` guard cannot tell "unset" from "explicitly
@@ -321,6 +337,15 @@ class FlexboxGridParser implements WindParserInterface {
         flexResolved = true;
       } else if (!flexFitResolved && _flexFitMap.containsKey(className)) {
         flexFit = _flexFitMap[className];
+        flexShrink = 1;
+        flexFitResolved = true;
+      } else if (!flexFitResolved && shrinkWeight(className) != null) {
+        final weight = shrinkWeight(className)!;
+        // A weight of 0 is `shrink-0`: the slot is claimed and stays null.
+        if (weight > 0) {
+          flexFit = FlexFit.loose;
+          flexShrink = weight;
+        }
         flexFitResolved = true;
       } else if (_selfPlacement(className) case (
         final ({bool cross, bool inline}) axes,
@@ -458,6 +483,7 @@ class FlexboxGridParser implements WindParserInterface {
       mainAxisSize: mainAxisSize,
       flex: flex,
       flexFit: flexFit,
+      flexShrink: flexShrink,
       basisFactor: basisFactor,
       basisSize: basisSize,
       alignSelf: crossPlacement,
@@ -481,6 +507,7 @@ class FlexboxGridParser implements WindParserInterface {
         className == 'hidden' ||
         className == 'shrink' ||
         className == 'shrink-0' ||
+        shrinkWeight(className) != null ||
         className == 'grow' ||
         className == 'grow-0' ||
         className.startsWith('basis-') ||

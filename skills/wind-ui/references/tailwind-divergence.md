@@ -209,7 +209,8 @@ Wind 1.0 is anchored to Tailwind v3 semantics for shadow / radius / blur / ring 
 | gradient interpolation (`oklab`, `/oklch`) | always sRGB, no modifier; a fade to `transparent` passes through black, so fade a light colour to its own `/0` |
 | `bg-conic-*` | not implemented |
 | `bg-radial` / `bg-radial-[at_50%_30%]` | Same, with the centre in two percentages; keywords (`at_top`), `circle` and size forms drop silently |
-| `shrink-*` | only `shrink`, `shrink-0` and `flex-shrink` are wired; `flex-shrink-0` and numeric variants above 0 drop silently |
+| `shrink-*` | only `shrink`, `shrink-0`, `shrink-[N]` and `flex-shrink` are wired; `flex-shrink-0` and bare numeric variants above 0 drop silently |
+| `shrink-[5]` | **The number means the opposite.** CSS: how fast the item gives up width, so 5 ends narrower than 4. Wind: the weight of a loose share, so 5 ends wider than 4 |
 | `grow-*` | only `grow`, `grow-0` and `flex-grow` are wired; `flex-grow-0` and numeric variants above 0 drop silently |
 | `outline-hidden` | not implemented (use `outline-none` if you need it; not wired either) |
 | `ring-3` (explicit width to get the v3 default) | `ring` produces 3 px (matches v3) |

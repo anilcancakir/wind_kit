@@ -29,11 +29,23 @@ void main() {
       expect(of('p-4 md:$token').selfWrapsInFlex, isTrue, reason: token);
       expect(of('p-4 md:$token').growsUnprefixed, isFalse, reason: token);
     }
-    for (final String token in ['shrink', 'flex-shrink', 'flex-initial']) {
+    for (final String token in [
+      'shrink',
+      'shrink-[5]',
+      'flex-shrink',
+      'flex-initial',
+    ]) {
       expect(of(token).selfWrapsInFlex, isTrue, reason: token);
       expect(of(token).growsUnprefixed, isFalse, reason: token);
     }
-    for (final String token in ['grow-0', 'shrink-0', 'flex-none', 'flex']) {
+    for (final String token in [
+      'grow-0',
+      'shrink-0',
+      'shrink-[0]',
+      'shrink-[x]',
+      'flex-none',
+      'flex',
+    ]) {
       expect(of(token).selfWrapsInFlex, isFalse, reason: token);
     }
   });
@@ -76,6 +88,8 @@ void main() {
 
   test('no-shrink tokens count under a prefix', () {
     expect(of('shrink-0').neverShrinks, isTrue);
+    expect(of('md:shrink-[0]').neverShrinks, isTrue);
+    expect(of('shrink-[5]').neverShrinks, isFalse);
     expect(of('hover:flex-none').neverShrinks, isTrue);
     expect(of('no-shrink-0').neverShrinks, isFalse);
   });

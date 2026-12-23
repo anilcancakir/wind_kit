@@ -1177,11 +1177,13 @@ class _WInputState extends State<WInput>
       // A `focus:flex-1` is a flex child only while focused. `Flexible` with a
       // zero flex and loose fit is how a plain child already sits in a flex, so
       // the wrapper stays and only the flex it carries changes. `flex-auto`,
-      // `flex-initial` and `shrink` set a fit and no factor, which `Flexible`
-      // reads as 1, the same as the unwrapped branch below.
+      // `flex-initial` and `shrink` set a fit and a `flexShrink` weight, as in
+      // the last branch below.
       WindPerfCounters.recordWrapperEmission('Flexible');
       result = Flexible(
-        flex: styles.flex ?? (styles.flexFit != null ? 1 : 0),
+        flex:
+            styles.flex ??
+            (styles.flexFit != null ? styles.flexShrink ?? 1 : 0),
         fit: styles.flex != null
             ? FlexFit.tight
             : styles.flexFit ?? FlexFit.loose,
@@ -1192,7 +1194,11 @@ class _WInputState extends State<WInput>
       result = Expanded(flex: styles.flex!, child: result);
     } else if (styles.flexFit != null) {
       WindPerfCounters.recordWrapperEmission('Flexible');
-      result = Flexible(fit: styles.flexFit!, child: result);
+      result = Flexible(
+        flex: styles.flexShrink ?? 1,
+        fit: styles.flexFit!,
+        child: result,
+      );
     }
 
     // Directionality guarantee: provide a default TextDirection.ltr when no

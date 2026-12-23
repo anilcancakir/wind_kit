@@ -126,6 +126,10 @@ class WindStyle {
   /// Flex fit for flex display type e.g., flex-auto, flex-none
   final FlexFit? flexFit;
 
+  /// The weight of a loose flex share, from `shrink-[5]`; read only while
+  /// [flex] is null and [flexFit] is set, where null counts as 1.
+  final int? flexShrink;
+
   /// Fractional flex-basis along the parent's MAIN axis e.g., `basis-1/2`,
   /// `basis-full`. Resolved by the parent flex (`WDiv`) into a width factor
   /// (row) or height factor (column). This approximates CSS `flex-basis`: it
@@ -379,6 +383,7 @@ class WindStyle {
     this.mainAxisSize,
     this.flex,
     this.flexFit,
+    this.flexShrink,
     this.basisFactor,
     this.basisSize,
     this.alignSelf,
@@ -470,6 +475,7 @@ class WindStyle {
     MainAxisSize? mainAxisSize,
     int? flex,
     FlexFit? flexFit,
+    int? flexShrink,
     double? basisFactor,
     double? basisSize,
     WindSelfPlacement? alignSelf,
@@ -582,6 +588,7 @@ class WindStyle {
       mainAxisSize: mainAxisSize ?? this.mainAxisSize,
       flex: flex ?? this.flex,
       flexFit: flexFit ?? this.flexFit,
+      flexShrink: flexShrink ?? this.flexShrink,
       basisFactor: basisFactor ?? this.basisFactor,
       basisSize: basisSize ?? this.basisSize,
       alignSelf: alignSelf ?? this.alignSelf,
@@ -701,6 +708,7 @@ class WindStyle {
           mainAxisSize == other.mainAxisSize &&
           flex == other.flex &&
           flexFit == other.flexFit &&
+          flexShrink == other.flexShrink &&
           basisFactor == other.basisFactor &&
           basisSize == other.basisSize &&
           alignSelf == other.alignSelf &&
@@ -787,6 +795,7 @@ class WindStyle {
       mainAxisSize.hashCode ^
       flex.hashCode ^
       flexFit.hashCode ^
+      flexShrink.hashCode ^
       basisFactor.hashCode ^
       basisSize.hashCode ^
       alignSelf.hashCode ^
@@ -1023,6 +1032,7 @@ class WindStyle {
         'mainAxisSize: $mainAxisSize, '
         'flex: $flex, '
         'flexFit: $flexFit, '
+        'flexShrink: $flexShrink, '
         'basisFactor: $basisFactor, '
         'basisSize: $basisSize, '
         'alignSelf: $alignSelf, '

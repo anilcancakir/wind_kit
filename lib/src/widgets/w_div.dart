@@ -983,7 +983,8 @@ class WDiv extends StatelessWidget {
         }
         // Don't wrap children that self-wrap in Expanded/Flexible
         // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
-        // flex-shrink): wrapping them again asserts ParentDataWidget.
+        // shrink-[N], flex-shrink): wrapping them again asserts
+        // ParentDataWidget.
         if (child is WDiv && _selfWrapsInFlex(child.className)) {
           return child;
         }
@@ -1346,7 +1347,7 @@ class WDiv extends StatelessWidget {
   /// Whether [child] takes a share of the row's free space.
   ///
   /// Narrower than [_selfWrapsInFlex]: the shrink-only tokens (`shrink`,
-  /// `flex-shrink`, `flex-initial` = CSS `flex: 0 1 auto`) self-wrap in a
+  /// `shrink-[N]`, `flex-shrink`, `flex-initial` = CSS `flex: 0 1 auto`) wrap in a
   /// `Flexible` to shrink on overflow but never grow, so they leave the free
   /// space to a sibling. `flex-auto` (CSS `flex: 1 1 auto`) does grow and counts.
   ///
@@ -2060,9 +2061,11 @@ class WDiv extends StatelessWidget {
           child: widgetToBuild ?? const SizedBox.shrink(),
         );
       } else if (styles.flexFit != null) {
-        logger.wrapWith("Flexible", "fit: ${styles.flexFit}");
+        final int weight = styles.flexShrink ?? 1;
+        logger.wrapWith("Flexible", "flex: $weight, fit: ${styles.flexFit}");
         WindPerfCounters.recordWrapperEmission('Flexible');
         widgetToBuild = Flexible(
+          flex: weight,
           fit: styles.flexFit!,
           child: widgetToBuild ?? const SizedBox.shrink(),
         );

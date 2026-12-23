@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,8 +18,9 @@ class WindFractionWidthBox extends SingleChildRenderObjectWidget {
     required super.child,
   });
 
-  /// The share of the offered width, `1.0` for `w-full`.
-  final double factor;
+  /// The share of the offered width, `1.0` for `w-full`; null while the class
+  /// that sets it is inactive, which leaves the child at its own width.
+  final double? factor;
 
   /// The `min-w-*` and `max-w-*` that cut the share.
   final BoxConstraints limits;
@@ -40,8 +43,8 @@ class WindFractionWidthBox extends SingleChildRenderObjectWidget {
 class _RenderFractionWidth extends RenderProxyBox {
   _RenderFractionWidth(this._factor, this._limits);
 
-  double _factor;
-  set factor(double value) {
+  double? _factor;
+  set factor(double? value) {
     if (value == _factor) return;
     _factor = value;
     markNeedsLayout();
@@ -54,11 +57,16 @@ class _RenderFractionWidth extends RenderProxyBox {
     markNeedsLayout();
   }
 
-  double _share(double offered) =>
-      offered.isFinite ? _limits.constrainWidth(offered * _factor) : offered;
+  double _share(double offered) {
+    final double? factor = _factor;
+
+    return factor != null && offered.isFinite
+        ? math.min(offered, _limits.constrainWidth(offered * factor))
+        : offered;
+  }
 
   BoxConstraints _within(BoxConstraints constraints) =>
-      constraints.hasBoundedWidth
+      _factor != null && constraints.hasBoundedWidth
       ? constraints.tighten(width: _share(constraints.maxWidth))
       : constraints;
 

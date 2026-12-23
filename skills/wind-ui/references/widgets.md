@@ -137,7 +137,7 @@ const WText(
 Behaviour:
 - Renders `Text(data)` or `SelectableText(data)` based on `selectable`.
 - Honours typography tokens, colour, alignment, transforms, decoration, padding, margin, flex-sizing.
-- Width: `w-N`, `max-w-*`, and `w-full` / `w-1/2` as a share of a bounded parent, so `w-full text-center` centres in an `items-start` column. An unbounded parent (raw `Row`, horizontal scroll) leaves the content width, with no error. `h-full` and height fractions do nothing.
+- Width: `w-N`, `max-w-*`, and `w-full` / `w-1/2` as a share of a bounded parent, so `w-full text-center` centres in an `items-start` column. A fixed width beside a fraction wins. An unbounded parent (raw `Row`, horizontal scroll) leaves the content width, with no error. In a `flex flex-row`, `w-full` takes the free space but `w-1/2` and `md:w-full` do nothing (in a `justify-between` or `overflow-hidden` row `w-1/2` is half of the text's equal share): use `basis-1/2`, `flex-1`, `md:flex-1`. `h-full` and height fractions do nothing.
 - No animation or opacity at the text level; wrap in `WDiv` for those.
 - Text transformation (`uppercase` / `lowercase` / `capitalize`) applied at core level before rendering.
 

@@ -10,58 +10,39 @@ class ZIndexHoverExamplePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExampleScaffold(
       title: 'Paint Order and Hover',
-      description: 'Overlapping children paint in source order: the last child sits on top. Hover changes the shadow, not the stacking.',
+      description: 'hover:z-10 raises an in-flow child of a relative box over its neighbours while the pointer is on it.',
       gradient: 'from-violet-600 to-purple-700',
       children: [
         ExampleSection(
-          title: 'Source Order',
-          description: 'Card 4 is declared last, so it paints over Card 3, and so on down the row. Hovering a card deepens its shadow but does not bring it forward.',
-          child: SizedBox(
-            height: 160,
-            child: Stack(
-              children: const [
-                _HoverCard(
-                  left: 0,
-                  color: 'bg-indigo-500 dark:bg-indigo-600',
-                  label: 'Card 1',
-                ),
-                _HoverCard(
-                  left: 60,
-                  color: 'bg-purple-500 dark:bg-purple-600',
-                  label: 'Card 2',
-                ),
-                _HoverCard(
-                  left: 120,
-                  color: 'bg-fuchsia-500 dark:bg-fuchsia-600',
-                  label: 'Card 3',
-                ),
-                _HoverCard(
-                  left: 180,
-                  color: 'bg-pink-500 dark:bg-pink-600',
-                  label: 'Card 4',
-                ),
-              ],
-            ),
+          title: 'Raised on Hover',
+          description: 'Every card grows on hover. With hover:z-10 it is painted over the cards on both sides.',
+          child: WDiv(
+            className: 'relative flex gap-2 py-4',
+            children: const [
+              _HoverCard(
+                raise: 'hover:z-10',
+                tone: 'bg-indigo-600',
+                label: '1',
+              ),
+              _HoverCard(
+                raise: 'hover:z-10',
+                tone: 'bg-purple-600',
+                label: '2',
+              ),
+              _HoverCard(raise: 'hover:z-10', tone: 'bg-pink-600', label: '3'),
+            ],
           ),
         ),
         ExampleSection(
-          title: 'Hover Shadow',
-          description: 'A hover: variant can still deepen the shadow, which gives a lifted feel without changing the paint order.',
-          child: WAnchor(
-            onTap: () {},
-            child: WDiv(
-              className: '''
-                p-6 rounded-xl duration-200
-                bg-white dark:bg-slate-800
-                shadow-sm hover:shadow-2xl
-                border border-slate-200 dark:border-slate-700
-              ''',
-              child: const WText(
-                'shadow-sm hover:shadow-2xl',
-                className:
-                    'font-mono text-sm text-slate-700 dark:text-slate-200',
-              ),
-            ),
+          title: 'List Order',
+          description: 'Without a z-* the card after it in the list stays on top, so the grown card goes under its neighbour.',
+          child: WDiv(
+            className: 'relative flex gap-2 py-4',
+            children: const [
+              _HoverCard(raise: '', tone: 'bg-indigo-600', label: '1'),
+              _HoverCard(raise: '', tone: 'bg-purple-600', label: '2'),
+              _HoverCard(raise: '', tone: 'bg-pink-600', label: '3'),
+            ],
           ),
         ),
       ],
@@ -69,35 +50,28 @@ class ZIndexHoverExamplePage extends StatelessWidget {
   }
 }
 
+/// Builds its `WDiv` directly, so the `relative` box orders the card itself.
 class _HoverCard extends StatelessWidget {
-  final double left;
-  final String color;
+  final String raise;
+  final String tone;
   final String label;
 
   const _HoverCard({
-    required this.left,
-    required this.color,
+    required this.raise,
+    required this.tone,
     required this.label,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: left,
-      top: 20,
-      child: WAnchor(
-        onTap: () {},
-        child: WDiv(
-          className:
-              '''
-            w-24 h-24 rounded-lg duration-200
-            $color
-            shadow-md hover:shadow-2xl
-            flex items-center justify-center
-          ''',
-          child: WText(label, className: 'text-white font-bold text-sm'),
-        ),
-      ),
+    return WDiv(
+      className:
+          '''
+        $raise hover:scale-125 w-20 h-28 rounded-lg shadow-md
+        $tone dark:border dark:border-white/20
+        flex items-center justify-center
+      ''',
+      child: WText(label, className: 'text-white font-bold'),
     );
   }
 }

@@ -1,8 +1,9 @@
 # Z-Index
 
-Utilities for controlling the stack order of an element.
+Utilities for controlling the paint order of the children of a `relative` box.
 
 - [Basic Usage](#basic-usage)
+- [Paint Order](#paint-order)
 - [Quick Reference](#quick-reference)
 - [Variants](#variants)
 - [Responsive Design](#responsive-design)
@@ -26,18 +27,48 @@ WDiv(className: 'z-[-1]')
 <a name="basic-usage"></a>
 ## Basic Usage
 
-`z-*` parses into `WindStyle.zIndex`, but no widget reads it yet: children paint in source order. Control stacking by child order.
+`z-*` orders the children of a `relative` `WDiv`, whatever their order in the list. It works on `absolute` and on in-flow children, and taps and the semantics tree follow the order they are painted in.
 
 ```dart
-// Painted in source order: the green box ends up on top
-Stack(
+// The green box ends up on top, although it is listed first
+WDiv(
+  className: 'relative h-40',
   children: [
-    WDiv(className: 'z-0 bg-blue-500 w-20 h-20'),
-    WDiv(className: 'z-10 bg-red-500 w-20 h-20 ml-10 mt-10'),
-    WDiv(className: 'z-20 bg-green-500 w-20 h-20 ml-20 mt-20'),
+    WDiv(className: 'absolute top-20 left-20 z-20 bg-green-500 w-20 h-20'),
+    WDiv(className: 'absolute top-10 left-10 z-10 bg-red-500 w-20 h-20'),
+    WDiv(className: 'absolute top-0 left-0 z-0 bg-blue-500 w-20 h-20'),
   ],
 )
 ```
+
+<a name="paint-order"></a>
+## Paint Order
+
+The order is the one CSS uses, from the bottom up:
+
+1. Children with a negative `z-*`.
+2. In-flow children with neither `relative` nor a `z-*`.
+3. `absolute` children and in-flow `relative` ones with no `z-*` or with `z-0`, in their order in the list.
+4. Children with a positive `z-*`, the higher one on top, the later one on top of an equal one.
+
+So copy that has to size the box and still sit over a scrim takes `relative`:
+
+```dart
+WDiv(
+  className: 'relative',
+  children: [
+    WDiv(className: 'absolute inset-0 bg-black/50'),
+    WText('Copy', className: 'relative p-4 text-white'),
+  ],
+)
+```
+
+- In CSS an in-flow child with an opacity below 1 or a transform joins the positioned ones; here it does not, so mark it `relative`.
+- Only the direct children of the box take part: a `relative` or `z-*` child of a plain `WDiv` inside the box is painted with that `WDiv`.
+- Every `relative` box orders its own children only, so a `z-50` in an inner box never reaches over a sibling of that box. In CSS an inner box with no `z-index` lets it through.
+- An in-flow child is a `WDiv`, a `WText`, a `WButton`, or a widget that builds one of them directly (a `WCard`, your own component). Put any other widget in a `WDiv(className: 'relative')`.
+- A child keeps its state when its `z-*` changes, by a state class, a breakpoint or a new value. An in-flow child has to name `relative` or a `z-*` all along for that, so toggle `z-auto` and `z-10`, not no class and `z-10`.
+- Inside one merged control (a `WAnchor` around a `relative` title and a plain subtitle) a screen reader reads the lifted text after its plain siblings. Mark both `relative` or give the control a `semanticLabel`.
 
 <a name="quick-reference"></a>
 ## Quick Reference
@@ -57,7 +88,13 @@ Stack(
 
 ### Hover & Focus
 
-State prefixes such as `hover:z-50` parse like any other class, but because no widget reads `zIndex`, they do not change the paint order.
+State prefixes raise an in-flow child while the state is on, here a poster that grows over its neighbours in a `relative flex` row:
+
+```dart
+WDiv(className: 'hover:z-10 hover:scale-110 w-20 h-28 bg-white dark:bg-gray-800')
+```
+
+The box reads the `z-*` of an `absolute` child together with its offsets, so there it follows the child's `states:`, the breakpoints and the brightness, but not the child's own `hover:` or `focus:`. A `WText` has no hover of its own: put it in a `WDiv` that carries the `hover:z-10`.
 
 <a name="responsive-design"></a>
 ## Responsive Design

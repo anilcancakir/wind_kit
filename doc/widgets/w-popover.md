@@ -111,6 +111,11 @@ While `WPopover` itself isn't a layout container, it supports various **Alignmen
 
 `WPopover` intelligently "flips" the alignment if the requested position would cause the overlay to overflow the screen edges. Both flips go by the panel's real size, its height capped at `maxHeight`: the panel is laid out once, unpainted, on its first frame open, so a short menu near the foot of a phone screen still opens on its requested side when it fits there, and a menu wider than its trigger stays inside the window. When neither side has room for the panel, it keeps the roomier side and shrinks to the space there, 8 pixels short of the edge, so a tall menu scrolls instead of running off a small window. The content has to be able to scroll for that: give the popover `overflow-y-auto` (or build the content on a scroll view), or a plain column overflows once capped.
 
+An open panel follows its trigger through a scroll, a page transition and an outer popover that moves, and it is held inside the window again wherever the trigger stops, with the side it opened on kept. While the trigger is not painted (a page faded out, `opacity-0`) the panel is hidden too.
+
+- A trigger that is shown only on hover (`opacity-0 hover:opacity-100`) hides its own menu once the pointer goes to the menu. Keep the trigger visible while `isOpen` is true.
+- The panel's height cap follows the room left at the trigger, so a panel that cannot scroll overflows when its trigger nears the window's edge. Give it `overflow-y-auto`.
+
 <x-preview path="widgets/w_popover_alignment" size="md" source="example/lib/pages/widgets/w_popover_alignment.dart"></x-preview>
 
 | Alignment | Description |

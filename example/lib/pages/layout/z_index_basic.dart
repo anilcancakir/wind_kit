@@ -10,39 +10,42 @@ class ZIndexBasicExamplePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExampleScaffold(
       title: 'Z-Index',
-      description: 'z-{n} sets the stack order inside a Stack widget. Higher values render above lower ones.',
+      description: 'z-{n} sets the paint order inside a relative box. Higher values render above lower ones.',
       gradient: 'from-violet-600 to-purple-700',
       children: [
         ExampleSection(
           title: 'Basic Usage',
-          description: 'Three overlapping boxes. The z-index decides which one ends up on top.',
-          child: SizedBox(
-            height: 160,
-            child: Stack(
-              children: [
-                _ZBox(
-                  left: 0,
-                  top: 0,
-                  color: 'bg-blue-500',
-                  zClass: 'z-0',
-                  label: 'z-0',
-                ),
-                _ZBox(
-                  left: 40,
-                  top: 30,
-                  color: 'bg-red-500',
-                  zClass: 'z-10',
-                  label: 'z-10',
-                ),
-                _ZBox(
-                  left: 80,
-                  top: 60,
-                  color: 'bg-green-500',
-                  zClass: 'z-20',
-                  label: 'z-20',
-                ),
-              ],
-            ),
+          description: 'Three overlapping boxes, listed from the top one down. The z-index decides the order.',
+          child: WDiv(
+            className: 'relative h-40',
+            children: [
+              _zBox(
+                'absolute top-[60px] left-[80px] z-20 bg-green-500',
+                'z-20',
+              ),
+              _zBox('absolute top-[30px] left-[40px] z-10 bg-red-500', 'z-10'),
+              _zBox('absolute top-0 left-0 z-0 bg-blue-500', 'z-0'),
+            ],
+          ),
+        ),
+        ExampleSection(
+          title: 'Copy Over a Scrim',
+          description: 'The copy is in the flow, so it sizes the box. relative paints it over the scrim before it.',
+          child: WDiv(
+            className: 'relative rounded-xl overflow-hidden bg-amber-300 dark:bg-amber-600',
+            children: const [
+              WDiv(className: 'absolute inset-0 bg-black/60'),
+              WDiv(
+                className: 'relative flex flex-col gap-1 p-6',
+                children: [
+                  WText(
+                    'Night Train',
+                    className: 'text-xl font-bold text-white',
+                  ),
+                  WText('Drama, 2 h 14 min', className: 'text-sm text-white'),
+                ],
+              ),
+            ],
           ),
         ),
         ExampleSection(
@@ -92,37 +95,18 @@ class ZIndexBasicExamplePage extends StatelessWidget {
   }
 }
 
-class _ZBox extends StatelessWidget {
-  final double left;
-  final double top;
-  final String color;
-  final String zClass;
-  final String label;
-
-  const _ZBox({
-    required this.left,
-    required this.top,
-    required this.color,
-    required this.zClass,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: left,
-      top: top,
-      child: WDiv(
-        className:
-            '''
-          $zClass $color w-24 h-24 rounded-lg
-          flex items-center justify-center
-          shadow-lg
-        ''',
-        child: WText(label, className: 'text-white font-mono font-bold'),
-      ),
-    );
-  }
+/// A `WDiv` and not a widget of its own: the box reads the position and the
+/// `z-*` of its `absolute` children from the className they expose.
+WDiv _zBox(String place, String label) {
+  return WDiv(
+    className:
+        '''
+      $place w-24 h-24 rounded-lg
+      flex items-center justify-center
+      shadow-lg
+    ''',
+    child: WText(label, className: 'text-white font-mono font-bold'),
+  );
 }
 
 class _RefRow extends StatelessWidget {

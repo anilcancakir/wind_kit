@@ -4,14 +4,15 @@ import 'wind_parser_interface.dart';
 
 /// **Z-Index Parser**
 ///
-/// Controls the stack order of elements within a `Stack` widget.
+/// Controls the paint order of the children of a `relative` box.
 ///
 /// ### Supported Utility Classes:
 /// - **Presets:** `z-0`, `z-10`, `z-20`, `z-30`, `z-40`, `z-50`
 /// - **Arbitrary:** `z-[{number}]`
 /// - **Auto:** `z-auto` (resets to null)
 ///
-/// Returns a [WindStyle] with a `zIndex` integer. Only effective inside `Stack` containers.
+/// Returns a [WindStyle] with a `zIndex` integer. Read on a direct child of a
+/// `relative` `WDiv` with `children`; it has no effect anywhere else.
 class ZIndexParser implements WindParserInterface {
   const ZIndexParser();
 

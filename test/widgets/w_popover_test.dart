@@ -918,6 +918,20 @@ void main() {
         expect(result, 0);
       });
 
+      test('a rounding error at either edge is not overflow (#416)', () {
+        double clampAt(double left) => computeHorizontalClamp(
+          alignment: PopoverAlignment.bottomLeft,
+          triggerPosition: Offset(left, 50),
+          triggerSize: const Size(60, 30),
+          popoverWidth: 192,
+          screenSize: const Size(400, 300),
+          offset: Offset.zero,
+        );
+
+        expect(clampAt(-1e-12), 0);
+        expect(clampAt(208 + 1e-12), 0);
+      });
+
       test('right-overflowing popover is pulled left to the margin', () {
         // The reported bug: a near-centered trigger with a wide panel that
         // flipped to bottomLeft still spills past the right edge.

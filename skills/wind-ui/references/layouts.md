@@ -330,6 +330,18 @@ WDiv(
 
 Negative offsets work (`-top-2`, `-inset-1`). Percentage offsets work as in CSS: `top-[50%]` / `bottom-` of the `relative` box's height, `left-[50%]` / `right-` of its width, measured on the stack's laid-out size. An axis with no offset, pixel or percentage, follows the box's `place-items-*` (top-start without one).
 
+Copy over a scrim, with the copy sizing the box: an in-flow child is painted under its `absolute` siblings unless it is `relative` (then list order counts) or has a `z-*`.
+
+```dart
+WDiv(
+  className: 'relative rounded-xl overflow-hidden',
+  children: [
+    WDiv(className: 'absolute inset-0 bg-black/50'),
+    const WText('Copy', className: 'relative p-6 text-white'),
+  ],
+);
+```
+
 `fixed` and `sticky` position types are recognised by the parser but produce no visual effect; reach for Material `SliverAppBar` or `Scaffold(persistentFooterButtons:)` for scroll-relative positioning.
 
 ---

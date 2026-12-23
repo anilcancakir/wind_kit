@@ -106,6 +106,15 @@ class WindClassFacts {
   /// Whether a percentage offset is present, under any prefix.
   late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
 
+  /// Whether `relative` or a `z-*` is present, under any prefix.
+  late final bool setsPaintOrder =
+      (_className.contains('relative') || _className.contains('z-')) &&
+      _paintOrderClass.hasMatch(_className);
+
+  static final RegExp _paintOrderClass = RegExp(
+    r'(?<![^\s:])(?:relative(?!\S)|z-)',
+  );
+
   /// Whether a class resolves against the screen size, under any prefix.
   late final bool readsScreenSize =
       (_className.contains('-screen') || _className.contains('-full')) &&

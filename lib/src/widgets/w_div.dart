@@ -25,6 +25,7 @@ import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_full_height.dart';
 import 'wind_min_width_scroll.dart';
+import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 
@@ -182,14 +183,25 @@ class WDiv extends StatelessWidget {
     // Check if we need to wrap with WAnchor for interactive states
     final String? live = _liveClassName(context);
     final WindClassFacts? facts = live == null ? null : WindClassFacts.of(live);
+    final WindPlaceBox? place = WindPaintPlace.of(
+      context,
+      owner: this,
+      className: className,
+      style: style,
+    );
 
     if (facts != null &&
         (facts.mentionsHover || facts.mentionsFocus || facts.mentionsActive)) {
-      return WAnchor(
+      final Widget anchor = WAnchor(
         isDisabled: false,
         trackFocus: facts.mentionsFocus,
-        child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
+        child: Builder(
+          builder: (innerContext) =>
+              _buildImpl(innerContext, reportsPlace: place != null),
+        ),
       );
+
+      return place == null ? anchor : place(anchor);
     }
 
     // A `tv:focus:` live only through an enclosing anchor's `tv` state would
@@ -213,15 +225,20 @@ class WDiv extends StatelessWidget {
         classes != null &&
         WindClassFacts.of(classes).mentionsTv &&
         WindClassFacts.of(classes).mentionsFocus) {
-      return WAnchor(
+      final Widget anchor = WAnchor(
         isDisabled: false,
         trackFocus: true,
         states: enclosing.customStates,
-        child: Builder(builder: (innerContext) => _buildImpl(innerContext)),
+        child: Builder(
+          builder: (innerContext) =>
+              _buildImpl(innerContext, reportsPlace: place != null),
+        ),
       );
+
+      return place == null ? anchor : place(anchor);
     }
 
-    return _buildImpl(context);
+    return _buildImpl(context, place: place);
   }
 
   /// The [className] without the classes a `tv:` prefix switches off here.
@@ -253,7 +270,16 @@ class WDiv extends StatelessWidget {
     return facts.withoutTv;
   }
 
-  Widget _buildImpl(BuildContext context) {
+  /// Builds the div below any anchor it draws for itself.
+  ///
+  /// [place] puts the box in the paint order of a `relative` parent. An
+  /// anchored div has that wrapper around its anchor already, and only reports
+  /// its live style to it ([reportsPlace]).
+  Widget _buildImpl(
+    BuildContext context, {
+    WindPlaceBox? place,
+    bool reportsPlace = false,
+  }) {
     // Counted here rather than in build(): the interactive path returns a
     // WAnchor whose Builder calls this method, so this is the one place every
     // WDiv style resolution passes through exactly once.
@@ -289,6 +315,7 @@ class WDiv extends StatelessWidget {
         : (style: style ?? const WindStyle(), shape: null);
     final WindStyle styles = parsed.style;
     final WindStateShape? shape = parsed.shape;
+    if (reportsPlace) WindPaintPlace.report(context, styles);
 
     // 2. DEBUGGING (The Developer Experience)
     // If debug mode is active via the `debug` utility class,
@@ -343,7 +370,16 @@ class WDiv extends StatelessWidget {
     final bool skipFlexWrap =
         WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false;
 
+    // The place goes around everything the div paints, opacity and animation
+    // included, but inside an `Expanded` or a `Flexible`, which has to stay the
+    // direct child of its flex.
+    final bool placesInsideFlex =
+        !skipFlexWrap &&
+        styles.positionType != WindPositionType.absolute &&
+        (styles.flex != null || styles.flexFit != null);
+
     Widget finalWidget = _buildCompositionPipeline(
+      place: placesInsideFlex ? place : null,
       styles: styles,
       content: coreContent,
       logger: logger,
@@ -459,6 +495,12 @@ class WDiv extends StatelessWidget {
         duration: styles.transitionDuration,
         curve: styles.transitionCurve,
       );
+    }
+
+    // 10. PAINT ORDER (inside a `relative` parent)
+    if (place != null && !placesInsideFlex) {
+      logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
+      finalWidget = place(finalWidget, styles: styles);
     }
 
     // Final: Print debug log if enabled
@@ -654,21 +696,24 @@ class WDiv extends StatelessWidget {
       // build normal layout, wrap absolutes in Positioned, combine in Stack.
       if (isRelative) {
         final normalChildren = <Widget>[];
-        final absoluteChildren = <Widget>[];
+        final positionedWidgets = <Widget>[];
+        final positionedRanks = <WindPaintRank>[];
 
-        for (final child in children!) {
-          if (_isAbsolutePositioned(child, context)) {
-            absoluteChildren.add(child);
+        for (final (int index, Widget child) in children!.indexed) {
+          final WindStyle? childStyles = _resolveChildStyles(child, context);
+          if (childStyles?.positionType == WindPositionType.absolute) {
+            positionedWidgets.add(
+              _buildPositionedChild(child, context, stackAlignment),
+            );
+            positionedRanks.add((
+              zIndex:
+                  childStyles!.zIndex ?? _extractChildStyle(child)?.zIndex ?? 0,
+              index: index,
+            ));
           } else {
             normalChildren.add(child);
           }
         }
-
-        final positionedWidgets = absoluteChildren
-            .map(
-              (child) => _buildPositionedChild(child, context, stackAlignment),
-            )
-            .toList();
 
         // Build normal children through existing layout pipeline
         Widget? normalLayout;
@@ -698,13 +743,24 @@ class WDiv extends StatelessWidget {
 
         logger.setCoreWidget(
           "Stack(relative, ${normalChildren.length} normal + "
-          "${absoluteChildren.length} absolute)",
+          "${positionedWidgets.length} absolute)",
         );
 
-        return Stack(
+        return WindPaintOrderStack(
           alignment: stackAlignment,
           clipBehavior: Clip.none,
-          children: [?normalLayout, ...positionedWidgets],
+          siblings: children!,
+          ranks: [if (normalLayout != null) wFlowRank, ...positionedRanks],
+          children: [
+            // Published whether or not a child is lifted: publishing it with
+            // the first one would remount the others.
+            if (normalLayout != null)
+              WindPaintOrderScope(
+                children: normalChildren,
+                child: normalLayout,
+              ),
+            ...positionedWidgets,
+          ],
         );
       }
 
@@ -1519,12 +1575,21 @@ class WDiv extends StatelessWidget {
 
   /// Checks if a child widget resolves to `absolute` positioning
   /// by parsing its className through WindParser (context-aware).
-  static bool _isAbsolutePositioned(Widget child, BuildContext context) {
+  static bool _isAbsolutePositioned(Widget child, BuildContext context) =>
+      _resolveChildStyles(child, context)?.positionType ==
+      WindPositionType.absolute;
+
+  /// The style of [child] as this div can see it, by its className and its
+  /// explicit `states`; null for a child with no className.
+  static WindStyle? _resolveChildStyles(Widget child, BuildContext context) {
     final className = _extractChildClassName(child);
-    if (className == null || className.isEmpty) return false;
-    final states = _extractChildStates(child);
-    final childStyles = WindParser.parse(className, context, states: states);
-    return childStyles.positionType == WindPositionType.absolute;
+    if (className == null || className.isEmpty) return null;
+
+    return WindParser.parse(
+      className,
+      context,
+      states: _extractChildStates(child),
+    );
   }
 
   /// Wraps an absolute-positioned child in a [Positioned] widget
@@ -1989,6 +2054,7 @@ class WDiv extends StatelessWidget {
     bool skipFlexWrap = false,
     double? focusLift,
     WindStateShape? shape,
+    WindPlaceBox? place,
   }) {
     Widget? widgetToBuild;
     if (wNeedsPercentPadding(context, className: className, styles: styles)) {
@@ -2053,6 +2119,14 @@ class WDiv extends StatelessWidget {
     // skip Expanded/Flexible wrapping (parent handles Positioned).
     if (styles.positionType == WindPositionType.absolute) {
       return widgetToBuild ?? const SizedBox.shrink();
+    }
+
+    if (place != null) {
+      logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
+      widgetToBuild = place(
+        widgetToBuild ?? const SizedBox.shrink(),
+        styles: styles,
+      );
     }
 
     // Apply Flex/Expanded (flex-*). Skipped when an ancestor signals that

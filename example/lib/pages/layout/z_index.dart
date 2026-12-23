@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// Z-Index Example
-/// Demonstrates z-index utilities within Stack widgets
+/// Demonstrates z-index utilities on the children of a `relative` box
 class ZIndexExamplePage extends StatelessWidget {
   const ZIndexExamplePage({super.key});
 
@@ -22,7 +22,7 @@ class ZIndexExamplePage extends StatelessWidget {
             children: [
               WText('Z-Index', className: 'text-lg font-bold text-white'),
               WText(
-                'Control stacking order in Stack widgets',
+                'Control the paint order of the children of a relative box',
                 className: 'text-sm text-slate-300',
               ),
             ],
@@ -32,62 +32,38 @@ class ZIndexExamplePage extends StatelessWidget {
           WDiv(
             className: 'p-4 bg-amber-100 dark:bg-amber-900/30 rounded-lg border border-amber-300 dark:border-amber-700',
             child: WText(
-              '⚠️ Z-index only works inside Stack widgets. Flutter determines layer order by child position in the list.',
+              'z-* orders the direct children of a relative WDiv. It does nothing in a plain flex or in a Flutter Stack.',
               className: 'text-sm text-amber-800 dark:text-amber-200',
             ),
           ),
 
-          // Basic Stack
           _buildSection(
             title: 'Basic Z-Index',
-            description: 'Higher z-index values appear on top',
+            description: 'Listed from the top box down: z-* decides the order, not the list',
             children: [
               WDiv(
                 className: 'p-4 bg-gray-100 dark:bg-slate-800 rounded-lg',
-                child: SizedBox(
-                  height: 150,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        child: WDiv(
-                          className: 'z-10 w-24 h-24 bg-blue-500 rounded-lg flex items-center justify-center',
-                          child: WText(
-                            'z-10',
-                            className: 'text-white font-bold',
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 40,
-                        top: 30,
-                        child: WDiv(
-                          className: 'z-20 w-24 h-24 bg-red-500 rounded-lg flex items-center justify-center',
-                          child: WText(
-                            'z-20',
-                            className: 'text-white font-bold',
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 80,
-                        top: 60,
-                        child: WDiv(
-                          className: 'z-30 w-24 h-24 bg-green-500 rounded-lg flex items-center justify-center',
-                          child: WText(
-                            'z-30',
-                            className: 'text-white font-bold',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                child: WDiv(
+                  className: 'relative h-40',
+                  children: [
+                    _box(
+                      'absolute top-[60px] left-[80px] z-30 bg-green-600 dark:bg-green-700',
+                      'z-30',
+                    ),
+                    _box(
+                      'absolute top-[30px] left-[40px] z-20 bg-red-500 dark:bg-red-600',
+                      'z-20',
+                    ),
+                    _box(
+                      'absolute top-0 left-0 z-10 bg-blue-500 dark:bg-blue-600',
+                      'z-10',
+                    ),
+                  ],
                 ),
               ),
               WText(
-                'Green (z-30) appears on top, then red (z-20), then blue (z-10)',
-                className: 'text-xs text-gray-500 mt-1',
+                'Green (z-30) is on top, then red (z-20), then blue (z-10)',
+                className: 'text-xs text-gray-500 dark:text-gray-400 mt-1',
               ),
             ],
           ),
@@ -127,64 +103,23 @@ class ZIndexExamplePage extends StatelessWidget {
             ],
           ),
 
-          // Overlapping Cards Example
           _buildSection(
             title: 'Overlapping Cards',
-            description: 'Practical example with card stack',
+            description: 'Card 1 is in the flow and sizes the box; its z-20 puts it over the cards after it',
             children: [
               WDiv(
                 className: 'p-4 bg-gray-100 dark:bg-slate-800 rounded-lg',
-                child: SizedBox(
-                  height: 180,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        child: WDiv(
-                          className: 'z-10 w-48 p-4 bg-white dark:bg-slate-700 rounded-xl shadow-lg',
-                          children: [
-                            WText(
-                              'Card 1',
-                              className:
-                                  'font-bold text-gray-800 dark:text-white',
-                            ),
-                            WText('z-10', className: 'text-sm text-gray-500'),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        left: 30,
-                        top: 30,
-                        child: WDiv(
-                          className: 'z-20 w-48 p-4 bg-white dark:bg-slate-700 rounded-xl shadow-lg',
-                          children: [
-                            WText(
-                              'Card 2',
-                              className:
-                                  'font-bold text-gray-800 dark:text-white',
-                            ),
-                            WText('z-20', className: 'text-sm text-gray-500'),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        left: 60,
-                        top: 60,
-                        child: WDiv(
-                          className: 'z-30 w-48 p-4 bg-white dark:bg-slate-700 rounded-xl shadow-lg',
-                          children: [
-                            WText(
-                              'Card 3',
-                              className:
-                                  'font-bold text-gray-800 dark:text-white',
-                            ),
-                            WText('z-30', className: 'text-sm text-gray-500'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                child: WDiv(
+                  className: 'relative',
+                  children: [
+                    _card('z-20 mb-16', 'Card 1', 'z-20, in the flow'),
+                    _card(
+                      'absolute top-8 left-8 z-10',
+                      'Card 2',
+                      'z-10, absolute',
+                    ),
+                    _card('absolute top-16 left-16', 'Card 3', 'absolute'),
+                  ],
                 ),
               ),
             ],
@@ -231,6 +166,26 @@ class ZIndexExamplePage extends StatelessWidget {
           className: 'text-sm text-gray-500 dark:text-gray-400',
         ),
         ...children,
+      ],
+    );
+  }
+
+  // A WDiv and not a widget of its own: the box reads the position and the z-*
+  // of its absolute children from the className they expose.
+  WDiv _box(String place, String label) {
+    return WDiv(
+      className: '$place w-24 h-24 rounded-lg flex items-center justify-center',
+      child: WText(label, className: 'text-white font-bold'),
+    );
+  }
+
+  WDiv _card(String place, String title, String note) {
+    return WDiv(
+      className:
+          '$place w-48 p-4 bg-white dark:bg-slate-700 rounded-xl shadow-lg',
+      children: [
+        WText(title, className: 'font-bold text-gray-800 dark:text-white'),
+        WText(note, className: 'text-sm text-gray-500 dark:text-gray-300'),
       ],
     );
   }

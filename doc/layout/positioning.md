@@ -40,6 +40,10 @@ Wind maps CSS `position` values to Flutter's `Stack` widget. A `relative` parent
 
 The in-flow children of a `relative` box sit at its top-start corner, the `Stack` default. `place-items-center` or `place-items-end` moves them, as `Stack.alignment` does, while the offsets of `absolute` children keep resolving against the whole box. An `absolute` child with no offset on an axis follows the same alignment on it: under `place-items-center`, `absolute top-2` and `absolute top-[10%]` both sit horizontally centred. See [Placing the Content of a Box](./flexbox.md#placing-the-content-of-a-box).
 
+As in CSS, `absolute` children are painted over the in-flow ones, wherever they stand in the list. An in-flow child marked `relative` joins them in list order, so it is painted over the `absolute` siblings before it and still sizes the box, and a `z-*` on either kind decides first. See [Paint Order](./z-index.md#paint-order).
+
+A component whose own root is `relative` counts as such a child: listed after an `absolute` close button, it covers the button and takes its tap. List the overlay last or give it `z-10`.
+
 ```dart
 WDiv(
   className: 'relative w-32 h-32 bg-gray-100',
@@ -227,6 +231,21 @@ WDiv(
 )
 ```
 
+### Copy Over a Scrim
+
+Text that sizes the box and is painted over the scrim before it.
+
+```dart
+WDiv(
+  className: 'relative rounded-xl overflow-hidden',
+  children: [
+    WImage(src: 'assets/hero.jpg', className: 'absolute inset-0 object-cover'),
+    WDiv(className: 'absolute inset-0 bg-black/50'),
+    WText('Hero Title', className: 'relative p-6 text-white text-lg font-bold'),
+  ],
+)
+```
+
 <a name="combining-with-flex"></a>
 ## Combining with Flex
 
@@ -269,6 +288,7 @@ Until these land, use `Overlay` directly or Flutter's `Stack` at the `Scaffold` 
 <a name="related-documentation"></a>
 ## Related Documentation
 
+- [Z-Index](./z-index.md)
 - [Flexbox & Layout](./flexbox.md)
 - [Grid Layout](./grid.md)
 - [Sizing](../layout/sizing.md)

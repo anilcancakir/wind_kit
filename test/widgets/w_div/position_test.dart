@@ -5,7 +5,7 @@ import 'package:wind_kit/wind_kit.dart';
 /// Helper to wrap widget in MaterialApp with WindTheme.
 ///
 /// Note: Scaffold is intentionally omitted here because several tests assert
-/// [find.byType(Stack)] with [findsOneWidget] — Scaffold internally renders
+/// [find.bySubtype] of [Stack] with [findsOneWidget]; Scaffold internally renders
 /// its own Stack, which would cause those assertions to fail.
 Widget wrapWithTheme(Widget child) {
   return MaterialApp(
@@ -32,7 +32,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(Stack), findsOneWidget);
+      expect(find.bySubtype<Stack>(), findsOneWidget);
     });
 
     testWidgets(
@@ -51,7 +51,7 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(Stack), findsOneWidget);
+        expect(find.bySubtype<Stack>(), findsOneWidget);
         expect(find.byType(Positioned), findsOneWidget);
       },
     );
@@ -82,7 +82,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Stack wraps everything
-        expect(find.byType(Stack), findsOneWidget);
+        expect(find.bySubtype<Stack>(), findsOneWidget);
 
         // Normal children rendered in a Row (flex-row)
         expect(find.byType(Row), findsOneWidget);
@@ -161,7 +161,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(Stack), findsOneWidget);
+      expect(find.bySubtype<Stack>(), findsOneWidget);
     });
 
     testWidgets('relative without any absolute children still renders Stack', (
@@ -177,7 +177,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(Stack), findsOneWidget);
+      expect(find.bySubtype<Stack>(), findsOneWidget);
       expect(find.byType(Positioned), findsNothing);
     });
 

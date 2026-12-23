@@ -129,6 +129,21 @@ class WButton extends StatelessWidget {
   /// for the Semantics tree to absorb. Forwarded to [WAnchor.semanticLabel].
   final String? semanticLabel;
 
+  /// Whether assistive technology reads the button as selected; null says
+  /// nothing about it. See [WAnchor.selected] for this and the three below.
+  final bool? selected;
+
+  /// Whether the button reads as switched on. Not with [checked]. See
+  /// [WAnchor.toggled].
+  final bool? toggled;
+
+  /// Whether the button reads as ticked. Not with [toggled]. See
+  /// [WAnchor.checked].
+  final bool? checked;
+
+  /// Whether the button reads as expanded. See [WAnchor.expanded].
+  final bool? expanded;
+
   /// An external focus node, to move focus to the button or read its focus.
   ///
   /// The caller owns a given node: the button never disposes it, and swapping
@@ -162,9 +177,16 @@ class WButton extends StatelessWidget {
     this.loadingColor,
     this.states,
     this.semanticLabel,
+    this.selected,
+    this.toggled,
+    this.checked,
+    this.expanded,
     this.focusNode,
     this.autofocus = false,
-  });
+  }) : assert(
+         toggled == null || checked == null,
+         'A button is a switch (toggled) or a tick (checked), not both.',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -192,9 +214,13 @@ class WButton extends StatelessWidget {
       focusNode: focusNode,
       autofocus: autofocus,
       states: states,
-      // Without a callback the label goes on the node built below: WAnchor
-      // would publish it as an ENABLED button, since it is not `isDisabled`.
+      // Without a callback these go on the node built below: WAnchor would
+      // publish them as an ENABLED button, since it is not `isDisabled`.
       semanticLabel: hasCallback ? semanticLabel : null,
+      selected: hasCallback ? selected : null,
+      toggled: hasCallback ? toggled : null,
+      checked: hasCallback ? checked : null,
+      expanded: hasCallback ? expanded : null,
       mouseCursor: isInteractive
           ? SystemMouseCursors.click
           : SystemMouseCursors.forbidden,
@@ -410,6 +436,10 @@ class WButton extends StatelessWidget {
             button: true,
             enabled: false,
             label: semanticLabel,
+            selected: selected,
+            toggled: toggled,
+            checked: checked,
+            expanded: expanded,
             excludeSemantics: semanticLabel != null,
             child: anchor,
           ),

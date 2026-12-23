@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
+import '../state/wind_control_node.dart';
 import '../state/wind_tooltip_semantics.dart';
 import '../utils/wind_perf_counters.dart';
 
@@ -101,6 +102,25 @@ class WAnchor extends StatefulWidget {
   /// Semantics node would be suppressed.
   final String? semanticLabel;
 
+  /// Whether assistive technology reads the control as selected: a tab, a
+  /// chip, the current page. Null says nothing about it.
+  ///
+  /// This and [toggled], [checked] and [expanded] go on the control's own node
+  /// and leave the look alone: a `selected:` class still needs `'selected'` in
+  /// [states]. Any of them makes a button node of an anchor with no gesture.
+  final bool? selected;
+
+  /// Whether the control reads as switched on (a favourite, mute). Not with
+  /// [checked]: a control is a switch or a tick, never both.
+  final bool? toggled;
+
+  /// Whether the control reads as ticked (a checkbox, a radio). Not with
+  /// [toggled].
+  final bool? checked;
+
+  /// Whether the control reads as expanded (a disclosure, a menu button).
+  final bool? expanded;
+
   /// Whether a gestureless anchor installs a [Focus] node.
   ///
   /// `WDiv` passes `false` when its className carries no `focus:` class. A
@@ -148,10 +168,17 @@ class WAnchor extends StatefulWidget {
     this.states,
     this.mouseCursor,
     this.semanticLabel,
+    this.selected,
+    this.toggled,
+    this.checked,
+    this.expanded,
     this.trackFocus = true,
     this.focusNode,
     this.autofocus = false,
-  });
+  }) : assert(
+         toggled == null || checked == null,
+         'A control is a switch (toggled) or a tick (checked), not both.',
+       );
 
   @override
   State<WAnchor> createState() => _WAnchorState();
@@ -566,6 +593,8 @@ class _WAnchorState extends State<WAnchor> {
     //    a labelled control. A node with no `Focus` here, or one that cannot
     //    take focus (disabled), stays not focusable as before. The iOS gate is
     //    the framework's own for `Focus` (flutter/flutter#150030).
+    //
+    //    [WindControlNode] keeps the text beside the control off its node.
     if (widget.semanticLabel != null) {
       WindPerfCounters.recordWrapperEmission('Semantics');
       // The node's own value joins the widget-level one because it also covers
@@ -576,21 +605,27 @@ class _WAnchorState extends State<WAnchor> {
       _drewCanRequestFocus = _focusNode.canRequestFocus;
       final bool focusable =
           installsFocus && canRequestFocus && _drewCanRequestFocus;
-      return WindTooltipTarget.wrap(
-        context,
-        Semantics(
-          button: true,
-          enabled: !widget.isDisabled,
-          label: widget.semanticLabel,
-          focusable: focusable,
-          focused: focusable ? _hasPrimaryFocus : null,
-          onFocus: focusable && defaultTargetPlatform != TargetPlatform.iOS
-              ? _focusNode.requestFocus
-              : null,
-          onTap: widget.isDisabled ? null : widget.onTap,
-          onLongPress: widget.isDisabled ? null : widget.onLongPress,
-          excludeSemantics: true,
-          child: result,
+      return WindControlNode(
+        child: WindTooltipTarget.wrap(
+          context,
+          Semantics(
+            button: true,
+            enabled: !widget.isDisabled,
+            label: widget.semanticLabel,
+            selected: widget.selected,
+            toggled: widget.toggled,
+            checked: widget.checked,
+            expanded: widget.expanded,
+            focusable: focusable,
+            focused: focusable ? _hasPrimaryFocus : null,
+            onFocus: focusable && defaultTargetPlatform != TargetPlatform.iOS
+                ? _focusNode.requestFocus
+                : null,
+            onTap: widget.isDisabled ? null : widget.onTap,
+            onLongPress: widget.isDisabled ? null : widget.onLongPress,
+            excludeSemantics: true,
+            child: result,
+          ),
         ),
       );
     }
@@ -620,12 +655,18 @@ class _WAnchorState extends State<WAnchor> {
     //    gesture, swallowed the display-only `WCheckbox` inside it and published
     //    itself as "US West, button" with the checkbox's tap. That is the same
     //    bogus claim in a new place. A styling-only wrapper publishes nothing and
-    //    lets each descendant speak for itself.
-    if (!hasGestures) {
+    //    lets each descendant speak for itself. A stated `selected`, `toggled`,
+    //    `checked` or `expanded` is a caller saying this is a control.
+    final bool statesControl =
+        widget.selected != null ||
+        widget.toggled != null ||
+        widget.checked != null ||
+        widget.expanded != null;
+    if (!hasGestures && !statesControl) {
       return result;
     }
 
-    // 3. Gestures, no explicit label: keep the MergeSemantics path so the
+    // 3. A control with no explicit label: keep the MergeSemantics path so the
     //    descendant Text/WText nodes collapse into this node and supply the
     //    name.
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
@@ -633,7 +674,15 @@ class _WAnchorState extends State<WAnchor> {
     return MergeSemantics(
       child: WindTooltipTarget.wrap(
         context,
-        Semantics(button: true, enabled: !widget.isDisabled, child: result),
+        Semantics(
+          button: true,
+          enabled: !widget.isDisabled,
+          selected: widget.selected,
+          toggled: widget.toggled,
+          checked: widget.checked,
+          expanded: widget.expanded,
+          child: result,
+        ),
       ),
     );
   }

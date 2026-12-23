@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `.` or `,` typed into an `InputType.number` field becomes its `decimalSeparator` instead of vanishing.** A number keyboard may offer only the other mark, so with `decimalSeparator: ','` typing `2`, `.`, `5` read `25`, ten times what was meant. Only a single character typed at the caret or over a selection is converted; pasted or autofilled text with the other mark is still refused, so `1.234` never turns into another number. It works both ways: in a default field a typed `,` is now a point, so `1,234` typed by hand with a thousands comma reads `1.234` where it read `1234`. `lib/src/widgets/w_input.dart`, `test/widgets/w_input_test.dart`, `doc/widgets/w-input.md`, `skills/wind-ui/references/widgets.md`
+
 ## [1.22.0] - 2026-12-23
 
 ### Added

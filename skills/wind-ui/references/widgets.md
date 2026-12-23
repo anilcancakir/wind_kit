@@ -432,7 +432,7 @@ Keyboard config from `type`:
 - `text` → `TextInputType.text`
 - `password` → `TextInputType.visiblePassword`, `obscureText: true`
 - `email` → `TextInputType.emailAddress`
-- `number` → `TextInputType.numberWithOptions(decimal: true, signed: true)`; `decimalSeparator` is the one decimal mark it accepts
+- `number` → `TextInputType.numberWithOptions(decimal: true, signed: true)`; `decimalSeparator` is the one decimal mark the text holds. A `.` or `,` typed one at a time becomes it; pasted or autofilled text with the other mark is refused
 - `multiline` → `TextInputType.multiline`, allows newlines via Enter
 
 State injection: `focus` (auto when focused) + `disabled` (auto when `!enabled`) + custom states from `states`.

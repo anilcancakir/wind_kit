@@ -219,13 +219,14 @@ class WInput extends StatefulWidget {
   /// Input formatters to apply.
   final List<TextInputFormatter>? inputFormatters;
 
-  /// The one decimal mark an [InputType.number] field accepts, `.` by default.
+  /// The one decimal mark an [InputType.number] field holds, `.` by default.
   ///
-  /// Pass the mark the user's locale writes (`,` in Turkish or German), so a
-  /// typed `2,5` stays `2,5` instead of losing its comma and becoming `25`.
-  /// The field keeps the text as typed: converting it to the `.` a wire format
-  /// expects is the caller's job. Ignored when [inputFormatters] is given,
-  /// since caller formatters replace the number filter entirely.
+  /// Pass the mark the user's locale writes (`,` in Turkish or German). A `.`
+  /// or `,` typed one at a time becomes this mark, since a number keyboard may
+  /// offer only the other one; pasted or autofilled text with the other mark is
+  /// refused. The field's text carries this mark: converting it to the `.` a
+  /// wire format expects is the caller's job. Ignored when [inputFormatters] is
+  /// given, since caller formatters replace the number filter entirely.
   ///
   /// One character, never a digit, `+` or `-`: either would let the filter
   /// accept `1-2` as a number. Both rules are debug asserts.
@@ -1493,6 +1494,10 @@ class _WInputSelectionGestureDetectorBuilder
 /// in-progress states a user types through (`-`, `1.`, `.5`, or `1,` and `,5`
 /// with a comma mark).
 ///
+/// A `.` or `,` typed one at a time becomes the field's mark, because a number
+/// keyboard may offer only the other one. A longer insert is left alone, so a
+/// pasted `1.234` is never turned into another number.
+///
 /// Applied by default for [InputType.number] (web included, where the keyboard
 /// type alone enforces nothing) unless the caller supplies their own
 /// [WInput.inputFormatters], which then take over entirely.
@@ -1502,8 +1507,10 @@ class _SignedDecimalTextInputFormatter extends TextInputFormatter {
         !RegExp(r'[\d+-]').hasMatch(decimalSeparator),
         'decimalSeparator cannot be a digit, "+" or "-".',
       ),
+      _separator = decimalSeparator,
       _pattern = RegExp('^-?\\d*${RegExp.escape(decimalSeparator)}?\\d*\$');
 
+  final String _separator;
   final RegExp _pattern;
 
   @override
@@ -1511,6 +1518,35 @@ class _SignedDecimalTextInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    return _pattern.hasMatch(newValue.text) ? newValue : oldValue;
+    final TextEditingValue typed = _withOwnMark(oldValue, newValue);
+
+    return _pattern.hasMatch(typed.text) ? typed : oldValue;
+  }
+
+  /// [newValue] with a typed `.` or `,` swapped for [_separator]. Both are one
+  /// code unit, so the caret and the composing range still hold.
+  TextEditingValue _withOwnMark(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    // Assigning `controller.text` leaves no selection; typing then appends.
+    final TextSelection selection = oldValue.selection.isValid
+        ? oldValue.selection
+        : TextSelection.collapsed(offset: oldValue.text.length);
+    final TextSelection caret = newValue.selection;
+    if (!caret.isCollapsed || caret.baseOffset != selection.start + 1) {
+      return newValue;
+    }
+
+    String replacedBy(String mark) =>
+        oldValue.text.replaceRange(selection.start, selection.end, mark);
+
+    for (final String mark in const <String>['.', ',']) {
+      if (mark != _separator && newValue.text == replacedBy(mark)) {
+        return newValue.copyWith(text: replacedBy(_separator));
+      }
+    }
+
+    return newValue;
   }
 }

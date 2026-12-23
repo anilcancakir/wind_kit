@@ -1056,14 +1056,18 @@ class _WPopoverState extends State<WPopover> {
     return trigger;
   }
 
-  /// The trigger's place in the overlay, or null before it is laid out.
+  /// The trigger's place in the overlay, or null when it has none: before it is
+  /// laid out, scaled to nothing, or kept alive off the screen, where Flutter
+  /// gives it an all-zero transform.
   WindOverlaySpace? _measureTrigger(BuildContext context) {
     final RenderBox? trigger =
         _triggerKey.currentContext?.findRenderObject() as RenderBox?;
 
-    return trigger != null && trigger.hasSize
-        ? measureInOverlay(context, trigger)
-        : null;
+    if (trigger == null || !trigger.hasSize) return null;
+
+    final WindOverlaySpace space = measureInOverlay(context, trigger);
+
+    return space.position.isFinite && space.bounds.isFinite ? space : null;
   }
 
   Widget _buildOverlay(BuildContext context) {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,8 +41,10 @@ Widget _popover({
   Widget? body,
   VoidCallback? onBuild,
   bool autoFlip = true,
+  PopoverController? controller,
 }) {
   return WPopover(
+    controller: controller,
     autoFlip: autoFlip,
     width: menuWidth,
     className: 'bg-white dark:bg-gray-800',
@@ -341,6 +345,132 @@ void main() {
     });
   });
 
+  // Flutter gives such a trigger an all-zero transform, which has no place in
+  // it to measure (#416).
+  group('a menu whose trigger has no place on the screen', () {
+    // Places where the menu fits on neither side of its trigger, so the
+    // correction holds it 8 px from the edge it would run over.
+    Widget placed(Alignment alignment, Widget child) => Align(
+      alignment: alignment,
+      child: SizedBox(height: 60, child: child),
+    );
+    final Widget popover = placed(
+      Alignment.topCenter,
+      _popover(menuWidth: 300),
+    );
+    final Widget select = placed(Alignment.topRight, _select());
+
+    final Map<String, (Widget, String, Rect Function(WidgetTester))> menus = {
+      'popover': (popover, 'Trigger', _panel),
+      'select': (select, 'Select an option', _menu),
+    };
+
+    for (final MapEntry(key: name, value: (menu, trigger, rectOf))
+        in menus.entries) {
+      Future<Rect> openAtRest(WidgetTester tester) async {
+        await _open(tester, trigger);
+        final Rect rect = rectOf(tester);
+        expect(math.min(rect.left, 400 - rect.right), closeTo(8, 0.5));
+
+        return rect;
+      }
+
+      testWidgets('a $name in a kept-alive row scrolled away is at rest', (
+        tester,
+      ) async {
+        _useWindow(tester, const Size(400, 600));
+        final ScrollController scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        await tester.pumpWidget(
+          _app(
+            ListView(
+              controller: scroll,
+              children: [
+                _KeptAlive(child: menu),
+                for (int i = 0; i < 40; i++) const SizedBox(height: 100),
+              ],
+            ),
+          ),
+        );
+        final Rect before = await openAtRest(tester);
+
+        scroll.jumpTo(3000);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+
+        scroll.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(rectOf(tester), before);
+      });
+
+      testWidgets('a $name on a trigger scaled to nothing is at rest', (
+        tester,
+      ) async {
+        _useWindow(tester, const Size(400, 600));
+        final ValueNotifier<double> scale = ValueNotifier(1);
+        addTearDown(scale.dispose);
+        await tester.pumpWidget(
+          _app(
+            ValueListenableBuilder<double>(
+              valueListenable: scale,
+              builder: (_, double value, Widget? child) =>
+                  Transform.scale(scale: value, child: child),
+              child: menu,
+            ),
+          ),
+        );
+        final Rect before = await openAtRest(tester);
+
+        scale.value = 0;
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+
+        scale.value = 1;
+        await tester.pumpAndSettle();
+        expect(rectOf(tester), before);
+      });
+    }
+
+    testWidgets('a popover opened on a trigger scaled to nothing is right once '
+        'the trigger is there', (tester) async {
+      _useWindow(tester, const Size(400, 600));
+      final ValueNotifier<double> scale = ValueNotifier(0);
+      final PopoverController controller = PopoverController();
+      addTearDown(scale.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _app(
+          ValueListenableBuilder<double>(
+            valueListenable: scale,
+            builder: (_, double value, Widget? child) =>
+                Transform.scale(scale: value, child: child),
+            child: placed(
+              Alignment.topCenter,
+              _popover(menuWidth: 300, controller: controller),
+            ),
+          ),
+        ),
+      );
+
+      controller.show();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      scale.value = 1;
+      await tester.pumpAndSettle();
+      expect(_panel(tester).right, closeTo(392, 0.5));
+    });
+  });
+
   for (final bool autoFlip in [true, false]) {
     testWidgets('a hidden panel leaves the semantics tree and comes back '
         '(autoFlip: $autoFlip)', (tester) async {
@@ -425,4 +555,27 @@ void main() {
 
     expect(taps, 1);
   });
+}
+
+/// Keeps [child] mounted while its row is scrolled away.
+class _KeptAlive extends StatefulWidget {
+  const _KeptAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeptAlive> createState() => _KeptAliveState();
+}
+
+class _KeptAliveState extends State<_KeptAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+
+    return widget.child;
+  }
 }

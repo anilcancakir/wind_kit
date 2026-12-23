@@ -137,22 +137,27 @@ void main() {
 
       // A row cannot see that a button is disabled, so a state that would fill
       // keeps the fill, instead of an infinite width in the row.
-      await pump(
-        tester,
-        const WDiv(
-          className: 'flex flex-row w-full',
-          children: [
-            WButton(
-              key: box,
-              disabled: true,
-              className: 'w-full w-32 disabled:w-full',
-              child: Text('Go'),
-            ),
-          ],
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(sizeOf(tester).width, 400);
+      for (final String className in [
+        'w-full w-32 disabled:w-full',
+        'w-full w-32 disabled:w-full focus:w-32',
+      ]) {
+        await pump(
+          tester,
+          WDiv(
+            className: 'flex flex-row w-full',
+            children: [
+              WButton(
+                key: box,
+                disabled: true,
+                className: className,
+                child: const Text('Go'),
+              ),
+            ],
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: className);
+        expect(sizeOf(tester).width, 400, reason: className);
+      }
 
       await pump(tester, row('w-32 w-full'));
       expect(

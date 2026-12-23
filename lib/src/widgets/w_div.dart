@@ -1413,15 +1413,18 @@ class WDiv extends StatelessWidget {
   /// (`w-full md:w-32` from `md` on), which a share of the row would override.
   ///
   /// The row cannot see the states a child sets itself (a disabled button, a
-  /// hover), so the width counts only while it also holds with all of them on:
-  /// `w-full w-32 disabled:w-full` would be infinite outside the share.
+  /// hover), so the width counts only while it also holds with each of them
+  /// on: `w-full w-32 disabled:w-full` would be infinite outside the share.
+  /// One at a time finds every class behind a single state, since the last
+  /// active class of several states is also the last with its own state alone.
   static bool _setsFixedWidth(Widget child, BuildContext context) {
     final String className = _extractChildClassName(child)!;
     final Set<String>? states = _extractChildStates(child);
     bool fixedWith(Set<String>? states) =>
         WindParser.parse(className, context, states: states).width != null;
 
-    return fixedWith(states) && fixedWith({...?states, ..._ownStates});
+    return fixedWith(states) &&
+        _ownStates.every((String state) => fixedWith({...?states, state}));
   }
 
   /// The states a Wind widget turns on by itself.

@@ -128,7 +128,8 @@ class WFocusRegion extends StatefulWidget {
 ///
 /// A flex `WDiv` reads the layout classes of its direct children, and a marker
 /// between the two hides them, as any wrapper does. Give the marker a `WDiv`
-/// of its own there: `WDiv(className: 'flex-1', child: WFocusUncounted(...))`.
+/// of its own there, `WDiv(child: WFocusUncounted(...))`, with the child's
+/// layout classes on it when it has any.
 class WFocusUncounted extends StatelessWidget {
   /// The subtree whose focusable descendants are not counted.
   final Widget child;

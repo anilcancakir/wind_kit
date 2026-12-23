@@ -234,6 +234,9 @@ WText(
 | **Decoration** | `underline`, `line-through`, `no-underline` |
 | **Spacing** | `leading-{size}` (Line Height), `tracking-{size}` (Letter Spacing) |
 | **Overflow** | `truncate`, `text-ellipsis`, `line-clamp-{n}` |
+| **Width** | `w-full`, `w-1/2`, `w-{size}`, `max-w-{size}` |
+
+A text is as wide as its content. `w-full` or a fraction gives it that share of its parent, so `text-center` and `text-right` have room to align in: `WText('Done', className: 'w-full text-center')`. Where the parent sets no width (a plain `Row`, a horizontal scroll) the text keeps its content width. A height fraction (`h-full`) has no effect on a text.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

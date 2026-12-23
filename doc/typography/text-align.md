@@ -48,6 +48,8 @@ WDiv(
 | `text-start` | `TextAlign.start` | Align text to the start (direction-aware). |
 | `text-end` | `TextAlign.end` | Align text to the end (direction-aware). |
 
+An alignment needs a box wider than the line. In a column with `items-start` a text is only as wide as its content: add `w-full` to it.
+
 <a name="responsive-design"></a>
 ## Responsive Design
 

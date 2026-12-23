@@ -8,6 +8,7 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_span.dart';
+import 'wind_fraction_width.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
@@ -26,7 +27,8 @@ import 'wind_self_placement.dart';
 /// - **Colors:** `text-blue-500`, `text-opacity-50`, `text-[#FF0000]`
 /// - **Formatting:** `truncate`, `line-clamp-2`, `leading-loose`, `tracking-wide`
 /// - **Decoration:** `underline`, `line-through`
-/// - **Layout:** `p-4`, `m-2`, `flex-1` (when inside Flex)
+/// - **Layout:** `p-4`, `m-2`, `w-full`, `w-32`, `max-w-md`, `flex-1` (when
+///   inside Flex)
 ///
 /// ### Example Usage:
 ///
@@ -524,6 +526,20 @@ class WText extends StatelessWidget {
       widgetToBuild = Container(
         decoration: styles.decoration,
         constraints: constraints,
+        child: widgetToBuild,
+      );
+    }
+
+    // A fraction of the parent (`w-full`, `w-1/2`), inside the padding and the
+    // margin, which take their room from it. Without it a `w-full text-center`
+    // had only its own width to centre in (#446).
+    final double? widthFactor = styles.widthFactor;
+    if (widthFactor != null) {
+      logger.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
+      WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
+      widgetToBuild = WindFractionWidthBox(
+        factor: widthFactor,
+        limits: styles.constraints ?? const BoxConstraints(),
         child: widgetToBuild,
       );
     }

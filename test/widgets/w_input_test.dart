@@ -2023,6 +2023,286 @@ void main() {
       });
     });
 
+    group('Number input typed decimal mark', () {
+      // Focus first, then seed: taking focus moves the caret on its own.
+      Future<TextEditingController> pumpFocused(
+        WidgetTester tester, {
+        String? decimalSeparator = ',',
+        String text = '',
+        TextSelection? selection,
+        ValueChanged<String>? onChanged,
+      }) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WInput(
+              controller: controller,
+              type: InputType.number,
+              decimalSeparator: decimalSeparator,
+              onChanged: onChanged,
+            ),
+          ),
+        );
+
+        await tester.showKeyboard(find.byType(EditableText));
+        controller.value = TextEditingValue(
+          text: text,
+          selection: selection ?? TextSelection.collapsed(offset: text.length),
+        );
+        await tester.pump();
+
+        return controller;
+      }
+
+      // What the platform sends for one edit: the whole text and the caret.
+      Future<void> keyboardSends(
+        WidgetTester tester,
+        String text, {
+        required int caret,
+        TextRange composing = TextRange.empty,
+      }) async {
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: caret),
+            composing: composing,
+          ),
+        );
+        await tester.pump();
+      }
+
+      void expectField(
+        TextEditingController controller,
+        String text, {
+        required int caret,
+      }) {
+        expect(controller.text, text);
+        expect(controller.selection.isCollapsed, isTrue);
+        expect(controller.selection.baseOffset, caret);
+      }
+
+      testWidgets('a point typed into a comma field becomes the comma', (
+        tester,
+      ) async {
+        final List<String> changes = <String>[];
+        final controller = await pumpFocused(tester, onChanged: changes.add);
+
+        await keyboardSends(tester, '2', caret: 1);
+        await keyboardSends(tester, '2.', caret: 2);
+        expectField(controller, '2,', caret: 2);
+        expect(tester.testTextInput.editingState?['text'], '2,');
+
+        await keyboardSends(tester, '2,5', caret: 3);
+        expectField(controller, '2,5', caret: 3);
+        expect(changes, <String>['2', '2,', '2,5']);
+      });
+
+      testWidgets('a comma typed into a point field becomes the point', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(
+          tester,
+          decimalSeparator: '.',
+          text: '2',
+        );
+
+        await keyboardSends(tester, '2,', caret: 2);
+
+        expectField(controller, '2.', caret: 2);
+      });
+
+      // Each key lands behind what the field kept, as on a real keyboard.
+      Future<void> typeKeys(
+        WidgetTester tester,
+        TextEditingController controller,
+        String keys,
+      ) async {
+        for (final String key in keys.split('')) {
+          final String text = '${controller.text}$key';
+          await keyboardSends(tester, text, caret: text.length);
+        }
+      }
+
+      const Map<String, String> unstated = <String, String>{
+        '1,234': '1234',
+        '1,234.50': '1234.50',
+        '1,234,567': '1234567',
+      };
+      for (final MapEntry<String, String> entry in unstated.entries) {
+        testWidgets('a field with no stated mark reads ${entry.key} as '
+            '${entry.value}', (tester) async {
+          final controller = await pumpFocused(tester, decimalSeparator: null);
+
+          await typeKeys(tester, controller, entry.key);
+
+          expectField(controller, entry.value, caret: entry.value.length);
+        });
+      }
+
+      // The first `,` becomes the point, so any later mark is a second one.
+      const Map<String, String> statedPoint = <String, String>{
+        '1,234': '1.234',
+        '1,234.50': '1.23450',
+        '1,234,567': '1.234567',
+      };
+      for (final MapEntry<String, String> entry in statedPoint.entries) {
+        testWidgets('a field with a stated point reads ${entry.key} as '
+            '${entry.value}', (tester) async {
+          final controller = await pumpFocused(tester, decimalSeparator: '.');
+
+          await typeKeys(tester, controller, entry.key);
+
+          expectField(controller, entry.value, caret: entry.value.length);
+        });
+      }
+
+      testWidgets('a mark typed first is converted', (tester) async {
+        final controller = await pumpFocused(tester);
+
+        await keyboardSends(tester, '.', caret: 1);
+
+        expectField(controller, ',', caret: 1);
+      });
+
+      testWidgets('a mark typed in the middle leaves the caret behind it', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(
+          tester,
+          text: '25',
+          selection: const TextSelection.collapsed(offset: 1),
+        );
+
+        await keyboardSends(tester, '2.5', caret: 2);
+
+        expectField(controller, '2,5', caret: 2);
+      });
+
+      testWidgets('a mark typed over a selection replaces it', (tester) async {
+        final controller = await pumpFocused(
+          tester,
+          text: '2345',
+          selection: const TextSelection(baseOffset: 3, extentOffset: 1),
+        );
+
+        await keyboardSends(tester, '2.5', caret: 2);
+
+        expectField(controller, '2,5', caret: 2);
+      });
+
+      testWidgets('the other mark typed over the own mark keeps the text', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(
+          tester,
+          text: '2,5',
+          selection: const TextSelection(baseOffset: 1, extentOffset: 2),
+        );
+
+        await keyboardSends(tester, '2.5', caret: 2);
+
+        expectField(controller, '2,5', caret: 2);
+      });
+
+      testWidgets('a mark typed behind a minus is converted', (tester) async {
+        final controller = await pumpFocused(tester, text: '-');
+
+        await keyboardSends(tester, '-.', caret: 2);
+
+        expectField(controller, '-,', caret: 2);
+      });
+
+      testWidgets('a mark typed before a minus is refused', (tester) async {
+        final controller = await pumpFocused(
+          tester,
+          text: '-5',
+          selection: const TextSelection.collapsed(offset: 0),
+        );
+
+        await keyboardSends(tester, '.-5', caret: 1);
+
+        expectField(controller, '-5', caret: 0);
+      });
+
+      testWidgets('a second mark stays refused', (tester) async {
+        final controller = await pumpFocused(tester, text: '2,5');
+
+        await keyboardSends(tester, '2,5.', caret: 4);
+
+        expectField(controller, '2,5', caret: 3);
+      });
+
+      testWidgets('a longer insert with the other mark stays refused', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(tester);
+
+        await keyboardSends(tester, '1.234', caret: 5);
+        expectField(controller, '', caret: 0);
+
+        await keyboardSends(tester, '.5', caret: 2);
+        expectField(controller, '', caret: 0);
+      });
+
+      testWidgets('a longer insert over a selection stays refused', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(
+          tester,
+          text: '1234',
+          selection: const TextSelection(baseOffset: 0, extentOffset: 4),
+        );
+
+        await keyboardSends(tester, '12.4', caret: 4);
+
+        expect(controller.text, '1234');
+      });
+
+      testWidgets('deleting around a mark converts nothing', (tester) async {
+        final controller = await pumpFocused(tester, text: '2,5');
+
+        await keyboardSends(tester, '2,', caret: 2);
+        expectField(controller, '2,', caret: 2);
+
+        await keyboardSends(tester, '2', caret: 1);
+        expectField(controller, '2', caret: 1);
+
+        await keyboardSends(tester, '', caret: 0);
+        expectField(controller, '', caret: 0);
+      });
+
+      testWidgets('a mark typed into composing text keeps the range', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(tester, text: '2');
+
+        await keyboardSends(
+          tester,
+          '2.',
+          caret: 2,
+          composing: const TextRange(start: 0, end: 2),
+        );
+
+        expectField(controller, '2,', caret: 2);
+        expect(controller.value.composing, const TextRange(start: 0, end: 2));
+        expect(tester.testTextInput.editingState?['text'], '2,');
+      });
+
+      testWidgets('a mark typed after the text is assigned is converted', (
+        tester,
+      ) async {
+        final controller = await pumpFocused(tester);
+
+        // The value it assigns has no selection; the focused field adds one.
+        controller.text = '2';
+        await tester.pump();
+        await keyboardSends(tester, '2.', caret: 2);
+
+        expectField(controller, '2,', caret: 2);
+      });
+    });
+
     group('Selection Toolbar', () {
       testWidgets('renders Material-free localized buttons on selection', (
         tester,

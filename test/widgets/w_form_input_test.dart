@@ -432,6 +432,31 @@ void main() {
         expect(controller.text, '0,5');
       });
 
+      testWidgets('number type without a mark drops a typed comma', (
+        tester,
+      ) async {
+        final controller = TextEditingController(text: '1');
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Form(
+              child: WFormInput(controller: controller, type: InputType.number),
+            ),
+          ),
+        );
+
+        await tester.showKeyboard(find.byType(EditableText));
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: '1,',
+            selection: TextSelection.collapsed(offset: 2),
+          ),
+        );
+        await tester.pump();
+
+        expect(controller.text, '1');
+      });
+
       testWidgets('multiline type allows multiple lines', (tester) async {
         await tester.pumpWidget(
           wrapWithTheme(

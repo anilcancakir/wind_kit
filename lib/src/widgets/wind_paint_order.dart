@@ -132,19 +132,10 @@ class RenderPaintOrderStack extends RenderStack {
       ));
     }
 
-    // One constant widget can stand in the list twice, so an index is given
-    // away once.
-    final Set<int> taken = {};
     for (final RenderPaintPlace place in _places) {
       if (!place.isLifted) continue;
-      int index = 0;
-      while (index < _siblings.length &&
-          !(identical(_siblings[index], place.sibling.widget) &&
-              taken.add(index))) {
-        index++;
-      }
       layers.add((
-        rank: (zIndex: place.zIndex!, index: index),
+        rank: (zIndex: place.zIndex!, index: _indexOf(place)),
         box: place.child!,
         offset: place.localToGlobal(Offset.zero, ancestor: this),
       ));
@@ -155,6 +146,52 @@ class RenderPaintOrderStack extends RenderStack {
 
       return byZIndex != 0 ? byZIndex : a.rank.index.compareTo(b.rank.index);
     });
+  }
+
+  /// Where the child [place] belongs to stands in [_siblings].
+  ///
+  /// One constant widget can stand there twice. The tree then tells which one
+  /// it is, with the ones that are not lifted counted too.
+  int _indexOf(RenderPaintPlace place) {
+    final Widget sibling = place.sibling.widget;
+    final List<int> indices = [
+      for (final (int index, Widget child) in _siblings.indexed)
+        if (identical(child, sibling)) index,
+    ];
+    if (indices.length == 1) return indices.single;
+
+    return indices[_places
+        .where(
+          (RenderPaintPlace other) =>
+              !identical(other, place) &&
+              identical(other.sibling.widget, sibling) &&
+              _isBefore(other, place),
+        )
+        .length];
+  }
+
+  /// Whether [a] comes before [b] in the tree, neither being inside the other.
+  static bool _isBefore(RenderObject a, RenderObject b) {
+    RenderObject fromA = a;
+    RenderObject fromB = b;
+    while (!identical(a, b)) {
+      final int byDepth = a.depth.compareTo(b.depth);
+      if (byDepth >= 0) {
+        fromA = a;
+        a = a.parent!;
+      }
+      if (byDepth <= 0) {
+        fromB = b;
+        b = b.parent!;
+      }
+    }
+
+    RenderObject? first;
+    a.visitChildren((RenderObject child) {
+      if (identical(child, fromA) || identical(child, fromB)) first ??= child;
+    });
+
+    return identical(first, fromA);
   }
 
   @override

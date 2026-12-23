@@ -706,7 +706,8 @@ class WDiv extends StatelessWidget {
               _buildPositionedChild(child, context, stackAlignment),
             );
             positionedRanks.add((
-              zIndex: childStyles!.zIndex ?? 0,
+              zIndex:
+                  childStyles!.zIndex ?? _extractChildStyle(child)?.zIndex ?? 0,
               index: index,
             ));
           } else {

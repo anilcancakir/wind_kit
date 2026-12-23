@@ -153,6 +153,35 @@ void main() {
       );
     });
 
+    testWidgets('the z-* of an absolute sibling can come from its style', (
+      tester,
+    ) async {
+      const WindStyle style = WindStyle(zIndex: 50);
+      for (final Widget child in const [
+        WDiv(className: 'absolute inset-0 bg-[#00ff00]', style: style),
+        WText(' ', className: 'absolute inset-0 bg-[#00ff00]', style: style),
+      ]) {
+        expect(
+          await _paint(tester, [
+            const WDiv(className: 'w-10 h-10'),
+            child,
+            const WDiv(className: '$_scrim z-10'),
+          ]),
+          _green,
+        );
+      }
+
+      // A class of its own decides before the style, as in the child's build.
+      expect(
+        await _paint(tester, const [
+          WDiv(className: 'w-10 h-10'),
+          WDiv(className: 'absolute inset-0 z-0 bg-[#00ff00]', style: style),
+          WDiv(className: '$_scrim z-10'),
+        ]),
+        _red,
+      );
+    });
+
     testWidgets('an alias and the style argument count too', (tester) async {
       expect(
         await _paint(tester, const [
@@ -252,6 +281,48 @@ void main() {
         _red,
       );
       expect(await _colorAt(tester, const Offset(20, 50)), _green);
+    });
+
+    testWidgets('may be one constant listed twice, one of them mounted later', (
+      tester,
+    ) async {
+      const Widget row = WDiv(className: 'relative w-10 h-10 bg-[#00ff00]');
+      const Widget scrim = WDiv(className: _scrim);
+      const String box = 'relative flex flex-col';
+
+      // The row that is there stays the last one, so the first is mounted
+      // after it.
+      await _paint(tester, const [WText('First'), scrim, row], className: box);
+
+      expect(
+        await _paint(tester, const [row, scrim, row], className: box),
+        _red,
+      );
+      expect(await _colorAt(tester, const Offset(20, 50)), _green);
+    });
+
+    testWidgets('may be one constant listed twice, one of them lifted', (
+      tester,
+    ) async {
+      const Widget row = WDiv(
+        className: 'hover:relative w-10 h-10 bg-[#00ff00]',
+      );
+      await _paint(tester, const [
+        row,
+        WDiv(className: 'absolute top-0 left-0 w-5 h-20 bg-[#ff0000]'),
+        row,
+      ]);
+      const Offset onScrim = Offset(10, 60);
+      expect(await _colorAt(tester, onScrim), _red);
+
+      final TestGesture mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(30, 60));
+      await tester.pumpAndSettle();
+
+      expect(await _colorAt(tester, onScrim), _green);
     });
 
     testWidgets('is faded by its own opacity, not lifted out of it', (

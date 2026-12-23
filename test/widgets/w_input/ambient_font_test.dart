@@ -67,6 +67,23 @@ void main() {
       expect(fieldOf(tester).strutStyle.fontSize, isNull);
     });
 
+    testWidgets('sizes the placeholder as the typed text', (tester) async {
+      await pump(tester, const WInput(placeholder: 'Name'));
+      expect(paintedStyle(tester, 'Name').fontSize, kDefaultFontSize);
+
+      await pump(
+        tester,
+        const WInput(placeholder: 'Name', className: 'text-lg'),
+      );
+      expect(paintedStyle(tester, 'Name').fontSize, 18);
+
+      await pump(
+        tester,
+        const WInput(placeholder: 'Name', placeholderClassName: 'text-xs'),
+      );
+      expect(paintedStyle(tester, 'Name').fontSize, 12);
+    });
+
     testWidgets('gives the placeholder the same family and strut', (
       tester,
     ) async {
@@ -104,6 +121,35 @@ void main() {
       await tester.pumpWidget(app('Lora'));
       await tester.pumpAndSettle();
       expect(fieldOf(tester).style.fontFamily, 'Lora');
+    });
+  });
+
+  group('WInput under a font of a package', () {
+    testWidgets('names it once, typed text and placeholder', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(syncWithSystem: false),
+            child: const Scaffold(
+              body: DefaultTextStyle(
+                style: TextStyle(
+                  fontFamily: 'Brand',
+                  fontFamilyFallback: ['Rest'],
+                  package: 'ui',
+                ),
+                child: WInput(placeholder: 'Name'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final TextStyle hint = paintedStyle(tester, 'Name');
+
+      expect(fieldOf(tester).style.fontFamily, 'packages/ui/Brand');
+      expect(fieldOf(tester).style.fontFamilyFallback, ['packages/ui/Rest']);
+      expect(fieldOf(tester).strutStyle.fontFamily, 'packages/ui/Brand');
+      expect(hint.fontFamily, 'packages/ui/Brand');
+      expect(hint.fontFamilyFallback, ['packages/ui/Rest']);
     });
   });
 

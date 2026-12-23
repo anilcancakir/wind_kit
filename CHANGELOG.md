@@ -22,6 +22,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 - **An open `WKeyboardActions` toolbar follows a change of dark mode or text size.** `toolbarClassName` resolves against the widget's own context, so the change never marked the overlay entry and the toolbar kept its old colour until focus moved. `lib/src/widgets/w_keyboard_actions.dart`, `test/widgets/w_keyboard_actions_test.dart` (#438)
 - **A state that fades a `WImage` or a `WSvg` (`past:opacity-60`) no longer mounts the picture again.** The opacity wrapper came and went with the state; it now stays at full opacity while the state is off, as on `WDiv`, so a `WSvg` with `duration-*` fades on its first switch too. `lib/src/widgets/w_image.dart`, `lib/src/widgets/w_svg.dart`, `test/widgets/grayscale_test.dart` (#440)
+- **`WDatePicker` and `WFormDatePicker` show each day once in the month the clock goes back.** The grid stepped by 24 hours and that day has 25, so in New York November 2026 showed the 1st twice and put every later day under the wrong weekday. It now steps by the calendar. `lib/src/widgets/w_date_picker.dart`, `test/widgets/w_date_picker_clock_change_test.dart` (#442)
 
 ## [1.21.0] - 2026-12-23
 

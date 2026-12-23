@@ -79,19 +79,31 @@ class BackgroundParser implements WindParserInterface {
     r'^bg-gradient-to-(?<dir>t|tr|r|br|b|bl|l|tl)$',
   );
 
+  /// A signed decimal of at most six whole digits, so that none overflows to
+  /// infinity, which a shader matrix asserts on.
+  static const _decimal = r'-?(?:[0-9]{1,6}(?:\.[0-9]+)?|\.[0-9]+)';
+
   /// Regex for a gradient at a free angle: `bg-linear-[105deg]`.
   static final _linearAngleRegex = RegExp(
-    r'^bg-linear-\[(?<degrees>-?[0-9]*\.?[0-9]+)deg\]$',
+    r'^bg-linear-\[(?<degrees>'
+    '$_decimal'
+    r')deg\]$',
   );
 
   /// Regex for a radial gradient: `bg-radial`, `bg-radial-[at_50%_30%]`.
   static final _radialRegex = RegExp(
-    r'^bg-radial(?:-\[at_(?<x>-?[0-9]*\.?[0-9]+)%_(?<y>-?[0-9]*\.?[0-9]+)%\])?$',
+    r'^bg-radial(?:-\[at_(?<x>'
+    '$_decimal'
+    r')%_(?<y>'
+    '$_decimal'
+    r')%\])?$',
   );
 
   /// Regex for a stop position: `from-10%`, `via-[62.5%]`, `to-[-20%]`.
   static final _gradientPositionRegex = RegExp(
-    r'^(?<type>from|via|to)-(?:(?<percent>[0-9]+)%|\[(?<arbitrary>-?[0-9]*\.?[0-9]+)%\])$',
+    r'^(?<type>from|via|to)-(?:(?<percent>[0-9]{1,6})%|\[(?<arbitrary>'
+    '$_decimal'
+    r')%\])$',
   );
 
   /// Regex for gradient stops (from, via, to)
@@ -462,8 +474,9 @@ class BackgroundParser implements WindParserInterface {
         double.parse(radial.namedGroup('y') ?? '50') / 100,
       );
 
+      // The gradient's own centre stays constant: a transition interpolates it
+      // but switches the transform halfway, so a centre in both would drift.
       return (colors, stops) => RadialGradient(
-        center: center,
         radius: 1,
         colors: colors,
         stops: stops,
@@ -479,7 +492,8 @@ class BackgroundParser implements WindParserInterface {
   /// CSS raises a position below the one before it to that one, which makes a
   /// hard edge, and lets the ramp start or end outside the box. Flutter takes
   /// no stop outside 0 and 1, so the ramp is cut there, at the colour it has
-  /// reached.
+  /// reached. It also merges equal stops while it interpolates two gradients,
+  /// so the stops of a hard edge are kept a step apart.
   static ({List<Color> colors, List<double> stops}) _placeStops(
     List<Color> colors,
     List<double> positions,
@@ -490,12 +504,12 @@ class BackgroundParser implements WindParserInterface {
       rising.add(rising.isEmpty ? position : math.max(rising.last, position));
     }
     if (rising.first >= 0 && rising.last <= 1) {
-      return (colors: colors, stops: rising);
+      return (colors: colors, stops: _separateStops(rising));
     }
 
-    // 2. Cut the ramp at both edges of the box.
-    Color colorAt(double edge) {
-      final next = rising.indexWhere((position) => position > edge);
+    // 2. Cut the ramp at both edges of the box. [next] is the stop that ends
+    // the stretch reaching the edge from inside the box.
+    Color colorAt(double edge, int next) {
       if (next == -1) return colors.last;
       if (next == 0) return colors.first;
       final start = rising[next - 1];
@@ -513,9 +527,32 @@ class BackgroundParser implements WindParserInterface {
     ];
 
     return (
-      colors: [colorAt(0), for (final i in inside) colors[i], colorAt(1)],
-      stops: [0, for (final i in inside) rising[i], 1],
+      colors: [
+        colorAt(0, rising.indexWhere((position) => position > 0)),
+        for (final i in inside) colors[i],
+        colorAt(1, rising.indexWhere((position) => position >= 1)),
+      ],
+      stops: _separateStops([0, for (final i in inside) rising[i], 1]),
     );
+  }
+
+  /// [stops], rising within 0 and 1, with equal ones moved apart by a step far
+  /// below a pixel.
+  static List<double> _separateStops(List<double> stops) {
+    const step = 1e-5;
+    final result = [...stops];
+    for (var i = 1; i < result.length; i++) {
+      if (result[i] <= result[i - 1]) result[i] = result[i - 1] + step;
+    }
+
+    // The steps up can leave the box at 1, so the overrun moves back down.
+    var limit = 1.0;
+    for (var i = result.length - 1; i >= 0 && result[i] > limit; i--) {
+      result[i] = limit;
+      limit -= step;
+    }
+
+    return result;
   }
 }
 
@@ -561,9 +598,9 @@ class _CssAngle extends GradientTransform {
   int get hashCode => degrees.hashCode;
 }
 
-/// Stretches a [RadialGradient] of radius 1 around [center] into the ellipse
-/// CSS draws by default: in the proportions of the one touching the farthest
-/// sides, and passing through the farthest corner.
+/// Moves a centred [RadialGradient] of radius 1 to [center] and stretches it
+/// into the ellipse CSS draws by default: in the proportions of the one
+/// touching the farthest sides, and passing through the farthest corner.
 @immutable
 class _CssFarthestCorner extends GradientTransform {
   const _CssFarthestCorner(this.center);
@@ -588,7 +625,7 @@ class _CssFarthestCorner extends GradientTransform {
         1,
         1,
       )
-      ..translateByDouble(-point.dx, -point.dy, 0, 1);
+      ..translateByDouble(-bounds.center.dx, -bounds.center.dy, 0, 1);
   }
 
   @override

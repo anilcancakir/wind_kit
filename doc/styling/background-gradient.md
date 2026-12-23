@@ -94,7 +94,7 @@ The rules are those of CSS:
 
 ### Free Angle
 
-`bg-linear-[{n}deg]` takes any angle, negative ones too. The angle is the one CSS draws, so it stays 105 degrees on a wide box, where the corner directions (`bg-gradient-to-br`) run from corner to corner instead.
+`bg-linear-[{n}deg]` takes any angle, negative ones too. The angle is the one CSS draws, so it stays 105 degrees on a wide box, where the corner directions (`bg-gradient-to-br`) run from corner to corner instead. On a box with a border the gradient starts at the outer edge of the border, where CSS starts inside it.
 
 ```dart
 WDiv(className: 'bg-linear-[105deg] from-indigo-500 to-pink-500')
@@ -108,7 +108,7 @@ WDiv(className: 'bg-linear-[105deg] from-indigo-500 to-pink-500')
 WDiv(className: 'bg-radial-[at_50%_30%] from-sky-200 to-indigo-900 to-90%')
 ```
 
-A `transition` moves the colours and the stop positions. An angle changes halfway through instead of turning.
+A `transition` blends the colours of the two gradients. An angle and a radial centre switch halfway through instead of moving.
 
 ### Color Opacity
 

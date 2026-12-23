@@ -36,6 +36,7 @@ void main() {
     int height = 100,
     Brightness brightness = Brightness.light,
     Set<String> states = const {},
+    Duration? into,
   }) async {
     await tester.pumpWidget(
       wrapWithTheme(
@@ -46,6 +47,8 @@ void main() {
         brightness: brightness,
       ),
     );
+
+    if (into != null) await tester.pump(into);
 
     final RenderRepaintBoundary boundary = tester.renderObject(
       find
@@ -170,6 +173,55 @@ void main() {
         'bg-gradient-to-r from-[#ff0000] from-110% to-[#0000ff] to-150%',
       );
       expectColor(after(199, 50), red, reason: 'all stops after the box');
+
+      final edge = await paint(
+        tester,
+        'bg-gradient-to-r from-[#ff0000] from-[-100%] '
+        'via-[#00ff00] via-100% to-[#0000ff]',
+      );
+      expectColor(edge(199, 50), green, reason: 'a stop at exactly 100%');
+      expectColor(edge(1, 50), Color.lerp(red, green, 0.5)!, reason: 'half');
+    });
+  });
+
+  group('Transitions', () {
+    testWidgets('a radial centre stays put and then switches', (tester) async {
+      const String classes =
+          'duration-1000 ease-linear bg-radial-[at_10%_20%] '
+          'selected:bg-radial-[at_90%_80%] from-[#ff0000] to-[#0000ff]';
+
+      await paint(tester, classes);
+      final early = await paint(
+        tester,
+        classes,
+        states: {'selected'},
+        into: const Duration(milliseconds: 400),
+      );
+      expectColor(early(20, 20), red, reason: 'still at the old centre');
+
+      final late = await paint(
+        tester,
+        classes,
+        states: {'selected'},
+        into: const Duration(milliseconds: 200),
+      );
+      expectColor(late(180, 80), red, reason: 'at the new centre');
+    });
+
+    testWidgets('a hard edge holds for the whole transition', (tester) async {
+      const String classes =
+          'duration-1000 ease-linear bg-gradient-to-r from-[#ff0000] from-50% '
+          'to-[#0000ff] to-50% selected:to-[#00ff00]';
+
+      await paint(tester, classes);
+      final at = await paint(
+        tester,
+        classes,
+        states: {'selected'},
+        into: const Duration(milliseconds: 500),
+      );
+      expectColor(at(97, 50), red, reason: 'before the edge');
+      expectColor(at(102, 50), Color.lerp(blue, green, 0.5)!, reason: 'after');
     });
   });
 

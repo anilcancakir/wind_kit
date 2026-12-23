@@ -435,8 +435,42 @@ void main() {
       expect(
         gradient('bg-gradient-to-r from-red-500 from-60% via-white to-black')!
             .stops,
-        [0.6, 0.6, 1],
+        [0.6, closeTo(0.6, 0.001), 1],
       );
+    });
+
+    test('no two stops share a place, so a transition keeps the edge', () {
+      for (final String classes in [
+        'from-60% via-white via-20% to-0%',
+        'from-100%',
+        'from-100% via-white via-100%',
+        'from-0% to-0%',
+        'from-[-50%] via-white via-100% to-150%',
+      ]) {
+        final List<double> stops = gradient(
+          'bg-gradient-to-r from-red-500 to-black $classes',
+        )!.stops!;
+        expect(stops.first, greaterThanOrEqualTo(0), reason: '$stops');
+        expect(stops.last, lessThanOrEqualTo(1), reason: '$stops');
+        for (var i = 1; i < stops.length; i++) {
+          expect(stops[i], greaterThan(stops[i - 1]), reason: '$stops');
+        }
+      }
+    });
+
+    test('a number too long for a double is ignored', () {
+      final String huge = '9' * 400;
+      expect(gradient('bg-linear-[${huge}deg] from-red-500'), isNull);
+      expect(gradient('bg-radial-[at_$huge%_0%] from-red-500'), isNull);
+      expect(gradient('bg-radial-[at_0%_-$huge%] from-red-500'), isNull);
+      for (final String position in ['from-$huge%', 'from-[-$huge%]']) {
+        expect(
+          gradient('bg-gradient-to-r from-red-500 $position')!.stops,
+          isNull,
+        );
+      }
+      expect(gradient('bg-linear-[.5deg] from-red-500'), isNotNull);
+      expect(gradient('bg-linear-[33.33333333333deg] from-red-500'), isNotNull);
     });
 
     test('a value that is no percentage is ignored', () {

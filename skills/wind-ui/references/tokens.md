@@ -182,9 +182,12 @@ Colour tokens always need a `dark:` peer.
 | `bg-no-repeat` / `bg-repeat` / `bg-repeat-x` / `bg-repeat-y` | Image repeat |
 | `bg-[url(...)]` | Background image: asset paths and absolute file paths only (the `:` of `https://` is read as a prefix, so `bg-[url(https://...)]` is dropped silently) |
 | `bg-gradient-to-{t|tr|r|br|b|bl|l|tl}` | Gradient direction (8 cardinal + diagonal) |
+| `bg-linear-[{n}deg]` | Gradient at any angle, measured as in CSS (0 points up, clockwise) |
+| `bg-radial` / `bg-radial-[at_{x}%_{y}%]` | Radial gradient (CSS default: ellipse to the farthest corner) from the centre or a point |
 | `from-{family}-{shade}` / `from-[#hex]` / `from-{family}-{shade}/{N}` | Gradient start colour |
 | `via-{family}-{shade}` etc. | Gradient mid colour |
 | `to-{family}-{shade}` etc. | Gradient end colour |
+| `from-{n}%` / `via-{n}%` / `to-{n}%`, `from-[12.5%]` | Stop position, a class beside the colour (defaults 0, 50, 100). A scrim: `bg-gradient-to-t from-black from-10% via-black/60 via-40% to-transparent`. Out of order makes a hard edge; outside 0 to 100 is cut off by the box |
 
 Default colour families: `primary`, `slate`, `gray`, `zinc`, `neutral`, `stone`, `red`, `orange`, `amber`, `yellow`, `lime`, `green`, `emerald`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`, `purple`, `fuchsia`, `pink`, `rose`. Plus `white`, `black`, `transparent`.
 

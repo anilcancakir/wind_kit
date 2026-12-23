@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.53.0
+version: 2.54.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.20.x | Skill v2.53.0 (2026-12-22) -->
+<!-- wind_kit 1.20.x | Skill v2.54.0 (2026-12-23) -->
 
 # Wind UI
 
@@ -186,7 +186,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Position**: `relative` `absolute`. `top-N` `right-N` `bottom-N` `left-N` `inset-N` `inset-x-N` `inset-y-N`, negative `-top-N` `-inset-N`, arbitrary `top-[24px]` and `left-[50%]` (`top`/`bottom` of the `relative` box's height, `left`/`right` of its width). `fixed` / `sticky` are recognised by the parser but produce no visual effect.
 
-**Colours** (every line needs a `dark:` peer, except a colour that reads the same in both modes, see Core Law 2): `bg-{family}-{shade}` `bg-[#hex]` `bg-transparent` `bg-white` `bg-black`. Arbitrary hex takes 3, 4, 6 or 8 digits and alpha leads in the 4- and 8-digit forms (Flutter packs `AARRGGBB` where CSS writes `RRGGBBAA`): 50%-alpha red is `bg-[#80ff0000]`. Opacity modifier `/N` (0-100): `bg-red-500/50`. Same shape for `text-*` `border-*` `ring-*` `fill-*` `stroke-*` and the text-decoration colour `decoration-red-500/50`, and a bare shade defaults to 500 there: `bg-red` = `bg-red-500`. `shadow-*` needs the shade and a size preset: `shadow-lg shadow-primary-500` tints the preset; `shadow-red`, `shadow-primary` and a colour without a preset paint nothing, an opaque colour keeps the preset's alpha, and a translucent one (`/N` below 100, or `#AARRGGBB`) carries its own alpha to every layer. Gradients: `bg-gradient-to-{t|tr|r|br|b|bl|l|tl}` + `from-{c}-{shade}` `via-{c}-{shade}` `to-{c}-{shade}`.
+**Colours** (every line needs a `dark:` peer, except a colour that reads the same in both modes, see Core Law 2): `bg-{family}-{shade}` `bg-[#hex]` `bg-transparent` `bg-white` `bg-black`. Arbitrary hex takes 3, 4, 6 or 8 digits and alpha leads in the 4- and 8-digit forms (Flutter packs `AARRGGBB` where CSS writes `RRGGBBAA`): 50%-alpha red is `bg-[#80ff0000]`. Opacity modifier `/N` (0-100): `bg-red-500/50`. Same shape for `text-*` `border-*` `ring-*` `fill-*` `stroke-*` and the text-decoration colour `decoration-red-500/50`, and a bare shade defaults to 500 there: `bg-red` = `bg-red-500`. `shadow-*` needs the shade and a size preset: `shadow-lg shadow-primary-500` tints the preset; `shadow-red`, `shadow-primary` and a colour without a preset paint nothing, an opaque colour keeps the preset's alpha, and a translucent one (`/N` below 100, or `#AARRGGBB`) carries its own alpha to every layer. Gradients: `bg-gradient-to-{t|tr|r|br|b|bl|l|tl}` + `from-{c}-{shade}` `via-{c}-{shade}` `to-{c}-{shade}`, each placed with `from-10%` `via-[62.5%]` `to-90%`; also `bg-linear-[105deg]`, `bg-radial`, `bg-radial-[at_50%_30%]`.
 
 **Borders**: `border` `border-N` `border-t` `border-r` `border-b` `border-l` (there is no `border-x` or `border-y`: name the two sides). `border-solid` `border-dashed` `border-dotted` `border-none` (dashed and dotted take the width, colour and `rounded-*` classes; a dashed add tile or drop zone needs no `CustomPaint`). `rounded` `rounded-{sm|md|lg|xl|2xl|3xl|full|none}`, directional `rounded-t-lg` `rounded-tl-xl`, arbitrary `rounded-[6px]` / `rounded-[4.5]` / `rounded-t-[6px]` (pixels only: `%`, `rem` and negatives drop silently).
 

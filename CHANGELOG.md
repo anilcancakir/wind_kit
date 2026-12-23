@@ -10,6 +10,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- **A gradient stop takes a position (`from-10%`, `via-[62%]`, `to-90%`), and a gradient can run at any angle (`bg-linear-[105deg]`) or from a point (`bg-radial`, `bg-radial-[at_50%_30%]`).** A scrim that stays clear for a share of its height needed a native `DecoratedBox`. The syntax and the rules are Tailwind v4's: a position is a class of its own that takes `dark:` and state prefixes, one below the stop before it makes a hard edge, and one outside 0 to 100 is cut off by the box. The angle and the ellipse are fitted to the box when it is painted, because an `Alignment` turns an angle with the proportions of the box; both were compared with the CSS formulas by pixel on a 300 by 60 box. A gradient without a position is unchanged. `bg-linear-65`, `at_top`, `circle` and colour interpolation modifiers are not read. `lib/src/parser/parsers/background_parser.dart`, `test/widgets/w_div/gradient_paint_test.dart` (#417)
 - **`WFocusUncounted` marks a control a `WFocusRegion` can reach but does not count.** The region remembers a position as an index, so a control that is there on one visit and gone on the next (a promoted card, a notice in a rail) sent focus one control too far. Arrows and Tab still reach a marked control and the region returns to it while it is mounted. (`lib/src/widgets/w_focus_region.dart`) (#433)
 
 ## [1.20.2] - 2026-12-23

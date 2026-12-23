@@ -1,6 +1,6 @@
 # Background Gradient
 
-Utilities for creating linear gradients with customisable directions and colour stops.
+Utilities for creating linear and radial gradients with customisable directions, colour stops and stop positions.
 
 - [Basic Usage](#basic-usage)
 - [Quick Reference](#quick-reference)
@@ -48,9 +48,14 @@ If you only provide a `from` colour, the gradient will fade to transparent by de
 | `bg-gradient-to-bl` | Gradient to bottom left |
 | `bg-gradient-to-l` | Gradient to left |
 | `bg-gradient-to-tl` | Gradient to top left |
+| `bg-linear-[{n}deg]` | Gradient at any angle: 0 points up, clockwise |
+| `bg-radial` | Radial gradient from the centre |
+| `bg-radial-[at_{x}%_{y}%]` | Radial gradient from a point of the box |
 | `from-{color}` | Starting colour |
 | `via-{color}` | Middle colour |
 | `to-{color}` | Ending colour |
+| `from-{n}%` / `via-{n}%` / `to-{n}%` | Position of that stop |
+| `from-[{n}%]` / `via-[{n}%]` / `to-[{n}%]` | Position with a decimal or below zero |
 
 <a name="variants"></a>
 ## Variants
@@ -71,6 +76,39 @@ WDiv(className: 'bg-gradient-to-r from-green-400 to-blue-500')
 // Start, middle, and end colors
 WDiv(className: 'bg-gradient-to-r from-green-400 via-blue-500 to-purple-600')
 ```
+
+### Stop Positions
+
+A percentage places a stop along the gradient. It is a class of its own beside the colour, so either can change without the other. This scrim stays solid for the first tenth of the height and is clear at the top:
+
+```dart
+WDiv(className: 'absolute inset-0 bg-gradient-to-t from-black from-10% via-black/60 via-40% to-transparent')
+```
+
+The rules are those of CSS:
+
+- A position left out is 0% for `from`, 50% for `via` and 100% for `to`.
+- A `from` or `to` position without its colour places the default colour of that stop, which is transparent. A `via` position without a `via` colour does nothing.
+- A position below the one before it is raised to it, so `from-60% to-20%` is a hard edge at 60%.
+- A stop below 0% or above 100% lies outside the box, and the box shows the part of the gradient that falls inside it.
+
+### Free Angle
+
+`bg-linear-[{n}deg]` takes any angle, negative ones too. The angle is the one CSS draws, so it stays 105 degrees on a wide box, where the corner directions (`bg-gradient-to-br`) run from corner to corner instead.
+
+```dart
+WDiv(className: 'bg-linear-[105deg] from-indigo-500 to-pink-500')
+```
+
+### Radial Gradient
+
+`bg-radial` starts at the centre, and `bg-radial-[at_{x}%_{y}%]` at a point of the box. The gradient is an ellipse in the proportions of the box and reaches its last colour at the farthest corner, as in CSS.
+
+```dart
+WDiv(className: 'bg-radial-[at_50%_30%] from-sky-200 to-indigo-900 to-90%')
+```
+
+A `transition` moves the colours and the stop positions. An angle changes halfway through instead of turning.
 
 ### Color Opacity
 
@@ -97,6 +135,8 @@ Use `dark:` to specify different gradient colours for dark mode.
 ```dart
 WDiv(className: 'bg-gradient-to-r from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900')
 ```
+
+A position takes the same prefixes: `from-10% dark:from-30%`.
 
 <a name="arbitrary-values"></a>
 ## Arbitrary Values

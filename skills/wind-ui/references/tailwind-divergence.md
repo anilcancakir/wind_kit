@@ -203,10 +203,12 @@ Wind 1.0 is anchored to Tailwind v3 semantics for shadow / radius / blur / ring 
 | `blur-sm` | `blur` (Wind has no `blur-*` anyway) |
 | `rounded-xs` | `rounded-sm` |
 | `rounded-sm` | `rounded` |
-| `bg-linear-*` | `bg-gradient-*` |
-| `bg-linear-to-r` | `bg-gradient-to-r` |
+| `bg-linear-to-r` | `bg-gradient-to-r`. A corner direction (`-to-br`) runs from corner to corner; CSS turns it on a box that is not square |
+| `bg-linear-65` / `bg-linear-[65deg]` | only the bracket form in `deg`, `bg-linear-[65deg]`; it matches CSS on any box |
+| `from-10%` / `via-[62%]` | Same syntax, same semantics; a length (`from-[20px]`) drops silently |
+| gradient interpolation (`oklab`, `/oklch`) | always sRGB, no modifier; a fade to `transparent` passes through black, so fade a light colour to its own `/0` |
 | `bg-conic-*` | not implemented |
-| `bg-radial-*` | not implemented |
+| `bg-radial` / `bg-radial-[at_50%_30%]` | Same, with the centre in two percentages; keywords (`at_top`), `circle` and size forms drop silently |
 | `shrink-*` | only `shrink`, `shrink-0` and `flex-shrink` are wired; `flex-shrink-0` and numeric variants above 0 drop silently |
 | `grow-*` | only `grow`, `grow-0` and `flex-grow` are wired; `flex-grow-0` and numeric variants above 0 drop silently |
 | `outline-hidden` | not implemented (use `outline-none` if you need it; not wired either) |

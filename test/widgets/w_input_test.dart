@@ -2027,7 +2027,7 @@ void main() {
       // Focus first, then seed: taking focus moves the caret on its own.
       Future<TextEditingController> pumpFocused(
         WidgetTester tester, {
-        String decimalSeparator = ',',
+        String? decimalSeparator = ',',
         String text = '',
         TextSelection? selection,
         ValueChanged<String>? onChanged,
@@ -2111,6 +2111,51 @@ void main() {
 
         expectField(controller, '2.', caret: 2);
       });
+
+      // Each key lands behind what the field kept, as on a real keyboard.
+      Future<void> typeKeys(
+        WidgetTester tester,
+        TextEditingController controller,
+        String keys,
+      ) async {
+        for (final String key in keys.split('')) {
+          final String text = '${controller.text}$key';
+          await keyboardSends(tester, text, caret: text.length);
+        }
+      }
+
+      const Map<String, String> unstated = <String, String>{
+        '1,234': '1234',
+        '1,234.50': '1234.50',
+        '1,234,567': '1234567',
+      };
+      for (final MapEntry<String, String> entry in unstated.entries) {
+        testWidgets('a field with no stated mark reads ${entry.key} as '
+            '${entry.value}', (tester) async {
+          final controller = await pumpFocused(tester, decimalSeparator: null);
+
+          await typeKeys(tester, controller, entry.key);
+
+          expectField(controller, entry.value, caret: entry.value.length);
+        });
+      }
+
+      // The first `,` becomes the point, so any later mark is a second one.
+      const Map<String, String> statedPoint = <String, String>{
+        '1,234': '1.234',
+        '1,234.50': '1.23450',
+        '1,234,567': '1.234567',
+      };
+      for (final MapEntry<String, String> entry in statedPoint.entries) {
+        testWidgets('a field with a stated point reads ${entry.key} as '
+            '${entry.value}', (tester) async {
+          final controller = await pumpFocused(tester, decimalSeparator: '.');
+
+          await typeKeys(tester, controller, entry.key);
+
+          expectField(controller, entry.value, caret: entry.value.length);
+        });
+      }
 
       testWidgets('a mark typed first is converted', (tester) async {
         final controller = await pumpFocused(tester);

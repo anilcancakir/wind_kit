@@ -219,18 +219,20 @@ class WInput extends StatefulWidget {
   /// Input formatters to apply.
   final List<TextInputFormatter>? inputFormatters;
 
-  /// The one decimal mark an [InputType.number] field holds, `.` by default.
+  /// The one decimal mark an [InputType.number] field holds, `null` by default.
   ///
-  /// Pass the mark the user's locale writes (`,` in Turkish or German). A `.`
-  /// or `,` typed one at a time becomes this mark, since a number keyboard may
-  /// offer only the other one; pasted or autofilled text with the other mark is
-  /// refused. The field's text carries this mark: converting it to the `.` a
-  /// wire format expects is the caller's job. Ignored when [inputFormatters] is
-  /// given, since caller formatters replace the number filter entirely.
+  /// Pass the mark the user's locale writes (`,` in Turkish or German). Stating
+  /// it, `.` included, turns a `.` or `,` typed one at a time into this mark,
+  /// since a number keyboard may offer only the other one; a longer insert with
+  /// the other mark is refused. With `null` the field holds a `.` and drops a
+  /// typed `,`, so `1,234` reads `1234`. The field's text carries this mark:
+  /// converting it to the `.` a wire format expects is the caller's job.
+  /// Ignored when [inputFormatters] is given, since caller formatters replace
+  /// the number filter entirely.
   ///
   /// One character, never a digit, `+` or `-`: either would let the filter
   /// accept `1-2` as a number. Both rules are debug asserts.
-  final String decimalSeparator;
+  final String? decimalSeparator;
 
   /// Text capitalization behavior.
   ///
@@ -301,7 +303,7 @@ class WInput extends StatefulWidget {
     this.controller,
     this.states,
     this.inputFormatters,
-    this.decimalSeparator = '.',
+    this.decimalSeparator,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
     this.enableSuggestions = true,
@@ -309,7 +311,7 @@ class WInput extends StatefulWidget {
     this.suffix,
     this.semanticLabel,
   }) : assert(
-         decimalSeparator.length == 1,
+         decimalSeparator == null || decimalSeparator.length == 1,
          'decimalSeparator must be a single character.',
        ),
        assert(
@@ -1490,27 +1492,32 @@ class _WInputSelectionGestureDetectorBuilder
 }
 
 /// Restricts input to a signed decimal number: an optional leading minus, any
-/// number of digits, and at most one [WInput.decimalSeparator]. Allows the
-/// in-progress states a user types through (`-`, `1.`, `.5`, or `1,` and `,5`
-/// with a comma mark).
+/// number of digits, and at most one [WInput.decimalSeparator] (`.` when none is
+/// stated). Allows the in-progress states a user types through (`-`, `1.`, `.5`,
+/// or `1,` and `,5` with a comma mark).
 ///
-/// A `.` or `,` typed one at a time becomes the field's mark, because a number
-/// keyboard may offer only the other one. A longer insert is left alone, so a
-/// pasted `1.234` is never turned into another number.
+/// With a stated mark, a `.` or `,` typed one at a time becomes it, because a
+/// number keyboard may offer only the other one. A longer insert is left alone,
+/// so a pasted `1.234` is never turned into another number. Without one, a `,`
+/// is dropped, so `1,234` typed with a thousands comma reads `1234`.
 ///
 /// Applied by default for [InputType.number] (web included, where the keyboard
 /// type alone enforces nothing) unless the caller supplies their own
 /// [WInput.inputFormatters], which then take over entirely.
 class _SignedDecimalTextInputFormatter extends TextInputFormatter {
-  _SignedDecimalTextInputFormatter(String decimalSeparator)
+  _SignedDecimalTextInputFormatter(String? decimalSeparator)
     : assert(
-        !RegExp(r'[\d+-]').hasMatch(decimalSeparator),
+        decimalSeparator == null ||
+            !RegExp(r'[\d+-]').hasMatch(decimalSeparator),
         'decimalSeparator cannot be a digit, "+" or "-".',
       ),
       _separator = decimalSeparator,
-      _pattern = RegExp('^-?\\d*${RegExp.escape(decimalSeparator)}?\\d*\$');
+      _pattern = RegExp(
+        '^-?\\d*${RegExp.escape(decimalSeparator ?? '.')}?\\d*\$',
+      );
 
-  final String _separator;
+  /// The mark the caller stated; `null` converts nothing.
+  final String? _separator;
   final RegExp _pattern;
 
   @override
@@ -1529,6 +1536,8 @@ class _SignedDecimalTextInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
+    if (_separator == null) return newValue;
+
     // Assigning `controller.text` leaves no selection; typing then appends.
     final TextSelection selection = oldValue.selection.isValid
         ? oldValue.selection

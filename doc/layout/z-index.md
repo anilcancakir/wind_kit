@@ -68,6 +68,7 @@ WDiv(
 - Every `relative` box orders its own children only, so a `z-50` in an inner box never reaches over a sibling of that box. In CSS an inner box with no `z-index` lets it through.
 - An in-flow child is a `WDiv`, a `WText`, a `WButton`, or a widget that builds one of them directly (a `WCard`, your own component). Put any other widget in a `WDiv(className: 'relative')`.
 - A child keeps its state when its `z-*` changes, by a state class, a breakpoint or a new value. An in-flow child has to name `relative` or a `z-*` all along for that, so toggle `z-auto` and `z-10`, not no class and `z-10`.
+- Inside one merged control (a `WAnchor` around a `relative` title and a plain subtitle) a screen reader reads the lifted text after its plain siblings. Mark both `relative` or give the control a `semanticLabel`.
 
 <a name="quick-reference"></a>
 ## Quick Reference

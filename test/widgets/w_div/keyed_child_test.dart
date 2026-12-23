@@ -7,6 +7,9 @@ import 'package:wind_kit/wind_kit.dart';
 /// `Positioned`). Flutter matches siblings by the key of the outermost widget,
 /// so without a key on that wrapper a keyed child was matched by position and
 /// lost its State when a sibling before it came or went (#421).
+///
+/// A block `WDiv` returns its only child directly, so a keyed child also has to
+/// keep its State while the list goes between one child and several (#424).
 void main() {
   setUp(WindParser.clearCache);
 
@@ -190,6 +193,184 @@ void main() {
     );
   });
 
+  group('a block WDiv', () {
+    Future<void> pumpBlock(WidgetTester tester, List<Widget> children) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: 400, child: WDiv(children: children)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    const Widget error = SizedBox(height: 1);
+    Widget field() => const _Field(key: ValueKey<String>('field'));
+
+    testWidgets('keeps a keyed child from one child to two and back', (
+      tester,
+    ) async {
+      await pumpBlock(tester, [field()]);
+      final _FieldState state = tester.state(find.byType(_Field));
+      state.node.requestFocus();
+      await tester.pump();
+
+      for (final List<Widget> children in [
+        [error, field()],
+        [field()],
+        [field(), error],
+        [field()],
+      ]) {
+        await pumpBlock(tester, children);
+
+        expect(tester.state(find.byType(_Field)), same(state));
+        expect(state.node.hasFocus, isTrue);
+      }
+    });
+
+    testWidgets('keeps unkeyed siblings when a keyed one is added', (
+      tester,
+    ) async {
+      await pumpBlock(tester, [const _Field(), error]);
+      final _FieldState state = tester.state(find.byType(_Field));
+
+      await pumpBlock(tester, [
+        const _Field(),
+        error,
+        const SizedBox(key: ValueKey<String>('later'), height: 1),
+      ]);
+
+      expect(tester.state(find.byType(_Field)), same(state));
+    });
+
+    testWidgets('gives an unkeyed only child no Column', (tester) async {
+      await pumpBlock(tester, [const _Field()]);
+
+      expect(find.byType(Column), findsNothing);
+    });
+
+    testWidgets('reports two siblings with one key', (tester) async {
+      await pumpBlock(tester, [field(), field()]);
+
+      expect(
+        tester.takeException().toString(),
+        contains('Duplicate keys found'),
+      );
+    });
+  });
+
+  group('a keyed only child of a block WDiv is laid out as an unkeyed one', () {
+    const layouts = <({String name, String parent, BoxConstraints limits})>[
+      (
+        name: 'under tight constraints',
+        parent: '',
+        limits: BoxConstraints.tightFor(width: 200, height: 100),
+      ),
+      (
+        name: 'under loose constraints',
+        parent: '',
+        limits: BoxConstraints(maxWidth: 200, maxHeight: 100),
+      ),
+      (
+        name: 'with items-center',
+        parent: 'items-center',
+        limits: BoxConstraints.tightFor(width: 200, height: 100),
+      ),
+      (
+        name: 'with a box around it',
+        parent: 'bg-red-500 p-2 w-full',
+        limits: BoxConstraints(maxWidth: 200, maxHeight: 100),
+      ),
+    ];
+
+    for (final (:name, :parent, :limits) in layouts) {
+      for (final String child in ['', 'w-full', 'h-full', 'w-10 h-4']) {
+        testWidgets('$name, child "$child"', (tester) async {
+          Future<(Rect, Rect)> rects(Key? key) async {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: WindTheme(
+                  data: WindThemeData(),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ConstrainedBox(
+                      constraints: limits,
+                      child: WDiv(
+                        className: parent,
+                        children: [
+                          WDiv(
+                            key: key,
+                            className: child,
+                            child: const _Field(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            expect(tester.takeException(), isNull);
+
+            return (
+              tester.getRect(find.byType(WDiv).first),
+              tester.getRect(find.byType(_Field)),
+            );
+          }
+
+          final unkeyed = await rects(null);
+
+          expect(await rects(const ValueKey<String>('a')), unkeyed);
+        });
+      }
+    }
+
+    for (final Widget Function(Key?) build in [
+      (Key? key) => WDiv(key: key, className: 'flex-1', child: const _Field()),
+      (Key? key) => Expanded(key: key, child: const _Field()),
+    ]) {
+      final String name = build(null).runtimeType.toString();
+
+      testWidgets('a flex child ($name) still fills the outer Column', (
+        tester,
+      ) async {
+        Future<Rect> rect(Key? key) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: WindTheme(
+                data: WindThemeData(),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 200,
+                    height: 100,
+                    child: Column(
+                      children: [
+                        WDiv(children: [build(key)]),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+
+          return tester.getRect(find.byType(_Field));
+        }
+
+        final Rect unkeyed = await rect(null);
+
+        expect(unkeyed.height, 100);
+        expect(await rect(const ValueKey<String>('a')), unkeyed);
+      });
+    }
+  });
+
   testWidgets('two siblings with one key are reported, as in a Column', (
     tester,
   ) async {
@@ -240,7 +421,7 @@ void main() {
 /// Holds a focus node, so a remount shows both as another State and as lost
 /// focus.
 class _Field extends StatefulWidget {
-  const _Field();
+  const _Field({super.key});
 
   @override
   State<_Field> createState() => _FieldState();

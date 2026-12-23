@@ -210,6 +210,56 @@ void main() {
     });
 
     group('Flex Shrink & Baseline', () {
+      test('flex-loose-N sets a loose fit of weight N', () {
+        final styles = parser.parse(WindStyle(), ['flex-loose-5'], context);
+        expect(styles.flexFit, FlexFit.loose);
+        expect(styles.flexLooseWeight, 5);
+        expect(styles.flex, isNull);
+      });
+
+      test('the last flex token decides the share', () {
+        for (final (List<String> classes, int? flex, FlexFit? fit, int? weight)
+            in [
+              (['flex-loose-5', 'flex-loose-2'], null, FlexFit.loose, 2),
+              (['flex-loose-5', 'shrink'], null, FlexFit.loose, 1),
+              (['flex-loose-5', 'flex-auto'], null, FlexFit.loose, 1),
+              (['flex-initial', 'flex-loose-5'], null, FlexFit.loose, 5),
+              (['flex-1', 'flex-loose-5'], null, FlexFit.loose, 5),
+              (['flex-loose-5', 'grow-0'], null, FlexFit.loose, 5),
+              (['flex-loose-5', 'shrink-0'], null, null, null),
+              (['flex-loose-5', 'flex-none'], null, null, null),
+              (['shrink-0', 'flex-loose-5'], null, FlexFit.loose, 5),
+              (['flex-loose-5', 'flex-2'], 2, FlexFit.loose, 5),
+            ]) {
+          final styles = parser.parse(WindStyle(), classes, context);
+          expect(styles.flex, flex, reason: '$classes');
+          expect(styles.flexFit, fit, reason: '$classes');
+          expect(styles.flexLooseWeight, weight, reason: '$classes');
+        }
+      });
+
+      test('a weight that is no whole number sets nothing', () {
+        for (final String token in [
+          'flex-loose',
+          'flex-loose-x',
+          'flex-loose-[5]',
+        ]) {
+          final styles = parser.parse(WindStyle(), [token], context);
+          expect(styles, WindStyle(), reason: token);
+        }
+      });
+
+      test('shrink-[N] stays unknown: CSS reads the number another way', () {
+        expect(parser.canParse('shrink-[5]'), isFalse);
+      });
+
+      test('a plain class resets the weight of a base style', () {
+        const base = WindStyle(flexFit: FlexFit.loose, flexLooseWeight: 5);
+        expect(parser.parse(base, ['shrink'], context).flexLooseWeight, 1);
+        expect(parser.parse(base, ['p-4'], context).flexLooseWeight, 5);
+        expect(base, isNot(const WindStyle(flexFit: FlexFit.loose)));
+      });
+
       test('shrink -> FlexFit.loose', () {
         final styles = parser.parse(WindStyle(), ['shrink'], context);
         expect(styles.flexFit, FlexFit.loose);

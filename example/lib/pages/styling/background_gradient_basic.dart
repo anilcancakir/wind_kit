@@ -53,6 +53,29 @@ class BackgroundGradientBasicExamplePage extends StatelessWidget {
           ),
         ),
         ExampleSection(
+          title: 'Stop Positions',
+          description: 'from-{n}%, via-{n}% and to-{n}% place each stop. This scrim stays solid at the foot and clears at the top.',
+          child: WDiv(
+            className: 'h-40 rounded-lg bg-gradient-to-t from-slate-900 from-10% via-slate-900/60 via-40% to-slate-900/0 flex items-end p-3',
+            child: const WText(
+              'from-10% via-40%',
+              className: 'text-white font-mono text-sm',
+            ),
+          ),
+        ),
+        ExampleSection(
+          title: 'Free Angle and Radial',
+          description: 'bg-linear-[{n}deg] takes any angle; bg-radial and bg-radial-[at_{x}%_{y}%] draw from a point.',
+          child: WDiv(
+            className: 'grid grid-cols-1 sm:grid-cols-3 gap-3',
+            children: const [
+              _DirTile(label: '[105deg]', cls: 'bg-linear-[105deg]'),
+              _DirTile(label: 'radial', cls: 'bg-radial'),
+              _DirTile(label: '[at_50%_30%]', cls: 'bg-radial-[at_50%_30%]'),
+            ],
+          ),
+        ),
+        ExampleSection(
           title: 'Dark Mode Pair',
           description: 'Define separate gradient stops for light and dark with dark: prefixes.',
           child: WDiv(

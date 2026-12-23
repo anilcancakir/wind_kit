@@ -821,10 +821,21 @@ class WindParser {
   ///
   /// The token is still dropped from output; this only surfaces the drop.
   static void _warnUnknownToken(String className) {
-    if (_warnedAliases.add('unknown:$className')) {
-      debugPrint("Wind: unknown className '$className' was ignored.");
-    }
+    if (!_warnedAliases.add('unknown:$className')) return;
+
+    final weight = _shrinkFactorRegex.firstMatch(className)?.group(1);
+    final hint = weight == null
+        ? ''
+        : ' Flutter has no shrink factor; for a share of the free space that '
+              "a child may leave unused, write 'flex-loose-$weight' (a larger "
+              'number is a larger share).';
+    debugPrint("Wind: unknown className '$className' was ignored.$hint");
   }
+
+  /// Tailwind's `shrink-5` and `shrink-[5]`.
+  static final RegExp _shrinkFactorRegex = RegExp(
+    r'^shrink-\[?([1-9][0-9]*)\]?$',
+  );
 
   /// Resolves prefixed classes based on the current [WindContext].
   ///

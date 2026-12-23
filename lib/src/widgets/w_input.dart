@@ -5,10 +5,13 @@ import 'package:flutter/rendering.dart' show RenderEditable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../parser/class_tokens.dart';
 import '../parser/wind_class_facts.dart';
+import '../parser/wind_context.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
+import '../state/wind_input_flex_scope.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_helpers.dart';
@@ -1173,15 +1176,28 @@ class _WInputState extends State<WInput>
 
     // Apply Flexible/Expanded wrapper if flex-auto or flex-1 is present
     // This allows WInput to properly expand in flex containers
-    if (_flexShape(restStyles) != _flexShape(focusStyles)) {
+    final bool rowShrinks = WindInputFlexScope.covers(context, widget);
+    if (rowShrinks || _flexShape(restStyles) != _flexShape(focusStyles)) {
       // A `focus:flex-1` is a flex child only while focused. `Flexible` with a
       // zero flex and loose fit is how a plain child already sits in a flex, so
       // the wrapper stays and only the flex it carries changes. `flex-auto`,
-      // `flex-initial` and `shrink` set a fit and no factor, which `Flexible`
-      // reads as 1, the same as the unwrapped branch below.
+      // `flex-initial` and `shrink` set a fit and a `flexLooseWeight`, as in
+      // the last branch below. In a row that shrinks its children, an input
+      // without a share of its own takes the one the row gives them all.
+      final int idleFlex =
+          rowShrinks &&
+              !_keepsWidth(
+                styles,
+                _isFocused ? focusStates : restStates,
+                windTheme,
+              )
+          ? 1
+          : 0;
       WindPerfCounters.recordWrapperEmission('Flexible');
       result = Flexible(
-        flex: styles.flex ?? (styles.flexFit != null ? 1 : 0),
+        flex:
+            styles.flex ??
+            (styles.flexFit != null ? styles.flexLooseWeight ?? 1 : idleFlex),
         fit: styles.flex != null
             ? FlexFit.tight
             : styles.flexFit ?? FlexFit.loose,
@@ -1192,7 +1208,11 @@ class _WInputState extends State<WInput>
       result = Expanded(flex: styles.flex!, child: result);
     } else if (styles.flexFit != null) {
       WindPerfCounters.recordWrapperEmission('Flexible');
-      result = Flexible(fit: styles.flexFit!, child: result);
+      result = Flexible(
+        flex: styles.flexLooseWeight ?? 1,
+        fit: styles.flexFit!,
+        child: result,
+      );
     }
 
     // Directionality guarantee: provide a default TextDirection.ltr when no
@@ -1204,6 +1224,31 @@ class _WInputState extends State<WInput>
     }
 
     return result;
+  }
+
+  /// Whether `shrink-0` or `flex-none` is active and there is a width to keep.
+  ///
+  /// An input fills what it is given, so in a row, which sets a child without
+  /// flex no bound, one without a width of its own cannot be laid out.
+  bool _keepsWidth(
+    WindStyle styles,
+    Set<String> states,
+    WindThemeData? windTheme,
+  ) {
+    final bool hasWidth =
+        styles.width != null || (styles.constraints?.hasBoundedWidth ?? false);
+    if (!hasWidth || windTheme == null) return false;
+
+    final String className = WindParser.expandedClassName(
+      widget.className!,
+      windTheme,
+    );
+    if (!WindClassFacts.of(className).neverShrinks) return false;
+
+    return WindParser.resolveClasses(
+      classTokens(className),
+      WindContext.build(context, states: states),
+    ).any((String token) => token == 'shrink-0' || token == 'flex-none');
   }
 
   /// Which flex wrapper a style asks for: `flex-*` or a `flex-auto` style fit.

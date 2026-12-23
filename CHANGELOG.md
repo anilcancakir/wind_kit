@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`grayscale`, `grayscale-0` and `grayscale-[0.5]` draw a `WDiv`, `WButton`, `WImage` or `WSvg` without its colour, behind every prefix (`past:grayscale`, `hover:grayscale-0`, `dark:grayscale`).** One filter with the factors of the CSS filter (Rec. 709) covers the box, border, ring, shadow and children; `opacity-*` and `scale-*` apply to the result, a `WSvg` is tinted first, and a `WImage` greys its placeholder and error builder too. The amount animates under `duration-*`, and under reduced motion as well, since it moves nothing. A value outside 0 to 1, a percentage or a named step (`grayscale-50`) is dropped rather than clamped. Each filtered element is painted into a buffer of its own on every frame, so in a long list put one class on the group. Flutter's `ColorFiltered` was rejected: it pushes a layer whatever its filter, and adding or removing it remounts the child, while this one keeps its place in the tree for every prefix and pushes a layer only above 0. `lib/src/parser/parsers/grayscale_parser.dart`, `lib/src/widgets/wind_grayscale.dart`, `lib/src/parser/wind_parser.dart`, `lib/src/parser/wind_style.dart`, `lib/src/widgets/w_div.dart`, `lib/src/widgets/w_button.dart`, `lib/src/widgets/w_image.dart`, `lib/src/widgets/w_svg.dart`, `test/widgets/grayscale_test.dart`, `doc/styling/grayscale.md`, `example/lib/pages/effects/grayscale.dart` (#440)
+
 ## [1.21.0] - 2026-12-23
 
 ### Added

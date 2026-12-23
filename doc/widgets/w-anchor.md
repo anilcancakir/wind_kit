@@ -59,6 +59,10 @@ const WAnchor({
   Set<String>? states,
   MouseCursor? mouseCursor,
   String? semanticLabel,
+  bool? selected,
+  bool? toggled,
+  bool? checked,
+  bool? expanded,
   bool trackFocus = true,
   FocusNode? focusNode,
   bool autofocus = false,
@@ -78,6 +82,7 @@ const WAnchor({
 | `states` | `Set<String>?` | `null` | Custom states for dynamic styling (e.g., `{'selected'}`). They reach `WDiv` and `WButton` descendants only, and a `WDiv` sees them only while its className has no `hover:`, `focus:` or `active:` class (such a `WDiv` wraps itself in its own anchor, which shadows this one). `WText` ignores them. |
 | `mouseCursor` | `MouseCursor?` | `null` | Custom cursor. Defaults to click when interactive, basic when disabled, and `MouseCursor.defer` when the anchor has no gesture, so a styling wrapper keeps the cursor of the control around it. |
 | `semanticLabel` | `String?` | `null` | Accessible name for icon-only controls. When set, excludes the child subtree from semantics so the label overrides any child text; prefer it for icon-only controls rather than controls that already expose readable text. |
+| `selected`, `toggled`, `checked`, `expanded` | `bool?` | `null` | The state assistive technology reads on the control's node; `null` says nothing. See [Accessibility](#accessibility). |
 | `trackFocus` | `bool` | `true` | Whether a gestureless anchor installs a focus node. `WDiv` passes `false` when its className has no `focus:` class. Ignored when the anchor has a gesture, which always keeps its node, and when `focusNode` or `autofocus` is given. |
 | `focusNode` | `FocusNode?` | `null` | A node you own, to request, move or read focus from outside. The anchor attaches to it and never disposes it; with `null` it creates and disposes a node of its own. Giving one installs the `Focus` even on a gestureless anchor with `trackFocus: false`. While attached, the anchor sets the node's `canRequestFocus` (false whenever it is disabled), and the node keeps that value after the anchor lets go. |
 | `autofocus` | `bool` | `false` | Takes focus on the first frame, only when nothing in the focus scope is focused (as `Focus.autofocus`). A disabled anchor ignores it and does not ask again once enabled: the request belongs to the mount. |
@@ -279,11 +284,28 @@ WindTheme(
 
 A `WAnchor` that carries a gesture (`onTap`, `onLongPress` or `onDoubleTap`) publishes one `Semantics(button: true)` node, and `MergeSemantics` folds the child's text into it so the control gets its name from what it renders. Pass `semanticLabel` when the child has no readable text, such as an icon-only anchor; that label replaces the child subtree rather than concatenating with it.
 
-A `WAnchor` with no gesture **and no `semanticLabel`** publishes nothing of its own. It is the state propagator in that mode, which is how `WDiv` uses it to serve `hover:`, `focus:` and `active:` classes (the auto-wrap never passes a label), and a decorative surface must not announce itself as a button with no action behind it.
+A `WAnchor` with no gesture, **no `semanticLabel` and none of the four states below** publishes nothing of its own. It is the state propagator in that mode, which is how `WDiv` uses it to serve `hover:`, `focus:` and `active:` classes (the auto-wrap never passes a label), and a decorative surface must not announce itself as a button with no action behind it.
 
 `semanticLabel` is the exception, and deliberately so: setting it always publishes the named button node, gestures or not. It is how a DISABLED control still tells assistive technology that a control is there and currently unavailable, which is information the user needs. That makes the label a statement of intent rather than a formatting choice: set it on a control, never on decoration.
 
 A labelled anchor stays a keyboard stop for assistive technology and the browser: its node carries the focusable flag, reports focus while the anchor has it, and answers the semantics focus action by taking focus. On Flutter web that is what gives the node a `tabindex`, so Tab reaches a labelled back link or icon button. A disabled anchor, a styling wrapper with no focus node, and an anchor under an ancestor with `descendantsAreFocusable: false` stay out of the focus order. When the ancestor allows focus again, the anchor rejoins on its next rebuild or focus event, as the framework's own `Focus` does. On iOS the focus action is not exposed (the framework's own `Focus` leaves it off there), while the node still reports its focus state.
+
+A labelled anchor is a node of its own: beside a text in a list item or a card, the text and the control are read one after the other, not as one button named after both.
+
+Say the state of a control with `selected`, `toggled`, `checked` or `expanded`. They go on its own node, labelled or not:
+
+```dart
+WAnchor(
+  onTap: toggle,
+  semanticLabel: 'Favourite',
+  toggled: isFavourite,
+  child: const WIcon(Icons.star_outlined),
+)
+```
+
+They do not turn on a `selected:` or `checked:` class; that is what `states` is for. Any of them, `false` included, makes a button node of an anchor with no gesture.
+
+An outer `Semantics(selected: ..., child: WAnchor(semanticLabel: ...))` still folds into the control's node: the anchor gives up its own node when an annotation is directly around it, or when one with a `selected`, `toggled`, `checked` or `expanded` is around the row it stands in. The text beside such a wrapper folds in too, so prefer the properties. Around an anchor without a label the wrapper stays outside its node; there only the properties work.
 
 ```dart
 // One button node named "Save".

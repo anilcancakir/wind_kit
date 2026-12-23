@@ -257,7 +257,7 @@ Apply via `ColorFilter.mode(color, BlendMode.srcIn)`. The `preserve-colors` toke
 
 ### `WAnchor`
 
-Low-level state propagator. Tracks hover, focus and press; provides `WindAnchorStateProvider` to descendants. Emits `Semantics(button: true)` for accessibility / E2E **when it carries a gesture, or when `semanticLabel` is set**. A gestureless, unlabelled anchor (what `WDiv` auto-wraps into for `hover:` / `focus:` / `active:`) publishes no node of its own, so a hoverable card announces as its content instead of as a button with no tap action behind it. An explicit `semanticLabel` always publishes the node, which is how a disabled control still reports that it exists and is unavailable; set it on a control, never on decoration.
+Low-level state propagator. Tracks hover, focus and press; provides `WindAnchorStateProvider` to descendants. Emits `Semantics(button: true)` for accessibility / E2E **when it carries a gesture, or when `semanticLabel`, `selected`, `toggled`, `checked` or `expanded` is set**. A gestureless, unlabelled anchor (what `WDiv` auto-wraps into for `hover:` / `focus:` / `active:`) publishes no node of its own, so a hoverable card announces as its content instead of as a button with no tap action behind it. An explicit `semanticLabel` always publishes the node, which is how a disabled control still reports that it exists and is unavailable; set it on a control, never on decoration.
 
 ```dart
 const WAnchor({
@@ -270,6 +270,10 @@ const WAnchor({
   Set<String>? states,
   MouseCursor? mouseCursor,           // click with gestures, basic when disabled, MouseCursor.defer with none
   String? semanticLabel,              // accessible name for icon-only anchors (no child text for Semantics to absorb)
+  bool? selected,                     // these four: the state read on the control's own node; no class turns on (that is `states`)
+  bool? toggled,
+  bool? checked,
+  bool? expanded,
   bool trackFocus = true,             // gestureless only: false drops the Focus node (WDiv passes false without focus:)
   FocusNode? focusNode,               // caller-owned, never disposed by the anchor; installs Focus even when gestureless
   bool autofocus = false,             // takes focus on the first frame when nothing in scope has it
@@ -279,8 +283,10 @@ const WAnchor({
 Three accessibility paths, checked in this order:
 
 1. `semanticLabel != null`: `Semantics(button: true, enabled: !isDisabled, label: semanticLabel, onTap/onLongPress lifted, excludeSemantics: true)` → the rest below. The label replaces the child subtree rather than concatenating with it, and the node is published whether or not a gesture exists. The node also carries `focusable`, `focused` (the anchor's primary focus) and the focus action, lifted from the excluded `Focus`, so Flutter web gives it a `tabindex` and Tab reaches it. A disabled anchor, one that installs no `Focus`, and one under an ancestor with `descendantsAreFocusable: false` (the node's effective `canRequestFocus`, read on each rebuild or focus event, as `Focus` does) are not focusable. The focus action is not exposed on iOS; the node still reports its focus state there.
-2. No label and no gesture: no node of its own.
-3. No label, with a gesture: `MergeSemantics` → `Semantics(button: true, enabled: !isDisabled)` → the rest below.
+2. No label, no gesture and no stated `selected` / `toggled` / `checked` / `expanded`: no node of its own.
+3. No label, with a gesture or a stated one of those four: `MergeSemantics` → `Semantics(button: true, enabled: !isDisabled, ...)` → the rest below.
+
+A labelled control is a node of its own, so a text beside it is read apart. It gives that up, and folds upwards, for an annotation directly around it (`Semantics(selected: x, child: WAnchor(semanticLabel: ...))`) and for a `selected` / `toggled` / `checked` / `expanded` annotation around its row. Prefer the properties over such a wrapper: they keep the text beside the control apart, and they are the only form that works on an unlabelled anchor.
 
 The rest, in all three: `MouseRegion(onEnter/onExit)` → `WindAnchorStateProvider` (broadcasts hover/focus/press/disabled state) → optional `GestureDetector` and `Actions` (both only if any callback is non-null) → `Focus` (with a gesture, or when `trackFocus` is true, or when `focusNode` / `autofocus` is given) → `child`.
 
@@ -316,6 +322,10 @@ const WButton({
   Color? loadingColor,               // explicit override; otherwise contrast-detected
   Set<String>? states,
   String? semanticLabel,             // accessible name for icon-only buttons (no child text for Semantics to absorb)
+  bool? selected,                    // these four as on WAnchor: the state read on the button's node
+  bool? toggled,
+  bool? checked,
+  bool? expanded,
   FocusNode? focusNode,              // caller-owned, never disposed by the button; forwarded to WAnchor
   bool autofocus = false,            // takes focus on mount only when nothing in scope is focused; forwarded to WAnchor
 })

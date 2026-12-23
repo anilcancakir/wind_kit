@@ -55,6 +55,10 @@ const WButton({
   Color? loadingColor,
   Set<String>? states,
   String? semanticLabel,
+  bool? selected,
+  bool? toggled,
+  bool? checked,
+  bool? expanded,
   FocusNode? focusNode,
   bool autofocus = false,
 })
@@ -77,6 +81,7 @@ const WButton({
 | `loadingSize` | `double` | `16` | Size of the default loading spinner. |
 | `loadingColor` | `Color?` | `null` | Colour of the spinner. Falls back to text colour, then auto-computes contrast via W3C luminance when no colour is resolvable. |
 | `states` | `Set<String>?` | `null` | Custom state prefixes (e.g., `{'error'}` for `error:` classes). |
+| `selected`, `toggled`, `checked`, `expanded` | `bool?` | `null` | The state assistive technology reads on the button's node; `null` says nothing, and no class turns on. See [WAnchor](./w-anchor.md#accessibility). |
 | `semanticLabel` | `String?` | `null` | Accessible name for icon-only controls. When set, excludes the child subtree from semantics so the label overrides any child text; prefer it for icon-only controls rather than buttons that already expose readable text. |
 | `focusNode` | `FocusNode?` | `null` | A focus node you own, to move focus to the button or read its focus. The button never disposes it, and swapping it between rebuilds moves the `focus:` styling to the new node. A disabled or loading button cannot take focus, and the node keeps the `canRequestFocus` the button last gave it. Forwarded to `WAnchor`. |
 | `autofocus` | `bool` | `false` | Asks for focus when the button first mounts, only when nothing in the focus scope is focused already. A button that is disabled or loading at mount never takes focus, and does not ask again when loading ends. Forwarded to `WAnchor`. |

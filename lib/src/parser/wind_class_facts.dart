@@ -52,6 +52,12 @@ class WindClassFacts {
   /// any prefix, so a breakpoint or a state can change the kind.
   bool get mixesWidthKinds => _tokens.hasWidthFraction && _tokens.hasFixedWidth;
 
+  /// The prefixes of each prefixed [hasWidthFraction] class that a state can
+  /// turn on; one behind another device or text size is left out, since no
+  /// state does. A breakpoint stays in and is no state either: a parse reads
+  /// it from the window.
+  List<Set<String>> get stateWidthFractions => _tokens.stateWidthFractions;
+
   /// The last unprefixed text alignment, as in the text parser.
   TextAlign? get textAlign => _tokens.textAlign;
 
@@ -169,6 +175,15 @@ class _TokenFacts {
       }
       if (_widthFraction.hasMatch(token)) {
         hasWidthFraction = true;
+        if (!bare) {
+          final Set<String> prefixes = raw
+              .substring(0, prefix)
+              .split(':')
+              .toSet();
+          if (!prefixes.any(_devicePrefixes.contains)) {
+            stateWidthFractions.add(prefixes);
+          }
+        }
       } else if (token.startsWith('w-') || token.startsWith('size-')) {
         hasFixedWidth = true;
       }
@@ -182,6 +197,18 @@ class _TokenFacts {
       }
     }
   }
+
+  static const Set<String> _devicePrefixes = {
+    'ios',
+    'android',
+    'macos',
+    'windows',
+    'linux',
+    'web',
+    'mobile',
+    'tv',
+    'large-text',
+  };
 
   static final RegExp _numericFlex = RegExp(r'^flex-[0-9]+$');
 
@@ -205,6 +232,7 @@ class _TokenFacts {
   bool setsCrossWidth = false;
   bool hasWidthFraction = false;
   bool hasFixedWidth = false;
+  final List<Set<String>> stateWidthFractions = [];
   TextAlign? textAlign;
   Set<TextAlign>? prefixedTextAligns;
 }

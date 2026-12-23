@@ -1412,11 +1412,12 @@ class WDiv extends StatelessWidget {
   /// Whether a later class gives [child] a fixed width over its bare `w-full`
   /// (`w-full md:w-32` from `md` on), which a share of the row would override.
   ///
-  /// The row cannot see the states a child sets itself (a disabled button, a
-  /// hover), so the width counts only while it also holds with each of them
-  /// on: `w-full w-32 disabled:w-full` would be infinite outside the share.
-  /// One at a time finds every class behind a single state, since the last
-  /// active class of several states is also the last with its own state alone.
+  /// The row cannot see every state of a child (a disabled button, a hover, a
+  /// `selected` on an anchor around it), so the width counts only while no
+  /// state the className names can fill: `w-full w-32 disabled:w-full` would
+  /// be infinite outside the share. Turning on the states of one fraction at a
+  /// time finds each of them: a class that is the last active one among more
+  /// states is also the last with its own alone.
   static bool _setsFixedWidth(Widget child, BuildContext context) {
     final String className = _extractChildClassName(child)!;
     final Set<String>? states = _extractChildStates(child);
@@ -1424,17 +1425,12 @@ class WDiv extends StatelessWidget {
         WindParser.parse(className, context, states: states).width != null;
 
     return fixedWith(states) &&
-        _ownStates.every((String state) => fixedWith({...?states, state}));
+        WindClassFacts.of(wExpandThemeAliases(context, className)!)
+            .stateWidthFractions
+            .every(
+              (Set<String> prefixes) => fixedWith({...?states, ...prefixes}),
+            );
   }
-
-  /// The states a Wind widget turns on by itself.
-  static const Set<String> _ownStates = {
-    'hover',
-    'focus',
-    'active',
-    'disabled',
-    'loading',
-  };
 
   /// Whether [child] takes a share of the row's free space.
   ///

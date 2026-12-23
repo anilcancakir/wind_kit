@@ -165,5 +165,101 @@ void main() {
         400 - tester.getSize(find.byType(WText)).width,
       );
     });
+
+    testWidgets('and keeps the fill of a row child any state can widen', (
+      tester,
+    ) async {
+      WindThemeData theme() => WindThemeData(
+        syncWithSystem: false,
+        aliases: const {'wide-on': 'selected:w-full'},
+      );
+
+      for (final (String reason, Widget child) in [
+        (
+          'read-only input',
+          const WInput(
+            readOnly: true,
+            className: 'w-full w-32 readonly:w-full',
+          ),
+        ),
+        (
+          'ticked checkbox',
+          WCheckbox(
+            value: true,
+            onChanged: (_) {},
+            className: 'w-full w-6 checked:w-full',
+          ),
+        ),
+        (
+          'two states',
+          const WDiv(
+            states: {'hover', 'focus'},
+            className: 'w-full w-32 hover:focus:w-full h-4',
+          ),
+        ),
+        (
+          'idle, with two states',
+          const WDiv(className: 'w-full w-32 hover:focus:w-full h-4'),
+        ),
+      ]) {
+        await pump(
+          tester,
+          WDiv(className: 'flex flex-row w-full', children: [child]),
+        );
+        expect(tester.takeException(), isNull, reason: reason);
+        expect(tester.getSize(find.byWidget(child)).width, 400, reason: reason);
+      }
+
+      for (final String className in [
+        'w-full w-32 selected:w-full h-4',
+        'w-full w-32 wide-on h-4',
+      ]) {
+        await pump(
+          tester,
+          WindTheme(
+            data: theme(),
+            child: WAnchor(
+              onTap: () {},
+              states: const {'selected'},
+              child: WDiv(
+                className: 'flex flex-row w-full',
+                children: [WDiv(key: box, className: className)],
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: className);
+        expect(sizeOf(tester).width, 400, reason: className);
+      }
+    });
+
+    testWidgets('and takes the fixed width of a row child no state widens', (
+      tester,
+    ) async {
+      for (final (String className, Set<String>? states) in [
+        ('w-full w-32', null),
+        ('w-full w-32 hover:w-20', null),
+        ('w-full w-32 hover:bg-red-500 focus:h-full', null),
+        ('w-full hover:w-full w-32', null),
+        ('w-full selected:w-32', const {'selected'}),
+        ('w-full selected:w-full md:w-32', null),
+        // Another device, and a text size this one has not got.
+        ('w-full w-32 web:w-full tv:w-full large-text:w-full', null),
+        ('w-full w-32 lg:w-full', null),
+      ]) {
+        await pump(
+          tester,
+          WDiv(
+            className: 'flex flex-row w-full',
+            children: [
+              WDiv(key: box, states: states, className: '$className h-4'),
+            ],
+          ),
+        );
+
+        expect(tester.takeException(), isNull, reason: className);
+        expect(sizeOf(tester).width, 128, reason: className);
+      }
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../parser/wind_parser.dart';
+import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -99,9 +100,11 @@ class WSvg extends StatelessWidget {
     final Color? inheritedColor = inheritedStyle.color;
 
     // Parse styles from className
-    final WindStyle styles = className != null
-        ? WindParser.parse(className!, context, states: states)
-        : const WindStyle();
+    final ({WindStyle style, WindStateShape? shape}) parsed = className != null
+        ? WindParser.parseWithShape(className!, context, states: states)
+        : (style: const WindStyle(), shape: null);
+    final WindStyle styles = parsed.style;
+    final WindStateShape? shape = parsed.shape;
 
     // Determine size: width/height > fontSize (from text-{size}) > inherited
     final double? size =
@@ -150,19 +153,26 @@ class WSvg extends StatelessWidget {
     // After the tint above, as a CSS filter follows the fill.
     svgWidget = wrapWithGrayscale(styles: styles, child: svgWidget);
 
-    // Apply opacity if specified (animated when duration is set)
-    if (styles.opacity != null) {
-      if (styles.transitionDuration != null) {
+    // Apply opacity if specified (animated when duration is set). A state that
+    // sets either holds its wrapper while it is off, as `WDiv` does: swapping
+    // it would mount the picture again.
+    final double? opacity =
+        styles.opacity ?? ((shape?.opacity ?? false) ? 1.0 : null);
+    final Duration? duration =
+        styles.transitionDuration ??
+        ((shape?.transition ?? false) ? Duration.zero : null);
+    if (opacity != null) {
+      if (duration != null) {
         WindPerfCounters.recordWrapperEmission('AnimatedOpacity');
         svgWidget = AnimatedOpacity(
-          duration: styles.transitionDuration!,
+          duration: duration,
           curve: styles.transitionCurve ?? Curves.linear,
-          opacity: styles.opacity!,
+          opacity: opacity,
           child: svgWidget,
         );
       } else {
         WindPerfCounters.recordWrapperEmission('Opacity');
-        svgWidget = Opacity(opacity: styles.opacity!, child: svgWidget);
+        svgWidget = Opacity(opacity: opacity, child: svgWidget);
       }
     }
 

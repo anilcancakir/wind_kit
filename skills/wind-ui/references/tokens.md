@@ -256,14 +256,14 @@ Opacity:
 | `opacity-{0\|5\|10\|20\|25\|30\|40\|50\|60\|70\|75\|80\|90\|95\|100}` | Preset percentages (`opacity-50` = 50%); 15, 35, 45 and 55 are not steps and drop silently |
 | `opacity-[0.5]` / `opacity-[0.75]` | Arbitrary decimal (clamped to 0-1) |
 
-Grayscale (`WDiv`, `WButton`, `WImage` and `WSvg` only):
+Grayscale (`WDiv` and every widget that hands it its className, such as `WCard` and `WBadge`; `WButton`, `WImage`, `WSvg`; not `WText`, `WIcon` or `WInput`; set it once, a `WDiv` with it around such a widget filters twice):
 
 | Token | Effect |
 |:---|:---|
 | `grayscale` / `grayscale-0` | Grey / its own colours |
 | `grayscale-[0.5]` | Arbitrary amount from 0 to 1; anything else (`grayscale-[50%]`, `grayscale-[2]`) drops, never clamps |
 
-One filter around the box, border, ring, shadow and children; `opacity-*` and `scale-*` apply to the result; `WSvg` tints first. Works behind any prefix, and a prefix that switches it (`dark:` and breakpoints included) keeps the child's `State`. Animates with `duration-*`. Each filtered element costs an offscreen buffer per frame: in a long list put one on the group, not one per item, or use grey colours.
+One filter around the box, border, ring, shadow and children; `opacity-*` and `scale-*` apply to the result; `WSvg` tints first. A native platform view (map, web view) inside keeps its colours; a Flutter texture is filtered. Works behind any prefix, and a prefix that switches it (`dark:` and breakpoints included) keeps the child's `State`. Animates with `duration-*`. Each filtered element costs an offscreen buffer per frame: in a long list put one on the group, not one per item, or use grey colours.
 
 Scale (`WDiv` and `WButton` only; paint only, the layout size and a button's tap area stay):
 

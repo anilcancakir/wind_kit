@@ -26,6 +26,14 @@ class GrayscaleParser implements WindParserInterface {
     r'^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$',
   );
 
+  static final RegExp _namedRegex = RegExp(
+    r'(?<![^\s:])grayscale(?:-0|-\[[^\]]*\])?(?!\S)',
+  );
+
+  /// Whether [className], a whole className, holds a grayscale class under any
+  /// prefix. A theme colour of that name (`bg-grayscale-100`) is not one.
+  static bool isNamedIn(String className) => _namedRegex.hasMatch(className);
+
   @override
   bool canParse(String className) => _grayscaleRegex.hasMatch(className);
 

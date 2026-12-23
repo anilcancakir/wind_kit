@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_grayscale.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 const Key _boundary = Key('boundary');
@@ -31,6 +33,21 @@ class _ProbeState extends State<_Probe> {
   @override
   Widget build(BuildContext context) => const SizedBox(width: 40, height: 40);
 }
+
+class _CountingPainter extends CustomPainter {
+  int paints = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paints++;
+    canvas.drawRect(Offset.zero & size, Paint()..color = _red);
+  }
+
+  @override
+  bool shouldRepaint(_CountingPainter oldDelegate) => false;
+}
+
+const Color _red = Color(0xFFFF0000);
 
 void main() {
   setUp(() {
@@ -62,7 +79,7 @@ void main() {
   );
 
   int filters(WidgetTester tester) =>
-      tester.layers.whereType<ColorFilterLayer>().length;
+      tester.layers.whereType<WindGrayscaleLayer>().length;
 
   /// The colour ([x], [y]) logical pixels from the top left of the content.
   Future<Color> pixel(WidgetTester tester, {int x = 20, int y = 20}) async {
@@ -304,6 +321,61 @@ void main() {
     });
   });
 
+  group('grayscale keeps out of', () {
+    testWidgets('a theme colour of the same name', (tester) async {
+      final WindThemeData theme = WindThemeData(
+        syncWithSystem: false,
+        colors: {
+          'grayscale': const MaterialColor(0xFF888888, {
+            100: Color(0xFF888888),
+          }),
+        },
+      );
+      for (final String className in [
+        'bg-grayscale-100',
+        'hover:text-grayscale-100',
+        'grayscale-50',
+      ]) {
+        await pump(tester, box(className), theme: theme);
+
+        expect(find.byType(WindGrayscale), findsNothing, reason: className);
+      }
+
+      await pump(tester, box('bg-grayscale-100'), theme: theme);
+      final State before = tester.state(find.byType(_Probe));
+      await pump(tester, box('bg-red-500'), theme: theme);
+
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
+    testWidgets('the paint of its children while the amount runs', (
+      tester,
+    ) async {
+      const String className = 'past:grayscale duration-100';
+      final _CountingPainter painter = _CountingPainter();
+      final Widget child = CustomPaint(
+        painter: painter,
+        child: const SizedBox(width: 40, height: 40),
+      );
+      await pump(tester, box(className, child: child));
+      await pump(tester, box(className, states: {'past'}, child: child));
+      await tester.pump(const Duration(milliseconds: 20));
+      final int started = painter.paints;
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+
+      expect(painter.paints, started);
+      await tester.pumpAndSettle();
+      expect(await pixel(tester), near(54, 54, 54));
+
+      await pump(tester, box(className, child: child));
+      await tester.pumpAndSettle();
+      expect(filters(tester), 0);
+      expect(await pixel(tester), near(255, 0, 0));
+    });
+  });
+
   group('grayscale leaves the child', () {
     testWidgets('its taps and its semantics', (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
@@ -351,7 +423,7 @@ void main() {
       final MemoryImage image = MemoryImage(_redPng);
       Widget picture(Set<String> states) => WImage(
         image: image,
-        className: 'w-10 h-10 object-fill past:grayscale',
+        className: 'w-10 h-10 object-fill past:grayscale past:opacity-60',
         states: states,
       );
       await pump(tester, picture(const {}));
@@ -364,8 +436,27 @@ void main() {
 
       await pump(tester, picture({'past'}));
       expect(filters(tester), 1);
-      expect(await pixel(tester), near(54, 54, 54));
+      expect(await pixel(tester), near(54, 54, 54, a: 153));
       expect(tester.state(find.byType(Image)), same(before));
+    });
+
+    testWidgets('a WSvg, without mounting the picture again', (tester) async {
+      Widget svg(Set<String> states) => WSvg.string(
+        _blackSvg,
+        className: 'w-10 h-10 past:grayscale past:opacity-60 past:duration-100',
+        states: states,
+      );
+      await pump(tester, svg(const {}));
+      final Element before = tester.element(find.byType(SvgPicture));
+
+      await pump(tester, svg({'past'}));
+      await tester.pumpAndSettle();
+
+      expect(tester.element(find.byType(SvgPicture)), same(before));
+      expect(
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+        0.6,
+      );
     });
 
     testWidgets('the error builder and the placeholder of a WImage', (

@@ -779,7 +779,7 @@ class WindParser {
     // A grayscale class behind a prefix that is off reads as 0, so the widget
     // keeps the filter's place in the tree and a prefix that switches on, a
     // breakpoint and `dark:` included, does not remount the children.
-    if (parsedStyle.grayscale == null && className.contains('grayscale')) {
+    if (parsedStyle.grayscale == null && GrayscaleParser.isNamedIn(className)) {
       parsedStyle = parsedStyle.copyWith(grayscale: 0);
     }
 

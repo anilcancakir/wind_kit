@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../parser/class_tokens.dart';
 import '../parser/wind_parser.dart';
+import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
@@ -122,9 +123,10 @@ class WImage extends StatelessWidget {
     WindPerfCounters.recordWidgetBuild('WImage');
 
     // Parse styles from className
-    final WindStyle styles = className != null
-        ? WindParser.parse(className!, context, states: states)
-        : const WindStyle();
+    final ({WindStyle style, WindStateShape? shape}) parsed = className != null
+        ? WindParser.parseWithShape(className!, context, states: states)
+        : (style: const WindStyle(), shape: null);
+    final WindStyle styles = parsed.style;
 
     // Parse object-fit from className
     final BoxFit fit = _parseObjectFit(className);
@@ -204,10 +206,13 @@ class WImage extends StatelessWidget {
 
     imageWidget = wrapWithGrayscale(styles: styles, child: imageWidget);
 
-    // Apply opacity
-    if (styles.opacity != null) {
+    // Apply opacity, held at full while a state that fades the image is off:
+    // adding the wrapper would mount the image again.
+    final double? opacity =
+        styles.opacity ?? ((parsed.shape?.opacity ?? false) ? 1.0 : null);
+    if (opacity != null) {
       WindPerfCounters.recordWrapperEmission('Opacity');
-      imageWidget = Opacity(opacity: styles.opacity!, child: imageWidget);
+      imageWidget = Opacity(opacity: opacity, child: imageWidget);
     }
 
     // Logger integration

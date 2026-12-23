@@ -31,7 +31,7 @@ WImage(
 )
 ```
 
-It works on `WDiv`, `WButton`, `WImage` and `WSvg`. Other widgets ignore it: put them inside a `WDiv`.
+It works on `WDiv`, `WButton`, `WImage` and `WSvg`, and on every widget that hands its `className` to a `WDiv`, such as `WCard` and `WBadge`. `WText`, `WIcon` and `WInput` ignore it: put them inside a `WDiv`. Set the class once: a `WDiv` with it around an element that has it filters twice.
 
 <a name="quick-reference"></a>
 ## Quick Reference
@@ -48,6 +48,8 @@ The last class wins, so `grayscale grayscale-0` keeps the colours.
 ## What It Covers
 
 The whole element, as a CSS filter does: the background, border, ring, shadow and children, in one filter. `opacity-*` and `scale-*` apply to the result. A `WImage` greys its placeholder and its error builder too, and a `WSvg` is tinted by `fill-*` first. Taps, focus and semantics do not change.
+
+A native platform view (a map, a web view) inside the element keeps its colours, because Flutter cannot filter one; content drawn into a Flutter texture is filtered.
 
 <a name="variants"></a>
 ## Variants

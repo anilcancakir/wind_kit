@@ -285,6 +285,8 @@ void main() {
         ('md:w-1/2', 200.0),
         ('md:w-[25%]', 100.0),
         ('half', 200.0),
+        ('w-10 md:w-full', 400.0),
+        ('w-10 md:w-1/2 lg:w-20', 200.0),
       ]) {
         final Widget text = WindTheme(
           data: WindThemeData(
@@ -311,13 +313,47 @@ void main() {
     });
   });
 
+  testWidgets('WText keeps its state when a class changes the width of its '
+      'base style', (tester) async {
+    for (final (WindStyle base, String className, double off, double on) in [
+      (const WindStyle(width: 128), 'selected:w-full', 128.0, 400.0),
+      (const WindStyle(widthFactor: 1), 'selected:w-32', 400.0, 128.0),
+    ]) {
+      Widget text(Set<String> states) => WText(
+        'Hi',
+        style: base,
+        className: className,
+        states: states,
+        selectable: true,
+      );
+
+      await pump(tester, text(const {}));
+      final State before = tester.state(find.byType(EditableText));
+      expect(boxOf(tester).width, off, reason: className);
+
+      await pump(tester, text(const {'selected'}));
+      expect(boxOf(tester).width, on, reason: className);
+      expect(
+        tester.state(find.byType(EditableText)),
+        same(before),
+        reason: className,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   group('WText with another width class', () {
-    testWidgets('keeps a fixed width beside a fraction', (tester) async {
+    testWidgets('takes the last of a fixed width and a fraction', (
+      tester,
+    ) async {
       await pump(tester, column('w-full md:w-32'));
       expect(boxOf(tester).width, 128);
 
       await pump(tester, column('w-1/2 md:w-20'));
       expect(boxOf(tester).width, 80);
+
+      await pump(tester, column('w-32 md:w-full'));
+      expect(boxOf(tester).width, 400);
     });
 
     testWidgets('takes the share after its padding', (tester) async {

@@ -90,6 +90,30 @@ class SizingParser implements WindParserInterface {
     double? widthFactor;
     double? heightFactor;
 
+    // The loop runs from the last class back, so the first size an axis meets
+    // is the one that wins, whichever kind it is: `w-full md:w-32` is 128px.
+    void setWidth({double? fixed, double? factor}) {
+      if (width != null || widthFactor != null) return;
+      width = fixed;
+      widthFactor = factor;
+    }
+
+    void setHeight({double? fixed, double? factor}) {
+      if (height != null || heightFactor != null) return;
+      height = fixed;
+      heightFactor = factor;
+    }
+
+    // `size-*` sets both axes.
+    void setSize(String root, {double? fixed, double? factor}) {
+      if (root == 'w' || root == 'size') {
+        setWidth(fixed: fixed, factor: factor);
+      }
+      if (root == 'h' || root == 'size') {
+        setHeight(fixed: fixed, factor: factor);
+      }
+    }
+
     for (var i = classes.length - 1; i >= 0; i--) {
       final className = classes[i];
 
@@ -102,23 +126,11 @@ class SizingParser implements WindParserInterface {
           final factor =
               (double.tryParse(valueStr.replaceAll('%', '')) ?? 0.0) / 100.0;
 
-          if (root == 'w' && widthFactor == null) widthFactor = factor;
-          if (root == 'h' && heightFactor == null) heightFactor = factor;
-          // size-[N%] sets both width and height factors.
-          if (root == 'size') {
-            widthFactor ??= factor;
-            heightFactor ??= factor;
-          }
+          setSize(root, factor: factor);
         } else {
           final value = double.tryParse(valueStr.replaceAll('px', '')) ?? 0.0;
 
-          if (root == 'w' && width == null) width = value;
-          if (root == 'h' && height == null) height = value;
-          // size-[Npx] sets both width and height.
-          if (root == 'size') {
-            width ??= value;
-            height ??= value;
-          }
+          setSize(root, fixed: value);
           if (root == 'min-w' && minWidth == null) minWidth = value;
           if (root == 'max-w' && maxWidth == null) maxWidth = value;
           if (root == 'min-h' && minHeight == null) minHeight = value;
@@ -133,8 +145,12 @@ class SizingParser implements WindParserInterface {
         final valueKey = match.namedGroup('value')!;
 
         if (valueKey == 'screen') {
-          if (root == 'w' && width == null) width = context.screenWidth;
-          if (root == 'h' && height == null) height = context.screenHeight;
+          if (root == 'w' || root == 'size') {
+            setWidth(fixed: context.screenWidth);
+          }
+          if (root == 'h' || root == 'size') {
+            setHeight(fixed: context.screenHeight);
+          }
           if (root == 'min-w' && minWidth == null) {
             minWidth = context.screenWidth;
           }
@@ -147,18 +163,10 @@ class SizingParser implements WindParserInterface {
           if (root == 'max-h' && maxHeight == null) {
             maxHeight = context.screenHeight;
           }
-          // size-screen sets both axes to the viewport dimensions.
-          if (root == 'size') {
-            width ??= context.screenWidth;
-            height ??= context.screenHeight;
-          }
         } else if (valueKey == 'full') {
           // Handle full for all roots
-          if (root == 'w' && widthFactor == null) {
-            widthFactor = 1.0;
-          } else if (root == 'h' && heightFactor == null) {
-            heightFactor = 1.0;
-          } else if (root == 'min-w' && minWidth == null) {
+          setSize(root, factor: 1.0);
+          if (root == 'min-w' && minWidth == null) {
             // min-w-full means minimum width should be parent's full width
             // Use screen width as fallback since ConstrainedBox doesn't support factors
             minWidth = context.screenWidth;
@@ -170,10 +178,6 @@ class SizingParser implements WindParserInterface {
             maxWidth = double.infinity;
           } else if (root == 'max-h' && maxHeight == null) {
             maxHeight = double.infinity;
-          } else if (root == 'size') {
-            // size-full fills both axes.
-            widthFactor ??= 1.0;
-            heightFactor ??= 1.0;
           }
         } else if (root == 'max-w' && _namedMaxWidths.containsKey(valueKey)) {
           // Handle named max-widths: max-w-xs, max-w-sm, max-w-md, etc.
@@ -218,25 +222,13 @@ class SizingParser implements WindParserInterface {
           }
 
           if (type == 'factor') {
-            if (root == 'w' && widthFactor == null) widthFactor = value;
-            if (root == 'h' && heightFactor == null) heightFactor = value;
-            // size-1/2 etc. sets both width and height factors.
-            if (root == 'size') {
-              widthFactor ??= value;
-              heightFactor ??= value;
-            }
+            setSize(root, factor: value);
             if (root == 'max-w' && (value == double.infinity || value == 1.0)) {
               maxWidth ??= double.infinity;
             }
             if (root == 'min-w' && value == 0.0) minWidth ??= 0.0;
           } else {
-            if (root == 'w' && width == null) width = value;
-            if (root == 'h' && height == null) height = value;
-            // size-2 etc. (theme spacing) sets both width and height.
-            if (root == 'size') {
-              width ??= value;
-              height ??= value;
-            }
+            setSize(root, fixed: value);
             if (root == 'min-w' && minWidth == null) minWidth = value;
             if (root == 'max-w' && maxWidth == null) maxWidth = value;
             if (root == 'min-h' && minHeight == null) minHeight = value;

@@ -1004,7 +1004,9 @@ class WDiv extends StatelessWidget {
       // space distribution to distribute once a child grows, so the wrap here is
       // only ever about shrinking, which `overflow-hidden` still asks for
       // explicitly and keeps.
-      final bool hasGrowingChild = basisChildren.any(_claimsGrowShare);
+      final bool hasGrowingChild = basisChildren.any(
+        (Widget child) => _claimsGrowShare(child, context),
+      );
       final needsFlexible =
           ((needsSpaceDistribution && !hasGrowingChild) || hasOverflowClip) &&
           !isMainAxisScrollable;
@@ -1025,7 +1027,8 @@ class WDiv extends StatelessWidget {
         if (canExpandFullWidth &&
             childClassName != null &&
             _hasBareFullWidth(childClassName) &&
-            !_selfWrapsInFlex(childClassName)) {
+            !_selfWrapsInFlex(childClassName) &&
+            !_setsFixedWidth(child, context)) {
           hasFullWidthChild = true;
           return Expanded(key: _wrapperKey(child), child: child);
         }
@@ -1406,6 +1409,29 @@ class WDiv extends StatelessWidget {
   static bool _hasBareFullWidth(String? className) =>
       className != null && WindClassFacts.of(className).hasBareFullWidth;
 
+  /// Whether a later class gives [child] a fixed width over its bare `w-full`
+  /// (`w-full md:w-32` from `md` on), which a share of the row would override.
+  ///
+  /// The row cannot see every state of a child (a disabled button, a hover, a
+  /// `selected` on an anchor around it), so the width counts only while no
+  /// state the className names can fill: `w-full w-32 disabled:w-full` would
+  /// be infinite outside the share. Turning on the states of one fraction at a
+  /// time finds each of them: a class that is the last active one among more
+  /// states is also the last with its own alone.
+  static bool _setsFixedWidth(Widget child, BuildContext context) {
+    final String className = _extractChildClassName(child)!;
+    final Set<String>? states = _extractChildStates(child);
+    bool fixedWith(Set<String>? states) =>
+        WindParser.parse(className, context, states: states).width != null;
+
+    return fixedWith(states) &&
+        WindClassFacts.of(wExpandThemeAliases(context, className)!)
+            .stateWidthFractions
+            .every(
+              (Set<String> prefixes) => fixedWith({...?states, ...prefixes}),
+            );
+  }
+
   /// Whether [child] takes a share of the row's free space.
   ///
   /// Narrower than [_selfWrapsInFlex]: the shrink-only tokens (`shrink`,
@@ -1434,7 +1460,7 @@ class WDiv extends StatelessWidget {
   /// pre-existing behaviour rather than a new regression, and the conservative
   /// direction when the alternative is removing shrink protection from
   /// siblings that never asked for it.
-  static bool _claimsGrowShare(Widget child) {
+  static bool _claimsGrowShare(Widget child, BuildContext context) {
     if (child is Expanded || child is Flexible) return true;
 
     final String? className = _extractChildClassName(child);
@@ -1443,7 +1469,9 @@ class WDiv extends StatelessWidget {
     final WindClassFacts facts = WindClassFacts.of(className);
 
     return facts.growsUnprefixed ||
-        (facts.hasBareFullWidth && !facts.selfWrapsInFlex);
+        (facts.hasBareFullWidth &&
+            !facts.selfWrapsInFlex &&
+            !_setsFixedWidth(child, context));
   }
 
   /// Extracts `className` from any Wind widget via dynamic access.
@@ -2691,7 +2719,12 @@ class WDiv extends StatelessWidget {
     //   - w-full + max-w-*: ConstrainedBox + SizedBox, no LayoutBuilder needed
     //   - w-1/2, w-1/3 etc: FractionallySizedBox, no LayoutBuilder needed
     //   - h-full: WindFullHeightBox, a render object, on both axes
-    if (styles.widthFactor != null || styles.heightFactor != null) {
+    // A state that fills (`w-full selected:w-32`) holds the `SizedBox` of
+    // `w-full`, without a width, while no fraction is active, so the state
+    // does not remount the child.
+    if (styles.widthFactor != null ||
+        styles.heightFactor != null ||
+        (shape?.fraction ?? false)) {
       final innerChild = widgetToBuild;
 
       final hasMaxWidthConstraint =
@@ -2724,11 +2757,14 @@ class WDiv extends StatelessWidget {
             floorMinWidth: styles.constraints?.minWidth ?? 0,
             child: innerChild,
           );
-        } else if (isFullWidth) {
+        } else if (isFullWidth || styles.widthFactor == null) {
           // w-full: expand to fill available width
           logger.wrapWith("SizedBox", "w-full (no LayoutBuilder)");
           WindPerfCounters.recordWrapperEmission('SizedBox');
-          widgetToBuild = SizedBox(width: double.infinity, child: innerChild);
+          widgetToBuild = SizedBox(
+            width: isFullWidth ? double.infinity : null,
+            child: innerChild,
+          );
         } else {
           // w-1/2, w-1/3, etc: use FractionallySizedBox (render-layer, no LayoutBuilder)
           logger.wrapWith("FractionallySizedBox", "w-fraction");

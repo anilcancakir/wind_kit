@@ -505,7 +505,20 @@ class WText extends StatelessWidget {
 
     // Step A: Decoration (Background Color / Border)
     // Text can have a background color via `bg-` classes.
+    // Decided from the text and the base style where a fixed width and a
+    // fraction meet (`w-32 md:w-full`): dropping the box there would remount
+    // the text.
+    final String? expanded = wExpandThemeAliases(context, className);
+    final WindClassFacts? facts = expanded == null
+        ? null
+        : WindClassFacts.of(expanded);
+    final bool holdsFraction =
+        style?.widthFactor != null || (facts?.hasWidthFraction ?? false);
+    final bool holdsWidth =
+        holdsFraction &&
+        (style?.width != null || (facts?.hasFixedWidth ?? false));
     final bool needsContainer =
+        holdsWidth ||
         styles.decoration != null ||
         styles.width != null ||
         styles.height != null ||
@@ -519,7 +532,7 @@ class WText extends StatelessWidget {
               width: styles.width,
               height: styles.height,
             )
-          : styles.constraints;
+          : styles.constraints ?? (holdsWidth ? const BoxConstraints() : null);
 
       logger.wrapWith("Container", "decoration: ${styles.decoration}");
       WindPerfCounters.recordWrapperEmission('Container');
@@ -532,16 +545,12 @@ class WText extends StatelessWidget {
 
     // A fraction of the parent (`w-full`, `w-1/2`), inside the padding and the
     // margin, which take their room from it. Without it a `w-full text-center`
-    // had only its own width to centre in (#446). A fixed width wins over it.
+    // had only its own width to centre in (#446).
     //
-    // Decided from the text too, so `md:w-full` keeps the box on both sides of
-    // the breakpoint: adding it there would remount a selectable text.
-    final String? expanded = wExpandThemeAliases(context, className);
-    if (styles.widthFactor != null ||
-        (expanded != null && WindClassFacts.of(expanded).hasWidthFraction)) {
-      final double? widthFactor = styles.width == null
-          ? styles.widthFactor
-          : null;
+    // Decided as above, so `md:w-full` keeps the box on both sides of the
+    // breakpoint: adding it there would remount a selectable text.
+    if (holdsFraction) {
+      final double? widthFactor = styles.widthFactor;
       logger.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
       widgetToBuild = WindFractionWidthBox(

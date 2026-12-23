@@ -458,7 +458,8 @@ class WindStyle {
   ///
   /// [padding] and [paddingFraction] are one value split in two, so passing
   /// either replaces both: `p-4` over a `p-[10%]` base drops the percentage.
-  /// Each side's length and fraction pair the same way.
+  /// Each side's length and fraction pair the same way, and so do [width] with
+  /// [widthFactor] and [height] with [heightFactor].
   WindStyle copyWith({
     bool? isHidden,
     WindDisplayType? displayType,
@@ -546,6 +547,8 @@ class WindStyle {
     double? positionBottomFraction,
     double? positionLeftFraction,
   }) {
+    final bool replacesWidth = width != null || widthFactor != null;
+    final bool replacesHeight = height != null || heightFactor != null;
     final bool replacesPadding = padding != null || paddingFraction != null;
     final bool replacesTop = positionTop != null || positionTopFraction != null;
     final bool replacesRight =
@@ -577,10 +580,10 @@ class WindStyle {
       isHidden: isHidden ?? this.isHidden,
       displayType: displayType ?? this.displayType,
       decoration: updatedDecoration,
-      width: width ?? this.width,
-      height: height ?? this.height,
-      widthFactor: widthFactor ?? this.widthFactor,
-      heightFactor: heightFactor ?? this.heightFactor,
+      width: replacesWidth ? width : this.width,
+      height: replacesHeight ? height : this.height,
+      widthFactor: replacesWidth ? widthFactor : this.widthFactor,
+      heightFactor: replacesHeight ? heightFactor : this.heightFactor,
       constraints: constraints ?? this.constraints,
       padding: replacesPadding ? padding : this.padding,
       paddingFraction: replacesPadding ? paddingFraction : this.paddingFraction,

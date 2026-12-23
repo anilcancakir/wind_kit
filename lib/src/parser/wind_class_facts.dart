@@ -48,6 +48,16 @@ class WindClassFacts {
   /// `w-[50%]`) is present, under any prefix.
   bool get hasWidthFraction => _tokens.hasWidthFraction;
 
+  /// Whether a width that is no such share (`w-32`, `size-4`, `w-screen`) is
+  /// present, under any prefix.
+  bool get hasFixedWidth => _tokens.hasFixedWidth;
+
+  /// The prefixes of each prefixed [hasWidthFraction] class that a state can
+  /// turn on, without those of the device and text size, which a parse reads
+  /// from the context; a class with no other prefix is left out. A breakpoint
+  /// stays in and is no state either: a parse reads it from the window.
+  List<Set<String>> get stateWidthFractions => _tokens.stateWidthFractions;
+
   /// The last unprefixed text alignment, as in the text parser.
   TextAlign? get textAlign => _tokens.textAlign;
 
@@ -163,7 +173,19 @@ class _TokenFacts {
           token.startsWith('max-w-')) {
         setsCrossWidth = true;
       }
-      if (_widthFraction.hasMatch(token)) hasWidthFraction = true;
+      if (_widthFraction.hasMatch(token)) {
+        hasWidthFraction = true;
+        if (!bare) {
+          final Set<String> prefixes = raw
+              .substring(0, prefix)
+              .split(':')
+              .toSet();
+          final Set<String> states = prefixes.difference(_devicePrefixes);
+          if (states.isNotEmpty) stateWidthFractions.add(states);
+        }
+      } else if (token.startsWith('w-') || token.startsWith('size-')) {
+        hasFixedWidth = true;
+      }
 
       final TextAlign? align = _textAligns[token];
       if (align == null) continue;
@@ -174,6 +196,18 @@ class _TokenFacts {
       }
     }
   }
+
+  static const Set<String> _devicePrefixes = {
+    'ios',
+    'android',
+    'macos',
+    'windows',
+    'linux',
+    'web',
+    'mobile',
+    'tv',
+    'large-text',
+  };
 
   static final RegExp _numericFlex = RegExp(r'^flex-[0-9]+$');
 
@@ -196,6 +230,8 @@ class _TokenFacts {
   bool hasBareFullWidth = false;
   bool setsCrossWidth = false;
   bool hasWidthFraction = false;
+  bool hasFixedWidth = false;
+  final List<Set<String>> stateWidthFractions = [];
   TextAlign? textAlign;
   Set<TextAlign>? prefixedTextAligns;
 }

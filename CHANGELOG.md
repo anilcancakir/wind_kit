@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `WInput` with no `font-*` class draws in the font of the text around it, as a `WText` does.** In an app with its own body font such fields, `WFormInput` and the search field of `WSelect` included, change from the platform's font to the app's, and one without a `leading-*` class can become a little taller or shorter. The family and its fallback come from the ambient `DefaultTextStyle` for the typed text, its strut and the placeholder; a `font-*` class still wins. The ambient size is left out, because it would resize every field without a `text-*` class. `lib/src/widgets/w_input.dart`, `test/widgets/w_input/ambient_font_test.dart`, `doc/widgets/w-input.md` (#445)
+
 ## [1.22.0] - 2026-12-23
 
 ### Added

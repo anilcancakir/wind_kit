@@ -69,6 +69,9 @@ class WindClassFacts {
   /// Whether the text names the `tv:` prefix.
   late final bool mentionsTv = _className.contains('tv:');
 
+  /// Whether the text names the `large-text:` prefix.
+  late final bool mentionsLargeText = _className.contains('large-text:');
+
   /// Whether the text names a `self-*`, `justify-self-*` or `place-self-*`.
   late final bool mentionsSelf = _className.contains('self-');
 

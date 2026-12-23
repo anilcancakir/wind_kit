@@ -17,6 +17,7 @@ import '../utils/wind_perf_counters.dart';
 /// 2.  **Responsiveness:** Current screen width and active breakpoint (sm, md, lg).
 /// 3.  **Platform:** Current OS (mobile vs web) for platform prefixes.
 /// 4.  **Interaction:** Active states (`hover`, `focus`) and custom states (`loading`).
+/// 5.  **Text size:** The `large-text` state, active at a large system text size.
 ///
 /// It acts as the "Input" state for the `WindParser`.
 ///
@@ -43,7 +44,7 @@ class WindContext {
 
   /// Unified state set containing all active states.
   ///
-  /// Built-in states: `hover`, `focus`, `active`, `disabled`
+  /// Built-in states: `hover`, `focus`, `active`, `disabled`, `large-text`
   /// Custom states: Any string passed via `states` parameter
   final Set<String> activeStates;
 
@@ -66,6 +67,14 @@ class WindContext {
   /// Whether the element is disabled.
   bool get isDisabled => activeStates.contains('disabled');
 
+  /// The state [WindContext.build] activates at a large system text size.
+  static const String _largeText = 'large-text';
+
+  /// Whether the `large-text:` prefix is on: [WindContext.build] found 14 px
+  /// text to grow by [WindThemeData.largeTextScale] or more, or the caller
+  /// passed the state itself.
+  bool get isLargeText => activeStates.contains(_largeText);
+
   /// Whether the app runs on a television, which turns the `tv:` prefix on.
   ///
   /// Read from [WindThemeData.television]; Wind does not detect the device.
@@ -79,10 +88,16 @@ class WindContext {
   ///
   /// With [readsPress] false a press of the anchor neither rebuilds [context]
   /// nor shows in [activeStates]: for a caller whose classes name no `active:`.
+  ///
+  /// With [readsTextScale] false a text size change neither rebuilds [context]
+  /// nor shows in [activeStates]: for a caller whose classes name no
+  /// `large-text:`. That also keeps one cache entry across text sizes for
+  /// them, because the active states are part of [cacheKey].
   factory WindContext.build(
     BuildContext context, {
     Set<String>? states,
     bool readsPress = true,
+    bool readsTextScale = true,
   }) {
     final theme = WindTheme.dataOf(context);
     WindPerfCounters.recordInheritedRead(WindInheritedRead.windTheme);
@@ -109,6 +124,9 @@ class WindContext {
       if (pressableState.isFocused) 'focus',
       if (pressableState.isPressed) 'active',
       if (pressableState.isDisabled) 'disabled',
+      if (readsTextScale &&
+          _growsPast(theme.largeTextScale, MediaQuery.textScalerOf(context)))
+        _largeText,
       ...?states, // Merge custom states
     };
 
@@ -123,6 +141,15 @@ class WindContext {
     );
   }
 
+  static const double _bodyFontSize = 14;
+
+  /// Whether [scaler] makes body text at least [factor] times its size.
+  ///
+  /// Compared as sizes rather than as a quotient, so a linear scaler of exactly
+  /// [factor] is not lost to the rounding of a division.
+  static bool _growsPast(double factor, TextScaler scaler) =>
+      scaler.scale(_bodyFontSize) >= _bodyFontSize * factor;
+
   static final Expando<List<MapEntry<String, int>>> _sortedScreens = Expando();
 
   /// The breakpoints of [theme] from narrow to wide, sorted once per instance.
@@ -132,7 +159,7 @@ class WindContext {
         ..sort((a, b) => a.value.compareTo(b.value));
 
   /// This context with [states] as the only active ones: what an enclosing
-  /// anchor holds right now is left out.
+  /// anchor holds right now is left out, and so is the text size.
   @internal
   WindContext withStates(Set<String> states) => WindContext(
     theme: theme,

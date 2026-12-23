@@ -403,6 +403,61 @@ void main() {
   });
 
   group('WKeyboardActions overlay host', () {
+    testWidgets('an open toolbar follows dark mode and the text size', (
+      tester,
+    ) async {
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      WindParser.clearCache();
+      Widget app({
+        double scale = 1,
+        Brightness brightness = Brightness.light,
+      }) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(800, 600),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: WindTheme(
+            data: WindThemeData(brightness: brightness, syncWithSystem: false),
+            child: Scaffold(
+              body: WKeyboardActions(
+                focusNodes: [focusNode],
+                toolbarClassName:
+                    'bg-[#111111] dark:bg-[#222222] '
+                    'large-text:bg-[#333333]',
+                child: TextField(focusNode: focusNode),
+              ),
+            ),
+          ),
+        ),
+      );
+      Color? toolbarColor() => tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.widgetWithText(TextButton, 'OK'),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+
+      await tester.pumpWidget(app());
+      focusNode.requestFocus();
+      await tester.pump();
+      await tester.pump();
+      expect(toolbarColor(), const Color(0xFF111111));
+
+      await tester.pumpWidget(app(brightness: Brightness.dark));
+      await tester.pump();
+      expect(toolbarColor(), const Color(0xFF222222));
+
+      await tester.pumpWidget(app(scale: 1.5, brightness: Brightness.dark));
+      await tester.pump();
+      expect(toolbarColor(), const Color(0xFF333333));
+    });
+
     testWidgets('the toolbar lands on the screen even under a nested overlay', (
       tester,
     ) async {

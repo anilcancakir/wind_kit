@@ -32,6 +32,16 @@ Widget wrapWithTheme(Widget child, {Size size = const Size(1024, 768)}) {
   );
 }
 
+/// A className-bearing W widget that builds without a theme above it.
+class WUnthemed extends StatelessWidget {
+  const WUnthemed({super.key, required this.className});
+
+  final String className;
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
 /// Returns the first Element in the tree of type [T] (canonical fixture).
 Element _firstElementOf<T>(WidgetTester tester) {
   return tester.element(find.byType(T).first);
@@ -741,10 +751,73 @@ void main() {
     );
   });
 
+  group('large-text state', () {
+    Widget atScale(double scale, String className) => MaterialApp(
+      home: WindTheme(
+        data: WindThemeData(aliases: {'tile': 'p-2 large-text:p-8'}),
+        child: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(1024, 768),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: WDiv(className: className, child: const SizedBox()),
+        ),
+      ),
+    );
+
+    testWidgets('says whether the prefix a className names is on', (
+      tester,
+    ) async {
+      for (final String className in ['p-2 large-text:p-8', 'tile']) {
+        for (final (double scale, bool isLarge) in [
+          (1.0, false),
+          (1.5, true),
+        ]) {
+          await tester.pumpWidget(atScale(scale, className));
+          final data = const WindDebugResolverImpl().resolve(
+            _firstElementOf<WDiv>(tester),
+          );
+
+          expect(
+            (data['states']! as List<String>).contains('large-text'),
+            isLarge,
+            reason: '$className at $scale',
+          );
+        }
+      }
+    });
+
+    testWidgets('is absent for a className that names no large-text:', (
+      tester,
+    ) async {
+      await tester.pumpWidget(atScale(1.5, 'p-2'));
+      final data = const WindDebugResolverImpl().resolve(
+        _firstElementOf<WDiv>(tester),
+      );
+
+      expect(data['states'], isEmpty);
+    });
+  });
+
   group('perf counters', () {
     tearDown(() {
       WindPerfCounters.enabled = false;
       WindPerfCounters.reset();
+    });
+
+    testWidgets('a failed resolve leaves counting on', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: WUnthemed(className: 'p-4')),
+      );
+      WindPerfCounters.enabled = true;
+
+      expect(
+        () => const WindDebugResolverImpl().resolve(
+          _firstElementOf<WUnthemed>(tester),
+        ),
+        throwsA(anything),
+      );
+      expect(WindPerfCounters.enabled, isTrue);
     });
 
     // The resolver runs in profile builds now, next to a measurement session.

@@ -8,6 +8,19 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`large-text:` applies its class from a system text size up, so a layout changes shape for large text in the className alone (`grid-cols-4 large-text:grid-cols-2`, `text-base large-text:hidden`).** The breakpoints, `dark:` and the platform already resolved from the context, but the text size did not: each widget read `MediaQuery.textScalerOf`, compared it with a constant and passed `states: {'large-text'}` or fed a recipe a text-size variant. `WindThemeData.largeTextScale` (default 1.3) holds the boundary, and from it up `WindContext.build` activates the `large-text` state itself. The growth is measured on 14 px text rather than with `TextScaler.scale(1)`, because Android 14 and newer enlarge small text more than large text: at its 1.3 setting 14 px text grows by 1.34 and 16 px text by 1.26. A className that does not name the prefix, an alias included, neither depends on the text scaler nor keys on it: a text size change rebuilt 2 of 24 widgets in the test, the two that name the prefix, and cost the others no cache miss. Reading the scaler in every parse was rejected for that reason. `WindContext.isLargeText` gives the answer to Dart code. A context prefix like `dark:` was tried first and dropped: `p-8 large-text:p-0` lost its `Padding` at the boundary and remounted the children, while a state keeps its box wrappers (padding, margin, decoration, size, opacity) on both sides. A class that changes the layout widget (`flex-row large-text:flex-col`, grid, `wrap`, `relative`, a child's `large-text:flex-1`) still mounts the children again, so keep a field's controller outside it. `states: {'large-text'}` still forces the prefix on, a theme breakpoint named `large-text` stays a breakpoint, and the debug resolver lists the state for a className that names the prefix. `lib/src/theme/wind_theme_data.dart`, `lib/src/parser/wind_context.dart`, `lib/src/parser/wind_parser.dart`, `lib/src/parser/wind_class_facts.dart`, `lib/src/debug_resolver.dart`, `lib/src/widgets/w_breakpoint.dart`, `lib/src/widgets/w_input.dart`, `test/widgets/w_div/large_text_prefix_test.dart`, `doc/core-concepts/responsive-design.md`, `doc/core-concepts/theming.md`, `example/lib/pages/core-concepts/responsive_basic.dart` (#438)
+
+### Changed
+
+- **The system activates the `large-text` state from `WindThemeData.largeTextScale` (1.3) up, so an app that already passes that state from its own boundary can no longer keep it off.** At a text scale of 1.5 with an own boundary of 1.6, `p-2 large-text:p-8` is now 32 px. Set another boundary as `largeTextScale`, and rename a `large-text` state that means something else. Move a Dart check of `MediaQuery.textScalerOf(context).scale(1) >= 1.3` over together with the className, to `WindContext.build(context).isLargeText`: on Android 14 at the 1.3 setting `scale(1)` is 1.29999995, so the check is false while the className switches. (#438)
+- **A hand-called `WindContext.build` depends on the text size**, through the new `readsTextScale` parameter (default `true`): its widget rebuilds when the text size changes. Pass `readsTextScale: false` to opt out; `isLargeText` is then `false`. `lib/src/parser/wind_context.dart`, `doc/utilities/responsive-helpers.md` (#438)
+
+### Fixed
+
+- **An open `WKeyboardActions` toolbar follows a change of dark mode or text size.** `toolbarClassName` resolves against the widget's own context, so the change never marked the overlay entry and the toolbar kept its old colour until focus moved. `lib/src/widgets/w_keyboard_actions.dart`, `test/widgets/w_keyboard_actions_test.dart` (#438)
+
 ## [1.21.0] - 2026-12-23
 
 ### Added

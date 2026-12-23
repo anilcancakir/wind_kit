@@ -39,7 +39,7 @@ import 'wind_style.dart';
 /// structured [WindStyle] objects. It acts as the central orchestrator that:
 ///
 /// 1. **Parses:** Splits className strings and delegates to specialized parsers.
-/// 2. **Resolves:** Handles responsive (`md:`), state (`hover:`), dark (`dark:`), and platform (`ios:`) prefixes.
+/// 2. **Resolves:** Handles responsive (`md:`), state (`hover:`), dark (`dark:`), platform (`ios:`) and text size (`large-text:`) prefixes.
 /// 3. **Groups:** Uses first-match-wins strategy to assign classes to appropriate parsers.
 /// 4. **Caches:** Memoizes results using context-sensitive cache keys.
 ///
@@ -50,7 +50,7 @@ import 'wind_style.dart';
 /// - `activeBreakpoint` - Current responsive breakpoint ('base', 'sm', 'md', etc.)
 /// - `theme` - A number standing for the values of the [WindThemeData], brightness and `television` included
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
-/// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
+/// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states, and 'large-text' for a className that names it)
 /// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
 ///
 /// ### Prefix Resolution
@@ -61,6 +61,7 @@ import 'wind_style.dart';
 /// - **Dark mode:** `dark:bg-gray-900` applies only in dark theme
 /// - **Platform:** `ios:rounded-lg` applies only on iOS
 /// - **Television:** `tv:p-10` applies only when `WindThemeData.television` is set
+/// - **Text size:** `large-text:grid-cols-2` applies from `WindThemeData.largeTextScale` up
 /// - **Custom:** `loading:opacity-50` applies when 'loading' state is active
 ///
 /// ### Parser Registration
@@ -329,18 +330,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(
+    final (:String expanded, :WindContext windContext) = _resolve(
+      className,
       context,
       states: states,
-      readsPress: readsPress(className, context),
     );
-
-    // Expand user-defined aliases BEFORE the cache key is computed so the key
-    // reflects the resolved tokens: two themes whose alias maps differ for the
-    // same raw className produce distinct keys, and every W-widget plus
-    // WDynamic shares this central expansion. The expander returns the input
-    // unchanged when no aliases are configured, so the hot path is untouched.
-    final expanded = expandedClassName(className, windContext.theme);
 
     // A parse on a base style stays out of the cache, so it takes no key: its
     // theme would push the cached ones out.
@@ -354,8 +348,41 @@ class WindParser {
     return _styleFor(expanded, windContext, cacheKey, null);
   }
 
-  /// [parse] with [states] as the only active ones, whatever an enclosing
-  /// anchor holds: for an answer that must not change with a press or a hover.
+  /// The className and the context every parse starts from.
+  ///
+  /// The aliases expand BEFORE the cache key is computed so the key reflects
+  /// the resolved tokens: two themes whose alias maps differ for the same raw
+  /// className produce distinct keys, and every W-widget plus WDynamic shares
+  /// this central expansion. They expand before the context is built too, so a
+  /// widget depends on a press or on the text size only when a class that
+  /// follows it is really there, an aliased one included. Without aliases the
+  /// expander returns its input, so the hot path is untouched.
+  static ({String expanded, WindContext windContext}) _resolve(
+    String className,
+    BuildContext context, {
+    Set<String>? states,
+    bool blind = false,
+  }) {
+    final String expanded = expandedClassName(
+      className,
+      WindTheme.dataOf(context),
+    );
+    final WindClassFacts facts = WindClassFacts.of(expanded);
+
+    return (
+      expanded: expanded,
+      windContext: WindContext.build(
+        context,
+        states: states,
+        readsPress: !blind && facts.mentionsActive,
+        readsTextScale: facts.mentionsLargeText,
+      ),
+    );
+  }
+
+  /// [parse] with [states] as the only active ones besides the text size,
+  /// whatever an enclosing anchor holds: for an answer that must not change
+  /// with a press or a hover.
   @internal
   static WindStyle parseBlind(
     String className,
@@ -363,11 +390,12 @@ class WindParser {
     required Set<String> states,
     WindStyle? baseStyle,
   }) {
-    final WindContext windContext = WindContext.build(
-      context,
-      readsPress: false,
-    ).withStates(states);
-    final String expanded = expandedClassName(className, windContext.theme);
+    final resolved = _resolve(className, context, blind: true);
+    final String expanded = resolved.expanded;
+    final WindContext windContext = resolved.windContext.withStates({
+      ...states,
+      if (resolved.windContext.isLargeText) 'large-text',
+    });
     if (baseStyle != null) {
       WindPerfCounters.recordCacheBypass();
       return _parseClasses(expanded, windContext, baseStyle);
@@ -407,12 +435,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(
+    final (:String expanded, :WindContext windContext) = _resolve(
+      className,
       context,
       states: states,
-      readsPress: readsPress(className, context),
     );
-    final expanded = expandedClassName(className, windContext.theme);
 
     final cacheKey = _keyFor(expanded, windContext);
     final WindStyle style = _styleFor(
@@ -552,6 +579,11 @@ class WindParser {
   /// first, so a screen named `focus` does not hide `focus:`; a platform,
   /// `mobile` or `tv` that the device is not is a custom state, as
   /// `states: {'mobile'}` makes it.
+  ///
+  /// `large-text` is a state too, one the system text size switches: the shape
+  /// then holds its wrappers (padding, box, margin and so on) on both sides of
+  /// the boundary, so switching one of those does not remount the children. A
+  /// changed layout widget (`flex-row large-text:flex-col`) still does.
   static bool _isStatePrefix(String prefix, WindContext context) {
     if (prefix == 'hover' ||
         prefix == 'focus' ||
@@ -840,7 +872,7 @@ class WindParser {
   /// Resolves prefixed classes based on the current [WindContext].
   ///
   /// This method filters classes by evaluating their prefixes against the active
-  /// context (breakpoint, states, theme brightness, platform, television). Only classes whose
+  /// context (breakpoint, states, theme brightness, platform, television, text size). Only classes whose
   /// prefixes match the current context are returned, with prefixes stripped.
   ///
   /// ### Prefix Types and Resolution:
@@ -863,6 +895,10 @@ class WindParser {
   /// **Television prefix** (`tv:`):
   /// - Applied when [WindContext.isTelevision] is true; stacks with the others
   ///   (`tv:focus:`, `tv:dark:`, `tv:lg:`)
+  ///
+  /// **Text size prefix** (`large-text:`):
+  /// - Applied when [WindContext.isLargeText] is true: a state the system text
+  ///   size switches on, which a caller can also pass itself
   ///
   /// ### Examples:
   ///

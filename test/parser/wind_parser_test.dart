@@ -466,6 +466,59 @@ void main() {
       });
     });
 
+    group('Text Size Filtering', () {
+      test('should apply "large-text" class at a large text size only', () {
+        final classes = ['grid-cols-4', 'large-text:grid-cols-2'];
+
+        expect(
+          WindParser.resolveClasses(
+            classes,
+            createTestContext(customStates: {'large-text'}),
+          ),
+          equals(['grid-cols-4', 'grid-cols-2']),
+        );
+        expect(
+          WindParser.resolveClasses(classes, createTestContext()),
+          equals(['grid-cols-4']),
+        );
+      });
+
+      test('should stack "large-text" with every prefix in any order', () {
+        final classes = [
+          'large-text:md:hover:dark:ios:p-1',
+          'md:large-text:dark:hover:ios:p-2',
+          'ios:hover:dark:md:large-text:p-3',
+        ];
+        WindContext contextFor({
+          bool isLargeText = true,
+          bool isHovering = true,
+          String activeBreakpoint = 'md',
+          Brightness brightness = Brightness.dark,
+          String platform = 'ios',
+        }) => createTestContext(
+          isHovering: isHovering,
+          activeBreakpoint: activeBreakpoint,
+          brightness: brightness,
+          platform: platform,
+          customStates: {if (isLargeText) 'large-text'},
+        );
+
+        expect(
+          WindParser.resolveClasses(classes, contextFor()),
+          equals(['p-1', 'p-2', 'p-3']),
+        );
+        for (final context in [
+          contextFor(isLargeText: false),
+          contextFor(isHovering: false),
+          contextFor(activeBreakpoint: 'sm'),
+          contextFor(brightness: Brightness.light),
+          contextFor(platform: 'android'),
+        ]) {
+          expect(WindParser.resolveClasses(classes, context), isEmpty);
+        }
+      });
+    });
+
     group('Complex Scenarios', () {
       test(
         'should handle combined state and breakpoint prefixes correctly',

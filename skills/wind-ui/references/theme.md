@@ -95,8 +95,11 @@ WindThemeData({
   bool remoteNavigation = false,                   // TV: arrows leave a single-line WInput, Back/Escape unfocus it
   bool television = false,                         // TV: the form factor; turns the tv: prefix on (input is remoteNavigation's job)
   double focusScale = 1.0,                         // TV: a focused focus:-styled WDiv scales by this (1.05 reads from a sofa)
+  double largeTextScale = 1.3,                     // system text growth, at 14 px, from which large-text: applies
 })
 ```
+
+`largeTextScale` is the boundary of `large-text:`: the prefix is on when the nearest `MediaQuery` text scaler draws 14 px text at least that many times larger. It is measured there, not with `scale(1)`, because Android 14+ enlarges small text more than large text. Write `grid-cols-4 large-text:grid-cols-2` instead of reading `MediaQuery.textScalerOf` in Dart or feeding a recipe a text-size variant; only a widget whose className (aliases expanded) names the prefix depends on the text size.
 
 `television`, `remoteNavigation` and `focusScale` are TV switches, set from the app's own TV detection (Wind maps Android TV and Apple TV to `mobile` and detects no television itself). `television` is the form factor: it makes `tv:` an active prefix (`p-4 tv:p-10`), stacking with the rest (`tv:focus:ring-4`, `tv:dark:`, `tv:lg:`), and a className without `tv:` resolves exactly as before. With `remoteNavigation` a focused single-line `WInput` hands arrows to `focusInDirection` (unhandled at an edge, so a rail handler above still hears Left) and leaves on `goBack` or Escape without popping the route; a multi-line field keeps caret arrows. `focusScale` lifts only the outermost of nested `focus:` divs, inside the margin and around the box and ring; a div whose ring is inset never lifts, so give a full-width list row in a clipping card `focus:ring-2 focus:ring-inset`.
 
@@ -347,6 +350,7 @@ Resolved at runtime via `WindPlatformService` (singleton; checks `kIsWeb` first,
 | `linux:` | Linux native |
 | `mobile:` | iOS or Android |
 | `tv:` | `WindThemeData.television` is true (the form factor, set by the app; no platform detection) |
+| `large-text:` | The system text size grows 14 px text by `WindThemeData.largeTextScale` (1.3) or more |
 
 Examples:
 

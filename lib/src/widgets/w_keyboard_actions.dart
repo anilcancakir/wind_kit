@@ -194,6 +194,19 @@ class _WKeyboardActionsState extends State<WKeyboardActions> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // `toolbarClassName` resolves against this context, so a change of the
+    // theme or the text size lands here and not on the overlay entry. After the
+    // frame, because the entry cannot be marked while the tree builds.
+    if (_overlayEntry == null) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _overlayEntry?.markNeedsBuild(),
+    );
+  }
+
+  @override
   void didUpdateWidget(WKeyboardActions oldWidget) {
     super.didUpdateWidget(oldWidget);
 

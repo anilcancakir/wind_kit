@@ -318,6 +318,36 @@ void main() {
       });
     });
 
+    group('isLargeText', () {
+      testWidgets('build reads it unless told not to', (tester) async {
+        late WindContext read;
+        late WindContext unread;
+        await tester.pumpWidget(
+          buildTestWidget(
+            screenWidth: 500,
+            theme: testTheme,
+            child: Builder(
+              builder: (outer) => MediaQuery(
+                data: MediaQuery.of(outer)
+                    .copyWith(textScaler: const TextScaler.linear(1.3)),
+                child: Builder(
+                  builder: (inner) {
+                    read = WindContext.build(inner);
+                    unread = WindContext.build(inner, readsTextScale: false);
+                    return Container();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(read.isLargeText, isTrue);
+        expect(read.activeStates, {'large-text'});
+        expect(unread.isLargeText, isFalse);
+      });
+    });
+
     group('cacheKey and the screen size', () {
       WindContext sized(double height, {double width = 800}) => WindContext(
         theme: testTheme,

@@ -124,6 +124,10 @@ The growth is read at the size of body text because Android 14 and newer enlarge
 
 `large-text:` stacks with every other prefix in any order (`md:large-text:hover:`). A widget whose `className` does not name it, an alias included, does not rebuild when the text size changes. Passing `states: {'large-text'}` turns the prefix on at any text size. A theme whose `screens` names a `large-text` breakpoint keeps it: there the prefix follows the width, not the text size or the state.
 
+Crossing the boundary keeps the state of the children when the class only changes the box: padding, margin, size, colours, border, opacity. A class that changes the layout itself (`flex-row large-text:flex-col`, a grid, `wrap`, `relative`, an aspect ratio, `overflow-*`, `animate-*`, or `large-text:flex-1` on a child) mounts the children again, so a `WInput` without a controller loses its text. Create the `TextEditingController` outside that layout and pass it to the field.
+
+Do not mix the prefix with a boundary of your own. The system turns the `large-text` state on by itself, so a widget that passes the state from another boundary cannot keep it off: set that boundary as `largeTextScale`, and give a state with another meaning another name. A Dart check beside the className should read the same answer, `WindContext.build(context).isLargeText`, not `scale(1) >= 1.3`, which is just under 1.3 on Android 14 at its 1.3 setting.
+
 <a name="combining-modifiers"></a>
 ## Combining Modifiers
 

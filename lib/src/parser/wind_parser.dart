@@ -581,8 +581,9 @@ class WindParser {
   /// `states: {'mobile'}` makes it.
   ///
   /// `large-text` is a state too, one the system text size switches: the shape
-  /// then holds its wrappers on both sides of the boundary, so a text size
-  /// change never remounts the children.
+  /// then holds its wrappers (padding, box, margin and so on) on both sides of
+  /// the boundary, so switching one of those does not remount the children. A
+  /// changed layout widget (`flex-row large-text:flex-col`) still does.
   static bool _isStatePrefix(String prefix, WindContext context) {
     if (prefix == 'hover' ||
         prefix == 'focus' ||

@@ -130,6 +130,93 @@ void main() {
     });
   });
 
+  // A phone turned from landscape while the panel is open: the overlay lays the
+  // panel out no wider than the window, whatever width was measured or asked.
+  group('a window narrowed under an open panel', () {
+    Future<Rect> narrowed(
+      WidgetTester tester, {
+      required PopoverAlignment alignment,
+      required double? left,
+      required double right,
+      required double bodyWidth,
+      String className = '',
+    }) async {
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(),
+            child: Scaffold(
+              body: Stack(
+                children: <Widget>[
+                  Positioned(
+                    left: left,
+                    right: right,
+                    top: 40,
+                    child: WPopover(
+                      alignment: alignment,
+                      className: className,
+                      triggerBuilder: (context, isOpen, isHovering) =>
+                          const SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: WText('Trigger'),
+                          ),
+                      contentBuilder: (context, close) => SizedBox(
+                        key: _bodyKey,
+                        width: bodyWidth,
+                        height: 100,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Trigger'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+
+      return panel(tester);
+    }
+
+    testWidgets('keeps a panel wider than the new window inside it', (
+      tester,
+    ) async {
+      final Rect rect = await narrowed(
+        tester,
+        alignment: PopoverAlignment.bottomRight,
+        left: null,
+        right: 8,
+        bodyWidth: 600,
+        className: 'max-w-md',
+      );
+
+      expect(rect.left, 0);
+      expect(rect.right, 390);
+    });
+
+    testWidgets('keeps a panel as wide as its trigger on the trigger', (
+      tester,
+    ) async {
+      final Rect rect = await narrowed(
+        tester,
+        alignment: PopoverAlignment.bottomLeft,
+        left: 16,
+        right: 16,
+        bodyWidth: 100,
+      );
+
+      expect(rect.left, 16);
+    });
+  });
+
   group('an unpinned panel that already fits keeps its place', () {
     // The trigger spans 175 to 215.
     const cases = <({PopoverAlignment alignment, double left})>[

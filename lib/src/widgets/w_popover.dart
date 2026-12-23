@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -779,7 +781,11 @@ class _WPopoverState extends State<WPopover> {
         _panelKey.currentContext?.findRenderObject() as RenderBox?;
     setState(() {
       if (panelBox != null && panelBox.hasSize) {
-        _measuredWidth = panelBox.size.width;
+        // A panel no wider than its trigger keeps following the live trigger.
+        final RenderBox? triggerBox =
+            _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+        final double width = panelBox.size.width;
+        _measuredWidth = width > (triggerBox?.size.width ?? 0) ? width : null;
         _calculateEffectiveAlignment(popoverHeight: panelBox.size.height);
       }
       _measuring = false;
@@ -825,7 +831,7 @@ class _WPopoverState extends State<WPopover> {
   }
 
   /// The width of a panel nothing pins: the measured one, or [triggerWidth]
-  /// before the measuring frame, never past [maxWidth] (which a resize since
+  /// before the measuring frame and for a panel no wider than that, never past [maxWidth] (which a resize since
   /// the measurement may have lowered).
   double _unpinnedWidth(double triggerWidth, double maxWidth) {
     final double width = _measuredWidth ?? triggerWidth;
@@ -1123,8 +1129,12 @@ class _WPopoverState extends State<WPopover> {
     // autoFlip: that flag already promises "keep me on screen".
     Offset effectiveOffset = baseOffset;
     if (space != null) {
-      final double popoverWidth =
-          fixedWidth ?? _unpinnedWidth(triggerWidth, effectiveMaxWidth);
+      // The overlay lays the panel out no wider than itself, also after a
+      // window narrowed under an open one.
+      final double popoverWidth = math.min(
+        fixedWidth ?? _unpinnedWidth(triggerWidth, effectiveMaxWidth),
+        space.bounds.width,
+      );
       final double dxCorrection = computeHorizontalClamp(
         alignment: effectiveAlignment,
         triggerPosition: space.position,

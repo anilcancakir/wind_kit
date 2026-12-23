@@ -505,7 +505,13 @@ class WText extends StatelessWidget {
 
     // Step A: Decoration (Background Color / Border)
     // Text can have a background color via `bg-` classes.
+    // Decided from the text where a fixed width and a fraction meet
+    // (`w-32 md:w-full`): dropping the box there would remount the text.
+    final String? expanded = wExpandThemeAliases(context, className);
+    final bool holdsWidth =
+        expanded != null && WindClassFacts.of(expanded).mixesWidthKinds;
     final bool needsContainer =
+        holdsWidth ||
         styles.decoration != null ||
         styles.width != null ||
         styles.height != null ||
@@ -519,7 +525,7 @@ class WText extends StatelessWidget {
               width: styles.width,
               height: styles.height,
             )
-          : styles.constraints;
+          : styles.constraints ?? (holdsWidth ? const BoxConstraints() : null);
 
       logger.wrapWith("Container", "decoration: ${styles.decoration}");
       WindPerfCounters.recordWrapperEmission('Container');
@@ -536,7 +542,6 @@ class WText extends StatelessWidget {
     //
     // Decided from the text too, so `md:w-full` keeps the box on both sides of
     // the breakpoint: adding it there would remount a selectable text.
-    final String? expanded = wExpandThemeAliases(context, className);
     if (styles.widthFactor != null ||
         (expanded != null && WindClassFacts.of(expanded).hasWidthFraction)) {
       final double? widthFactor = styles.widthFactor;

@@ -48,6 +48,10 @@ class WindClassFacts {
   /// `w-[50%]`) is present, under any prefix.
   bool get hasWidthFraction => _tokens.hasWidthFraction;
 
+  /// Whether a share of the parent and a fixed width are both present, under
+  /// any prefix, so a breakpoint or a state can change the kind.
+  bool get mixesWidthKinds => _tokens.hasWidthFraction && _tokens.hasFixedWidth;
+
   /// The last unprefixed text alignment, as in the text parser.
   TextAlign? get textAlign => _tokens.textAlign;
 
@@ -163,7 +167,11 @@ class _TokenFacts {
           token.startsWith('max-w-')) {
         setsCrossWidth = true;
       }
-      if (_widthFraction.hasMatch(token)) hasWidthFraction = true;
+      if (_widthFraction.hasMatch(token)) {
+        hasWidthFraction = true;
+      } else if (token.startsWith('w-') || token.startsWith('size-')) {
+        hasFixedWidth = true;
+      }
 
       final TextAlign? align = _textAligns[token];
       if (align == null) continue;
@@ -196,6 +204,7 @@ class _TokenFacts {
   bool hasBareFullWidth = false;
   bool setsCrossWidth = false;
   bool hasWidthFraction = false;
+  bool hasFixedWidth = false;
   TextAlign? textAlign;
   Set<TextAlign>? prefixedTextAligns;
 }

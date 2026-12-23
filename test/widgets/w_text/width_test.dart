@@ -285,6 +285,8 @@ void main() {
         ('md:w-1/2', 200.0),
         ('md:w-[25%]', 100.0),
         ('half', 200.0),
+        ('w-10 md:w-full', 400.0),
+        ('w-10 md:w-1/2 lg:w-20', 200.0),
       ]) {
         final Widget text = WindTheme(
           data: WindThemeData(

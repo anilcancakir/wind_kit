@@ -58,7 +58,8 @@ class WFocusRegion extends StatefulWidget {
   /// focused descendant among the region's traversal descendants, in tree
   /// order, and is used only when the remembered node itself is gone or sits
   /// on a route a push covered in a [Navigator] inside the region. Controls on
-  /// a covered route are not counted. When that index does not exist any
+  /// a covered route or under a [WFocusUncounted] are not counted. When that
+  /// index does not exist any
   /// more, traversal's choice stands. Give each region an id unique within
   /// its route. Every route owns its storage, so a
   /// page popped and pushed again starts empty unless a [PageStorage] inside
@@ -94,6 +95,50 @@ class WFocusRegion extends StatefulWidget {
 
   @override
   State<WFocusRegion> createState() => _WFocusRegionState();
+}
+
+/// **A Stop a Focus Region Does Not Count**
+///
+/// Marks controls that are there on one visit and gone on the next (a
+/// promoted card between two others, a notice in a rail). [WFocusRegion]
+/// remembers a position as an index, and such a control would shift every
+/// index after it.
+///
+/// Arrows and Tab reach the controls inside as before, and the region returns
+/// to one of them while it is still mounted. Only the index leaves them out:
+/// once such a control is gone, the region returns to the counted control the
+/// user was on last.
+///
+/// ```dart
+/// WFocusRegion(
+///   restoreId: 'home/continue-row',
+///   child: Row(
+///     children: [
+///       MovieCard(first),
+///       if (offer != null) WFocusUncounted(child: OfferCard(offer)),
+///       for (final movie in rest) MovieCard(movie),
+///     ],
+///   ),
+/// )
+/// ```
+///
+/// A region built anew uses the index too, so it returns to the counted
+/// control even while the marked one is there. Outside a [WFocusRegion] the
+/// marker changes nothing.
+///
+/// A flex `WDiv` reads the layout classes of its direct children, and a marker
+/// between the two hides them, as any wrapper does. Give the marker a `WDiv`
+/// of its own there, `WDiv(child: WFocusUncounted(...))`, with the child's
+/// layout classes on it when it has any.
+class WFocusUncounted extends StatelessWidget {
+  /// The subtree whose focusable descendants are not counted.
+  final Widget child;
+
+  /// Creates a marker around [child].
+  const WFocusUncounted({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 class _WFocusRegionState extends State<WFocusRegion> {
@@ -284,7 +329,7 @@ class _WFocusRegionState extends State<WFocusRegion> {
   }
 
   /// The region's traversal descendants in the order the widget tree lists
-  /// them.
+  /// them, without those under a [WFocusUncounted].
   ///
   /// The focus tree lists them in the order they attached, which a row that
   /// loads late or a lazy list scrolled back changes, so an index into it
@@ -299,6 +344,8 @@ class _WFocusRegionState extends State<WFocusRegion> {
 
     final List<FocusNode> ordered = [];
     void visit(Element element) {
+      if (element.widget is WFocusUncounted) return;
+
       ordered.addAll(byContext[element] ?? const []);
       element.visitChildren(visit);
     }
@@ -352,7 +399,8 @@ class _WFocusRegionState extends State<WFocusRegion> {
   void _remember(FocusNode primary) {
     _remembered = WeakReference<FocusNode>(primary);
 
-    // A node that skips traversal has no index; the last one stays.
+    // A node that skips traversal or is not counted has no index; the last
+    // one stays.
     final int index = _stopsInTreeOrder().indexOf(primary);
     if (index < 0) return;
 

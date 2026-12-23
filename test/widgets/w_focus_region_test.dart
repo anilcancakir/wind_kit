@@ -517,6 +517,145 @@ void main() {
         expect(focusedKey(), 'cw3');
       });
 
+      /// A row of five cards under a top control, with a stop named `notice`
+      /// after the first card when [notice] is set.
+      Widget noticeRow({required bool notice, required String stateKey}) {
+        Widget stop(String key) => WAnchor(
+          key: ValueKey<String>(key),
+          onTap: () {},
+          child: const SizedBox(width: 60, height: 50),
+        );
+
+        return MaterialApp(
+          home: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              stop('top'),
+              WFocusRegion(
+                key: ValueKey<String>(stateKey),
+                restoreId: 'home/row',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    stop('item1'),
+                    if (notice) WFocusUncounted(child: stop('notice')),
+                    for (int i = 2; i <= 5; i++) stop('item$i'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      /// Presses Right until [key] holds focus, at most six times.
+      Future<void> moveRightTo(WidgetTester tester, String key) async {
+        for (int i = 0; i < 6 && focusedKey() != key; i++) {
+          await press(tester, LogicalKeyboardKey.arrowRight);
+        }
+        expect(focusedKey(), key);
+      }
+
+      testWidgets('leaves an uncounted stop out of the stored index', (
+        tester,
+      ) async {
+        await tester.pumpWidget(noticeRow(notice: true, stateKey: 'first'));
+        await press(tester, LogicalKeyboardKey.tab);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await moveRightTo(tester, 'item3');
+        await press(tester, LogicalKeyboardKey.arrowUp);
+
+        await tester.pumpWidget(noticeRow(notice: false, stateKey: 'second'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+
+        expect(focusedKey(), 'item3');
+      });
+
+      testWidgets('reaches an uncounted stop, returns to it while it is there '
+          'and to the last counted one after', (tester) async {
+        await tester.pumpWidget(noticeRow(notice: true, stateKey: 'first'));
+        await press(tester, LogicalKeyboardKey.tab);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await moveRightTo(tester, 'item3');
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        expect(focusedKey(), 'notice');
+
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'notice');
+
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        await tester.pumpWidget(noticeRow(notice: false, stateKey: 'second'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'item2');
+      });
+
+      testWidgets('lets traversal choose when only an uncounted stop was '
+          'visited and is gone', (tester) async {
+        await tester.pumpWidget(noticeRow(notice: true, stateKey: 'row'));
+        // Straight onto the notice, so no counted card was ever remembered.
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: find.byKey(const ValueKey('notice')),
+              matching: find.byType(SizedBox),
+            ),
+          ),
+        ).requestFocus();
+        await tester.pump();
+        expect(focusedKey(), 'notice');
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedKey(), 'top');
+
+        // The same State: the live node is gone and no index was written.
+        await tester.pumpWidget(noticeRow(notice: false, stateKey: 'row'));
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedKey(), 'item1');
+      });
+
+      testWidgets('an uncounted button inside a WDiv keeps the column width', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: Scaffold(
+                body: WDiv(
+                  className: 'flex flex-col w-60',
+                  children: [
+                    WButton(
+                      key: const ValueKey('counted'),
+                      onTap: () {},
+                      child: const WText('Home'),
+                    ),
+                    WDiv(
+                      child: WFocusUncounted(
+                        child: WButton(
+                          key: const ValueKey('uncounted'),
+                          onTap: () {},
+                          child: const WText('Offer'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          tester.getSize(find.byKey(const ValueKey('counted'))).width,
+          240,
+        );
+        expect(
+          tester.getSize(find.byKey(const ValueKey('uncounted'))).width,
+          240,
+        );
+      });
+
       testWidgets('lets traversal choose for a new State with another '
           'restoreId', (tester) async {
         await tester.pumpWidget(harness(restoreId: 'home/row'));

@@ -7,6 +7,7 @@ A focus group for keyboard and remote navigation that remembers which control wa
 - [Props](#props)
 - [Focus Memory](#focus-memory)
 - [Keeping Memory Across Rebuilds](#keeping-memory-across-rebuilds)
+- [A Stop That Comes and Goes](#uncounted)
 - [Reveal](#reveal)
 - [Reveal Without Memory](#reveal-without-memory)
 - [Related Documentation](#related-documentation)
@@ -126,6 +127,38 @@ Each route owns its storage, so a page popped and pushed again starts empty. To 
 A region around a nested `Navigator` (a shell's content area) counts only the top route's controls and never restores to a page a push has covered: the remembered control on a covered page gives way to the index, counted among the visible page's controls. A covered route is told apart by its own scope: one that sits directly under the navigator's focus node and belongs to a route of that navigator that is not current. Any other `FocusScope(skipTraversal: true)` inside the region, a popover's in the navigator's overlay included, skips only itself, as in Flutter's traversal, so its controls are counted and restored as usual.
 
 The index counts the descendants built at that moment. A lazy list that has disposed the items before the remembered one shifts the count, so a long row is best restored with the item it still holds built.
+
+<a name="uncounted"></a>
+## A Stop That Comes and Goes
+
+A control that is there on one visit and gone on the next (a promoted card between two others, a notice in a rail) shifts the index of every control after it, so the user comes back one card further on. Wrap it in `WFocusUncounted`:
+
+```dart
+WFocusRegion(
+  restoreId: 'home/continue-row',
+  child: Row(
+    children: [
+      MovieCard(first),
+      if (offer != null) WFocusUncounted(child: OfferCard(offer)),
+      for (final movie in rest) MovieCard(movie),
+    ],
+  ),
+)
+```
+
+Arrows and Tab reach the control as before, and the region returns to it while it is still mounted. Only the index leaves it out: once the control is gone, or the region was built anew, focus goes to the counted control the user was on last. `child` is its only prop, and outside a region the widget changes nothing.
+
+A flex `WDiv` reads the layout classes of its direct children (`flex-1`, `w-full`, the stretch of a button in a column), and a marker between the two hides them, as any wrapper does. Give the marker a `WDiv` of its own there:
+
+```dart
+WDiv(
+  className: 'flex flex-col',
+  children: [
+    HomeButton(),
+    WDiv(child: WFocusUncounted(child: OfferButton())),
+  ],
+)
+```
 
 <a name="reveal"></a>
 ## Reveal

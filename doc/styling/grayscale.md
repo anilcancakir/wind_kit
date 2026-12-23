@@ -49,7 +49,7 @@ The last class wins, so `grayscale grayscale-0` keeps the colours.
 
 The whole element, as a CSS filter does: the background, border, ring, shadow and children, in one filter. `opacity-*` and `scale-*` apply to the result. A `WImage` greys its placeholder and its error builder too, and a `WSvg` is tinted by `fill-*` first. Taps, focus and semantics do not change.
 
-A native platform view (a map, a web view) inside the element keeps its colours, because Flutter cannot filter one; content drawn into a Flutter texture is filtered.
+A native view the platform composites itself (every `UiKitView`, and an Android view in hybrid composition) keeps its colours inside the element, because Flutter cannot filter one. A view or video drawn into a Flutter texture, as an `AndroidView` is by default, is filtered.
 
 <a name="variants"></a>
 ## Variants

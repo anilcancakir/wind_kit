@@ -17,6 +17,7 @@ import '../utils/wind_perf_counters.dart';
 /// 2.  **Responsiveness:** Current screen width and active breakpoint (sm, md, lg).
 /// 3.  **Platform:** Current OS (mobile vs web) for platform prefixes.
 /// 4.  **Interaction:** Active states (`hover`, `focus`) and custom states (`loading`).
+/// 5.  **Text size:** Whether the system text size is a large one ([isLargeText]).
 ///
 /// It acts as the "Input" state for the `WindParser`.
 ///
@@ -41,6 +42,13 @@ class WindContext {
   final String platform;
   final bool isMobile;
 
+  /// Whether the system text size turns the `large-text:` prefix on.
+  ///
+  /// [WindContext.build] sets it when 14 px text grows by at least
+  /// [WindThemeData.largeTextScale]. It stays false in a context built with
+  /// `readsTextScale: false`.
+  final bool isLargeText;
+
   /// Unified state set containing all active states.
   ///
   /// Built-in states: `hover`, `focus`, `active`, `disabled`
@@ -54,6 +62,7 @@ class WindContext {
     required this.screenHeight,
     required this.platform,
     required this.isMobile,
+    this.isLargeText = false,
     this.activeStates = const {},
   });
 
@@ -79,10 +88,15 @@ class WindContext {
   ///
   /// With [readsPress] false a press of the anchor neither rebuilds [context]
   /// nor shows in [activeStates]: for a caller whose classes name no `active:`.
+  ///
+  /// With [readsTextScale] false a text size change does not rebuild [context]
+  /// and [isLargeText] is false: for a caller whose classes name no
+  /// `large-text:`.
   factory WindContext.build(
     BuildContext context, {
     Set<String>? states,
     bool readsPress = true,
+    bool readsTextScale = true,
   }) {
     final theme = WindTheme.dataOf(context);
     WindPerfCounters.recordInheritedRead(WindInheritedRead.windTheme);
@@ -119,9 +133,21 @@ class WindContext {
       screenWidth: screenWidth,
       screenHeight: screenHeight,
       isMobile: platformService.isMobile,
+      isLargeText:
+          readsTextScale &&
+          _growsPast(theme.largeTextScale, MediaQuery.textScalerOf(context)),
       activeStates: builtStates,
     );
   }
+
+  static const double _bodyFontSize = 14;
+
+  /// Whether [scaler] makes body text at least [factor] times its size.
+  ///
+  /// Compared as sizes rather than as a quotient, so a linear scaler of exactly
+  /// [factor] is not lost to the rounding of a division.
+  static bool _growsPast(double factor, TextScaler scaler) =>
+      scaler.scale(_bodyFontSize) >= _bodyFontSize * factor;
 
   static final Expando<List<MapEntry<String, int>>> _sortedScreens = Expando();
 
@@ -141,6 +167,7 @@ class WindContext {
     screenHeight: screenHeight,
     platform: platform,
     isMobile: isMobile,
+    isLargeText: isLargeText,
     activeStates: states,
   );
 
@@ -167,6 +194,11 @@ class WindContext {
   /// the price of a false positive is only a cache miss on a resize.
   static bool readsScreenSize(String? className) =>
       className != null && WindClassFacts.of(className).readsScreenSize;
+
+  /// Whether [className] names the `large-text:` prefix; as with
+  /// [readsScreenSize], an alias counts only once it is expanded.
+  static bool readsTextScale(String? className) =>
+      className != null && WindClassFacts.of(className).mentionsLargeText;
 
   /// The number of distinct themes the style caches hold at once. An app has
   /// one or two; a theme rebuilt with new values every frame would otherwise
@@ -213,12 +245,19 @@ class WindContext {
   /// or wide the window is, so `h-screen` would keep the first height seen
   /// inside a breakpoint, while a size in every key would miss the cache for
   /// every widget on each resize.
+  ///
+  /// [isLargeText] joins the key only for a [className] that names
+  /// `large-text:` ([readsTextScale]), so every other className keeps one entry
+  /// across text sizes.
   String cacheKey(String? className, {bool screenSize = true}) {
     final sortedStates = activeStates.toList()..sort();
     final statesKey = sortedStates.isEmpty ? '' : ':${sortedStates.join(',')}';
     final screenKey = screenSize && readsScreenSize(className)
         ? ':${screenWidth}x$screenHeight'
         : '';
-    return "$className:$activeBreakpoint:$themeId:$platform$statesKey$screenKey";
+    final textKey = isLargeText && readsTextScale(className)
+        ? ':text=large'
+        : '';
+    return "$className:$activeBreakpoint:$themeId:$platform$statesKey$screenKey$textKey";
   }
 }

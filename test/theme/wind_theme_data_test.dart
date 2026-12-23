@@ -357,4 +357,25 @@ void main() {
       expect(copy.television, isTrue);
     });
   });
+
+  group('WindThemeData largeTextScale', () {
+    test('is 1.3 by default', () {
+      expect(WindThemeData().largeTextScale, 1.3);
+    });
+
+    test('copyWith keeps or replaces it', () {
+      final theme = WindThemeData(largeTextScale: 1.6);
+
+      expect(theme.copyWith(television: true).largeTextScale, 1.6);
+      expect(theme.copyWith(largeTextScale: 2).largeTextScale, 2);
+    });
+
+    test('instances differing by it are not equal', () {
+      final a = WindThemeData();
+      final b = WindThemeData(largeTextScale: 1.6);
+
+      expect(a, isNot(equals(b)));
+      expect(a.hashCode, isNot(equals(b.hashCode)));
+    });
+  });
 }

@@ -1247,7 +1247,11 @@ class _WInputState extends State<WInput>
 
     return WindParser.resolveClasses(
       classTokens(className),
-      WindContext.build(context, states: states),
+      WindContext.build(
+        context,
+        states: states,
+        readsTextScale: WindContext.readsTextScale(className),
+      ),
     ).any((String token) => token == 'shrink-0' || token == 'flex-none');
   }
 

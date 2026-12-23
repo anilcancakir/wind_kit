@@ -39,7 +39,7 @@ import 'wind_style.dart';
 /// structured [WindStyle] objects. It acts as the central orchestrator that:
 ///
 /// 1. **Parses:** Splits className strings and delegates to specialized parsers.
-/// 2. **Resolves:** Handles responsive (`md:`), state (`hover:`), dark (`dark:`), and platform (`ios:`) prefixes.
+/// 2. **Resolves:** Handles responsive (`md:`), state (`hover:`), dark (`dark:`), platform (`ios:`) and text size (`large-text:`) prefixes.
 /// 3. **Groups:** Uses first-match-wins strategy to assign classes to appropriate parsers.
 /// 4. **Caches:** Memoizes results using context-sensitive cache keys.
 ///
@@ -52,6 +52,7 @@ import 'wind_style.dart';
 /// - `platform` - Current platform ('ios', 'android', 'web', etc.)
 /// - `activeStates` - Sorted list of active states ('hover', 'focus', custom states)
 /// - the screen size - only for a className with a class that reads it (`h-screen`, `min-w-full`)
+/// - whether the text size is a large one - only for a className that names `large-text:`
 ///
 /// ### Prefix Resolution
 ///
@@ -61,6 +62,7 @@ import 'wind_style.dart';
 /// - **Dark mode:** `dark:bg-gray-900` applies only in dark theme
 /// - **Platform:** `ios:rounded-lg` applies only on iOS
 /// - **Television:** `tv:p-10` applies only when `WindThemeData.television` is set
+/// - **Text size:** `large-text:grid-cols-2` applies from `WindThemeData.largeTextScale` up
 /// - **Custom:** `loading:opacity-50` applies when 'loading' state is active
 ///
 /// ### Parser Registration
@@ -329,18 +331,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(
+    final (:String expanded, :WindContext windContext) = _resolve(
+      className,
       context,
       states: states,
-      readsPress: readsPress(className, context),
     );
-
-    // Expand user-defined aliases BEFORE the cache key is computed so the key
-    // reflects the resolved tokens: two themes whose alias maps differ for the
-    // same raw className produce distinct keys, and every W-widget plus
-    // WDynamic shares this central expansion. The expander returns the input
-    // unchanged when no aliases are configured, so the hot path is untouched.
-    final expanded = expandedClassName(className, windContext.theme);
 
     // A parse on a base style stays out of the cache, so it takes no key: its
     // theme would push the cached ones out.
@@ -354,6 +349,38 @@ class WindParser {
     return _styleFor(expanded, windContext, cacheKey, null);
   }
 
+  /// The className and the context every parse starts from.
+  ///
+  /// The aliases expand BEFORE the cache key is computed so the key reflects
+  /// the resolved tokens: two themes whose alias maps differ for the same raw
+  /// className produce distinct keys, and every W-widget plus WDynamic shares
+  /// this central expansion. They expand before the context is built too, so a
+  /// widget depends on a press or on the text size only when a class that
+  /// follows it is really there, an aliased one included. Without aliases the
+  /// expander returns its input, so the hot path is untouched.
+  static ({String expanded, WindContext windContext}) _resolve(
+    String className,
+    BuildContext context, {
+    Set<String>? states,
+    bool blind = false,
+  }) {
+    final String expanded = expandedClassName(
+      className,
+      WindTheme.dataOf(context),
+    );
+    final WindClassFacts facts = WindClassFacts.of(expanded);
+
+    return (
+      expanded: expanded,
+      windContext: WindContext.build(
+        context,
+        states: states,
+        readsPress: !blind && facts.mentionsActive,
+        readsTextScale: facts.mentionsLargeText,
+      ),
+    );
+  }
+
   /// [parse] with [states] as the only active ones, whatever an enclosing
   /// anchor holds: for an answer that must not change with a press or a hover.
   @internal
@@ -363,11 +390,9 @@ class WindParser {
     required Set<String> states,
     WindStyle? baseStyle,
   }) {
-    final WindContext windContext = WindContext.build(
-      context,
-      readsPress: false,
-    ).withStates(states);
-    final String expanded = expandedClassName(className, windContext.theme);
+    final resolved = _resolve(className, context, blind: true);
+    final String expanded = resolved.expanded;
+    final WindContext windContext = resolved.windContext.withStates(states);
     if (baseStyle != null) {
       WindPerfCounters.recordCacheBypass();
       return _parseClasses(expanded, windContext, baseStyle);
@@ -407,12 +432,11 @@ class WindParser {
     WindStyle? baseStyle,
     Set<String>? states,
   }) {
-    final windContext = WindContext.build(
+    final (:String expanded, :WindContext windContext) = _resolve(
+      className,
       context,
       states: states,
-      readsPress: readsPress(className, context),
     );
-    final expanded = expandedClassName(className, windContext.theme);
 
     final cacheKey = _keyFor(expanded, windContext);
     final WindStyle style = _styleFor(
@@ -550,8 +574,8 @@ class WindParser {
   /// rather than from the context: the one rule both share, so the shape
   /// names exactly the prefixes a state can switch. The built-in states come
   /// first, so a screen named `focus` does not hide `focus:`; a platform,
-  /// `mobile` or `tv` that the device is not is a custom state, as
-  /// `states: {'mobile'}` makes it.
+  /// `mobile`, `tv` or `large-text` that does not hold here is a custom state,
+  /// as `states: {'mobile'}` makes it.
   static bool _isStatePrefix(String prefix, WindContext context) {
     if (prefix == 'hover' ||
         prefix == 'focus' ||
@@ -559,16 +583,18 @@ class WindParser {
         prefix == 'disabled') {
       return true;
     }
-    if (_matchesDevice(prefix, context) || prefix == 'dark') return false;
+    if (_matchesAmbient(prefix, context) || prefix == 'dark') return false;
 
     return !context.theme.screens.containsKey(prefix);
   }
 
-  /// Whether [prefix] names the device the app runs on.
-  static bool _matchesDevice(String prefix, WindContext context) =>
+  /// Whether [prefix] names the device the app runs on, or the large text size
+  /// it is read at.
+  static bool _matchesAmbient(String prefix, WindContext context) =>
       prefix == context.platform ||
       (prefix == 'mobile' && context.isMobile) ||
-      (prefix == 'tv' && context.isTelevision);
+      (prefix == 'tv' && context.isTelevision) ||
+      (prefix == 'large-text' && context.isLargeText);
 
   /// [classes] parsed in [windContext] for a shape, outside the style cache:
   /// a shape parse is never a style a widget draws.
@@ -840,7 +866,7 @@ class WindParser {
   /// Resolves prefixed classes based on the current [WindContext].
   ///
   /// This method filters classes by evaluating their prefixes against the active
-  /// context (breakpoint, states, theme brightness, platform, television). Only classes whose
+  /// context (breakpoint, states, theme brightness, platform, television, text size). Only classes whose
   /// prefixes match the current context are returned, with prefixes stripped.
   ///
   /// ### Prefix Types and Resolution:
@@ -863,6 +889,10 @@ class WindParser {
   /// **Television prefix** (`tv:`):
   /// - Applied when [WindContext.isTelevision] is true; stacks with the others
   ///   (`tv:focus:`, `tv:dark:`, `tv:lg:`)
+  ///
+  /// **Text size prefix** (`large-text:`):
+  /// - Applied when [WindContext.isLargeText] is true, and under a `large-text`
+  ///   state at any text size
   ///
   /// ### Examples:
   ///
@@ -913,8 +943,8 @@ class WindParser {
         if (_isStatePrefix(prefix, context)) {
           // A built-in or custom state: live only while it is active.
           if (!context.activeStates.contains(prefix)) isActive = false;
-        } else if (_matchesDevice(prefix, context)) {
-          // The platform, mobile or television matches, do nothing
+        } else if (_matchesAmbient(prefix, context)) {
+          // The platform, mobile, television or text size matches, do nothing
         } else if (prefix == 'dark') {
           if (context.theme.brightness != Brightness.dark) isActive = false;
         } else if (!activeBreakpoints.contains(prefix)) {

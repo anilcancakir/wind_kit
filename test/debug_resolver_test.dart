@@ -741,6 +741,50 @@ void main() {
     );
   });
 
+  group('largeText', () {
+    Widget atScale(double scale, String className) => MaterialApp(
+      home: WindTheme(
+        data: WindThemeData(aliases: {'tile': 'p-2 large-text:p-8'}),
+        child: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(1024, 768),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: WDiv(className: className, child: const SizedBox()),
+        ),
+      ),
+    );
+
+    testWidgets('says whether the prefix a className names is on', (
+      tester,
+    ) async {
+      for (final String className in ['p-2 large-text:p-8', 'tile']) {
+        for (final (double scale, bool isLarge) in [
+          (1.0, false),
+          (1.5, true),
+        ]) {
+          await tester.pumpWidget(atScale(scale, className));
+          final data = const WindDebugResolverImpl().resolve(
+            _firstElementOf<WDiv>(tester),
+          );
+
+          expect(data['largeText'], isLarge, reason: '$className at $scale');
+        }
+      }
+    });
+
+    testWidgets('is absent for a className that names no large-text:', (
+      tester,
+    ) async {
+      await tester.pumpWidget(atScale(1.5, 'p-2'));
+      final data = const WindDebugResolverImpl().resolve(
+        _firstElementOf<WDiv>(tester),
+      );
+
+      expect(data.containsKey('largeText'), isFalse);
+    });
+  });
+
   group('perf counters', () {
     tearDown(() {
       WindPerfCounters.enabled = false;

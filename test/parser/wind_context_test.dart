@@ -318,6 +318,68 @@ void main() {
       });
     });
 
+    group('isLargeText', () {
+      WindContext at({required bool isLargeText}) => WindContext(
+        theme: testTheme,
+        activeBreakpoint: 'md',
+        platform: 'macos',
+        isMobile: false,
+        isLargeText: isLargeText,
+        screenWidth: 800,
+        screenHeight: 600,
+      );
+
+      test('joins the key of a className that names large-text: only', () {
+        final large = at(isLargeText: true);
+        final regular = at(isLargeText: false);
+
+        for (final className in ['large-text:p-8', 'p-4 md:large-text:p-8']) {
+          expect(
+            large.cacheKey(className),
+            isNot(regular.cacheKey(className)),
+            reason: className,
+          );
+        }
+        for (final className in ['p-4', 'text-large', null]) {
+          expect(large.cacheKey(className), regular.cacheKey(className));
+        }
+      });
+
+      test('survives withStates', () {
+        expect(
+          at(isLargeText: true).withStates(const {'hover'}).isLargeText,
+          isTrue,
+        );
+      });
+
+      testWidgets('build reads it unless told not to', (tester) async {
+        late WindContext read;
+        late WindContext unread;
+        await tester.pumpWidget(
+          buildTestWidget(
+            screenWidth: 500,
+            theme: testTheme,
+            child: Builder(
+              builder: (outer) => MediaQuery(
+                data: MediaQuery.of(outer)
+                    .copyWith(textScaler: const TextScaler.linear(1.3)),
+                child: Builder(
+                  builder: (inner) {
+                    read = WindContext.build(inner);
+                    unread = WindContext.build(inner, readsTextScale: false);
+                    return Container();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(read.isLargeText, isTrue);
+        expect(unread.isLargeText, isFalse);
+      });
+    });
+
     group('cacheKey and the screen size', () {
       WindContext sized(double height, {double width = 800}) => WindContext(
         theme: testTheme,

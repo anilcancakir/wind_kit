@@ -22,6 +22,7 @@ WindContext createTestContext({
   String platform = 'unknown',
   bool isMobile = false,
   bool television = false,
+  bool isLargeText = false,
   Set<String>? customStates,
 }) {
   return WindContext(
@@ -29,6 +30,7 @@ WindContext createTestContext({
     activeBreakpoint: activeBreakpoint,
     platform: platform,
     isMobile: isMobile,
+    isLargeText: isLargeText,
     screenWidth: 400,
     screenHeight: 800,
     activeStates: {
@@ -463,6 +465,66 @@ void main() {
         final context = createTestContext(customStates: {'tv'});
         final result = WindParser.resolveClasses(['tv:p-8'], context);
         expect(result, equals(['p-8']));
+      });
+    });
+
+    group('Text Size Filtering', () {
+      test('should apply "large-text" class at a large text size only', () {
+        final classes = ['grid-cols-4', 'large-text:grid-cols-2'];
+
+        expect(
+          WindParser.resolveClasses(
+            classes,
+            createTestContext(isLargeText: true),
+          ),
+          equals(['grid-cols-4', 'grid-cols-2']),
+        );
+        expect(
+          WindParser.resolveClasses(classes, createTestContext()),
+          equals(['grid-cols-4']),
+        );
+      });
+
+      test('should stack "large-text" with every prefix in any order', () {
+        final classes = [
+          'large-text:md:hover:dark:ios:p-1',
+          'md:large-text:dark:hover:ios:p-2',
+          'ios:hover:dark:md:large-text:p-3',
+        ];
+        WindContext contextFor({
+          bool isLargeText = true,
+          bool isHovering = true,
+          String activeBreakpoint = 'md',
+          Brightness brightness = Brightness.dark,
+          String platform = 'ios',
+          Set<String>? customStates,
+        }) => createTestContext(
+          isLargeText: isLargeText,
+          isHovering: isHovering,
+          activeBreakpoint: activeBreakpoint,
+          brightness: brightness,
+          platform: platform,
+          customStates: customStates,
+        );
+
+        for (final context in [
+          contextFor(),
+          contextFor(isLargeText: false, customStates: {'large-text'}),
+        ]) {
+          expect(
+            WindParser.resolveClasses(classes, context),
+            equals(['p-1', 'p-2', 'p-3']),
+          );
+        }
+        for (final context in [
+          contextFor(isLargeText: false),
+          contextFor(isHovering: false),
+          contextFor(activeBreakpoint: 'sm'),
+          contextFor(brightness: Brightness.light),
+          contextFor(platform: 'android'),
+        ]) {
+          expect(WindParser.resolveClasses(classes, context), isEmpty);
+        }
       });
     });
 

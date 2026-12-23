@@ -106,7 +106,7 @@ class WFormInput extends FormField<String> {
     this.minLines = 1,
     this.states,
     this.inputFormatters,
-    this.decimalSeparator = '.',
+    this.decimalSeparator,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
     this.enableSuggestions = true,
@@ -248,9 +248,13 @@ class WFormInput extends FormField<String> {
   /// Input formatters to apply.
   final List<TextInputFormatter>? inputFormatters;
 
-  /// The one decimal mark an [InputType.number] field accepts; forwarded to
+  /// The one decimal mark an [InputType.number] field holds; forwarded to
   /// [WInput.decimalSeparator].
-  final String decimalSeparator;
+  ///
+  /// Stating it, `.` included, turns a typed `.` or `,` into this mark; a
+  /// longer insert with the other mark is refused. With `null`, the default,
+  /// the field holds a `.` and drops a typed `,`.
+  final String? decimalSeparator;
 
   /// Text capitalization behavior.
   final TextCapitalization textCapitalization;
@@ -372,7 +376,7 @@ class _WFormInputContent extends StatefulWidget {
   final bool enabled;
   final Set<String>? states;
   final List<TextInputFormatter>? inputFormatters;
-  final String decimalSeparator;
+  final String? decimalSeparator;
   final TextCapitalization textCapitalization;
   final bool autocorrect;
   final bool enableSuggestions;

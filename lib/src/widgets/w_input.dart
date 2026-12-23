@@ -14,7 +14,6 @@ import '../parser/wind_style.dart';
 import '../state/wind_input_flex_scope.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
-import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_keyboard_actions.dart';
@@ -823,8 +822,15 @@ class _WInputState extends State<WInput>
     final Color baselineColor = brightness == Brightness.dark
         ? const Color(0xFFFFFFFF)
         : const Color(0xFF000000);
-    // EditableText reads no DefaultTextStyle, so a field with no `text-*`
-    // size paints at kDefaultFontSize; an em `tracking-*` resolves there.
+    // EditableText reads no DefaultTextStyle, so the field takes the ambient
+    // face itself, as the `Text` of a label does: the family unless the
+    // className names one, and the fallback, which no class can name, always.
+    // The size stays out: a field with no `text-*` size paints at
+    // kDefaultFontSize, and an em `tracking-*` resolves there.
+    final TextStyle ambientStyle = DefaultTextStyle.of(context).style;
+    WindPerfCounters.recordInheritedRead(WindInheritedRead.defaultTextStyle);
+    final String? fontFamily = styles.fontFamily ?? ambientStyle.fontFamily;
+    final List<String>? fontFamilyFallback = ambientStyle.fontFamilyFallback;
     final TextStyle parsedTextStyle = styles.toTextStyle(
       inheritedFontSize: kDefaultFontSize,
     );
@@ -863,7 +869,8 @@ class _WInputState extends State<WInput>
       fontSize: styles.fontSize,
       fontWeight: styles.fontWeight,
       fontStyle: styles.fontStyle,
-      fontFamily: styles.fontFamily,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
     );
 
     // `text-left`, `text-center` and the rest align the typed text and the
@@ -903,7 +910,10 @@ class _WInputState extends State<WInput>
       enableSuggestions: widget.enableSuggestions,
       maxLines: maxLines,
       minLines: minLines,
-      style: textStyle,
+      style: textStyle.copyWith(
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
+      ),
       strutStyle: strutStyle,
       textAlign: textAlign,
       cursorColor: cursorColor,
@@ -967,6 +977,8 @@ class _WInputState extends State<WInput>
 
     // Build the placeholder text style by inheriting typography from the input
     // and applying a softer color when the placeholder className sets none.
+    // Not the ambient face: the placeholder is a `Text` and inherits that
+    // itself, and a package font named twice would take its prefix twice.
     final TextStyle hintStyle = _buildHintStyle(
       styles: styles,
       placeholderStyles: placeholderStyles,
@@ -1335,18 +1347,16 @@ class _WInputState extends State<WInput>
     required TextStyle textStyle,
     required Color baselineColor,
   }) {
-    // The placeholder is a Text, so with no field size it paints at the
-    // ambient DefaultTextStyle size; its em resolves where it paints.
+    // With no size class the typed text paints at kDefaultFontSize. The
+    // placeholder is a Text and would take the ambient size, so it is stated.
     final WindStyle sizedPlaceholder = placeholderStyles.copyWith(
-      fontSize: placeholderStyles.fontSize ?? textStyle.fontSize,
+      fontSize:
+          placeholderStyles.fontSize ?? textStyle.fontSize ?? kDefaultFontSize,
     );
     // The placeholder's numeric tokens compose with the field's features,
     // which `TextStyle.merge` would otherwise replace wholesale.
     TextStyle hintStyle = textStyle.merge(
       sizedPlaceholder.toTextStyle(
-        inheritedFontSize: sizedPlaceholder.needsInheritedFontSize
-            ? wInheritedFontSize(context)
-            : null,
         inheritedFontFeatures: textStyle.fontFeatures,
       ),
     );

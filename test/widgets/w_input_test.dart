@@ -839,7 +839,7 @@ void main() {
       });
 
       testWidgets(
-        'resolves placeholder em tracking against the ambient size it paints at',
+        'resolves placeholder em tracking against the size of the typed text',
         (tester) async {
           await tester.pumpWidget(
             wrapWithTheme(
@@ -859,7 +859,7 @@ void main() {
               .style
               ?.letterSpacing;
 
-          expect(letterSpacing, closeTo(3.0, 1e-9));
+          expect(letterSpacing, closeTo(0.1 * kDefaultFontSize, 1e-9));
         },
       );
     });

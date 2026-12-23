@@ -139,6 +139,24 @@ void main() {
         expect(height(['size-4', 'w-full']), (16, null));
       });
 
+      test('a class replaces the other kind of size in a base style', () {
+        final WindStyle filled = parser.parse(
+          const WindStyle(widthFactor: 1, heightFactor: 1),
+          ['w-32', 'h-10'],
+          context,
+        );
+        expect((filled.width, filled.widthFactor), (128, null));
+        expect((filled.height, filled.heightFactor), (40, null));
+
+        final WindStyle fixed = parser.parse(
+          const WindStyle(width: 32, height: 32),
+          ['w-full'],
+          context,
+        );
+        expect((fixed.width, fixed.widthFactor), (null, 1.0));
+        expect((fixed.height, fixed.heightFactor), (32, null));
+      });
+
       test('a caller-appended w-full wins over a base w-1/2 (WIND-1 proof: '
           'per-family last-wins resolves an appended className without '
           'twMerge)', () {

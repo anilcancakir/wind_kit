@@ -77,6 +77,43 @@ void main() {
       expect(sizeOf(tester).width, 128);
     });
 
+    testWidgets('on a WInput', (tester) async {
+      Future<double> width(String className) async {
+        await pump(tester, WInput(key: box, className: className));
+
+        return sizeOf(tester).width;
+      }
+
+      expect(await width('w-full md:w-32'), 128);
+      expect(await width('w-32 md:w-full'), 400);
+      expect(await width('w-32 w-1/2'), await width('w-1/2'));
+    });
+
+    testWidgets('and keeps the child when a state changes the kind', (
+      tester,
+    ) async {
+      for (final (String className, double off, double on) in [
+        ('w-full selected:w-32', 400.0, 128.0),
+        ('w-32 selected:w-full', 128.0, 400.0),
+        ('w-full max-w-60 selected:w-32', 240.0, 128.0),
+      ]) {
+        Widget card(Set<String> states) => WDiv(
+          key: box,
+          className: 'p-2 $className',
+          states: states,
+          child: const WInput(),
+        );
+
+        await pump(tester, card(const {}));
+        final State before = tester.state(find.byType(WInput));
+        expect(sizeOf(tester).width, off, reason: className);
+
+        await pump(tester, card(const {'selected'}));
+        expect(sizeOf(tester).width, on, reason: className);
+        expect(tester.state(find.byType(WInput)), same(before));
+      }
+    });
+
     testWidgets('on the child of a row that would fill it', (tester) async {
       Widget row(String className, [String shared = '']) => WDiv(
         className: 'flex flex-row w-full $shared',

@@ -2706,7 +2706,12 @@ class WDiv extends StatelessWidget {
     //   - w-full + max-w-*: ConstrainedBox + SizedBox, no LayoutBuilder needed
     //   - w-1/2, w-1/3 etc: FractionallySizedBox, no LayoutBuilder needed
     //   - h-full: WindFullHeightBox, a render object, on both axes
-    if (styles.widthFactor != null || styles.heightFactor != null) {
+    // A state that fills (`w-full selected:w-32`) holds the `SizedBox` of
+    // `w-full`, without a width, while no fraction is active, so the state
+    // does not remount the child.
+    if (styles.widthFactor != null ||
+        styles.heightFactor != null ||
+        (shape?.fraction ?? false)) {
       final innerChild = widgetToBuild;
 
       final hasMaxWidthConstraint =
@@ -2739,11 +2744,14 @@ class WDiv extends StatelessWidget {
             floorMinWidth: styles.constraints?.minWidth ?? 0,
             child: innerChild,
           );
-        } else if (isFullWidth) {
+        } else if (isFullWidth || styles.widthFactor == null) {
           // w-full: expand to fill available width
           logger.wrapWith("SizedBox", "w-full (no LayoutBuilder)");
           WindPerfCounters.recordWrapperEmission('SizedBox');
-          widgetToBuild = SizedBox(width: double.infinity, child: innerChild);
+          widgetToBuild = SizedBox(
+            width: isFullWidth ? double.infinity : null,
+            child: innerChild,
+          );
         } else {
           // w-1/2, w-1/3, etc: use FractionallySizedBox (render-layer, no LayoutBuilder)
           logger.wrapWith("FractionallySizedBox", "w-fraction");

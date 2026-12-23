@@ -115,6 +115,60 @@ void main() {
 
         expect(find.text('Content'), findsNothing);
       });
+
+      testWidgets('enableTriggerOnTap false leaves the stop to the trigger', (
+        tester,
+      ) async {
+        final List<FocusNode> rows = <FocusNode>[
+          for (int i = 0; i < 3; i++) FocusNode(debugLabel: 'row $i'),
+        ];
+        addTearDown(() {
+          for (final FocusNode node in rows) {
+            node.dispose();
+          }
+        });
+
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Column(
+              children: <Widget>[
+                for (final FocusNode node in rows)
+                  WPopover(
+                    enableTriggerOnTap: false,
+                    // A hairline under the row makes the popover's box taller
+                    // than the row's, so going up its centre is the nearer.
+                    triggerBuilder: (context, isOpen, isHovering) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: WAnchor(
+                        focusNode: node,
+                        onTap: () {},
+                        child: const SizedBox(width: 200, height: 40),
+                      ),
+                    ),
+                    contentBuilder: (context, close) => const Text('Content'),
+                  ),
+              ],
+            ),
+          ),
+        );
+
+        // One press a row, forward and with the arrows both ways.
+        for (final FocusNode node in rows) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(node.hasPrimaryFocus, isTrue, reason: node.debugLabel);
+        }
+
+        for (final int at in <int>[1, 0]) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pump();
+          expect(rows[at].hasPrimaryFocus, isTrue, reason: 'up to row $at');
+        }
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(rows[1].hasPrimaryFocus, isTrue, reason: 'down to row 1');
+      });
     });
 
     group('Dismissal', () {

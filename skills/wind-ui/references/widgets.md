@@ -959,7 +959,7 @@ const WPopover({
   required PopoverTriggerBuilder triggerBuilder,
   required PopoverContentBuilder contentBuilder,
   PopoverController? controller,         // external open/close control
-  bool enableTriggerOnTap = true,        // tap on trigger toggles popover
+  bool enableTriggerOnTap = true,        // tap on trigger toggles popover; false: no focus stop but the trigger's control
   String? semanticLabel,                 // names the trigger's button node (needs enableTriggerOnTap)
   PopoverAlignment alignment = PopoverAlignment.bottomLeft,
   String? className,                     // overlay container styling

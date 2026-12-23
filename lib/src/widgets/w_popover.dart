@@ -206,7 +206,9 @@ class WPopover extends StatefulWidget {
 
   /// Whether tapping the trigger toggles the popover.
   ///
-  /// Default: `true`. Set to `false` for manual control (e.g. text inputs).
+  /// Default: `true`. Set to `false` for manual control (e.g. text inputs). The
+  /// popover is then no Tab or arrow-key stop of its own: the trigger's control
+  /// is.
   ///
   /// When `true` and the trigger is an interactive widget that owns its own
   /// `onTap` (a `WButton` or `WAnchor`), the trigger's callback and the popover
@@ -920,6 +922,10 @@ class _WPopoverState extends State<WPopover> {
     Widget trigger = Focus(
       focusNode: _focusNode,
       canRequestFocus: !widget.disabled,
+      // Without the tap this node answers no key, so the keyboard and the
+      // remote pass it by and stop at the trigger's own control. It still
+      // takes the focus a close hands back.
+      skipTraversal: !widget.enableTriggerOnTap,
       child: TapRegion(
         groupId: _tapRegionGroupId,
         child: KeyedSubtree(

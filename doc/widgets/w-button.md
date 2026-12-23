@@ -202,7 +202,7 @@ WButton(
 <a name="all-supported-classes"></a>
 ## All Supported Classes
 
-`WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, `justify-center`, `place-items-*` and `items-center` / `items-end`, and places itself by `self-*`, `justify-self-*` and `place-self-*`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`. A percentage padding (`px-[5%]`) is ignored, so an earlier `px-4` still applies.
+`WButton` reads sizing, padding, background, border, radius, shadow, ring, text colour, size and weight, opacity, scale, grayscale, `justify-center`, `place-items-*` and `items-center` / `items-end`, and places itself by `self-*`, `justify-self-*` and `place-self-*`. Layout (`flex`, `grid`, `hidden`, `gap`), margin and text transforms are not applied; put them on a wrapping `WDiv` or the child `WText`. A percentage padding (`px-[5%]`) is ignored, so an earlier `px-4` still applies.
 
 `self-start` in a column keeps the button at its own width at the start instead of the column width, `self-stretch` fills the cross axis (the column width, a bounded row height), and `place-self-end` puts it in the bottom-end corner of its slot ([Placing a Single Child](../layout/flexbox.md#placing-a-single-child)). The placement goes outside the button's anchor, so the tap target and the focus rect stay the button's own box. Theme aliases expand before it is read, and `loading:` and `disabled:` variants apply; a `hover:` or `focus:` variant of these classes does not.
 
@@ -218,7 +218,7 @@ WButton(
 | Typography | `text-{size}`, `font-{weight}`, `text-{color}` |
 | Background | `bg-{color}`, `bg-gradient-to-{dir}` |
 | Borders | `border`, `border-{n}`, `rounded`, `rounded-{size}`, `ring` |
-| Effects | `shadow`, `opacity-{n}`, `scale-{n}`, `duration-{n}`, `ease-{type}` |
+| Effects | `shadow`, `opacity-{n}`, `scale-{n}`, `grayscale`, `duration-{n}`, `ease-{type}` |
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

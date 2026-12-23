@@ -218,6 +218,7 @@ Tokens consumed:
 - `border-*` → `Container` decoration (`shadow-*` is not applied)
 - `w-*` / `h-*` → outer `SizedBox`
 - `opacity-*` → `Opacity`
+- `grayscale` → one filter around the image, its placeholder and its error builder
 
 ### `WSvg`
 
@@ -247,7 +248,7 @@ Colour resolution priority:
 3. `text-*` token (fallback)
 4. Inherited from `DefaultTextStyle`
 
-Apply via `ColorFilter.mode(color, BlendMode.srcIn)`. The `preserve-colors` token disables the filter entirely for multi-colour SVGs (QR codes, logos).
+Apply via `ColorFilter.mode(color, BlendMode.srcIn)`. The `preserve-colors` token disables the filter entirely for multi-colour SVGs (QR codes, logos). `grayscale` applies after the tint.
 
 ---
 

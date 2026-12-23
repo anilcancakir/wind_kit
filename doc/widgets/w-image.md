@@ -192,7 +192,7 @@ WImage(
 | Object Position | `object-top`, `object-bottom`, `object-left`, `object-right`, `object-left-top`, `object-left-bottom`, `object-right-top`, `object-right-bottom`, `object-center` |
 | Aspect Ratio | `aspect-square`, `aspect-video`, `aspect-{ratio}` |
 | Borders | `border`, `border-{width}`, `border-{color}`, `rounded-{size}` |
-| Effects | `opacity-{n}` |
+| Effects | `opacity-{n}`, `grayscale` |
 
 `WImage` does not apply `shadow-*` classes. To cast a shadow, put the image inside a `WDiv` that carries the shadow.
 

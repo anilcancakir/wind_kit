@@ -92,9 +92,10 @@ When a className inherited from a web project includes any of these, expect sile
 - `border-dashed` / `border-dotted` with differing side widths (`border-t border-b-4`): each side is a straight run, so the rounded corners of such a border are not drawn. Equal sides follow the rounded outline as in CSS.
 - `divide-x-N` / `divide-y-N` (use explicit borders)
 
-### Effects (entire families absent)
+### Effects (absent except `grayscale` / `grayscale-0` / `grayscale-[0.5]`)
 - `blur-*` / `backdrop-blur-*`
-- `brightness-*` / `contrast-*` / `grayscale-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*`
+- `brightness-*` / `contrast-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*`
+- `grayscale-N` steps (`grayscale-50`) and percentages (`grayscale-[50%]`): write `grayscale-[0.5]`
 - `drop-shadow-*`
 - `mix-blend-*` / `bg-blend-*`
 - `filter` / `backdrop-filter`
@@ -255,6 +256,7 @@ hyphens-* / indent-*   → drop
 filter / backdrop-* /  → drop (Flutter Compositing or BackdropFilter for blur)
   blur-* / brightness-*
   / contrast-* / etc.
+grayscale / -0         → same name on WDiv, WButton, WImage, WSvg (grayscale-50 → grayscale-[0.5])
 scale-N                → same name on WDiv and WButton (no scale-x-* / scale-y-*)
 rotate-* /             → drop (use Transform.rotate / Transform.translate)
   translate-* / skew-*

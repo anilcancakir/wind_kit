@@ -24,6 +24,7 @@ import 'w_text.dart';
 import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_full_height.dart';
+import 'wind_grayscale.dart';
 import 'wind_min_width_scroll.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
@@ -47,7 +48,7 @@ import 'wind_self_placement.dart';
 /// - **Sizing:** `w-full`, `h-12`, `min-h-screen`, `aspect-video`
 /// - **Backgrounds:** `bg-red-500`, `bg-gradient-to-r`
 /// - **Borders:** `border`, `border-red-500`, `rounded-lg`
-/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`
+/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`, `grayscale`
 /// - **Text:** `text-red-500`, `text-center`, `text-2xl`
 /// - **Animation:** `animate-pulse`, `animate-bounce`, `animate-spin`
 /// - **States:** `hover:bg-red-600`, `dark:bg-slate-900`
@@ -2900,6 +2901,17 @@ class WDiv extends StatelessWidget {
       logger.wrapWith("ExcludeSemantics", "excluding descendants");
       WindPerfCounters.recordWrapperEmission('ExcludeSemantics');
       widgetToBuild = ExcludeSemantics(
+        child: widgetToBuild ?? const SizedBox.shrink(),
+      );
+    }
+
+    // Apply `grayscale`. Around the box, its shadow, its ring and the children
+    // as a CSS filter is; inside the scale and the opacity, which CSS applies
+    // after it, and inside the parent-data wrappers below.
+    if (styles.grayscale != null) {
+      logger.wrapWith("WindGrayscale", "amount: ${styles.grayscale}");
+      widgetToBuild = wrapWithGrayscale(
+        styles: styles,
         child: widgetToBuild ?? const SizedBox.shrink(),
       );
     }

@@ -14,6 +14,7 @@ import 'parsers/border_parser.dart';
 import 'parsers/cursor_parser.dart';
 import 'parsers/debug_parser.dart';
 import 'parsers/flexbox_grid_parser.dart';
+import 'parsers/grayscale_parser.dart';
 import 'parsers/margin_parser.dart';
 import 'parsers/opacity_parser.dart';
 import 'parsers/order_parser.dart';
@@ -176,6 +177,7 @@ class WindParser {
     'shadow': const ShadowParser(),
     'opacity': const OpacityParser(),
     'scale': const ScaleParser(),
+    'grayscale': const GrayscaleParser(),
     'zindex': const ZIndexParser(),
     'overflow': const OverflowParser(),
     'aspectratio': const AspectRatioParser(),
@@ -772,6 +774,13 @@ class WindParser {
           }
         }
       }
+    }
+
+    // A grayscale class behind a prefix that is off reads as 0, so the widget
+    // keeps the filter's place in the tree and a prefix that switches on, a
+    // breakpoint and `dark:` included, does not remount the children.
+    if (parsedStyle.grayscale == null && GrayscaleParser.isNamedIn(className)) {
+      parsedStyle = parsedStyle.copyWith(grayscale: 0);
     }
 
     return parsedStyle;

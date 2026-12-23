@@ -268,6 +268,11 @@ class WindStyle {
   /// e.g., scale-95, scale-[0.97]. Paint only: the layout size is unchanged.
   final double? scale;
 
+  /// How much colour the element is drawn without, from 0 (its own colours) to
+  /// 1 (grey), e.g., grayscale, grayscale-0, grayscale-[0.5]. It is 0, not
+  /// null, while the prefix of a grayscale class is off.
+  final double? grayscale;
+
   /// Z-index for Stack ordering e.g., z-10, z-[100]
   final int? zIndex;
 
@@ -419,6 +424,7 @@ class WindStyle {
     this.debug = false,
     this.opacity,
     this.scale,
+    this.grayscale,
     this.zIndex,
     this.overflow,
     this.overflowX,
@@ -511,6 +517,7 @@ class WindStyle {
     bool? debug,
     double? opacity,
     double? scale,
+    double? grayscale,
     int? zIndex,
     WindOverflow? overflow,
     WindOverflow? overflowX,
@@ -629,6 +636,7 @@ class WindStyle {
       debug: debug ?? this.debug,
       opacity: opacity ?? this.opacity,
       scale: scale ?? this.scale,
+      grayscale: grayscale ?? this.grayscale,
       zIndex: zIndex ?? this.zIndex,
       overflow: overflow ?? this.overflow,
       overflowX: overflowX ?? this.overflowX,
@@ -744,6 +752,7 @@ class WindStyle {
           debug == other.debug &&
           opacity == other.opacity &&
           scale == other.scale &&
+          grayscale == other.grayscale &&
           zIndex == other.zIndex &&
           overflow == other.overflow &&
           overflowX == other.overflowX &&
@@ -833,6 +842,7 @@ class WindStyle {
       debug.hashCode ^
       opacity.hashCode ^
       scale.hashCode ^
+      grayscale.hashCode ^
       zIndex.hashCode ^
       overflow.hashCode ^
       overflowX.hashCode ^
@@ -1068,6 +1078,7 @@ class WindStyle {
         'debug: $debug, '
         'opacity: $opacity, '
         'scale: $scale, '
+        'grayscale: $grayscale, '
         'zIndex: $zIndex, '
         'overflow: $overflow, '
         'overflowX: $overflowX, '

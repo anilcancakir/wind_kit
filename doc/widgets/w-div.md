@@ -208,7 +208,7 @@ WDiv(className: 'w-full md:w-1/2 lg:w-1/3')
 | **Spacing** | `p-*`, `px-*`, `py-*`, `m-*`, `mx-*`, `my-*`, `space-x-*`, `space-y-*` |
 | **Background** | `bg-*`, `bg-gradient-*` |
 | **Borders** | `border-*`, `rounded-*` |
-| **Effects** | `shadow-*`, `opacity-*`, `scale-*`, `ring-*`, `ring-offset-*` |
+| **Effects** | `shadow-*`, `opacity-*`, `scale-*`, `grayscale`, `ring-*`, `ring-offset-*` |
 | **Overflow** | `overflow-hidden`, `overflow-scroll`, `overflow-auto`, `overflow-x-*`, `overflow-y-*` |
 | **Animation** | `animate-spin`, `animate-pulse`, `animate-bounce`, `animate-ping` |
 | **Transitions** | `transition-*`, `duration-*`, `ease-*` |

@@ -5,6 +5,7 @@ import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'wind_grayscale.dart';
 
 /// **The Utility-First SVG Component**
 ///
@@ -15,7 +16,8 @@ import '../utils/wind_perf_counters.dart';
 /// - **Sources:** Asset paths (`WSvg(src: ...)`) or raw strings (`WSvg.string(...)`)
 /// - **Coloring:** `fill-blue-500`, `stroke-red-500`, `text-green-500` (fallback)
 /// - **Sizing:** `w-6`, `h-6`, `text-xl`
-/// - **Effects:** `opacity-50` (animated when a `duration-*` is set)
+/// - **Effects:** `opacity-50` and `grayscale` (animated when a `duration-*`
+///   is set)
 ///
 /// WSvg applies no animation, transform or stroke width: `animate-*`,
 /// `scale-*` and `stroke-2` have no effect here. A `stroke-*` class is read as
@@ -144,6 +146,9 @@ class WSvg extends StatelessWidget {
     } else {
       return const SizedBox.shrink();
     }
+
+    // After the tint above, as a CSS filter follows the fill.
+    svgWidget = wrapWithGrayscale(styles: styles, child: svgWidget);
 
     // Apply opacity if specified (animated when duration is set)
     if (styles.opacity != null) {

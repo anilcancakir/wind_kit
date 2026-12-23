@@ -5,6 +5,7 @@ import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'wind_grayscale.dart';
 
 /// Signature for building a custom error widget.
 typedef ImageErrorBuilder = Widget Function(
@@ -32,8 +33,8 @@ typedef ImageLoadingBuilder = Widget Function(
 /// - **Fit:** `object-cover`, `object-contain`, `object-fill`
 /// - **Position:** `object-top`, `object-left-bottom`, `object-center`, ...
 /// - **Aspect Ratio:** `aspect-video`, `aspect-square`, `aspect-[4/3]`
-/// - **Decoration:** `rounded-lg`, `border-2`, `opacity-90` (`shadow-*` is not
-///   applied)
+/// - **Decoration:** `rounded-lg`, `border-2`, `opacity-90`, `grayscale`
+///   (`shadow-*` is not applied)
 ///
 /// ### Example Usage:
 ///
@@ -200,6 +201,8 @@ class WImage extends StatelessWidget {
         child: imageWidget,
       );
     }
+
+    imageWidget = wrapWithGrayscale(styles: styles, child: imageWidget);
 
     // Apply opacity
     if (styles.opacity != null) {

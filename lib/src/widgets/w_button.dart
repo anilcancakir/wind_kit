@@ -13,6 +13,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_grayscale.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
@@ -334,6 +335,8 @@ class WButton extends StatelessWidget {
               child: styledButton,
             );
           }
+
+          styledButton = wrapWithGrayscale(styles: styles, child: styledButton);
 
           // The scale, as `WDiv` applies it: around the box and its ring,
           // held at 1.0 while a state that scales the button is off. It sits

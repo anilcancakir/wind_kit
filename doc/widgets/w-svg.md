@@ -192,7 +192,7 @@ WSvg(
 | Sizing | `w-{size}`, `h-{size}`, `text-{size}` |
 | Colouring | `fill-{color}`, `stroke-{color}`, `text-{color}` |
 | Preserve | `preserve-colors` |
-| Opacity | `opacity-{n}` |
+| Effects | `opacity-{n}`, `grayscale` (after the tint) |
 | Transitions| `duration-{ms}`, `ease-{curve}` |
 
 `WSvg` does not apply `animate-*` classes. To animate an SVG, wrap it in a `WindAnimationWrapper`.

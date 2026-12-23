@@ -139,7 +139,7 @@ Wind follows Android's animator setting (`MediaQueryData.disableAnimations`, a s
 |:--------|:-----------------------|
 | `duration-*` on size, padding, colour and border | Applied at once |
 | `duration-*` on `scale-*` and the focus lift | Applied at once |
-| `duration-*` on `opacity-*` | Still fades: at its own length under iOS Reduce Motion, at a twentieth of it under Android's setting, which shortens every Flutter animation |
+| `duration-*` on `opacity-*` and `grayscale` | Still fades: at its own length under iOS Reduce Motion, at a twentieth of it under Android's setting, which shortens every Flutter animation |
 | `animate-spin`, `animate-pulse` | Still run: they report progress |
 | `animate-ping`, `animate-bounce` | Shown still, at full size and opacity |
 

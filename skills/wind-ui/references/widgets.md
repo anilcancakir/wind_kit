@@ -143,7 +143,7 @@ Behaviour:
 
 #### `WText.rich` and `WSpan`
 
-One paragraph whose parts carry their own className. `WText.rich(List<WSpan> spans, {...})` takes the named parameters above; `const WSpan(String text, {String? className})` is a value, not a widget: no nesting, no tap.
+One paragraph whose parts carry their own className. `WText.rich(List<WSpan> spans, {...})` takes the named parameters above; `const WSpan(String text, {String? className, VoidCallback? onTap, String? semanticsLabel})` is a value, not a widget: no nesting.
 
 ```dart
 WText.rich(
@@ -159,8 +159,10 @@ WText.rich(
 - A span merges only what its className sets over the paragraph: colour, size, weight, style, family, decoration, tracking, leading, numeric variants, case transform (`normal-case` turns the paragraph's off) and a solid `bg-*`. Its `text-*` wins over the paragraph's `foregroundColor`.
 - Box classes on a span (padding, margin, size, flex, alignment, `truncate`, `line-clamp-N`) are ignored; put them on the `WText`, where they cover the whole paragraph.
 - `whitespace-nowrap` keeps a span on one line; write the space to its neighbours in the neighbouring spans. A span longer than the line still breaks, inside a word.
-- `hidden` (with any prefix) drops the span, from the semantics too. `hover:` needs an anchor around the text, as on any `WText`.
-- `data` is the text of all spans joined. `semanticsLabel` replaces the whole paragraph.
+- `hidden` (with any prefix) drops the span, from the semantics too. Without `onTap`, `hover:` needs an anchor around the text, as on any `WText`.
+- `data` is the text of all spans joined. `semanticsLabel` on the `WText` replaces the whole paragraph, links included; on a span it replaces that span's words.
+- `onTap` makes the span a link: click cursor, link semantics with its own tap action, `hover:` / `active:` from the pointer on its own words (off in a `selectable` text). Style it as a link yourself. `WText` owns the recognizer: never drop to `Text.rich` with a `TapGestureRecognizer`, and a closure written in `build` is fine.
+- A link in a text takes no keyboard focus (a Flutter limit; `focus:` does not follow it). Add a `WButton` or a tappable `WAnchor` for the same target where keyboard access matters. Inside a tappable `WAnchor` a screen reader can activate only the anchor.
 
 ### `WIcon`
 

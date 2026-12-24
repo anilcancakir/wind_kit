@@ -143,6 +143,26 @@ class WTextExamplePage extends StatelessWidget {
           ], className: 'text-lg text-slate-900 dark:text-white'),
         ),
         ExampleSection(
+          title: 'Links in a Text',
+          description: 'onTap makes a WSpan a link. hover: and active: follow the pointer on its own words.',
+          child: WText.rich([
+            const WSpan('By signing up you accept the '),
+            WSpan(
+              'terms of service',
+              className: '''
+                underline text-blue-600 dark:text-blue-400
+                hover:text-blue-800 dark:hover:text-blue-200
+                active:text-blue-900 dark:active:text-blue-100
+              ''',
+              semanticsLabel: 'Open the terms of service',
+              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Opening the terms of service')),
+              ),
+            ),
+            const WSpan('.'),
+          ], className: 'text-base text-slate-900 dark:text-white'),
+        ),
+        ExampleSection(
           title: 'Semantics Label',
           description: 'semanticsLabel is spoken by a screen reader in place of the visible text.',
           child: const WText(

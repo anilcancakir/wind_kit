@@ -1,8 +1,13 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart'
+    show PointerEnterEventListener, PointerExitEventListener;
 import 'package:material_ui/material_ui.dart';
 
 import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
+import '../state/wind_anchor_state.dart';
+import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_flex_overflow_scope.dart';
 import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
@@ -39,7 +44,8 @@ import 'wind_self_placement.dart';
 /// )
 /// ```
 ///
-/// [WText.rich] draws one paragraph whose parts carry their own className.
+/// [WText.rich] draws one paragraph whose parts carry their own className,
+/// and a [WSpan.onTap] makes one of them a link.
 ///
 /// See also:
 ///
@@ -130,6 +136,10 @@ class WText extends StatelessWidget {
   /// the paragraph's base colour. Without a [semanticsLabel] the paragraph
   /// reads as one string.
   ///
+  /// A span with a [WSpan.onTap] is a link and a stop of its own for a screen
+  /// reader, between the text before and after it. A [semanticsLabel] on the
+  /// paragraph replaces the links too, so put a label on the span instead.
+  ///
   /// ```dart
   /// WText.rich(
   ///   [
@@ -153,8 +163,21 @@ class WText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // WText has no _buildImpl indirection: build() resolves styles directly,
-    // so this is its equivalent of WDiv's counting site.
+    // Only a link needs a State, which owns its recognizer.
+    if (spans?.any((WSpan span) => span.onTap != null) ?? false) {
+      return _LinkedText(this);
+    }
+
+    return _compose(context);
+  }
+
+  /// The whole widget; [links] holds the link of each tappable span by its
+  /// index in [spans].
+  Widget _compose(
+    BuildContext context, {
+    Map<int, _SpanLink> links = const {},
+  }) {
+    // The equivalent of WDiv's counting site.
     WindPerfCounters.recordWTextBuild();
     WindPerfCounters.recordWidgetBuild('WText');
 
@@ -193,6 +216,7 @@ class WText extends StatelessWidget {
       context: context,
       styles: styles,
       logger: logger,
+      links: links,
     );
 
     // 5. DELEGATE COMPOSITION PIPELINE (SRP)
@@ -227,6 +251,7 @@ class WText extends StatelessWidget {
     required BuildContext context,
     required WindStyle styles,
     required WindLogger logger,
+    required Map<int, _SpanLink> links,
   }) {
     // A. Build TextStyle from className tokens.
     // This style contains `null` for properties not set in the className.
@@ -298,6 +323,11 @@ class WText extends StatelessWidget {
       }
     }
 
+    // Check if 'selectable' class is present in addition to the prop
+    final bool isSelectable =
+        selectable ||
+        (className != null && WindClassFacts.of(className!).mentionsSelectable);
+
     // B. Apply Text Transformation (uppercase, lowercase), per span in a
     // rich text.
     final TextSpan? paragraph = spans == null
@@ -306,17 +336,14 @@ class WText extends StatelessWidget {
             context: context,
             styles: styles,
             textStyle: finalTextStyle,
+            links: links,
+            isSelectable: isSelectable,
           );
     final String transformedData =
         paragraph?.toPlainText(includeSemanticsLabels: false) ??
         _applyTextTransform(context, data, styles.textTransform);
 
     // C. Determine Text Widget Type
-    // Check if 'selectable' class is present in addition to the prop
-    final bool isSelectable =
-        selectable ||
-        (className != null && WindClassFacts.of(className!).mentionsSelectable);
-
     Widget textWidget;
     if (isSelectable) {
       logger.setCoreWidget("SelectableText('$transformedData')");
@@ -382,6 +409,8 @@ class WText extends StatelessWidget {
     required BuildContext context,
     required WindStyle styles,
     required TextStyle textStyle,
+    required Map<int, _SpanLink> links,
+    required bool isSelectable,
   }) {
     // Read only by a class that resolves against what the span inherits, so
     // the other spans register no dependency on the ambient style.
@@ -389,11 +418,19 @@ class WText extends StatelessWidget {
     final List<TextSpan> children = [];
     String before = '';
 
-    for (final WSpan span in spans!) {
+    for (final (int index, WSpan span) in spans!.indexed) {
       final String? spanClassName = span.className;
+      final _SpanLink? link = links[index];
+      // A selectable text starts over, its selection gone, whenever a span in
+      // it changes, so a link in one keeps a single look.
+      link?.followsPointer =
+          !isSelectable && _namesPointerState(context, spanClassName);
+      WindStyle parse(String classes) =>
+          _parseSpan(context, classes, link: link);
+
       final WindStyle spanStyles = spanClassName == null
           ? const WindStyle()
-          : WindParser.parse(spanClassName, context, states: states);
+          : parse(spanClassName);
       if (spanStyles.isHidden) continue;
 
       final String text = _applyTextTransform(
@@ -404,21 +441,81 @@ class WText extends StatelessWidget {
       );
       before += span.text;
 
-      final String drawn = _keepsTogether(context, spanClassName, spanStyles)
+      final String drawn =
+          _keepsTogether(context, spanClassName, spanStyles, parse)
           ? _joinWords(text)
           : text;
+      final TextStyle? spanTextStyle = spanClassName == null
+          ? null
+          : _spanTextStyle(spanStyles, () => inherited);
+      final String? spokenText = drawn == text ? null : text;
+      if (link == null && span.semanticsLabel == null) {
+        children.add(
+          TextSpan(
+            text: drawn,
+            style: spanTextStyle,
+            semanticsLabel: spokenText,
+          ),
+        );
+        continue;
+      }
+
+      // The style sits on a span around the words: there Flutter still applies
+      // the text spacing of the system, which it skips on a subclass, and a
+      // hover that restyles the link leaves the span under the mouse as it is.
       children.add(
         TextSpan(
-          text: drawn,
-          style: spanClassName == null
-              ? null
-              : _spanTextStyle(spanStyles, () => inherited),
-          semanticsLabel: drawn == text ? null : text,
+          style: spanTextStyle,
+          children: [
+            _LabelledSpan(
+              text: drawn,
+              semanticsLabel: span.semanticsLabel ?? spokenText,
+              recognizer: link?.attach(),
+              onEnter: link?.onEnter,
+              onExit: link?.onExit,
+            ),
+          ],
         ),
       );
     }
 
     return TextSpan(children: children);
+  }
+
+  /// Whether [spanClassName], its aliases included, names a state the pointer
+  /// on a link switches.
+  bool _namesPointerState(BuildContext context, String? spanClassName) {
+    if (spanClassName == null) return false;
+    final WindClassFacts facts = WindClassFacts.of(
+      wExpandThemeAliases(context, spanClassName)!,
+    );
+
+    return facts.mentionsHover || facts.mentionsActive;
+  }
+
+  /// The style of [classes] on a span. A [link] answers `hover:` and `active:`
+  /// itself, so the anchor around the text gives it only the other states.
+  WindStyle _parseSpan(
+    BuildContext context,
+    String classes, {
+    required _SpanLink? link,
+  }) {
+    if (link == null) {
+      return WindParser.parse(classes, context, states: states);
+    }
+    final WindAnchorState? anchor = WindAnchorStateProvider.restingOf(context);
+
+    return WindParser.parseBlind(
+      classes,
+      context,
+      states: {
+        ...?states,
+        if (anchor?.isFocused ?? false) 'focus',
+        if (anchor?.isDisabled ?? false) 'disabled',
+        if (link.isHovering) 'hover',
+        if (link.isPressed) 'active',
+      },
+    );
   }
 
   /// [textStyle] over the ambient [DefaultTextStyle], as the `Text` below
@@ -456,18 +553,19 @@ class WText extends StatelessWidget {
   ///
   /// `truncate` turns it off as well, for the one line it cuts, and a span
   /// ignores it. The parsed style cannot tell the two apart, so only a span
-  /// that names `truncate` is asked again without it.
+  /// that names `truncate` is asked again without it, through [parse].
   bool _keepsTogether(
     BuildContext context,
     String? spanClassName,
     WindStyle spanStyles,
+    WindStyle Function(String classes) parse,
   ) {
     if (spanStyles.softWrap != false) return false;
     final String expanded = wExpandThemeAliases(context, spanClassName)!;
     final String kept = WindClassFacts.of(expanded).withoutTruncate;
     if (kept == expanded) return true;
 
-    return WindParser.parse(kept, context, states: states).softWrap == false;
+    return parse(kept).softWrap == false;
   }
 
   /// The places inside a text where a line may break without a plain space:
@@ -781,4 +879,186 @@ class WText extends StatelessWidget {
   /// is the belt-and-braces one here.
   static String _lowerTr(String text) =>
       text.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+}
+
+/// Holds the links of a [text] with a tappable span.
+class _LinkedText extends StatefulWidget {
+  const _LinkedText(this.text);
+
+  final WText text;
+
+  @override
+  State<_LinkedText> createState() => _LinkedTextState();
+}
+
+class _LinkedTextState extends State<_LinkedText> {
+  /// The link of every span with an `onTap`, the hidden ones included, by its
+  /// index in the list.
+  Map<int, _SpanLink> _links = {};
+
+  @override
+  Widget build(BuildContext context) {
+    _links = _matched(widget.text.spans!);
+    for (final _SpanLink link in _links.values) {
+      link._isDrawn = false;
+    }
+    final Widget built = widget.text._compose(context, links: _links);
+    // What is hidden is known only now: it depends on the classes.
+    for (final _SpanLink link in _links.values) {
+      if (!link._isDrawn) link.release();
+    }
+
+    return built;
+  }
+
+  /// The links of [spans], each one kept for the span it was for, so a press
+  /// that a rebuild interrupts ends on the words it began on.
+  Map<int, _SpanLink> _matched(List<WSpan> spans) {
+    final Map<int, _SpanLink> free = {..._links};
+    final Map<int, _SpanLink> matched = {};
+    final List<int> tappable = [
+      for (final (int index, WSpan span) in spans.indexed)
+        if (span.onTap != null) index,
+    ];
+
+    // 1. By what the reader sees and hears, wherever it moved in the list.
+    for (final int index in tappable) {
+      final WSpan span = spans[index];
+      for (final MapEntry(key: int previous, value: _SpanLink link)
+          in free.entries) {
+        if (link.span.text == span.text &&
+            link.span.semanticsLabel == span.semanticsLabel) {
+          matched[index] = link;
+          free.remove(previous);
+          break;
+        }
+      }
+    }
+
+    // 2. By place, for words that changed under the finger (a countdown).
+    for (final int index in tappable) {
+      final _SpanLink link = matched[index] ??=
+          free.remove(index) ?? _SpanLink(spans[index], _onPointerChanged);
+      link.span = spans[index];
+    }
+
+    // 3. The rest lost their span or its `onTap`.
+    for (final _SpanLink link in free.values) {
+      link.release();
+    }
+
+    return matched;
+  }
+
+  void _onPointerChanged() => setState(() {});
+
+  @override
+  void dispose() {
+    for (final _SpanLink link in _links.values) {
+      link.release();
+    }
+    super.dispose();
+  }
+}
+
+/// A tappable span of a paragraph: its recognizer and the pointer on it.
+class _SpanLink {
+  _SpanLink(this.span, this._onPointerChanged);
+
+  /// The span of the last build, whose `onTap` a tap calls.
+  WSpan span;
+
+  /// Rebuilds the paragraph.
+  final VoidCallback _onPointerChanged;
+
+  TapGestureRecognizer? _recognizer;
+
+  /// Whether the build in progress drew the span.
+  bool _isDrawn = false;
+
+  bool _isHovering = false;
+  bool _isPressed = false;
+  bool _followsPointer = false;
+
+  bool get isHovering => _isHovering;
+  bool get isPressed => _isPressed;
+
+  /// Whether the pointer restyles the link. Without it no hover and no press
+  /// rebuilds the paragraph.
+  set followsPointer(bool value) {
+    _followsPointer = value;
+    if (!value) _isHovering = _isPressed = false;
+  }
+
+  PointerEnterEventListener? get onEnter => _followsPointer ? _enter : null;
+  PointerExitEventListener? get onExit => _followsPointer ? _exit : null;
+
+  /// The recognizer of the span, marked as drawn. Its callback stays the same
+  /// one, because semantics keeps the callback it saw first.
+  TapGestureRecognizer attach() {
+    _isDrawn = true;
+    final TapGestureRecognizer recognizer = _recognizer ??=
+        TapGestureRecognizer(debugOwner: this)..onTap = _tap;
+
+    return recognizer
+      ..onTapDown = _followsPointer ? _pressDown : null
+      ..onTapUp = _followsPointer ? _pressUp : null
+      ..onTapCancel = _followsPointer ? _pressEnd : null;
+  }
+
+  /// Disposes the recognizer, which also ends a press in progress.
+  void release() {
+    // Disposing reports a cancel, and this can run inside a build.
+    _recognizer
+      ?..onTapCancel = null
+      ..dispose();
+    _recognizer = null;
+    _isHovering = _isPressed = false;
+  }
+
+  void _tap() => span.onTap!();
+
+  void _enter(PointerEnterEvent event) => _setHovering(true);
+  void _exit(PointerExitEvent event) => _setHovering(false);
+  void _pressDown(TapDownDetails details) => _setPressed(true);
+  void _pressUp(TapUpDetails details) => _setPressed(false);
+  void _pressEnd() => _setPressed(false);
+
+  void _setHovering(bool value) {
+    if (_isHovering == value) return;
+    _isHovering = value;
+    _onPointerChanged();
+  }
+
+  void _setPressed(bool value) {
+    if (_isPressed == value) return;
+    _isPressed = value;
+    _onPointerChanged();
+  }
+}
+
+/// A [TextSpan] whose new [semanticsLabel] is announced: [TextSpan.compareTo]
+/// leaves the label out, so a paragraph kept the old one when nothing else
+/// changed.
+class _LabelledSpan extends TextSpan {
+  const _LabelledSpan({
+    super.text,
+    super.semanticsLabel,
+    super.recognizer,
+    super.onEnter,
+    super.onExit,
+  });
+
+  @override
+  RenderComparison compareTo(InlineSpan other) {
+    final RenderComparison comparison = super.compareTo(other);
+    // `metadata` would do for a link, but a paragraph without one refreshes
+    // the label it holds from `paint` on.
+    final bool isRelabelled =
+        other is _LabelledSpan && other.semanticsLabel != semanticsLabel;
+
+    return isRelabelled && comparison.index < RenderComparison.paint.index
+        ? RenderComparison.paint
+        : comparison;
+  }
 }

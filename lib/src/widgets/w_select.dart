@@ -5,12 +5,14 @@ import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
+import '../theme/wind_theme.dart';
 import '../utils/wind_extensions.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_overlay_space.dart';
 import '../utils/wind_perf_counters.dart';
 import 'select_option.dart';
 import 'w_div.dart';
+import 'w_icon.dart';
 import 'w_input.dart';
 import 'w_popover.dart';
 import 'w_text.dart';
@@ -335,6 +337,42 @@ class _WSelectState<T> extends State<WSelect<T>> {
   /// Picks [light] or [dark] for a raw colour that cannot take a `dark:` class.
   Color _paired({required Color light, required Color dark}) =>
       context.windIsDark ? dark : light;
+
+  /// Whether an enabled chosen option and the "create" row take the theme's own
+  /// primary text colour. Dark mode only: in a ramp whose dark primary is near
+  /// white, shades 300 and 400 are dim greys there, while the light shades read
+  /// well. The classes keep their shades first, so an alias that names no
+  /// colour leaves them.
+  bool get _usesPrimaryTextAlias =>
+      context.windIsDark &&
+      WindTheme.dataOf(context).aliases.containsKey('text-primary');
+
+  /// An [icon] in the primary swatch, at shade [light] or [dark], that follows
+  /// the `text-primary` alias like the words beside it unless [enabled] is
+  /// false.
+  Widget _buildPrimaryIcon(
+    IconData icon, {
+    required int size,
+    required int light,
+    required int dark,
+    bool enabled = true,
+  }) {
+    if (enabled && _usesPrimaryTextAlias) {
+      // The size comes last, so no class of the alias can change it.
+      return WIcon(
+        icon,
+        className:
+            'text-primary-$light dark:text-primary-$dark dark:text-primary '
+            'w-[${size}px]',
+      );
+    }
+
+    return Icon(
+      icon,
+      size: size.toDouble(),
+      color: _paired(light: _primaryShade(light), dark: _primaryShade(dark)),
+    );
+  }
 
   /// Shared [TapRegion] group for the trigger and the open menu, so re-tapping
   /// the trigger toggles it closed (the tap is inside the group) rather than
@@ -1605,10 +1643,13 @@ class _WSelectState<T> extends State<WSelect<T>> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else
-            Icon(Icons.add, size: 16, color: _primaryShade(400)),
+            _buildPrimaryIcon(Icons.add, size: 16, light: 400, dark: 400),
           WText(
             'Create "$_searchQuery"',
-            className: 'text-primary-500 dark:text-primary-400 font-medium',
+            className: _usesPrimaryTextAlias
+                ? 'text-primary-500 dark:text-primary-400 dark:text-primary '
+                      'font-medium'
+                : 'text-primary-500 dark:text-primary-400 font-medium',
           ),
         ],
       ),
@@ -1686,7 +1727,10 @@ class _WSelectState<T> extends State<WSelect<T>> {
     final String textColorClass = option.disabled
         ? 'text-gray-400 dark:text-gray-500'
         : isSelected
-        ? 'text-primary-700 dark:text-primary-300 font-medium'
+        ? _usesPrimaryTextAlias
+              ? 'text-primary-700 dark:text-primary-300 dark:text-primary '
+                    'font-medium'
+              : 'text-primary-700 dark:text-primary-300 font-medium'
         : 'text-gray-800 dark:text-gray-200';
 
     return WindAnchorStateProvider(
@@ -1708,32 +1752,34 @@ class _WSelectState<T> extends State<WSelect<T>> {
             className: 'flex items-center gap-2 px-3 py-2 $bgClass',
             children: [
               if (widget.isMulti)
-                Icon(
-                  isSelected ? Icons.check_box : Icons.check_box_outline_blank,
-                  size: 18,
-                  color: isSelected
-                      ? _paired(
-                          light: _primaryShade(600),
-                          dark: _primaryShade(400),
-                        )
-                      : _paired(
+                isSelected
+                    ? _buildPrimaryIcon(
+                        Icons.check_box,
+                        size: 18,
+                        light: 600,
+                        dark: 400,
+                        enabled: !option.disabled,
+                      )
+                    : Icon(
+                        Icons.check_box_outline_blank,
+                        size: 18,
+                        color: _paired(
                           light: Colors.grey.shade400,
                           dark: Colors.grey.shade600,
                         ),
-                ),
+                      ),
               if (option.icon != null) option.icon!,
               WDiv(
                 className: 'flex-1',
                 child: WText(option.label, className: textColorClass),
               ),
               if (!widget.isMulti && isSelected)
-                Icon(
+                _buildPrimaryIcon(
                   Icons.check,
                   size: 18,
-                  color: _paired(
-                    light: _primaryShade(600),
-                    dark: _primaryShade(400),
-                  ),
+                  light: 600,
+                  dark: 400,
+                  enabled: !option.disabled,
                 ),
             ],
           ),

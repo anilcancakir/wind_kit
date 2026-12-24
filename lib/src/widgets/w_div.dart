@@ -1122,9 +1122,9 @@ class WDiv extends StatelessWidget {
             !_flexesItself(child, childClassName, context) &&
             !_setsFixedWidth(child, context)) {
           hasFullWidthChild = true;
-          // The same widget as the shrink wrap below, so `w-full md:w-10`
-          // does not mount the button again.
-          return child is WButton
+          // The same widget as the shrink wrap below, so `flex-1 w-full
+          // md:w-10` does not mount the button again.
+          return child is WButton && _namesFlexClass(child, context)
               ? Flexible(
                   key: _wrapperKey(child),
                   fit: FlexFit.tight,

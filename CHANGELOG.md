@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-24
+
 ### Added
 
 - **A `WSpan` takes `onTap` and is then a link inside the paragraph: it wraps with the sentence, shows the click cursor, and a screen reader stops at it as a link with its own tap action and an optional `semanticsLabel`** ([#453](https://github.com/anilcancakir/wind_kit/issues/453), [#456](https://github.com/anilcancakir/wind_kit/pull/456)). It took a native `Text.rich` with a `TapGestureRecognizer`, which loses the aliases, the `dark:` pairs and the states, or a link pulled out into a row of its own. `WText` owns one recognizer per link, reuses it while the callback changes and disposes it when the span loses `onTap`, leaves the list, is `hidden` or unmounts. A rebuild in the middle of a press calls the new closure once. Where the words or the labels of the links differ, a link inserted in front does not take the tap over, which matching by position alone would allow; links that read the same cannot be told apart once they move. While the number of spans stays the same, a link whose words change in place keeps the press, so a countdown stays tappable. `hover:` and `active:` on the link follow the pointer on its own words and not the anchor around the text; a `selectable` text leaves them off, because Flutter clears the selection when a span is restyled. A link in a text cannot take keyboard focus in Flutter, so offer the target as a control too where Tab has to reach it. `WSpan.semanticsLabel` works without `onTap` as well, and a change of the label alone is announced, which a plain `TextSpan` misses. A `WSpan` compares by both new fields. A paragraph without `onTap` stays stateless and builds the spans it built before. (`lib/src/widgets/w_span.dart`, `lib/src/widgets/w_text.dart`, `lib/src/widgets/wind_paint_order.dart`, `test/widgets/w_text/tappable_span_test.dart`, `test/widgets/w_div/paint_order_test.dart`, `doc/widgets/w-text.md`, `skills/wind-ui/SKILL.md`, `skills/wind-ui/references/widgets.md`, `example/lib/pages/widgets/w_text.dart`, `llms.txt`)
@@ -360,7 +362,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.24.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.25.0...HEAD
+[1.25.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.25.0
 [1.24.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.24.0
 [1.23.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.23.0
 [1.22.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.22.0

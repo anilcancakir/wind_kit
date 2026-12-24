@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.58.0
+version: 2.59.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.24.x | Skill v2.58.0 (2026-12-24) -->
+<!-- wind_kit 1.25.x | Skill v2.59.0 (2026-12-24) -->
 
 # Wind UI
 
@@ -436,7 +436,7 @@ This skill is written for Flutter apps that already depend on `wind_kit`, so thi
 ```yaml
 # pubspec.yaml
 dependencies:
-  wind_kit: ^1.24.0
+  wind_kit: ^1.25.0
   material_ui: ^1.11.0
 ```
 

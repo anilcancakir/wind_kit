@@ -1020,8 +1020,9 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
-      // `md:items-center` starts or ends the stretch at a breakpoint, so it can
-      // take the wrapper off a child whose own flex class has not changed.
+      // `md:items-center` starts or ends the stretch at a breakpoint. The
+      // wrapper stays through that and only stops stretching, or a child whose
+      // own classes have not changed would be mounted again.
       final bool stretchMaySwitch = _namesItemsUnderPrefix(context);
       late final bool alignsTextAway = _alignsTextAway(context);
       final List<Widget> columnChildren = basisChildren.map((child) {
@@ -1036,14 +1037,14 @@ class WDiv extends StatelessWidget {
         }
         // Gaps, pre-wrapped flex widgets, and basis-sized children carry
         // their own cross size and are never stretched.
-        if (!stretchActive ||
+        if ((!stretchActive && !stretchMaySwitch) ||
             child is SizedBox ||
             child is Flexible ||
             child is Expanded ||
             child is WindFractionBasis) {
           return child;
         }
-        final bool stretches = child is WText
+        final bool isEligible = child is WText
             ? _stretchesText(child, context) ?? alignsTextAway
             : _shouldStretchColumnChild(
                 child,
@@ -1063,11 +1064,11 @@ class WDiv extends StatelessWidget {
                 _leavesTheWidthToItsParent(className, context),
           _ => false,
         };
-        if (!stretches && !holdsStretch) return child;
+        if (!isEligible && !holdsStretch) return child;
 
         return WindCrossStretch(
           key: _wrapperKey(child),
-          stretches: stretches,
+          stretches: stretchActive && isEligible,
           child: child,
         );
       }).toList();

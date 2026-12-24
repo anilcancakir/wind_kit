@@ -91,7 +91,7 @@ A stretched cell gives its child the row height as its **minimum** height, so th
 - `flex-1` on a child takes the height the other children leave.
 - `justify-between` and the other `justify-*` classes spread the children over the cell.
 
-A cell is left at its own height in two cases, as in CSS: it sets one (`h-10`, `size-8`, `h-screen`; `h-full` is the row's height and still stretches), or it places itself with `self-start`, `self-center` or `self-end`. The grid reads `h-*` from the `className` or `style` of its direct child (of the `WDiv` inside a `WAnchor`), so a widget of your app whose root carries `h-10` is stretched; put the class on a `WDiv` around it. A fractional height such as `h-1/2` on a cell is not supported: the row has no height yet when the cell is measured.
+A cell is left at its own height in two cases, as in CSS: it sets one (`h-10`, `size-8`, `h-screen`), or it places itself with `self-start`, `self-center` or `self-end`. The grid reads `h-*` from the `className` or `style` of its direct child (of the `WDiv` inside a `WAnchor`), so a widget of your app whose root carries `h-10` is stretched; put the class on a `WDiv` around it. Leave `h-full` off a cell: it stretches without it, and in a page that scrolls the class makes the row as tall as the screen. A fractional height such as `h-1/2` on a cell is not supported: the row has no height yet when the cell is measured.
 
 ```dart
 // Plan cards whose prices sit on one line at the bottom

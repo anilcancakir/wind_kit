@@ -1972,6 +1972,32 @@ void main() {
             ],
           ),
           (
+            'flex-col md:items-center h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WButton(className: 'flex-1', child: WText('go')),
+            ],
+          ),
+          (
+            'flex-col md:items-center h-full',
+            [
+              WText('title'),
+              WButton(
+                className: 'md:flex-1',
+                child: WInput(className: 'w-64'),
+              ),
+            ],
+          ),
+          (
+            'flex-col md:items-center overflow-y-auto',
+            [
+              WDiv(className: 'flex-1 md:hidden'),
+              WDiv(child: WInput(className: 'w-64')),
+              WDiv(className: 'flex-1 md:hidden'),
+            ],
+          ),
+          (
             'flex-col items-center md:items-stretch h-full',
             [
               WDiv(className: 'p-2', child: WText('title')),

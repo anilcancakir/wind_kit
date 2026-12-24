@@ -66,6 +66,73 @@ class _TestImage extends ImageProvider<_TestImage> {
   }
 }
 
+/// A provider whose key arrives a turn late, so that a resolved stream has no
+/// completer yet and cannot be told apart from the one before it.
+class _LateKeyImage extends _TestImage {
+  _LateKeyImage({super.cached});
+
+  @override
+  Future<_TestImage> obtainKey(ImageConfiguration configuration) =>
+      Future<_TestImage>.value(this);
+}
+
+/// A provider that records each load, so that a second one can be finished after
+/// the first failed.
+class _RetryImage extends ImageProvider<_RetryImage> {
+  final List<_Load> loads = <_Load>[];
+
+  @override
+  Future<_RetryImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<_RetryImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(_RetryImage key, ImageDecoderCallback decode) {
+    loads.add(_Load());
+    return loads.last.stream;
+  }
+}
+
+/// A provider without `==` whose key is equal from one instance to the next.
+class _KeyedImage extends ImageProvider<String> {
+  _KeyedImage(this.pixels);
+
+  final ui.Image pixels;
+
+  @override
+  Future<String> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<String>('keyed');
+
+  @override
+  ImageStreamCompleter loadImage(String key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(
+        SynchronousFuture<ImageInfo>(ImageInfo(image: pixels.clone())),
+      );
+}
+
+/// A provider that throws from `obtainKey`, or else from `loadImage`.
+class _ThrowingImage extends ImageProvider<Object> {
+  _ThrowingImage({required this.atKey});
+
+  final bool atKey;
+
+  @override
+  Future<Object> obtainKey(ImageConfiguration configuration) =>
+      atKey ? throw StateError('no key') : SynchronousFuture<Object>(this);
+
+  @override
+  ImageStreamCompleter loadImage(Object key, ImageDecoderCallback decode) =>
+      throw StateError('no load');
+}
+
+/// A load that reports byte progress before its frame.
+class _ChunkedLoad extends ImageStreamCompleter {
+  void chunk() => reportImageChunkEvent(
+    const ImageChunkEvent(cumulativeBytesLoaded: 1, expectedTotalBytes: 2),
+  );
+
+  void finish(ui.Image image) => setImage(ImageInfo(image: image));
+}
+
 /// A bundle with an empty manifest, so `asset://` resolves without a file.
 class _EmptyBundle extends CachingAssetBundle {
   @override
@@ -89,6 +156,17 @@ Future<void> _fail(WidgetTester tester, _Load load, Object error) async {
   load.fail(error);
   await tester.idle();
   await tester.pump();
+}
+
+/// Covers the route with another one and comes back to it.
+Future<void> _leaveAndReturn(WidgetTester tester) async {
+  final NavigatorState navigator = tester.state(find.byType(Navigator));
+  navigator.push(
+    MaterialPageRoute<void>(builder: (_) => const SizedBox.expand()),
+  );
+  await tester.pumpAndSettle();
+  navigator.pop();
+  await tester.pumpAndSettle();
 }
 
 const Widget _plate = SizedBox.expand(key: ValueKey('plate'));
@@ -682,6 +760,36 @@ void main() {
       expect(find.byType(Placeholder), findsOneWidget);
       expect(_plateFinder, findsNothing);
     });
+
+    testWidgets('takes taps until the image is there', (tester) async {
+      final _TestImage provider = _TestImage();
+      int taps = 0;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          Center(
+            child: WImage(
+              image: provider,
+              className: 'w-32 h-16 duration-200',
+              placeholder: GestureDetector(
+                key: const ValueKey('plate'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => taps++,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(_plateFinder);
+
+      expect(taps, 1);
+      expect(find.byType(RawImage).hitTestable(), findsNothing);
+
+      await _finish(tester, provider.load);
+
+      expect(find.byType(RawImage).hitTestable(), findsOneWidget);
+    });
   });
 
   group('WImage fade', () {
@@ -834,6 +942,126 @@ void main() {
 
       expect(tester.element(find.byType(RawImage)), same(before));
     });
+
+    testWidgets('keeps a visible image when the className gains a duration', (
+      tester,
+    ) async {
+      final _TestImage provider = _TestImage();
+      Widget build(String className) =>
+          wrapWithTheme(WImage(image: provider, className: className));
+      await tester.pumpWidget(build(''));
+      await _finish(tester, provider.load);
+
+      await tester.pumpWidget(build('duration-200'));
+
+      expect(_fadeValue(tester), 1);
+    });
+
+    testWidgets('fades in what a loadingBuilder held back until the frame', (
+      tester,
+    ) async {
+      const String url = 'https://example.com/chunked.jpg';
+      final _ChunkedLoad load = _ChunkedLoad();
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        const NetworkImage(url),
+        () => load,
+      );
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WImage(
+            src: url,
+            className: 'duration-200',
+            loadingBuilder: (_, child, progress) =>
+                progress == null ? child : const Text('loading'),
+          ),
+        ),
+      );
+      load.chunk();
+      await tester.pump();
+      expect(find.text('loading'), findsOneWidget);
+
+      load.finish(await _pixels(tester));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(_fadeValue(tester), closeTo(0.5, 0.01));
+    });
+
+    testWidgets('cuts in while tickers are off', (tester) async {
+      final _TestImage provider = _TestImage();
+      await tester.pumpWidget(
+        wrapWithTheme(
+          TickerMode(
+            enabled: false,
+            child: WImage(
+              image: provider,
+              className: 'duration-200',
+              placeholder: _plate,
+            ),
+          ),
+        ),
+      );
+
+      await _finish(tester, provider.load);
+      await tester.pump();
+
+      expect(_fadeValue(tester), 1);
+      expect(_plateFinder, findsNothing);
+    });
+
+    testWidgets('adds no fade layer to a placeholder without a duration', (
+      tester,
+    ) async {
+      await pumpPending(tester, 'w-32 h-16');
+
+      expect(
+        find.descendant(
+          of: find.byType(WImage),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('keeps the loaded image when a duration comes and goes', (
+      tester,
+    ) async {
+      for (final Widget? placeholder in <Widget?>[_plate, null]) {
+        final _TestImage provider = _TestImage();
+        Widget build(String className) => wrapWithTheme(
+          WImage(
+            key: ValueKey(placeholder == null),
+            image: provider,
+            className: className,
+            placeholder: placeholder,
+          ),
+        );
+        await tester.pumpWidget(build('w-32 h-16'));
+        await _finish(tester, provider.load);
+        await tester.pump();
+        final State<Image> state = tester.state(find.byType(Image));
+        final Element pixels = tester.element(find.byType(RawImage));
+
+        for (final String className in <String>[
+          'w-32 h-16 duration-200',
+          'w-32 h-16',
+        ]) {
+          await tester.pumpWidget(build(className));
+
+          expect(tester.state(find.byType(Image)), same(state));
+          expect(
+            tester.widget<RawImage>(find.byType(RawImage)).image,
+            isNotNull,
+          );
+          expect(_plateFinder, findsNothing);
+          // With no placeholder and no duration there is no frameBuilder, so
+          // only the RawImage is built again there.
+          if (placeholder != null) {
+            expect(tester.element(find.byType(RawImage)), same(pixels));
+          }
+        }
+      }
+    });
   });
 
   group('WImage callbacks', () {
@@ -928,11 +1156,12 @@ void main() {
     testWidgets('counts an equal load of a rebuilt provider as one source', (
       tester,
     ) async {
-      final _TestImage inner = _TestImage(cached: await _pixels(tester));
+      final ui.Image pixels = await _pixels(tester);
       int loaded = 0;
       Widget build() => wrapWithTheme(
-        // A ResizeImage built here is unequal to the one before it.
-        WImage(image: ResizeImage(inner, width: 10), onLoaded: () => loaded++),
+        // Unequal to the one before it, but the cache answers its equal key
+        // with the same load.
+        WImage(image: _KeyedImage(pixels), onLoaded: () => loaded++),
       );
 
       await tester.pumpWidget(build());
@@ -941,6 +1170,91 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(loaded, 1);
+    });
+
+    testWidgets('calls onLoaded for the retry of a failed load', (
+      tester,
+    ) async {
+      final _RetryImage provider = _RetryImage();
+      int loaded = 0;
+      int failed = 0;
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WImage(
+            image: provider,
+            errorBuilder: _silentErrorBuilder,
+            onLoaded: () => loaded++,
+            onError: (_, _) => failed++,
+          ),
+        ),
+      );
+      await _fail(tester, provider.loads.single, StateError('offline'));
+      await tester.pump();
+      // NetworkImage drops a failed load from the cache in the same way.
+      PaintingBinding.instance.imageCache.evict(provider);
+
+      await _leaveAndReturn(tester);
+      expect(provider.loads, hasLength(2));
+      await _finish(tester, provider.loads.last);
+      await tester.pump();
+
+      expect((failed, loaded), (1, 1));
+    });
+
+    testWidgets('does not call onLoaded again when the route returns', (
+      tester,
+    ) async {
+      final ui.Image pixels = await _pixels(tester);
+      for (final _TestImage provider in <_TestImage>[
+        _TestImage(cached: pixels.clone()),
+        _LateKeyImage(cached: pixels.clone()),
+      ]) {
+        int loaded = 0;
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WImage(
+              key: ValueKey(provider),
+              image: provider,
+              onLoaded: () => loaded++,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await _leaveAndReturn(tester);
+
+        expect(loaded, 1, reason: '${provider.runtimeType}');
+      }
+    });
+
+    testWidgets('adds no error report where an errorBuilder handles it', (
+      tester,
+    ) async {
+      final List<FlutterErrorDetails> reports = <FlutterErrorDetails>[];
+      final FlutterExceptionHandler? original = FlutterError.onError;
+
+      for (final bool atKey in <bool>[true, false]) {
+        int failed = 0;
+        FlutterError.onError = reports.add;
+        try {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WImage(
+                key: ValueKey(atKey),
+                image: _ThrowingImage(atKey: atKey),
+                errorBuilder: _silentErrorBuilder,
+                onError: (_, _) => failed++,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        } finally {
+          FlutterError.onError = original;
+        }
+        expect(failed, 1, reason: 'atKey: $atKey');
+      }
+
+      expect(reports, isEmpty);
     });
 
     testWidgets('calls nothing after unmount', (tester) async {

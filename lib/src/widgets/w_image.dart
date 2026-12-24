@@ -41,7 +41,8 @@ typedef ImageLoadingBuilder = Widget Function(
 /// ### Loading:
 /// The [placeholder] stands in until the first frame, on every source. A
 /// `duration-*` (with an optional `ease-*`) fades the image in over it; an
-/// already loaded image, and any image under reduced motion, cuts in.
+/// already loaded image, and any image under reduced motion or with its
+/// [TickerMode] off, cuts in.
 ///
 /// ### Example Usage:
 ///
@@ -110,12 +111,13 @@ class WImage extends StatelessWidget {
   /// look: with it, Wind draws no [placeholder] and no fade.
   final ImageFrameBuilder? frameBuilder;
 
-  /// Called once per source after the frame that has its first image, so the
-  /// receiver may call `setState`.
+  /// Called once per load after the frame that has its first image, so the
+  /// receiver may call `setState`. A new source reports again.
   final VoidCallback? onLoaded;
 
-  /// Called once per source after the frame in which the load failed. Flutter's
-  /// own error handling is unchanged by it.
+  /// Called once per load after the frame in which it failed; a failed retry
+  /// reports again. It does not handle the error, which without an
+  /// [errorBuilder] is still Flutter's to report.
   final void Function(Object error, StackTrace? stackTrace)? onError;
 
   /// Creates a new [WImage] instance.
@@ -246,6 +248,7 @@ class WImage extends StatelessWidget {
 
     return _ImageEvents(
       image: provider,
+      hasErrorBuilder: errorBuilder != null,
       onLoaded: onLoaded,
       onError: onError,
       child: imageWidget,
@@ -266,16 +269,19 @@ class WImage extends StatelessWidget {
         styles.transitionDuration != null || (shape?.transition ?? false);
     if (standIn == null && !fades) return null;
 
-    final Duration duration = wMotionDuration(
-      context,
-      styles.transitionDuration,
-    );
+    // A muted ticker never ends a fade, which would leave the image unseen.
+    final Duration duration = TickerMode.valuesOf(context).enabled
+        ? wMotionDuration(context, styles.transitionDuration)
+        : Duration.zero;
     final Curve curve = styles.transitionCurve ?? Curves.linear;
+    final bool fadesOnMount = loadingBuilder != null;
 
     return (_, child, frame, wasSynchronouslyLoaded) => _ImageReveal(
       isReady: frame != null,
       duration: wasSynchronouslyLoaded ? Duration.zero : duration,
       curve: curve,
+      fades: fades,
+      fadesOnMount: fadesOnMount,
       placeholder: standIn,
       child: child,
     );
@@ -341,6 +347,8 @@ class _ImageReveal extends StatefulWidget {
     required this.isReady,
     required this.duration,
     required this.curve,
+    required this.fades,
+    required this.fadesOnMount,
     required this.placeholder,
     required this.child,
   });
@@ -351,6 +359,15 @@ class _ImageReveal extends StatefulWidget {
   /// How long the fade runs; zero cuts the image in.
   final Duration duration;
   final Curve curve;
+
+  /// Whether the className asks for a fade at all. Without it there is no
+  /// [FadeTransition], which would cost a layer.
+  final bool fades;
+
+  /// Whether an image already there on mount still fades in. Only a
+  /// `loadingBuilder` holds this widget back until the frame; anywhere else
+  /// such an image has been on screen.
+  final bool fadesOnMount;
   final Widget? placeholder;
   final Widget child;
 
@@ -362,10 +379,16 @@ class _ImageRevealState extends State<_ImageReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fade;
 
+  /// Carries the image's elements over when the fade or the placeholder around
+  /// them comes or goes.
+  final GlobalKey _imageKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
-    final bool cut = widget.isReady && widget.duration == Duration.zero;
+    final bool cut =
+        widget.isReady &&
+        (widget.duration == Duration.zero || !widget.fadesOnMount);
     _fade =
         AnimationController(
           vsync: this,
@@ -401,11 +424,14 @@ class _ImageRevealState extends State<_ImageReveal>
 
   @override
   Widget build(BuildContext context) {
-    final Widget image = FadeTransition(
-      opacity: _fade.drive(CurveTween(curve: widget.curve)),
-      alwaysIncludeSemantics: true,
-      child: widget.child,
-    );
+    Widget image = KeyedSubtree(key: _imageKey, child: widget.child);
+    if (widget.fades) {
+      image = FadeTransition(
+        opacity: _fade.drive(CurveTween(curve: widget.curve)),
+        alwaysIncludeSemantics: true,
+        child: image,
+      );
+    }
     final Widget? placeholder = widget.placeholder;
     if (placeholder == null) return image;
 
@@ -433,7 +459,9 @@ class _ImageRevealState extends State<_ImageReveal>
         ExcludeSemantics(
           key: const ValueKey<String>('image'),
           excluding: !widget.isReady,
-          child: image,
+          // An image with no frame paints nothing but would still take the
+          // taps meant for the placeholder under it.
+          child: IgnorePointer(ignoring: !widget.isReady, child: image),
         ),
       ],
     );
@@ -446,12 +474,14 @@ class _ImageRevealState extends State<_ImageReveal>
 class _ImageEvents extends StatefulWidget {
   const _ImageEvents({
     required this.image,
+    required this.hasErrorBuilder,
     required this.onLoaded,
     required this.onError,
     required this.child,
   });
 
   final ImageProvider image;
+  final bool hasErrorBuilder;
   final VoidCallback? onLoaded;
   final void Function(Object error, StackTrace? stackTrace)? onError;
   final Widget child;
@@ -465,6 +495,10 @@ class _ImageEventsState extends State<_ImageEvents> {
   ImageStream? _stream;
   ImageStreamListener? _listener;
 
+  /// The load already reported, to know it again behind a new stream: a
+  /// provider whose key arrives late hands out one on every resolve.
+  Object? _reported;
+
   @override
   void initState() {
     super.initState();
@@ -474,12 +508,19 @@ class _ImageEventsState extends State<_ImageEvents> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // [Image] resolves again when one of these changes, which retries a failed
+    // network image. Depending on them has this listener follow that load.
+    TickerMode.valuesOf(context);
+    MediaQuery.maybeDisableAnimationsOf(context);
+    MediaQuery.maybeInvertColorsOf(context);
     _follow();
   }
 
   @override
   void didUpdateWidget(_ImageEvents oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Another source reports again, even on a load it had before.
+    if (widget.image != oldWidget.image) _reported = null;
     if (widget.image != oldWidget.image || _stream == null) _follow();
   }
 
@@ -514,8 +555,12 @@ class _ImageEventsState extends State<_ImageEvents> {
       onError: (error, stackTrace) {
         _report(stream, () => widget.onError?.call(error, stackTrace));
         // Rethrown so that this listener does not count as having handled the
-        // error, which would keep Flutter from reporting it.
-        Error.throwWithStackTrace(error, stackTrace ?? StackTrace.empty);
+        // error, which would keep Flutter from reporting it. Not with an
+        // errorBuilder, which handles it: a provider that throws puts this
+        // listener alone on its stream, and rethrowing there adds a report.
+        if (!widget.hasErrorBuilder) {
+          Error.throwWithStackTrace(error, stackTrace ?? StackTrace.empty);
+        }
       },
     );
     stream.addListener(_listener!);
@@ -529,6 +574,8 @@ class _ImageEventsState extends State<_ImageEvents> {
         // dispose a load the cache does not hold.
         if (!mounted || _listener == null || stream != _stream) return;
         _stopListening();
+        if (stream.key == _reported) return;
+        _reported = stream.key;
         callback();
       })
       ..ensureVisualUpdate();

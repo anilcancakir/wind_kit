@@ -20,6 +20,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_button.dart';
 import 'w_checkbox.dart';
+import 'w_code_input.dart';
 import 'w_input.dart';
 import 'w_radio.dart';
 import 'w_switch.dart';
@@ -1080,6 +1081,9 @@ class WDiv extends StatelessWidget {
         // flex-loose-N, flex-shrink): wrapping them again asserts
         // ParentDataWidget.
         if (_selfWrapsInFlex(_selfWrappingClassName(child))) {
+          return child;
+        }
+        if (child is WCodeInput && _selfWrapsInFlex(child.className)) {
           return child;
         }
         // Skip shrink-0 children (should not shrink, keep intrinsic size)

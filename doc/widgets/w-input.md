@@ -57,6 +57,7 @@ const WInput({
   bool enabled = true,
   bool readOnly = false,
   bool autofocus = false,
+  TextInputType? keyboardType,
   TextInputAction? textInputAction,
   Iterable<String>? autofillHints = const <String>[],
   ValueChanged<String>? onSubmitted,
@@ -93,6 +94,7 @@ const WInput({
 | `enabled` | `bool` | `true` | Whether the input is interactive |
 | `readOnly` | `bool` | `false` | Whether the input is read-only |
 | `autofocus` | `bool` | `false` | Autofocus on mount |
+| `keyboardType` | `TextInputType?` | `null` | The keyboard to show in place of the one `type` picks, such as `TextInputType.number` for digits only. Formatters still follow `type` and `inputFormatters`. |
 | `textInputAction` | `TextInputAction?` | `null` | Keyboard action (e.g., `.done`, `.next`). When `null`, resolves to `.done` on a single-line field and `.newline` on a multiline one. |
 | `autofillHints` | `Iterable<String>?` | `const []` | Hints for a password manager or the platform autofill service (e.g., `[AutofillHints.email]`). The empty default keeps platform autofill on with no hint; `null` opts the field out. Fields of one form go inside an `AutofillGroup`, which the host provides; `WInput` never creates one. |
 | `onSubmitted` | `ValueChanged<String>?` | `null` | Callback when action button is pressed |

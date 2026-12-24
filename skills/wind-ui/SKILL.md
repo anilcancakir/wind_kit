@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.59.1
+version: 2.60.1
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.25.x | Skill v2.59.0 (2026-12-24) -->
+<!-- wind_kit 1.25.x | Skill v2.60.1 (2026-12-24) -->
 
 # Wind UI
 
@@ -75,11 +75,11 @@ These hold for every line of Wind code. Apply each as a hard constraint, not a s
 
 11. **An `onTap` on `WAnchor` is reachable by keyboard and remote, and the styling wrapper inside another anchor is not a stop.** `onTap` runs on `ActivateIntent`, which covers `Enter`, `Space`, the gamepad A button and `select` (the D-pad centre on Android TV, the click on the Apple TV remote). An anchor that carries a gesture is always a traversal stop. A gestureless one is a stop too when you give it a `focusNode` or `autofocus`, or when no anchor encloses it and `trackFocus` is on (the default; `WDiv` turns it off when its className has no `focus:` class). The gestureless `WAnchor` that `WDiv` wraps itself in for `hover:` / `focus:` inside another anchor, with no `focusNode` or `autofocus`, is not a stop: it inherits the nearest anchor's primary focus, press and `disabled` instead of claiming a second stop, so `WAnchor(onTap:) > WDiv('focus:ring-2')` is one control the user tabs to once and the ring lands on the thing they activate. An anchor with only `onLongPress` binds no activation key. Do not add `Focus` or `Shortcuts` wrappers: to drive focus from code pass `focusNode` (yours, never disposed by the anchor) or `autofocus`; the detail is in `${CLAUDE_SKILL_DIR}/references/widgets.md`. On a TV build set `WindThemeData(television: true, remoteNavigation: true, focusScale: 1.05)`: `television` turns the `tv:` prefix on (`p-4 tv:p-10`, `tv:focus:ring-4`), text fields hand the remote's arrows to traversal and Back leaves a field, and a focused `WDiv` with a `focus:` class lifts (`WButton` and `WInput` do not; `references/theme.md` §2). Wrap each area (the menu, every card row) in `WFocusRegion` so the remote returns to the control it left and the focused card scrolls fully into view, instead of hand-building focus restore and reveal.
 
-## 2. The 31 public widgets (+ WindRecipe) at a glance
+## 2. The 32 public widgets (+ WindRecipe) at a glance
 
-`wind_kit` v1 ships 31 public widgets plus the `WindRecipe` / `WindSlotRecipe` variant-composition primitives, all imported from the single barrel `package:wind_kit/wind_kit.dart`. No sub-barrels exist; do not write `import 'package:wind_kit/widgets.dart'`.
+`wind_kit` v1 ships 32 public widgets plus the `WindRecipe` / `WindSlotRecipe` variant-composition primitives, all imported from the single barrel `package:wind_kit/wind_kit.dart`. No sub-barrels exist; do not write `import 'package:wind_kit/widgets.dart'`.
 
-The headline 28 (table below) are the ones an agent reaches for daily. Three more cover narrow surfaces and live outside the table: `WFocusUncounted` (a control a `WFocusRegion` can reach but leaves out of its remembered index, for a promoted card or a notice that comes and goes), `WKeyboardActions` (iOS keyboard toolbar overlay for `Done` / `Next` actions on a focused `TextField`) and `WindAnimationWrapper` (the internal stateful wrapper that drives looping `animate-*` tokens; consumers normally do not instantiate it directly).
+The headline 29 (table below) are the ones an agent reaches for daily. Three more cover narrow surfaces and live outside the table: `WFocusUncounted` (a control a `WFocusRegion` can reach but leaves out of its remembered index, for a promoted card or a notice that comes and goes), `WKeyboardActions` (iOS keyboard toolbar overlay for `Done` / `Next` actions on a focused `TextField`) and `WindAnimationWrapper` (the internal stateful wrapper that drives looping `animate-*` tokens; consumers normally do not instantiate it directly).
 
 | Widget | Category | Required parameters | One-line purpose |
 |:---|:---|:---|:---|
@@ -100,6 +100,7 @@ The headline 28 (table below) are the ones an agent reaches for daily. Three mor
 | `WSelect<T>` | Form (raw) | `options:` | Single or multi-select dropdown with overlay. Supports searchable, async search, async create (tagging), pagination via `onLoadMore` + `hasMore`. Auto-flips upward when bottom space < `maxMenuHeight` and clamps horizontally inside the window. Dark peers on every default colour. Keyboard: a focused trigger opens on Enter / Space / ArrowDown / D-pad centre; in the open menu ArrowUp / ArrowDown / Home / End move the highlight over enabled options, Enter / Space / D-pad centre select, Escape closes (a searchable menu keeps Space and Home / End for the field). |
 | `WDatePicker` | Form (raw) | none | `single` date, `DateRange`, or `dateTime` mode; popover-based calendar; min/max constraints. `dateTime` keeps the time of day (stepped time row, `minuteStep` / `timeLabel` / `doneLabel`) where the other two strike every value to midnight. |
 | `WWheelPicker<T>` | Form (raw) | `items:`, `value:`, `onChanged:` | One iOS-style rotating column that snaps to an item, the same on every platform; compose several in a `Row` (each in `Expanded`) for a date. `onChanged` fires once when the wheel settles, only for an enabled item that differs from `value`; a new `value` moves the wheel without echoing it. `isEnabled` greys an item and the wheel steps off it to the nearest enabled one. Slot classNames: `className` (container), `itemClassName`, `selectedItemClassName` (replaces, not appends), `disabledItemClassName`, `selectionClassName` (band behind the centre row); dark peers on every default. Mouse drag scrolls and one wheel notch moves one item. One adjustable semantics node per column named by `semanticLabel`. |
+| `WCodeInput` | Form (raw) | none | A one-time code as one box per digit over one real `WInput`, digits only, `length` 6 by default. `value` + `onChanged` or `controller`; `onCompleted` fires when a user edit fills the last box. `invalid:` turns `error:` on, `disabled:` blocks it, `focus:` follows the next box. `className` (row), `boxClassName`, `digitClassName`, `caretClassName`, all with dark-paired defaults. One text field for autofill and screen readers. |
 | `WFormInput` | Form (FormField) | none | `extends FormField<String>`; auto-injects `error:` when validation fails; renders label / hint / error around `WInput`. |
 | `WFormSelect<T>` | Form (FormField) | `options:` | `extends FormField<T>`; single-select with validation. |
 | `WFormMultiSelect<T>` | Form (FormField) | `options:` | `extends FormField<List<T>>`; multi-select with validation; validator inspects the full list. |

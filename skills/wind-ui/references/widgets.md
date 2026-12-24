@@ -16,7 +16,7 @@ No sub-barrels.
 2. [Layout: WDiv, WSpacer, WBreakpoint](#2-layout-wdiv-wspacer-wbreakpoint)
 3. [Display: WText, WIcon, WImage, WSvg](#3-display-wtext-wicon-wimage-wsvg)
 4. [Interactive: WAnchor, WButton, WFocusRegion](#4-interactive-wanchor-wbutton-wfocusregion)
-5. [Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker](#5-form-raw-winput-wcheckbox-wselect-wdatepicker-wwheelpicker)
+5. [Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker, WCodeInput](#5-form-raw-winput-wcheckbox-wselect-wdatepicker-wwheelpicker-wcodeinput)
 6. [Form (FormField): WFormInput, WFormSelect, WFormMultiSelect, WFormCheckbox, WFormDatePicker](#6-form-formfield-wforminput-wformselect-wformmultiselect-wformcheckbox-wformdatepicker)
 7. [Keyboard: WKeyboardActions](#7-keyboard-wkeyboardactions)
 8. [Animation: WindAnimationWrapper](#8-animation-windanimationwrapper)
@@ -391,7 +391,7 @@ Reveal: `RenderObject.showOnScreen` on the focused node's box, which walks every
 
 ---
 
-## 5. Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker
+## 5. Form (raw): WInput, WCheckbox, WSelect, WDatePicker, WWheelPicker, WCodeInput
 
 Use raw variants when:
 - The field is standalone (no `Form` ancestor).
@@ -423,6 +423,7 @@ const WInput({
   bool autofocus = false,
   TextEditingController? controller, // optional; widget creates internal one if null
   FocusNode? focusNode,              // optional; widget creates internal one if null
+  TextInputType? keyboardType,       // replaces the keyboard `type` picks
   TextInputAction? textInputAction,
   Iterable<String>? autofillHints = const <String>[],
   TextCapitalization textCapitalization = TextCapitalization.none,
@@ -440,7 +441,7 @@ const WInput({
 
 Assertions: pass `value` (controlled) or `controller` (external), never both, and a stated `decimalSeparator` is one character. With `type: InputType.number` and no `inputFormatters`, the default signed-decimal filter also rejects a digit, `+` or `-` as the separator, and the build asserts. The content padding is 12 px horizontal and 8 px vertical unless the className sets `p-*`. `text-left` / `text-center` / `text-right` / `text-start` / `text-end` align the typed text and the placeholder; without one the field reads from its start edge.
 
-There is no `obscureText`, `keyboardType` or `maxLength`: `type: InputType.password` obscures, `type` picks the keyboard, and a length limit is a `LengthLimitingTextInputFormatter` in `inputFormatters`.
+There is no `obscureText` or `maxLength`: `type: InputType.password` obscures, and a length limit is a `LengthLimitingTextInputFormatter` in `inputFormatters`. `type` picks the keyboard unless `keyboardType` states one, which changes the keyboard only, not the formatters.
 
 Keyboard config from `type`:
 - `text` → `TextInputType.text`
@@ -630,6 +631,40 @@ Behaviour:
 - Input: touch and mouse drag, a tap on a visible row animates to it, scroll events are claimed through `pointerSignalResolver` (so the wheel's own scrollable never jumps several) and step one item each time their accumulated delta reaches `itemExtent`: a mouse wheel notch at least `itemExtent` tall (about 100 px on the web against the default 44) moves exactly one item, a smaller notch or a trackpad's small deltas add up across events, and a scroll at either end is left to an enclosing scroll view.
 - Semantics: one adjustable node per column, `label: semanticLabel`, `value` the centred label, increase and decrease step to the neighbouring enabled item; a disabled centre publishes no value.
 - `haptics`: `HapticFeedback.selectionClick` each time the centred item changes under the user's hand; moves caused by a new `value` or `items` are silent.
+
+### `WCodeInput`
+
+A one-time code as one box per digit over a single real `WInput` (`AutofillHints.oneTimeCode`, digits keyboard). The field takes the keyboard, the paste and the screen reader; the boxes only draw its controller. No letters, no obscured mode, no `WForm*` wrapper.
+
+```dart
+const WCodeInput({
+  Key? key,
+  String? value,                        // or controller, never both
+  ValueChanged<String>? onChanged,      // user edits only
+  ValueChanged<String>? onCompleted,    // a user edit filled the last box, typed or pasted
+  TextEditingController? controller,    // yours, never disposed by the widget
+  FocusNode? focusNode,                 // yours, never disposed by the widget
+  bool autofocus = false,
+  int length = 6,
+  String? semanticLabel,
+  bool invalid = false,                 // error: on every box
+  bool disabled = false,                // disabled: on, no focus or typing
+  String? className,                    // default 'flex flex-row w-full gap-2'
+  String? boxClassName,                 // default 60 px bordered box, flex-1, with focus: error: disabled:
+  String? digitClassName,               // default 'font-mono text-[28px] font-medium text-gray-900 dark:text-white'
+  String? caretClassName,               // default 'w-[1px] h-7 bg-gray-900 dark:bg-white'
+})
+```
+
+Behaviour:
+- Only `0` to `9`, at most `length`: a pasted `48 29-1755` reads `482917`.
+- The insertion point stays after the last digit; Backspace removes the last one. The one selection kept is that of the whole code, which the next key replaces or clears.
+- At least `length` digits inserted at once (paste, autofill) replace the code with the first `length`; fewer are appended. A full field takes no further single digit, so `clear()` it after a refusal. Pasting the code already there calls nothing.
+- Disabling drops focus: after a refusal, `requestFocus()` in a post-frame callback once the field is enabled again.
+- `focus:` is on the box that takes the next digit while the field has focus (the last one when full, the first while the whole code is selected); no box is a Tab stop. `error:` and `disabled:` reach the digits and the caret too.
+- A code set from outside redraws the boxes (digits only, up to `length`) without `onChanged` or `onCompleted`.
+- Give the boxes a height: an empty box without one collapses. A digit too large for its box is scaled down. `w-px` is not in the spacing scale, so write a hairline caret as `w-[1px]`.
+- One text field for a screen reader, named by `semanticLabel`; the boxes read left to right in every locale.
 
 ---
 

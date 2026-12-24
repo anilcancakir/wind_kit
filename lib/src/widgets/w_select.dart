@@ -338,12 +338,13 @@ class _WSelectState<T> extends State<WSelect<T>> {
   Color _paired({required Color light, required Color dark}) =>
       context.windIsDark ? dark : light;
 
-  /// Whether the theme names its own primary text colour. An enabled chosen
-  /// option and the "create" row take it in dark mode only: in a ramp whose
-  /// dark primary is near white, shades 300 and 400 are dim greys there. The
-  /// classes keep their shades first, so an alias that names no colour leaves
-  /// them.
-  bool get _hasPrimaryTextAlias =>
+  /// Whether an enabled chosen option and the "create" row take the theme's own
+  /// primary text colour. Dark mode only: in a ramp whose dark primary is near
+  /// white, shades 300 and 400 are dim greys there, while the light shades read
+  /// well. The classes keep their shades first, so an alias that names no
+  /// colour leaves them.
+  bool get _usesPrimaryTextAlias =>
+      context.windIsDark &&
       WindTheme.dataOf(context).aliases.containsKey('text-primary');
 
   /// An [icon] in the primary swatch, at shade [light] or [dark], that follows
@@ -356,7 +357,7 @@ class _WSelectState<T> extends State<WSelect<T>> {
     required int dark,
     bool enabled = true,
   }) {
-    if (enabled && _hasPrimaryTextAlias) {
+    if (enabled && _usesPrimaryTextAlias) {
       // The size comes last, so no class of the alias can change it.
       return WIcon(
         icon,
@@ -1645,7 +1646,7 @@ class _WSelectState<T> extends State<WSelect<T>> {
             _buildPrimaryIcon(Icons.add, size: 16, light: 400, dark: 400),
           WText(
             'Create "$_searchQuery"',
-            className: _hasPrimaryTextAlias
+            className: _usesPrimaryTextAlias
                 ? 'text-primary-500 dark:text-primary-400 dark:text-primary '
                       'font-medium'
                 : 'text-primary-500 dark:text-primary-400 font-medium',
@@ -1726,7 +1727,7 @@ class _WSelectState<T> extends State<WSelect<T>> {
     final String textColorClass = option.disabled
         ? 'text-gray-400 dark:text-gray-500'
         : isSelected
-        ? _hasPrimaryTextAlias
+        ? _usesPrimaryTextAlias
               ? 'text-primary-700 dark:text-primary-300 dark:text-primary '
                     'font-medium'
               : 'text-primary-700 dark:text-primary-300 font-medium'

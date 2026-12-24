@@ -4,6 +4,7 @@ import '../parser/class_tokens.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
+import '../state/wind_motion_scope.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'wind_grayscale.dart';
@@ -36,6 +37,11 @@ typedef ImageLoadingBuilder = Widget Function(
 /// - **Aspect Ratio:** `aspect-video`, `aspect-square`, `aspect-[4/3]`
 /// - **Decoration:** `rounded-lg`, `border-2`, `opacity-90`, `grayscale`
 ///   (`shadow-*` is not applied)
+///
+/// ### Loading:
+/// The [placeholder] stands in until the first frame, on every source. A
+/// `duration-*` (with an optional `ease-*`) fades the image in over it; an
+/// already loaded image, and any image under reduced motion, cuts in.
 ///
 /// ### Example Usage:
 ///
@@ -90,14 +96,27 @@ class WImage extends StatelessWidget {
   /// Custom states for dynamic styling.
   final Set<String>? states;
 
-  /// Widget to show while the image is loading.
+  /// Widget shown until the first frame. A [loadingBuilder] or [frameBuilder]
+  /// takes its place.
   final Widget? placeholder;
 
   /// Builder for custom error handling.
   final ImageErrorBuilder? errorBuilder;
 
-  /// Builder for custom loading indicator.
+  /// Builder for custom loading indicator, passed to [Image.loadingBuilder].
   final ImageLoadingBuilder? loadingBuilder;
+
+  /// Passed to [Image.frameBuilder] on every source path. It owns the frame
+  /// look: with it, Wind draws no [placeholder] and no fade.
+  final ImageFrameBuilder? frameBuilder;
+
+  /// Called once per source after the frame that has its first image, so the
+  /// receiver may call `setState`.
+  final VoidCallback? onLoaded;
+
+  /// Called once per source after the frame in which the load failed. Flutter's
+  /// own error handling is unchanged by it.
+  final void Function(Object error, StackTrace? stackTrace)? onError;
 
   /// Creates a new [WImage] instance.
   const WImage({
@@ -110,6 +129,9 @@ class WImage extends StatelessWidget {
     this.placeholder,
     this.errorBuilder,
     this.loadingBuilder,
+    this.frameBuilder,
+    this.onLoaded,
+    this.onError,
   }) : assert(src != null || image != null);
 
   /// Check if the source is an asset image
@@ -134,38 +156,20 @@ class WImage extends StatelessWidget {
     // Parse object-position from className
     final Alignment alignment = _parseObjectPosition(className);
 
-    // Build the image widget
-    Widget imageWidget = image != null
-        ? Image(
-            image: image!,
-            fit: fit,
-            alignment: alignment,
-            semanticLabel: alt,
-            errorBuilder: errorBuilder,
-          )
-        : (_isAsset
-              ? Image.asset(
-                  _assetPath,
-                  fit: fit,
-                  alignment: alignment,
-                  semanticLabel: alt,
-                  errorBuilder: errorBuilder,
-                )
-              : Image.network(
-                  src!,
-                  fit: fit,
-                  alignment: alignment,
-                  semanticLabel: alt,
-                  errorBuilder: errorBuilder,
-                  loadingBuilder:
-                      loadingBuilder ??
-                      (placeholder != null
-                          ? (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return placeholder!;
-                            }
-                          : null),
-                ));
+    // Build the image widget, one constructor for every source so that each
+    // takes the same builders.
+    final ImageProvider provider =
+        image ?? (_isAsset ? AssetImage(_assetPath) : NetworkImage(src!));
+    Widget imageWidget = Image(
+      image: provider,
+      fit: fit,
+      alignment: alignment,
+      semanticLabel: alt,
+      errorBuilder: errorBuilder,
+      loadingBuilder: loadingBuilder,
+      frameBuilder:
+          frameBuilder ?? _revealBuilder(context, styles, parsed.shape),
+    );
 
     // Apply decoration (rounded corners) immediately via ClipRRect
     final BorderRadius borderRadius =
@@ -240,7 +244,41 @@ class WImage extends StatelessWidget {
       logger.printFinalCode();
     }
 
-    return imageWidget;
+    return _ImageEvents(
+      image: provider,
+      onLoaded: onLoaded,
+      onError: onError,
+      child: imageWidget,
+    );
+  }
+
+  /// The [Image.frameBuilder] that draws the [placeholder] and the fade, or null
+  /// when neither is asked for.
+  ImageFrameBuilder? _revealBuilder(
+    BuildContext context,
+    WindStyle styles,
+    WindStateShape? shape,
+  ) {
+    final Widget? standIn = loadingBuilder == null ? placeholder : null;
+    // A `duration-*` that only a state brings holds the fade's place in every
+    // state, or the toggle would mount the image again.
+    final bool fades =
+        styles.transitionDuration != null || (shape?.transition ?? false);
+    if (standIn == null && !fades) return null;
+
+    final Duration duration = wMotionDuration(
+      context,
+      styles.transitionDuration,
+    );
+    final Curve curve = styles.transitionCurve ?? Curves.linear;
+
+    return (_, child, frame, wasSynchronouslyLoaded) => _ImageReveal(
+      isReady: frame != null,
+      duration: wasSynchronouslyLoaded ? Duration.zero : duration,
+      curve: curve,
+      placeholder: standIn,
+      child: child,
+    );
   }
 
   /// Parse object-fit classes from className
@@ -295,4 +333,213 @@ class WImage extends StatelessWidget {
     }
     return Alignment.center; // Default like CSS object-position: 50% 50%
   }
+}
+
+/// [placeholder] until the image is ready, then the image fading in over it.
+class _ImageReveal extends StatefulWidget {
+  const _ImageReveal({
+    required this.isReady,
+    required this.duration,
+    required this.curve,
+    required this.placeholder,
+    required this.child,
+  });
+
+  /// The image has its first frame.
+  final bool isReady;
+
+  /// How long the fade runs; zero cuts the image in.
+  final Duration duration;
+  final Curve curve;
+  final Widget? placeholder;
+  final Widget child;
+
+  @override
+  State<_ImageReveal> createState() => _ImageRevealState();
+}
+
+class _ImageRevealState extends State<_ImageReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    final bool cut = widget.isReady && widget.duration == Duration.zero;
+    _fade =
+        AnimationController(
+          vsync: this,
+          duration: widget.duration,
+          value: cut ? 1 : 0,
+        )..addStatusListener((status) {
+          // The placeholder goes once the image covers it.
+          if (status.isCompleted) setState(() {});
+        });
+    if (widget.isReady && !cut) _fade.forward();
+  }
+
+  @override
+  void didUpdateWidget(_ImageReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _fade.duration = widget.duration;
+
+    if (!widget.isReady) {
+      // A new source starts over.
+      _fade.value = 0;
+    } else if (widget.duration == Duration.zero) {
+      _fade.value = 1;
+    } else if (!oldWidget.isReady) {
+      _fade.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget image = FadeTransition(
+      opacity: _fade.drive(CurveTween(curve: widget.curve)),
+      alwaysIncludeSemantics: true,
+      child: widget.child,
+    );
+    final Widget? placeholder = widget.placeholder;
+    if (placeholder == null) return image;
+
+    // One of the two is in the semantics tree at a time, and both keep their
+    // slot, so neither is mounted again when the frame arrives.
+    final double? fill = widget.isReady ? 0 : null;
+
+    return Stack(
+      alignment: Alignment.topLeft,
+      fit: StackFit.passthrough,
+      children: [
+        if (!_fade.isCompleted)
+          // Sizes the box until the image is there, then fills the image's.
+          Positioned(
+            key: const ValueKey<String>('placeholder'),
+            left: fill,
+            top: fill,
+            right: fill,
+            bottom: fill,
+            child: ExcludeSemantics(
+              excluding: widget.isReady,
+              child: placeholder,
+            ),
+          ),
+        ExcludeSemantics(
+          key: const ValueKey<String>('image'),
+          excluding: !widget.isReady,
+          child: image,
+        ),
+      ],
+    );
+  }
+}
+
+/// Reports the first frame or the failure of [image], after the frame it arrives
+/// in. It is in the tree with or without a callback, so setting or clearing one
+/// mounts nothing again.
+class _ImageEvents extends StatefulWidget {
+  const _ImageEvents({
+    required this.image,
+    required this.onLoaded,
+    required this.onError,
+    required this.child,
+  });
+
+  final ImageProvider image;
+  final VoidCallback? onLoaded;
+  final void Function(Object error, StackTrace? stackTrace)? onError;
+  final Widget child;
+
+  @override
+  State<_ImageEvents> createState() => _ImageEventsState();
+}
+
+class _ImageEventsState extends State<_ImageEvents> {
+  late final DisposableBuildContext<_ImageEventsState> _scrollContext;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollContext = DisposableBuildContext<_ImageEventsState>(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_ImageEvents oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.image != oldWidget.image || _stream == null) _follow();
+  }
+
+  @override
+  void dispose() {
+    _stopListening();
+    _scrollContext.dispose();
+    super.dispose();
+  }
+
+  /// Listens to a source not listened to yet. Nothing is resolved for a
+  /// [WImage] that never had a callback.
+  void _follow() {
+    if (_stream == null && widget.onLoaded == null && widget.onError == null) {
+      return;
+    }
+
+    // Resolved, and told apart from the last source, as [Image] does both.
+    final ImageStream stream = ScrollAwareImageProvider<Object>(
+      context: _scrollContext,
+      imageProvider: widget.image,
+    ).resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+
+    _stopListening();
+    _stream = stream;
+    _listener = ImageStreamListener(
+      (info, _) {
+        info.dispose();
+        _report(stream, () => widget.onLoaded?.call());
+      },
+      onError: (error, stackTrace) {
+        _report(stream, () => widget.onError?.call(error, stackTrace));
+        // Rethrown so that this listener does not count as having handled the
+        // error, which would keep Flutter from reporting it.
+        Error.throwWithStackTrace(error, stackTrace ?? StackTrace.empty);
+      },
+    );
+    stream.addListener(_listener!);
+  }
+
+  void _report(ImageStream stream, VoidCallback callback) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        // Stopped here and not in the listener: a cached image answers before
+        // [Image] has subscribed, and dropping the only listener then would
+        // dispose a load the cache does not hold.
+        if (!mounted || _listener == null || stream != _stream) return;
+        _stopListening();
+        callback();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _stopListening() {
+    final ImageStreamListener? listener = _listener;
+    if (listener != null) _stream!.removeListener(listener);
+    _listener = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

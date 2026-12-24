@@ -150,6 +150,15 @@ class WInput extends StatefulWidget {
   /// Whether to autofocus on mount.
   final bool autofocus;
 
+  /// The keyboard to show, in place of the one [type] picks.
+  ///
+  /// [InputType.number] asks for a signed decimal keyboard; pass
+  /// [TextInputType.number] for a digits-only one. It changes only the
+  /// keyboard: the formatters still follow [type] and [inputFormatters]. On an
+  /// [InputType.multiline] field do not pass [TextInputType.text]: its Return
+  /// key may add no line.
+  final TextInputType? keyboardType;
+
   /// The action button on the keyboard (e.g., done, next, search, send).
   ///
   /// Defaults to `done` on a single-line field and `newline` on a multiline one.
@@ -290,6 +299,7 @@ class WInput extends StatefulWidget {
     this.enabled = true,
     this.readOnly = false,
     this.autofocus = false,
+    this.keyboardType,
     this.textInputAction,
     this.autofillHints = const <String>[],
     this.onSubmitted,
@@ -881,7 +891,7 @@ class _WInputState extends State<WInput>
       key: _editableTextKey,
       controller: _controller,
       focusNode: _focusNode,
-      keyboardType: keyboardType,
+      keyboardType: widget.keyboardType ?? keyboardType,
       obscureText: obscureText,
       readOnly: widget.readOnly || !widget.enabled,
       autofocus: widget.autofocus,

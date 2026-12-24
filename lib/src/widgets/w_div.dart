@@ -19,6 +19,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_button.dart';
+import 'w_code_input.dart';
 import 'w_input.dart';
 import 'w_text.dart';
 import 'wind_animation_wrapper.dart';
@@ -1051,6 +1052,9 @@ class WDiv extends StatelessWidget {
           return child;
         }
         if (child is WText && _selfWrapsInFlex(child.className)) {
+          return child;
+        }
+        if (child is WCodeInput && _selfWrapsInFlex(child.className)) {
           return child;
         }
         // Skip shrink-0 children (should not shrink, keep intrinsic size)

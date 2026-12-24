@@ -498,6 +498,24 @@ void main() {
         expect(editableText.textInputAction, TextInputAction.send);
       });
 
+      testWidgets('keyboardType replaces the keyboard of the type', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WInput(
+              type: InputType.number,
+              keyboardType: TextInputType.number,
+            ),
+          ),
+        );
+
+        final editableText = tester.widget<EditableText>(
+          find.byType(EditableText),
+        );
+        expect(editableText.keyboardType, TextInputType.number);
+      });
+
       testWidgets('autofillHints are forwarded to EditableText', (
         tester,
       ) async {

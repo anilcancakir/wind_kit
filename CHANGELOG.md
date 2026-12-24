@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-24
+
 ### Added
 
 - **`WAnchor` and `WButton` take `selected`, `toggled`, `checked` and `expanded`, so a screen reader hears the state on the control itself.** A `Semantics` around the control said it only when the control had a `semanticLabel`: without one the state stayed outside the control's node. The four turn on no class (that is `states`), and any of them makes a button node of an anchor with no gesture. `toggled` together with `checked` asserts, since a control is a switch or a tick. `lib/src/widgets/w_anchor.dart`, `lib/src/widgets/w_button.dart`, `test/widgets/w_anchor/semantics_node_test.dart`, `doc/widgets/w-anchor.md`, `doc/widgets/w-button.md`, `skills/wind-ui/references/widgets.md` (#451)
@@ -350,7 +352,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.23.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.24.0...HEAD
+[1.24.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.24.0
 [1.23.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.23.0
 [1.22.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.22.0
 [1.21.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.21.0

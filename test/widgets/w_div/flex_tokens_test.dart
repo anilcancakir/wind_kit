@@ -47,6 +47,16 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) => const WDiv(className: 'flex-1 h-10');
 }
 
+/// A widget of an app that hands its className to a div the row cannot see.
+class _Classed extends StatelessWidget {
+  const _Classed({super.key, required this.className});
+
+  final String className;
+
+  @override
+  Widget build(BuildContext context) => WDiv(className: className);
+}
+
 /// A div that counts how often its parent asks for its anchor states.
 class _CountingDiv extends WDiv {
   const _CountingDiv({super.className});
@@ -1545,6 +1555,157 @@ void main() {
         );
         await tester.pumpWidget(const SizedBox());
       }
+    });
+  });
+
+  group('a flex parent reads a theme alias as the classes it stands for', () {
+    const Key first = Key('first');
+    const Key second = Key('second');
+
+    /// Lays [children] out under [parent], 300 by 300, with [stands] as what
+    /// the class `alias` stands for.
+    Future<void> pumpAlias(
+      WidgetTester tester,
+      String stands,
+      String parent,
+      List<Widget> children,
+    ) => tester.pumpWidget(
+      MaterialApp(
+        home: WindTheme(
+          data: WindThemeData(aliases: {'alias': stands}),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 300,
+              height: 300,
+              child: WDiv(className: 'flex $parent', children: children),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (final String parent in const [
+      'flex-row',
+      'flex-row justify-between',
+    ]) {
+      for (final (String name, Widget child) in const <(String, Widget)>[
+        ('a WDiv', WDiv(key: first, className: 'alias h-10')),
+        ('a WText', WText('a', key: first, className: 'alias')),
+        ('a widget of the app', _Classed(key: first, className: 'alias h-10')),
+      ]) {
+        for (final String stands in const ['flex-1', 'flex-auto', 'grow']) {
+          // A text that may grow keeps the width of its line.
+          if (child is WText && stands == 'flex-auto') continue;
+          testWidgets('$name with an alias for $stands takes the remainder, '
+              '"$parent"', (tester) async {
+            await pumpAlias(tester, stands, parent, [
+              child,
+              const WDiv(key: second, className: 'w-24 h-10'),
+            ]);
+
+            expect(tester.takeException(), isNull);
+            expect(tester.getSize(find.byKey(first)).width, 204);
+            expect(tester.getSize(find.byKey(second)).width, 96);
+          });
+        }
+      }
+
+      testWidgets('an alias for w-full takes the remainder, "$parent"', (
+        tester,
+      ) async {
+        await pumpAlias(tester, 'w-full', parent, const [
+          WDiv(key: first, className: 'alias h-10'),
+          WDiv(key: second, className: 'w-24 h-10'),
+        ]);
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 204);
+      });
+
+      testWidgets('an alias without a flex class changes nothing, "$parent"', (
+        tester,
+      ) async {
+        await pumpAlias(tester, 'bg-white p-2', parent, const [
+          WDiv(key: first, className: 'alias w-20 h-10'),
+          WDiv(key: second, className: 'w-24 h-10'),
+        ]);
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 80);
+        expect(tester.getSize(find.byKey(second)).width, 96);
+      });
+    }
+
+    for (final double window in const [390, 900]) {
+      testWidgets('an alias for "flex-1 md:flex-none" ends its claim at '
+          '$window', (tester) async {
+        useViewport(tester, window);
+        await pumpAlias(
+          tester,
+          'flex-1 md:flex-none',
+          'flex-row justify-between',
+          const [
+            WDiv(
+              key: first,
+              className: 'alias h-10',
+              child: SizedBox(width: 40),
+            ),
+            WDiv(key: second, className: 'w-24 h-10'),
+          ],
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byKey(first)).width,
+          window < 768 ? 204 : 40,
+        );
+      });
+    }
+
+    testWidgets('an alias for shrink-0 keeps its width in a row that shrinks', (
+      tester,
+    ) async {
+      await pumpAlias(tester, 'shrink-0', 'flex-row justify-between', const [
+        WDiv(key: first, className: 'alias w-[200px] h-10'),
+        WDiv(key: second, className: 'w-[200px] h-10'),
+      ]);
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 200);
+      expect(tester.getSize(find.byKey(second)).width, 100);
+    });
+
+    testWidgets('an alias for basis-1/2 takes half the row', (tester) async {
+      await pumpAlias(tester, 'basis-1/2', 'flex-row', const [
+        WDiv(key: first, className: 'alias h-10'),
+      ]);
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 150);
+    });
+
+    testWidgets('an alias for order-last goes last', (tester) async {
+      await pumpAlias(tester, 'order-last', 'flex-row', const [
+        WDiv(key: first, className: 'alias w-10 h-10'),
+        WDiv(key: second, className: 'w-24 h-10'),
+      ]);
+
+      expect(tester.getTopLeft(find.byKey(second)).dx, 0);
+      expect(tester.getTopLeft(find.byKey(first)).dx, 96);
+    });
+
+    testWidgets('an alias for a width is not stretched in a column', (
+      tester,
+    ) async {
+      await pumpAlias(tester, 'w-10', 'flex-col', const [
+        WDiv(key: first, className: 'alias h-10'),
+        WDiv(key: second, className: 'h-10'),
+      ]);
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 40);
+      expect(tester.getSize(find.byKey(second)).width, 300);
     });
   });
 

@@ -461,6 +461,45 @@ void main() {
         }
       });
     }
+
+    testWidgets('follows growsNaturally on a column that is on screen', (
+      tester,
+    ) async {
+      Widget column({required bool growsNaturally, required double height}) =>
+          MaterialApp(
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height),
+                child: UnconstrainedBox(
+                  constrainedAxis: growsNaturally
+                      ? Axis.horizontal
+                      : Axis.vertical,
+                  child: WindFlexColumn(
+                    autoTopMargins: const {},
+                    growsNaturally: growsNaturally,
+                    children: const [
+                      Expanded(child: SizedBox(width: 20, height: 30)),
+                      SizedBox(width: 20, height: 10),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+      final Finder finder = find.byType(WindFlexColumn);
+
+      await tester.pumpWidget(column(growsNaturally: false, height: 100));
+      final RenderBox box = tester.renderObject<RenderBox>(finder);
+      expect(box.size.height, 100);
+      expect(box.getDryLayout(box.constraints), box.size);
+
+      await tester.pumpWidget(column(growsNaturally: true, height: 100));
+      expect(tester.takeException(), isNull);
+      expect(tester.renderObject(finder), same(box));
+      expect(box.size.height, 40);
+      expect(box.getDryLayout(box.constraints), box.size);
+    });
   });
 
   group('grid items-stretch leaves what CSS leaves (#463)', () {
@@ -484,6 +523,20 @@ void main() {
         expect(cardOf(tester, name).height, 40);
         expect(cardOf(tester, name).top, 0);
       }
+    });
+
+    testWidgets('a cell that gets a h-* while it is on screen leaves the row '
+        'height', (tester) async {
+      setWidth(tester, 390);
+      Widget cells(String className) => wrapWithTheme(
+        grid([tallCard, WDiv(className: className, child: const WText('B'))]),
+      );
+
+      await tester.pumpWidget(cells('h-full border'));
+      expect(cardOf(tester, 'B').height, cardOf(tester, 'A').height);
+
+      await tester.pumpWidget(cells('h-10 border'));
+      expect(cardOf(tester, 'B').height, 40);
     });
 
     testWidgets('a size-* cell keeps its height and a h-full cell stretches', (

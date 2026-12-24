@@ -219,11 +219,13 @@ Source dispatch:
 Loading (the same on every source):
 - `placeholder` shows until the first frame. A `loadingBuilder` or `frameBuilder` takes its place.
 - `duration-*` (plus optional `ease-*`) fades the image in over the placeholder, which stays beneath until the fade ends. It also works without a placeholder; without `duration-*` the image swaps at once.
-- An already loaded image, `MediaQuery.disableAnimations` and iOS Reduce Motion cut in.
+- An already loaded image, `MediaQuery.disableAnimations`, iOS Reduce Motion and a `TickerMode` that is off cut in.
+- Until the first frame the placeholder takes the taps; after it the image does.
 - Placeholder and image share one box; size the `WImage` (`w-*` `h-*` or a sized parent) so nothing moves when the image arrives.
 - Semantics: the placeholder's until the first frame, then the image's `alt`. Never both.
 - `frameBuilder` is Flutter's `Image.frameBuilder`; with it Wind draws no placeholder and no fade.
-- `onLoaded` / `onError` run once per source after the frame (safe to `setState`), synchronously loaded images included. `onError` does not handle the error: without `errorBuilder` Flutter still reports it (debug builds draw its error box; release builds keep the placeholder).
+- `onLoaded` / `onError` run once per load after the frame (safe to `setState`), synchronously loaded images included. A new source reports again, and so does `Image`'s own retry of a failed load. `onError` does not handle the error: without `errorBuilder` Flutter still reports it (debug builds draw its error box; release and profile builds keep the placeholder).
+- A custom `ImageProvider` with no `==` that is its own cache key goes in a field: built inline it loads again on every rebuild, and `setState` in `onLoaded` loops.
 
 Tokens consumed:
 - `object-cover` (default) / `object-contain` / `object-fill` / `object-none` / `object-scale-down` → `BoxFit`

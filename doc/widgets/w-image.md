@@ -77,8 +77,8 @@ const WImage({
 | `errorBuilder` | `ImageErrorBuilder?` | `null` | Custom builder for error handling. |
 | `loadingBuilder` | `Widget Function(BuildContext, Widget, ImageChunkEvent?)?` | `null` | Custom builder for loading indicators, passed to `Image` on every source. Takes precedence over `placeholder`. |
 | `frameBuilder` | `ImageFrameBuilder?` | `null` | Passed to `Image` on every source. It owns the frame look: Wind draws no placeholder and no fade. |
-| `onLoaded` | `VoidCallback?` | `null` | Called once per source, after the frame that has its first image. |
-| `onError` | `void Function(Object, StackTrace?)?` | `null` | Called once per source, after the frame in which the load failed. |
+| `onLoaded` | `VoidCallback?` | `null` | Called once per load, after the frame that has its first image. |
+| `onError` | `void Function(Object, StackTrace?)?` | `null` | Called once per load, after the frame in which it failed. |
 
 > [!NOTE]
 > Either `src` or `image` must be provided. If both are provided, `image` takes precedence.
@@ -147,18 +147,20 @@ WImage(
 )
 ```
 
-An image that is already loaded shows at once, and so does any image when the platform asks for less motion (`MediaQuery.disableAnimations` or iOS Reduce Motion).
+An image that is already loaded shows at once, and so does any image when the platform asks for less motion (`MediaQuery.disableAnimations` or iOS Reduce Motion) or its ticker is off (`TickerMode`).
 
 The placeholder and the image share one box, clipped and sized alike. Give the `WImage` a size (`w-*` and `h-*`, or a sized parent) so nothing moves when the image arrives: without one, the box follows the placeholder first and the image after.
 
-While the placeholder stands in, a screen reader meets the placeholder; from the first frame on it meets the image and its `alt`. It never meets both.
+While the placeholder stands in, it takes the taps and a screen reader meets it; from the first frame on the image takes them and the reader meets the image and its `alt`. It never meets both.
 
-When the load fails, the `errorBuilder` replaces the placeholder. Without one, Flutter's own error handling applies: a debug build draws its error box, a release build keeps the placeholder.
+When the load fails, the `errorBuilder` replaces the placeholder. Without one, Flutter's own error handling applies: a debug build draws its error box, a release or profile build keeps the placeholder.
 
 <a name="event-handling"></a>
 ## Event Handling
 
-`onLoaded` and `onError` tell the app that the first frame arrived or that the load failed. Both run once per source, after the frame, so they may call `setState`. `onError` does not handle the error: without an `errorBuilder`, Flutter still reports it.
+`onLoaded` and `onError` tell the app that the first frame arrived or that the load failed. Both run once per load, after the frame, so they may call `setState`. A new source reports again, and so does a retry: `Image` loads a failed network image again by itself, for instance when its route comes back into view. `onError` does not handle the error: without an `errorBuilder`, Flutter still reports it.
+
+Keep an `ImageProvider` of your own that has no `==` in a field: when it is also its own cache key, one built inline in `build` loads again on every rebuild, and a `setState` in `onLoaded` then loops.
 
 ```dart
 WImage(

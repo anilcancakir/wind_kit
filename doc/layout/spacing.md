@@ -118,6 +118,9 @@ WDiv(
 > [!NOTE]
 > In a `relative` column `mt-auto` does nothing, and nor does `justify-between`: the positioning layer gives the column no minimum height, so it shrinks to its content. On a column with a height, add `axis-max` (`relative flex flex-col h-40 axis-max`). A stretched grid cell has no height of its own to fill, so keep `relative` off a cell that uses `mt-auto`.
 
+> [!NOTE]
+> A column that scrolls (`overflow-y-auto`, `overflow-y-scroll`) has no free height, so `mt-auto` does nothing in it. Scroll the body alone and keep the footer beside it: a `flex flex-col` with a height, a `flex-1 overflow-y-auto` child and the footer after it.
+
 <a name="responsive-design"></a>
 ## Responsive Design
 

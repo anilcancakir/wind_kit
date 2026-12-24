@@ -1015,6 +1015,9 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
+      // `md:items-center` starts or ends the stretch at a breakpoint, so it can
+      // take the wrapper off a child whose own flex class has not changed.
+      final bool stretchMaySwitch = _namesItemsUnderPrefix(context);
       late final bool alignsTextAway = _alignsTextAway(context);
       final List<Widget> columnChildren = basisChildren.map((child) {
         // Told in every column, as in a row, so an `absolute` that a breakpoint
@@ -1083,17 +1086,22 @@ class WDiv extends StatelessWidget {
             basisChildren,
             columnChildren,
             context,
-            // Only the stretch comes and goes here, and only these kinds take
-            // it off while their flex class is on.
+            // Only the stretch comes and goes here: with the child's own flex
+            // class for these kinds, by the rule of [_shouldStretchColumnChild],
+            // and with the column's `items-*`, which takes it off a button and
+            // in a column that scrolls too.
             slots: (Widget child, WindClassFacts facts) =>
-                stretchActive &&
+                (stretchActive || stretchMaySwitch) &&
                 switch (child) {
                   WText() => true,
-                  WDiv() || WAnchor() =>
-                    !isMainAxisScrollable &&
-                        !facts.setsCrossWidth &&
-                        !facts.isAbsolute &&
+                  WButton(:final className) =>
+                    stretchMaySwitch && _leavesTheWidthToItsParent(className),
+                  WDiv(:final className) ||
+                  WAnchor(child: WDiv(:final className)) =>
+                    (stretchMaySwitch || !isMainAxisScrollable) &&
+                        _leavesTheWidthToItsParent(className) &&
                         facts.switchesFlexInFlow,
+                  WAnchor() => stretchMaySwitch || !isMainAxisScrollable,
                   _ => false,
                 },
           ),
@@ -1465,6 +1473,15 @@ class WDiv extends StatelessWidget {
 
     return facts.selfWrapsInFlex && facts.switchesFlex && slots(child, facts);
   }
+
+  /// Whether this column names an `items-*` beside a prefix, which may turn
+  /// the stretch of its children on or off.
+  bool _namesItemsUnderPrefix(BuildContext context) =>
+      wExpandThemeAliases(
+        context,
+        className,
+      )?.split(' ').any((String token) => token.contains(':items-')) ??
+      false;
 
   /// Whether this row names a `justify-*` that spreads its children, on now or
   /// not.

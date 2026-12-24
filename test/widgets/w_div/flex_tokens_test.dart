@@ -1948,6 +1948,46 @@ void main() {
             ],
           ),
           (
+            'flex-col md:items-center h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WDiv(className: 'flex-1 md:flex-none'),
+            ],
+          ),
+          (
+            'flex-col md:items-start h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WButton(className: 'flex-1 md:flex-none', child: WText('go')),
+            ],
+          ),
+          (
+            'flex-col md:items-center h-full',
+            [
+              WDiv(className: 'md:flex-1'),
+              WInput(className: 'w-64'),
+              WDiv(className: 'md:flex-1'),
+            ],
+          ),
+          (
+            'flex-col items-center md:items-stretch h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WDiv(className: 'flex-1 md:flex-none'),
+            ],
+          ),
+          (
+            'flex-col h-full',
+            [
+              WAnchor(child: WText('a', className: 'max-w-xs md:flex-1')),
+              WInput(className: 'w-64'),
+              WAnchor(child: WText('b', className: 'max-w-xs md:flex-1')),
+            ],
+          ),
+          (
             'justify-between',
             [
               WDiv(className: 'hidden md:flex flex-1'),

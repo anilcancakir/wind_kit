@@ -1106,11 +1106,12 @@ class WDiv extends StatelessWidget {
                 switch (child) {
                   WText() => true,
                   WButton(:final className) =>
-                    stretchMaySwitch && _leavesTheWidthToItsParent(className),
+                    stretchMaySwitch &&
+                        _leavesTheWidthToItsParent(className, context),
                   WDiv(:final className) ||
                   WAnchor(child: WDiv(:final className)) =>
                     (stretchMaySwitch || !isMainAxisScrollable) &&
-                        _leavesTheWidthToItsParent(className) &&
+                        _leavesTheWidthToItsParent(className, context) &&
                         facts.switchesFlexInFlow,
                   WAnchor() => stretchMaySwitch || !isMainAxisScrollable,
                   _ => false,
@@ -1390,13 +1391,9 @@ class WDiv extends StatelessWidget {
   /// under any prefix.
   static bool _mayHaveAutoTopMargin(Widget child, BuildContext context) {
     if (_claimStyle(child)?.marginTopAuto ?? false) return true;
-    final String? className = wExpandThemeAliases(
-      context,
-      _claimClassName(child),
-    );
 
-    return className != null &&
-        WindClassFacts.of(className).mentionsAutoTopMargin;
+    return _factsOf(_claimClassName(child), context)?.mentionsAutoTopMargin ??
+        false;
   }
 
   /// Whether the top margin of [child] is auto now, and it is on screen.
@@ -1569,11 +1566,8 @@ class WDiv extends StatelessWidget {
 
   /// Whether this column names an `items-*` beside a prefix, which may turn
   /// the stretch of its children on or off.
-  bool _namesItemsUnderPrefix(BuildContext context) {
-    final String? classes = wExpandThemeAliases(context, className);
-
-    return classes != null && WindClassFacts.of(classes).alignsItemsUnderPrefix;
-  }
+  bool _namesItemsUnderPrefix(BuildContext context) =>
+      _factsOf(className, context)?.alignsItemsUnderPrefix ?? false;
 
   /// Whether this row names a `justify-*` that spreads its children, on now or
   /// not.
@@ -2354,7 +2348,6 @@ class WDiv extends StatelessWidget {
   /// The `className`, `style` and `states` are read from the `WDiv` or `WText`
   /// inside a `WAnchor` where the cell is one.
   List<bool>? _resolveKeptHeights(BuildContext context) {
-    final WindThemeData? theme = WindTheme.maybeDataOf(context);
     final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
       context,
     )?.customStates;
@@ -2363,14 +2356,9 @@ class WDiv extends StatelessWidget {
       final className = _claimClassName(children![i]);
       final baseStyle = _claimStyle(children![i]);
       WindStyle? style = baseStyle;
-      if (className != null &&
-          WindClassFacts.of(
-            theme == null
-                ? className
-                : WindParser.expandedClassName(className, theme),
-          ).mentionsHeight) {
+      if (_factsOf(className, context)?.mentionsHeight ?? false) {
         style = WindParser.parse(
-          className,
+          className!,
           context,
           baseStyle: baseStyle,
           states: {...?_claimStates(children![i]), ...?inheritedStates},

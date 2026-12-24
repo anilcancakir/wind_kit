@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -23,6 +24,8 @@ const String _kDefaultDigitClassName =
 
 const String _kDefaultCaretClassName = 'w-[1px] h-7 bg-gray-900 dark:bg-white';
 
+final RegExp _notADigit = RegExp('[^0-9]');
+
 /// **A Utility-First One-Time Code Input**
 ///
 /// `WCodeInput` draws a code as one box per digit, over a single real text
@@ -31,13 +34,16 @@ const String _kDefaultCaretClassName = 'w-[1px] h-7 bg-gray-900 dark:bg-white';
 /// holds. It is digits only (`0` to `9`), capped at [length].
 ///
 /// The insertion point is always at the end, so the next digit goes where the
-/// caret is drawn and Backspace removes the last one. The field paints nothing;
-/// its long-press menu (paste) still shows. The boxes read left to right in
-/// every locale.
+/// caret is drawn and Backspace removes the last one. The one selection kept is
+/// that of the whole code, which the next key replaces or clears. Inserting at
+/// least [length] digits at once (a paste, an autofill) replaces the code with
+/// the first [length] of them. The field paints nothing; its long-press menu
+/// (paste, select all) still shows. The boxes read left to right in every
+/// locale.
 ///
 /// Like [WInput], drive it with [value] and [onChanged] or with a [controller],
-/// never both. A code set from outside redraws the boxes without calling
-/// [onChanged] or [onCompleted].
+/// never both. A code set from outside redraws the boxes, its digits only and
+/// up to [length] of them, without calling [onChanged] or [onCompleted].
 ///
 /// ```dart
 /// WCodeInput(
@@ -55,6 +61,10 @@ class WCodeInput extends StatefulWidget {
   final ValueChanged<String>? onChanged;
 
   /// Called when an edit by the user fills the last box, typed or pasted.
+  ///
+  /// Also called for a whole code pasted after the same code, which leaves the
+  /// text as it was and so calls no [onChanged]. Deleting from a code set from
+  /// outside that was longer than [length] completes nothing.
   final ValueChanged<String>? onCompleted;
 
   /// A controller the caller owns and disposes.
@@ -86,8 +96,9 @@ class WCodeInput extends StatefulWidget {
   /// Classes for each box.
   ///
   /// `focus:` is on for the box that takes the next digit while the field has
-  /// focus (the last box when all are full). A box without a height is as tall
-  /// as its content, so an empty one collapses.
+  /// focus (the last box when all are full, the first while the whole code is
+  /// selected). A box without a height is as tall as its content, so an empty
+  /// one collapses.
   ///
   /// Defaults to a 60 px tall bordered box sharing the row, with `focus:`,
   /// `error:` and `disabled:` looks and their dark peers.
@@ -137,6 +148,10 @@ class WCodeInput extends StatefulWidget {
 class _WCodeInputState extends State<WCodeInput> {
   TextEditingController? _ownedController;
   FocusNode? _ownedFocusNode;
+
+  /// Whether the edit being reported started from more text than the boxes
+  /// hold, which only a code set from outside can be.
+  bool _editedTooLong = false;
 
   TextEditingController get _controller =>
       widget.controller ?? _ownedController!;
@@ -196,31 +211,89 @@ class _WCodeInputState extends State<WCodeInput> {
 
   /// Keeps the insertion point after the last digit, whatever moved it (a tap,
   /// an arrow key, the keyboard), so the caret the boxes draw is where the next
-  /// key lands.
+  /// key lands. A selection of the whole code stays, or "Select all" would do
+  /// nothing.
   void _pinSelectionToEnd() {
     final int end = _controller.text.length;
     final TextSelection selection = _controller.selection;
-    if (selection.baseOffset == end && selection.extentOffset == end) return;
+    final bool allOrNone = selection.start == 0 || selection.start == end;
+    if (allOrNone && selection.end == end) return;
 
     _controller.selection = TextSelection.collapsed(offset: end);
+  }
+
+  /// Replaces the field with a whole code inserted into it, as a paste or the
+  /// platform's autofill does, where the length limiter would cut its end off.
+  TextEditingValue _takeWholeCode(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    _editedTooLong = oldValue.text.length > widget.length;
+
+    // 1. A replaced selection holds nothing old, so the limiter cuts it right.
+    final String before = oldValue.text.replaceAll(_notADigit, '');
+    final String after = newValue.text;
+    if (!oldValue.selection.isCollapsed ||
+        after.length - before.length < widget.length) {
+      return newValue;
+    }
+
+    // 2. Look from the end, where the insertion point is: text that repeats
+    // would also match further left.
+    for (int at = before.length; at >= 0; at--) {
+      if (!after.startsWith(before.substring(0, at)) ||
+          !after.endsWith(before.substring(at))) {
+        continue;
+      }
+      final String code = after.substring(at, at + widget.length);
+      _editedTooLong = false;
+      // 3. EditableText reports no change for the code already there.
+      if (code == oldValue.text) {
+        scheduleMicrotask(() {
+          if (mounted) widget.onCompleted?.call(code);
+        });
+      }
+
+      return TextEditingValue(
+        text: code,
+        selection: TextSelection.collapsed(offset: code.length),
+      );
+    }
+
+    return newValue;
   }
 
   void _handleChanged(String code) {
     widget.onChanged?.call(code);
     // Only a user edit reaches here, and one that changed the text, so a full
-    // field has just been completed.
-    if (code.length == widget.length) widget.onCompleted?.call(code);
+    // field has just been completed, unless it was cut down from a longer one.
+    if (code.length == widget.length && !_editedTooLong) {
+      widget.onCompleted?.call(code);
+    }
   }
 
-  /// Gives [child] the flex share [style] asks for, at this level of the tree.
+  /// Whether [row] scrolls along its main axis, which leaves a flex child no
+  /// bound to share. `WDiv` decides the same from the same fields.
+  static bool _scrolls(WindStyle row) {
+    bool scrolling(WindOverflow? overflow) =>
+        overflow == WindOverflow.auto || overflow == WindOverflow.scroll;
+
+    return scrolling(row.overflow) ||
+        scrolling(
+          row.flexDirection == Axis.vertical ? row.overflowY : row.overflowX,
+        );
+  }
+
+  /// Gives [child] the flex share [style] asks for, at this level of the tree,
+  /// unless the flex around it [scrolls] and so has none to give.
   ///
   /// A `WDiv` adds its `Expanded` around its own box, which may sit under a
   /// render object (the anchor of a `focus:` class, the stack here) where no
   /// flex can read it; the scope tells the `WDiv` to leave it to us.
-  Widget _withFlex(WindStyle style, Widget child) {
+  Widget _withFlex(WindStyle style, Widget child, {required bool scrolls}) {
     final int? flex = style.flex;
     final FlexFit? fit = style.flexFit;
-    if (flex == null && fit == null) return child;
+    if (scrolls || (flex == null && fit == null)) return child;
 
     return Flexible(
       flex: flex ?? style.flexLooseWeight ?? 1,
@@ -229,12 +302,15 @@ class _WCodeInputState extends State<WCodeInput> {
     );
   }
 
-  Widget _buildBox(BuildContext context, int index) {
-    final String text = _controller.text;
+  Widget _buildBox(BuildContext context, int index, {required bool scrolls}) {
+    // A code set from outside may hold anything; the boxes draw its digits.
+    final String digits = _controller.text.replaceAll(_notADigit, '');
+    // The next key replaces a selected code, from the first box.
+    final int next = _controller.selection.isCollapsed
+        ? math.min(digits.length, widget.length - 1)
+        : 0;
     final bool active =
-        !widget.disabled &&
-        _focusNode.hasFocus &&
-        index == math.min(text.length, widget.length - 1);
+        !widget.disabled && _focusNode.hasFocus && index == next;
     final Set<String> states = <String>{
       if (widget.invalid) 'error',
       if (widget.disabled) 'disabled',
@@ -248,9 +324,9 @@ class _WCodeInputState extends State<WCodeInput> {
     );
 
     Widget content = const SizedBox.shrink();
-    if (index < text.length) {
+    if (index < digits.length) {
       content = WText(
-        text[index],
+        digits[index],
         className: widget.digitClassName ?? _kDefaultDigitClassName,
         states: states,
       );
@@ -273,6 +349,7 @@ class _WCodeInputState extends State<WCodeInput> {
           child: FittedBox(fit: BoxFit.scaleDown, child: content),
         ),
       ),
+      scrolls: scrolls,
     );
   }
 
@@ -285,13 +362,21 @@ class _WCodeInputState extends State<WCodeInput> {
         child: ExcludeFocus(
           child: ListenableBuilder(
             listenable: Listenable.merge(<Listenable>[_controller, _focusNode]),
-            builder: (BuildContext context, Widget? child) => WDiv(
-              className: widget.className ?? _kDefaultClassName,
-              children: <Widget>[
-                for (int index = 0; index < widget.length; index++)
-                  _buildBox(context, index),
-              ],
-            ),
+            builder: (BuildContext context, Widget? child) {
+              final String row = widget.className ?? _kDefaultClassName;
+              // Read from the class and not from the scope the row publishes:
+              // a `Builder` below it would hide each box's `Flexible` from a
+              // row that clips, which would then add one of its own.
+              final bool scrolls = _scrolls(WindParser.parse(row, context));
+
+              return WDiv(
+                className: row,
+                children: <Widget>[
+                  for (int index = 0; index < widget.length; index++)
+                    _buildBox(context, index, scrolls: scrolls),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -302,27 +387,32 @@ class _WCodeInputState extends State<WCodeInput> {
   ///
   /// A colour filter keeps none of what it paints (text, carets, the floating
   /// cursor, the border). Not `Opacity(0)`: that skips painting, and with it
-  /// the layer the paste menu is anchored to.
+  /// the layer the paste menu is anchored to. The selection handles paint in
+  /// the overlay, past the filter, and take their colour from the style here.
   Widget _buildField() {
     return ColorFiltered(
       colorFilter: const ColorFilter.mode(Color(0x00000000), BlendMode.dstIn),
-      child: WInput(
-        controller: _controller,
-        focusNode: _focusNode,
-        autofocus: widget.autofocus,
-        enabled: !widget.disabled,
-        type: InputType.number,
-        keyboardType: TextInputType.number,
-        autofillHints: const <String>[AutofillHints.oneTimeCode],
-        inputFormatters: <TextInputFormatter>[
-          FilteringTextInputFormatter.allow(RegExp('[0-9]')),
-          LengthLimitingTextInputFormatter(
-            widget.length,
-            maxLengthEnforcement: MaxLengthEnforcement.enforced,
-          ),
-        ],
-        onChanged: _handleChanged,
-        semanticLabel: widget.semanticLabel,
+      child: DefaultSelectionStyle.merge(
+        cursorColor: const Color(0x00000000),
+        child: WInput(
+          controller: _controller,
+          focusNode: _focusNode,
+          autofocus: widget.autofocus,
+          enabled: !widget.disabled,
+          type: InputType.number,
+          keyboardType: TextInputType.number,
+          autofillHints: const <String>[AutofillHints.oneTimeCode],
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.deny(_notADigit),
+            TextInputFormatter.withFunction(_takeWholeCode),
+            LengthLimitingTextInputFormatter(
+              widget.length,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            ),
+          ],
+          onChanged: _handleChanged,
+          semanticLabel: widget.semanticLabel,
+        ),
       ),
     );
   }
@@ -341,6 +431,7 @@ class _WCodeInputState extends State<WCodeInput> {
           Positioned.fill(child: _buildField()),
         ],
       ),
+      scrolls: WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false,
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/w_text_selection.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 const Color _rest = Color(0xFF000001);
@@ -95,6 +96,25 @@ void _mockClipboard(WidgetTester tester, String text) {
     ),
   );
 }
+
+/// Presses [key] with Control held, as a paste or a select all shortcut.
+Future<void> _control(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+  await tester.sendKeyEvent(key);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+  await tester.pump();
+}
+
+/// Matches a selection of all of a six digit code.
+final Matcher _wholeCode = isA<TextSelection>()
+    .having((TextSelection s) => s.start, 'start', 0)
+    .having((TextSelection s) => s.end, 'end', 6);
+
+/// The selection handles the field draws in the overlay, outside its filter.
+Iterable<WindTextSelectionHandlePainter> _handles(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((CustomPaint paint) => paint.painter)
+    .whereType<WindTextSelectionHandlePainter>();
 
 void main() {
   setUp(WindParser.clearCache);
@@ -384,9 +404,7 @@ void main() {
         expect(code.selection, atEnd);
       });
 
-      testWidgets('stays at the end after arrow keys and a long press', (
-        tester,
-      ) async {
+      testWidgets('stays at the end after arrow keys', (tester) async {
         final TextEditingController code = await pumpTyped(tester);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -396,12 +414,16 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.home);
         await tester.pump();
         expect(code.selection, atEnd);
+      });
 
+      // An Android long press selects the word under it, the whole code.
+      testWidgets('stays at the end after a long press on iOS', (tester) async {
+        final TextEditingController code = await pumpTyped(tester);
         final Rect row = tester.getRect(find.byType(WCodeInput));
         await tester.longPressAt(Offset(row.left + 20, row.center.dy));
         await tester.pumpAndSettle();
         expect(code.selection, atEnd);
-      });
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
       testWidgets('stays at the end when the keyboard moves it', (
         tester,
@@ -586,6 +608,295 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(tester.getSize(find.byType(WCodeInput)).width, 700);
+      });
+    });
+
+    group('Surroundings', () {
+      testWidgets('shares no width in a row that scrolls', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WCodeInput(
+              value: '48',
+              className: 'flex flex-row gap-2 overflow-x-auto',
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(_digit('4'), findsOneWidget);
+      });
+
+      testWidgets('takes no share of a scrolling parent row', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WDiv(
+              className: 'flex flex-row overflow-x-auto',
+              children: <Widget>[
+                WCodeInput(
+                  className: 'flex flex-row flex-1 gap-2',
+                  boxClassName: 'w-10 h-12',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+
+      for (final String share in <String>['flex-1', 'shrink']) {
+        testWidgets('is wrapped once for $share in a row that clips', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WDiv(
+                className: 'flex flex-row w-full overflow-hidden',
+                children: <Widget>[
+                  WCodeInput(className: 'flex flex-row $share gap-2'),
+                  const SizedBox(width: 100),
+                ],
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.getSize(find.byType(WCodeInput)).width,
+            lessThanOrEqualTo(700),
+          );
+        });
+      }
+    });
+
+    group('Pasting a whole code', () {
+      /// Pumps a focused input holding [text], pastes [clipboard] into it and
+      /// returns the code and what each callback reported.
+      Future<(String, List<String>, List<String>)> paste(
+        WidgetTester tester, {
+        required String text,
+        required String clipboard,
+      }) async {
+        _mockClipboard(tester, clipboard);
+        final TextEditingController code = _controller(text);
+        final List<String> changed = <String>[];
+        final List<String> completed = <String>[];
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WCodeInput(
+              controller: code,
+              autofocus: true,
+              onChanged: changed.add,
+              onCompleted: completed.add,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await _control(tester, LogicalKeyboardKey.keyV);
+
+        return (code.text, changed, completed);
+      }
+
+      testWidgets('replaces the digits already there', (tester) async {
+        final (String code, List<String> changed, List<String> completed) =
+            await paste(tester, text: '48', clipboard: '482 917');
+
+        expect(code, '482917');
+        expect(changed, ['482917']);
+        expect(completed, ['482917']);
+      });
+
+      testWidgets('replaces a full code', (tester) async {
+        final (String code, _, List<String> completed) = await paste(
+          tester,
+          text: '111111',
+          clipboard: '482917',
+        );
+
+        expect(code, '482917');
+        expect(completed, ['482917']);
+      });
+
+      testWidgets('keeps the first digits of a longer one', (tester) async {
+        final (String code, _, List<String> completed) = await paste(
+          tester,
+          text: '48',
+          clipboard: '48291755',
+        );
+
+        expect(code, '482917');
+        expect(completed, ['482917']);
+      });
+
+      testWidgets('completes again for the code already there', (tester) async {
+        final (String code, List<String> changed, List<String> completed) =
+            await paste(tester, text: '482917', clipboard: '482917');
+
+        expect(code, '482917');
+        expect(changed, isEmpty);
+        expect(completed, ['482917']);
+      });
+
+      testWidgets('adds fewer digits than the boxes to the end', (
+        tester,
+      ) async {
+        final (String code, _, List<String> completed) = await paste(
+          tester,
+          text: '48',
+          clipboard: '29',
+        );
+
+        expect(code, '4829');
+        expect(completed, isEmpty);
+      });
+    });
+
+    group('Selecting the whole code', () {
+      Future<(TextEditingController, List<String>)> pumpFull(
+        WidgetTester tester,
+      ) async {
+        final TextEditingController code = _controller('482917');
+        final List<String> completed = <String>[];
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WCodeInput(
+              controller: code,
+              autofocus: true,
+              boxClassName: _boxClassName,
+              onCompleted: completed.add,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        return (code, completed);
+      }
+
+      testWidgets('from the menu marks the first box for the next key', (
+        tester,
+      ) async {
+        _mockClipboard(tester, '');
+        final (TextEditingController code, _) = await pumpFull(tester);
+
+        await tester.longPress(find.byType(WCodeInput));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Select all'));
+        await tester.pumpAndSettle();
+
+        expect(code.selection, _wholeCode);
+        expect(_boxColors(tester).first, _focused);
+        expect(_boxColors(tester).skip(1), everyElement(_rest));
+        expect(_handles(tester), isNotEmpty);
+        expect(
+          _handles(tester).map((handle) => handle.color.a),
+          everyElement(0),
+        );
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets('with a long press on the digits lets Backspace clear it', (
+        tester,
+      ) async {
+        _mockClipboard(tester, '');
+        final (TextEditingController code, _) = await pumpFull(tester);
+        final Rect row = tester.getRect(find.byType(WCodeInput));
+
+        await tester.longPressAt(Offset(row.left + 20, row.center.dy));
+        await tester.pumpAndSettle();
+        expect(code.selection, _wholeCode);
+        expect(
+          _handles(tester).map((handle) => handle.color.a),
+          everyElement(0),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pump();
+        expect(code.text, isEmpty);
+      });
+
+      testWidgets('with Ctrl+A lets a digit replace it', (tester) async {
+        final (TextEditingController code, List<String> completed) =
+            await pumpFull(tester);
+
+        await _control(tester, LogicalKeyboardKey.keyA);
+        expect(code.selection, _wholeCode);
+
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: '5',
+            selection: TextSelection.collapsed(offset: 1),
+          ),
+        );
+        await tester.pump();
+
+        expect(code.text, '5');
+        expect(completed, isEmpty);
+      });
+    });
+
+    group('Values set from outside', () {
+      testWidgets('are drawn digits only', (tester) async {
+        await tester.pumpWidget(wrapWithTheme(const WCodeInput(value: '😀1')));
+
+        expect(tester.takeException(), isNull);
+        expect(_digit('1'), findsOneWidget);
+      });
+
+      testWidgets('complete nothing when a digit is deleted from a long one', (
+        tester,
+      ) async {
+        final List<String> completed = <String>[];
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WCodeInput(
+              value: '4829175',
+              autofocus: true,
+              onCompleted: completed.add,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pump();
+
+        expect(_field(tester).controller.text, '482917');
+        expect(completed, isEmpty);
+      });
+
+      testWidgets('report nothing when length shrinks below the code', (
+        tester,
+      ) async {
+        final TextEditingController code = _controller('482917');
+        final List<String> changed = <String>[];
+        final List<String> completed = <String>[];
+        Widget build(int length) => wrapWithTheme(
+          WCodeInput(
+            controller: code,
+            autofocus: true,
+            length: length,
+            boxClassName: _boxClassName,
+            onChanged: changed.add,
+            onCompleted: completed.add,
+          ),
+        );
+
+        await tester.pumpWidget(build(6));
+        await tester.pumpWidget(build(4));
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(_boxColors(tester), hasLength(4));
+        expect(_digit('9'), findsOneWidget);
+        expect(_digit('1'), findsNothing);
+        expect(changed, isEmpty);
+        expect(completed, isEmpty);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pump();
+
+        expect(code.text, '4829');
+        expect(completed, isEmpty);
       });
     });
 

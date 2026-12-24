@@ -1083,7 +1083,19 @@ class WDiv extends StatelessWidget {
             basisChildren,
             columnChildren,
             context,
-            slotsDiv: (WindClassFacts facts) => facts.switchesFlexInFlow,
+            // Only the stretch comes and goes here, and only these kinds take
+            // it off while their flex class is on.
+            slots: (Widget child, WindClassFacts facts) =>
+                stretchActive &&
+                switch (child) {
+                  WText() => true,
+                  WDiv() || WAnchor() =>
+                    !isMainAxisScrollable &&
+                        !facts.setsCrossWidth &&
+                        !facts.isAbsolute &&
+                        facts.switchesFlexInFlow,
+                  _ => false,
+                },
           ),
         ),
       );
@@ -1292,8 +1304,11 @@ class WDiv extends StatelessWidget {
             basisChildren,
             rowChildren,
             context,
-            slotsDiv: (WindClassFacts facts) =>
-                needsFlexible || mayDistribute || facts.hasBareFullWidth,
+            slots: (Widget child, WindClassFacts facts) =>
+                needsFlexible ||
+                mayDistribute ||
+                facts.hasBareFullWidth ||
+                (child is WText && facts.isAbsolute),
           ),
         ),
       );
@@ -1322,18 +1337,18 @@ class WDiv extends StatelessWidget {
   /// the child as the bare child would, and has a key only where the child has
   /// one: a number would shift when a sibling comes or goes. A kind that never
   /// wraps itself, or that the row cannot ask, gets none, because one type for
-  /// several kinds would match one with the other. A `WDiv` has its own
-  /// wrapper inside it, so it gets one only where [slotsDiv] says that a
-  /// wrapper here can come and go: a slot that comes with a new `className`
-  /// (`flex-1` to `hidden md:flex flex-1`) would mount it again.
+  /// several kinds would match one with the other. A child gets one only where
+  /// [slots] says that a wrapper around it can come and go here: a slot that
+  /// comes with a new `className` (`flex-1` to `hidden md:flex flex-1`) would
+  /// mount it again.
   static List<Widget> _keepPlaces(
     List<Widget> children,
     List<Widget> built,
     BuildContext context, {
-    required bool Function(WindClassFacts facts) slotsDiv,
+    required bool Function(Widget child, WindClassFacts facts) slots,
   }) => [
     for (final (int i, Widget child) in children.indexed)
-      if (_flexMayChange(child, context, slotsDiv: slotsDiv))
+      if (_flexMayChange(child, context, slots: slots))
         _placeOf(child, built[i])
       else
         built[i],
@@ -1435,11 +1450,11 @@ class WDiv extends StatelessWidget {
   }
 
   /// Whether [child] names a flex class beside a prefix, which may switch it,
-  /// and is no `WDiv` that [slotsDiv] leaves out.
+  /// and is no child that [slots] leaves out.
   static bool _flexMayChange(
     Widget child,
     BuildContext context, {
-    required bool Function(WindClassFacts facts) slotsDiv,
+    required bool Function(Widget child, WindClassFacts facts) slots,
   }) {
     final String? className = wExpandThemeAliases(
       context,
@@ -1448,9 +1463,7 @@ class WDiv extends StatelessWidget {
     if (className == null) return false;
     final WindClassFacts facts = WindClassFacts.of(className);
 
-    return facts.selfWrapsInFlex &&
-        facts.switchesFlex &&
-        (child is! WDiv || slotsDiv(facts));
+    return facts.selfWrapsInFlex && facts.switchesFlex && slots(child, facts);
   }
 
   /// Whether this row names a `justify-*` that spreads its children, on now or

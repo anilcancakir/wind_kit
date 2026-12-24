@@ -2029,6 +2029,87 @@ void main() {
       );
     }
 
+    for (final (String parent, double width, String name, List<Widget> swap)
+        in [
+          for (final String parent in const ['', 'flex-col']) ...[
+            (
+              parent,
+              900.0,
+              'a card',
+              const [
+                WCard(className: 'flex flex-col flex-1', child: WInput()),
+                WCard(
+                  className: 'hidden md:flex flex-col flex-1',
+                  child: WInput(),
+                ),
+              ],
+            ),
+            for (final double width in const [390, 900]) ...[
+              (
+                parent,
+                width,
+                'an input that may hide',
+                const [
+                  WInput(className: 'flex-1'),
+                  WInput(className: 'flex-1 md:hidden'),
+                ],
+              ),
+              (
+                parent,
+                width,
+                'an input that widens',
+                const [
+                  WInput(className: 'w-64'),
+                  WInput(className: 'w-64 md:flex-1'),
+                ],
+              ),
+            ],
+          ],
+          for (final double width in const [390, 900])
+            (
+              'flex-col',
+              width,
+              'a button',
+              const [
+                WButton(className: 'flex-1', child: WInput()),
+                WButton(className: 'flex-1 md:hidden', child: WInput()),
+              ],
+            ),
+          for (final String parent in const [
+            'flex-col',
+            'flex-col md:flex-row',
+          ])
+            for (final String closed in const ['w-full md:w-80', 'w-full'])
+              (
+                parent,
+                390.0,
+                'a box of "$closed"',
+                [
+                  WDiv(className: closed, child: const WInput()),
+                  const WDiv(className: 'w-full md:flex-1', child: WInput()),
+                ],
+              ),
+        ]) {
+      testWidgets('$name keeps its field when its own class changes, '
+          'parent "$parent" at $width', (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(row(parent, [swap.first]));
+        await tester.enterText(find.byType(EditableText), 'ab');
+        final State before = tester.state(find.byType(EditableText));
+
+        // There and back: a hidden half has no field on screen to compare.
+        for (final Widget child in swap.reversed) {
+          await tester.pumpWidget(row(parent, [child]));
+
+          expect(tester.takeException(), isNull);
+        }
+        expect(tester.state(find.byType(EditableText)), same(before));
+      });
+    }
+
     for (final String parent in const ['justify-between', 'flex-col']) {
       testWidgets('a box keeps its field when an equal one before it goes, '
           'parent "$parent"', (tester) async {

@@ -65,6 +65,7 @@ const WDiv({
 
 Behaviour:
 - Auto-wraps in `WAnchor` when className contains the literal substrings `hover:`, `focus:`, or `active:`.
+- A flex class works beside a state class (`flex-1 hover:bg-gray-100`), and under a `WAnchor`: the `Expanded` goes around the anchor. `hover:flex-1`, `focus:flex-1` and `active:flex-1` are ignored there; breakpoints, `disabled:` and the widget's own `states` apply.
 - Honours layout tokens (flex, grid, wrap, block), sizing, spacing (padding/margin/gap), positioning, borders, shadows, opacity, transitions, animations.
 - Composition pipeline (innermost → outermost): aspect ratio → opacity → animation → box (`Align` → `Padding` inset by the border → `DecoratedBox` → `ConstrainedBox`, the primitives `Container` would build, without the `Container`; `AnimatedContainer` under `duration-*`) → scroll/clip → outer sizing → fractional sizing → margin → alignment → flex/expanded.
 - `scrollPrimary: true` only applies when className contains `overflow-y-auto`, `overflow-y-scroll`, `overflow-x-auto`, `overflow-x-scroll`, or `overflow-scroll`.

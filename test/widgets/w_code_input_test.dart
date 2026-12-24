@@ -644,6 +644,92 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('takes no share while absolute', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WDiv(
+              className: 'relative flex flex-row w-full h-20',
+              children: <Widget>[
+                WCodeInput(
+                  className: 'absolute top-0 left-0 flex flex-row flex-1',
+                  boxClassName: 'w-10 h-12',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+
+      for (final String row in <String>['justify-between', 'overflow-hidden']) {
+        testWidgets('keeps its digits when md:flex-1 turns on, $row', (
+          tester,
+        ) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(390, 844);
+          addTearDown(tester.view.reset);
+          final Widget screen = wrapWithTheme(
+            WDiv(
+              className: 'flex flex-row w-[300px] $row',
+              children: const <Widget>[
+                WCodeInput(
+                  length: 2,
+                  className: 'flex flex-row md:flex-1',
+                  boxClassName: 'flex-1 h-12',
+                ),
+                WDiv(className: 'w-25 h-10'),
+              ],
+            ),
+          );
+
+          // The boxes share the width the row gives, so without the row's own
+          // shrink wrap they have no bound to share while the class is off.
+          await tester.pumpWidget(screen);
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(find.byType(WCodeInput)).width, 150);
+          await tester.enterText(find.byType(EditableText), '48');
+          await tester.pump();
+
+          tester.view.physicalSize = const Size(900, 844);
+          await tester.pumpWidget(screen);
+          expect(tester.takeException(), isNull);
+          expect(_digit('4'), findsOneWidget);
+          expect(_digit('8'), findsOneWidget);
+          expect(tester.testTextInput.isVisible, isTrue);
+        });
+      }
+
+      testWidgets('keeps its digits when md:hidden hides it in a column', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final Widget screen = wrapWithTheme(
+          const SizedBox(
+            height: 300,
+            child: WDiv(
+              className: 'flex flex-col',
+              children: <Widget>[
+                WCodeInput(length: 2, className: 'flex flex-1 md:hidden'),
+              ],
+            ),
+          ),
+        );
+        State field() =>
+            tester.state(find.byType(EditableText, skipOffstage: false));
+
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpWidget(screen);
+        expect(tester.takeException(), isNull);
+        final State before = field();
+
+        tester.view.physicalSize = const Size(900, 844);
+        await tester.pumpWidget(screen);
+        expect(tester.takeException(), isNull);
+        expect(field(), before);
+      });
+
       for (final String share in <String>['flex-1', 'shrink']) {
         testWidgets('is wrapped once for $share in a row that clips', (
           tester,

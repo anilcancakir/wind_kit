@@ -50,6 +50,46 @@ void main() {
     }
   });
 
+  test('a flex class that waits for an interaction alone is told apart', () {
+    for (final String classes in [
+      'hover:flex-1',
+      'p-2 md:focus:grow',
+      'active:shrink hover:flex-1',
+    ]) {
+      expect(of(classes).flexesOnlyInteracting, isTrue, reason: classes);
+    }
+    for (final String classes in [
+      'p-2 hover:p-4',
+      'flex-1 hover:p-4',
+      'md:flex-1 hover:flex-1',
+      'inactive:flex-1',
+    ]) {
+      expect(of(classes).flexesOnlyInteracting, isFalse, reason: classes);
+    }
+  });
+
+  test('a justify-* that spreads the children is found without a prefix', () {
+    expect(of('flex justify-evenly md:flex-col').spreadsUnprefixed, isTrue);
+    expect(of('justify-start md:justify-evenly').spreadsUnprefixed, isFalse);
+  });
+
+  test('a justify-* that spreads the children is found under a prefix', () {
+    for (final String classes in [
+      'flex md:justify-between',
+      'selected:justify-around',
+      'md:dark:justify-evenly',
+    ]) {
+      expect(of(classes).spreadsUnderPrefix, isTrue, reason: classes);
+    }
+    for (final String classes in [
+      'flex justify-between',
+      'md:justify-center',
+      'md:gap-2',
+    ]) {
+      expect(of(classes).spreadsUnderPrefix, isFalse, reason: classes);
+    }
+  });
+
   test('a mention is read off the text, whatever stands before it', () {
     final Map<String, bool Function(WindClassFacts)> mentions = {
       'hover:p-2': (facts) => facts.mentionsHover,
@@ -100,6 +140,11 @@ void main() {
     expect(of('max-w-full').hasBareFullWidth, isFalse);
   });
 
+  test('only an unprefixed absolute is a bare one', () {
+    expect(of('flex-1 absolute').hasBareAbsolute, isTrue);
+    expect(of('flex-1 md:absolute').hasBareAbsolute, isFalse);
+  });
+
   test('a width under any prefix sets the cross width', () {
     for (final String token in ['w-4', 'size-4', 'min-w-4', 'max-w-sm']) {
       expect(of(token).setsCrossWidth, isTrue, reason: token);
@@ -128,6 +173,62 @@ void main() {
     expect(facts.prefixedTextAligns, {TextAlign.center, TextAlign.end});
     expect(of('text-lg').textAlign, isNull);
     expect(of('text-lg').prefixedTextAligns, isNull);
+  });
+
+  test('a flex share switches with its class and with the child itself', () {
+    for (final String classes in const [
+      'md:flex-1',
+      'flex-1 md:flex-none',
+      'flex-1 md:hidden',
+      'hidden md:flex flex-1',
+      'hidden lg:grid flex-1',
+      'absolute md:relative flex-1',
+    ]) {
+      expect(of(classes).switchesFlex, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'flex-1',
+      'flex-1 dark:bg-black',
+      'block md:flex flex-1',
+      'flex-1 md:relative',
+    ]) {
+      expect(of(classes).switchesFlex, isFalse, reason: classes);
+    }
+  });
+
+  test('an items-* class behind a prefix', () {
+    for (final String classes in const [
+      'flex-col md:items-center',
+      'items-center dark:md:items-stretch',
+      'flex-col\nmd:items-start\n',
+    ]) {
+      expect(of(classes).alignsItemsUnderPrefix, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'items-center',
+      'items-center md:flex-row',
+      'md:place-items-center',
+    ]) {
+      expect(of(classes).alignsItemsUnderPrefix, isFalse, reason: classes);
+    }
+  });
+
+  test('a flex share that starts or ends in the flow', () {
+    for (final String classes in const [
+      'md:flex-1',
+      'flex-1 md:flex-none',
+      'hidden lg:flex flex-1 md:grow-0',
+    ]) {
+      expect(of(classes).switchesFlexInFlow, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'flex-1',
+      'flex-1 md:hidden',
+      'hidden md:flex flex-1',
+      'absolute md:relative flex-1',
+    ]) {
+      expect(of(classes).switchesFlexInFlow, isFalse, reason: classes);
+    }
   });
 
   test('reads the percentages, the screen size and absolute', () {

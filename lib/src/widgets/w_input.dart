@@ -1201,8 +1201,9 @@ class _WInputState extends State<WInput>
 
     // Apply Flexible/Expanded wrapper if flex-auto or flex-1 is present
     // This allows WInput to properly expand in flex containers
-    final bool rowShrinks = WindInputFlexScope.covers(context, widget);
-    if (rowShrinks || _flexShape(restStyles) != _flexShape(focusStyles)) {
+    final bool? rowShrinks = WindInputFlexScope.shrinksOf(context, widget);
+    if (rowShrinks != null ||
+        _flexShape(restStyles) != _flexShape(focusStyles)) {
       // A `focus:flex-1` is a flex child only while focused. `Flexible` with a
       // zero flex and loose fit is how a plain child already sits in a flex, so
       // the wrapper stays and only the flex it carries changes. `flex-auto`,
@@ -1210,7 +1211,7 @@ class _WInputState extends State<WInput>
       // the last branch below. In a row that shrinks its children, an input
       // without a share of its own takes the one the row gives them all.
       final int idleFlex =
-          rowShrinks &&
+          (rowShrinks ?? false) &&
               !_keepsWidth(
                 styles,
                 _isFocused ? focusStates : restStates,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_parser.dart';
@@ -6,6 +7,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
+import 'wind_flex_child.dart';
 
 /// **A Utility-First Radio Button Component**
 ///
@@ -102,21 +104,26 @@ class WRadio<T> extends StatelessWidget {
 
   bool get _isSelected => value == groupValue;
 
+  /// A null onChanged means the radio is non-interactive: treat it exactly
+  /// like disabled == true so the disabled: prefix activates, no gesture is
+  /// attached, and Semantics reports the control as not enabled.
+  bool get _isDisabled => disabled || onChanged == null;
+
+  /// The states the shell resolves its classes with, before any interaction.
+  @internal
+  Set<String> get activeStates => {
+    if (_isSelected) 'selected',
+    if (_isDisabled) 'disabled',
+    ...?states,
+  };
+
   @override
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WRadio');
 
-    // A null onChanged means the radio is non-interactive: treat it exactly
-    // like disabled == true so the disabled: prefix activates, no gesture is
-    // attached, and Semantics reports the control as not enabled.
-    final bool isDisabled = disabled || onChanged == null;
-
-    // 1. Build the active states set from props + custom states.
-    final Set<String> activeStates = {
-      if (_isSelected) 'selected',
-      if (isDisabled) 'disabled',
-      ...?states,
-    };
+    // 1. Read the states set from props + custom states.
+    final bool isDisabled = _isDisabled;
+    final Set<String> activeStates = this.activeStates;
 
     // 2. Resolve className to WindStyle for debug-logger initialisation.
     final WindStyle styles = className != null
@@ -167,12 +174,19 @@ class WRadio<T> extends StatelessWidget {
     // in the accessibility tree alongside the checked state.
     WindPerfCounters.recordWrapperEmission('Semantics');
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
-    return Semantics(
-      container: true,
-      checked: _isSelected,
-      enabled: !isDisabled,
-      inMutuallyExclusiveGroup: true,
-      child: MergeSemantics(child: anchor),
+    return wFlexOutside(
+      context,
+      owner: shell,
+      className: className,
+      style: null,
+      states: () => activeStates,
+      child: Semantics(
+        container: true,
+        checked: _isSelected,
+        enabled: !isDisabled,
+        inMutuallyExclusiveGroup: true,
+        child: MergeSemantics(child: anchor),
+      ),
     );
   }
 }

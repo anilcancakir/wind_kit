@@ -15,7 +15,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- **A directional `rounded-*` class keeps the uniform radius on the corners it does not name.** `rounded-[18px] rounded-br-[4px]` drew three square corners, and `rounded-lg rounded-t-none` four, where Tailwind changes only the named ones. A uniform class after a directional one still sets every corner. Look for this when you upgrade: a box with both classes that relied on the square corners says so with `rounded-b-none` or the like. ([#464](https://github.com/anilcancakir/wind_kit/issues/464))
+- **A directional `rounded-*` class keeps the uniform radius on the corners it does not name.** `rounded-[18px] rounded-br-[4px]` drew three square corners, and `rounded-lg rounded-t-none` four, where Tailwind changes only the named ones. A uniform class after a directional one still sets every corner. Look for this when you upgrade: a box with both classes that relied on the square corners says so with `rounded-b-none` or the like. ([#464](https://github.com/anilcancakir/wind_kit/issues/464), [#465](https://github.com/anilcancakir/wind_kit/pull/465))
 
 ## [1.25.0] - 2026-12-24
 

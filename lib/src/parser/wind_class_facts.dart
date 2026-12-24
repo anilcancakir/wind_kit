@@ -89,6 +89,10 @@ class WindClassFacts {
   /// Whether a class that gives or takes a flex share is behind a prefix.
   bool get switchesFlex => _tokens.switchesFlex;
 
+  /// The same, leaving out a child that `hidden` or `absolute` takes away: a
+  /// share that starts or ends while the child stays in the flow.
+  bool get switchesFlexInFlow => _tokens.switchesFlexInFlow;
+
   /// Whether the text names the `hover:` prefix.
   late final bool mentionsHover = _className.contains('hover:');
 
@@ -182,13 +186,14 @@ class _TokenFacts {
           token == 'flex-initial') {
         selfWrapsInFlex = true;
         if (!_interaction.hasMatch(raw)) flexesAtRest = true;
-        if (!bare) switchesFlex = true;
+        if (!bare) switchesFlexInFlow = true;
       }
       if (grows && bare) growsUnprefixed = true;
-      if (!bare && _flexOff.contains(token)) switchesFlex = true;
+      if (!bare && _leaves.contains(token)) switchesFlex = true;
+      if (!bare && _flexOff.contains(token)) switchesFlexInFlow = true;
       if (raw == 'hidden') hasBareHidden = true;
       if (!bare && FlexboxGridParser.isDisplay(token)) showsUnderPrefix = true;
-      if (!bare && _inFlow.contains(token)) returnsUnderPrefix = true;
+      if (!bare && token == 'relative') returnsUnderPrefix = true;
       if (_spreads.contains(token)) {
         bare ? spreadsUnprefixed = true : spreadsUnderPrefix = true;
       }
@@ -225,7 +230,8 @@ class _TokenFacts {
     }
     // `hidden md:flex` and `absolute md:relative` bring a child, and the
     // share it claims, back.
-    if ((hasBareHidden && showsUnderPrefix) ||
+    if (switchesFlexInFlow ||
+        (hasBareHidden && showsUnderPrefix) ||
         (hasBareAbsolute && returnsUnderPrefix)) {
       switchesFlex = true;
     }
@@ -243,13 +249,9 @@ class _TokenFacts {
     'large-text',
   };
 
-  static const Set<String> _flexOff = {
-    'grow-0',
-    'shrink-0',
-    'flex-none',
-    'hidden',
-    'absolute',
-  };
+  static const Set<String> _flexOff = {'grow-0', 'shrink-0', 'flex-none'};
+
+  static const Set<String> _leaves = {'hidden', 'absolute'};
 
   static const Set<String> _spreads = {
     'justify-between',
@@ -265,9 +267,6 @@ class _TokenFacts {
     r'^(?:w|size)-(?:full|[0-9.]+/[0-9.]+|\[[0-9.]+%\])$',
   );
 
-  /// The positions that take the place of an earlier `absolute`.
-  static const Set<String> _inFlow = {'relative', 'fixed', 'sticky'};
-
   static const Map<String, TextAlign> _textAligns = {
     'text-left': TextAlign.left,
     'text-start': TextAlign.start,
@@ -280,6 +279,7 @@ class _TokenFacts {
   bool selfWrapsInFlex = false;
   bool flexesAtRest = false;
   bool switchesFlex = false;
+  bool switchesFlexInFlow = false;
   bool hasBareHidden = false;
   bool showsUnderPrefix = false;
   bool returnsUnderPrefix = false;

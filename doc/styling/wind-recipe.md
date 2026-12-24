@@ -164,7 +164,7 @@ WindRecipe(
   variants: {'size': {'sm': 'px-2'}},
 )
 
-// Radius and border width do not: the variant restates every corner and side.
+// Border width does not: the variant restates every side.
 WindRecipe(
   base: 'rounded-lg border-2',
   variants: {'shape': {'pill': 'rounded-full border-4', 'flat': 'rounded-none border-0'}},

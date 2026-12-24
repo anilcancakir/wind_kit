@@ -232,7 +232,7 @@ final String className = button(variants: {'intent': 'ghost'});
 | `WindCompoundVariant(conditions:, className:)` | Classes that apply only when every condition matches. |
 | `WindSlotRecipe` | The same for components with several parts: returns a map of slot to className. |
 
-Failure modes: the recipe appends the caller's className last and never dedupes (there is no `twMerge`), and a variant that overrides a border width or radius of the base must name every side or corner, because those families do not compose per side.
+Failure modes: the recipe appends the caller's className last and never dedupes (there is no `twMerge`), and a variant that overrides a border width of the base must name every side, because border width does not compose per side.
 
 ## Server-driven UI
 

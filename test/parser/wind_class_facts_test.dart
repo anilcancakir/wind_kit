@@ -196,6 +196,23 @@ void main() {
     }
   });
 
+  test('an items-* class behind a prefix', () {
+    for (final String classes in const [
+      'flex-col md:items-center',
+      'items-center dark:md:items-stretch',
+      'flex-col\nmd:items-start\n',
+    ]) {
+      expect(of(classes).alignsItemsUnderPrefix, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'items-center',
+      'items-center md:flex-row',
+      'md:place-items-center',
+    ]) {
+      expect(of(classes).alignsItemsUnderPrefix, isFalse, reason: classes);
+    }
+  });
+
   test('a flex share that starts or ends in the flow', () {
     for (final String classes in const [
       'md:flex-1',

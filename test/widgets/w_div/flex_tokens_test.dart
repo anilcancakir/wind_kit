@@ -1988,6 +1988,22 @@ void main() {
             ],
           ),
           (
+            '',
+            [
+              WDiv(className: 'w-full md:hidden'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'hidden md:flex w-full'),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'w-full md:hidden'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'hidden md:flex w-full'),
+            ],
+          ),
+          (
             'justify-between',
             [
               WDiv(className: 'hidden md:flex flex-1'),
@@ -2040,17 +2056,22 @@ void main() {
       }
     });
 
-    for (final String parent in const ['', 'flex-col']) {
+    for (final (String parent, String share) in const [
+      ('', 'flex-1'),
+      ('flex-col', 'flex-1'),
+      ('', 'w-full'),
+      ('justify-between', 'w-full'),
+    ]) {
       testWidgets(
-        'a pane keeps its field when it swaps flex-1 for a class that '
+        'a pane of $share keeps its field when it swaps to a class that '
         'hides it below md, parent "$parent"',
         (tester) async {
           Widget page({required bool isOpen}) => row(parent, [
             const WDiv(className: 'w-20', child: WText('list')),
             WDiv(
               className: isOpen
-                  ? 'flex flex-col flex-1'
-                  : 'hidden md:flex flex-col flex-1',
+                  ? 'flex flex-col $share'
+                  : 'hidden md:flex flex-col $share',
               child: const WInput(),
             ),
           ]);

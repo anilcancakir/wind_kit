@@ -1476,12 +1476,11 @@ class WDiv extends StatelessWidget {
 
   /// Whether this column names an `items-*` beside a prefix, which may turn
   /// the stretch of its children on or off.
-  bool _namesItemsUnderPrefix(BuildContext context) =>
-      wExpandThemeAliases(
-        context,
-        className,
-      )?.split(' ').any((String token) => token.contains(':items-')) ??
-      false;
+  bool _namesItemsUnderPrefix(BuildContext context) {
+    final String? classes = wExpandThemeAliases(context, className);
+
+    return classes != null && WindClassFacts.of(classes).alignsItemsUnderPrefix;
+  }
 
   /// Whether this row names a `justify-*` that spreads its children, on now or
   /// not.

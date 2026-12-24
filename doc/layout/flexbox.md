@@ -408,6 +408,12 @@ WDiv(
 
 Tailwind's `shrink-[{n}]` is another thing: its number says how fast an item gives up width, so `shrink-[5]` ends up narrower than `shrink-[4]`. Flutter has no such factor, so Wind drops the class and names `flex-loose-{n}` in the debug message, where a larger number is a larger share.
 
+### Flex Classes Beside State Prefixes
+
+One `WDiv` can take a flex class and a state class (`flex-1 hover:bg-blue-50`): the `Expanded` goes around the anchor the div wraps itself in. The same holds for a `WDiv` or a `WText` with a flex class inside a `WAnchor`, and for `WCheckbox`, `WRadio` and `WSwitch`.
+
+The flex class itself cannot depend on the pointer or the keyboard there. `hover:flex-1`, `focus:flex-1` and `active:flex-1` are ignored on these widgets, because the wrapper would come and go with the state and mount the children again. A breakpoint (`md:flex-1`), `disabled:` and the widget's own `states` (`selected:flex-1`) do apply; when one of them adds or removes the flex class, the children are mounted again.
+
 <a name="gap--spacing"></a>
 ## Gap & Spacing
 

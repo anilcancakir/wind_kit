@@ -81,6 +81,9 @@ class FlexboxGridParser implements WindParserInterface {
     r'^flex-loose-(?<value>[0-9]+)$',
   );
 
+  /// Whether [token] sets a display that shows a `hidden` element again.
+  static bool isDisplay(String token) => _displayMap.containsKey(token);
+
   /// The weight a `flex-loose-N` class carries, or null for any other class.
   ///
   /// `WindClassFacts` asks this too: a class the parser turns into a `Flexible`

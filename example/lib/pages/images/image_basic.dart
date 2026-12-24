@@ -27,6 +27,19 @@ class ImageBasicExamplePage extends StatelessWidget {
           ),
         ),
         ExampleSection(
+          title: 'Placeholder and Fade',
+          description: 'The placeholder stands in until the first frame; duration-* and ease-* fade the image in over it.',
+          child: WImage(
+            src: 'https://picsum.photos/seed/fade/800/600',
+            alt: 'Faded photo',
+            className:
+                'w-full h-64 object-cover rounded-xl duration-500 ease-out',
+            placeholder: const WDiv(
+              className: 'w-full h-full bg-slate-200 dark:bg-slate-700',
+            ),
+          ),
+        ),
+        ExampleSection(
           title: 'Avatar Pattern',
           description: 'Circular avatar with ring border and tight crop.',
           child: WDiv(

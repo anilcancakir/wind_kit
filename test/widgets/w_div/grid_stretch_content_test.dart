@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/widgets/wind_equal_height_row.dart';
 import 'package:wind_kit/wind_kit.dart';
 
-Widget wrapWithTheme(Widget child) => MaterialApp(
-  home: WindTheme(
-    data: WindThemeData(),
-    child: Scaffold(body: child),
-  ),
-);
+Widget wrapWithTheme(Widget child, {Map<String, String> aliases = const {}}) =>
+    MaterialApp(
+      home: WindTheme(
+        data: WindThemeData(aliases: aliases),
+        child: Scaffold(body: child),
+      ),
+    );
 
 void setWidth(WidgetTester tester, double width) {
   tester.view.physicalSize = Size(width, 800);
@@ -99,6 +100,36 @@ void main() {
         tester.getRect(find.text('B price')).bottom,
         cardOf(tester, 'B').bottom - inset,
       );
+    });
+
+    testWidgets('theme aliases for flex-1, mt-auto and h-10 do what the '
+        'classes do', (tester) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(
+              className: 'flex flex-col p-2 border',
+              children: [
+                WDiv(className: 'fill bg-blue-500', child: WText('middle')),
+                WText('B price', className: 'foot'),
+              ],
+            ),
+            const WDiv(className: 'short border', child: WText('C')),
+          ]),
+          aliases: {'fill': 'flex-1', 'foot': 'mt-auto', 'short': 'h-10'},
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(cardOf(tester, 'B price').height, cardOf(tester, 'A').height);
+      expect(
+        tester.getRect(find.text('B price')).bottom,
+        cardOf(tester, 'B price').bottom - inset,
+      );
+      expect(cardOf(tester, 'middle').height, 60);
+      expect(cardOf(tester, 'C').height, 40);
     });
 
     testWidgets('a flex-1 child takes the free height of the card', (

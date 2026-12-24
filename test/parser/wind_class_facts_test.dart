@@ -50,18 +50,10 @@ void main() {
     }
   });
 
-  test('a class that takes a flex share away counts under any prefix', () {
-    for (final String token in [
-      'grow-0',
-      'shrink-0',
-      'flex-none',
-      'hidden',
-      'absolute',
-    ]) {
-      expect(of('flex-1 $token').mayTurnFlexOff, isTrue, reason: token);
-      expect(of('flex-1 md:$token').mayTurnFlexOff, isTrue, reason: token);
-    }
-    expect(of('flex-1 md:p-2 overflow-hidden').mayTurnFlexOff, isFalse);
+  test('a prefix is mentioned wherever it stands', () {
+    expect(of('flex-1 md:p-2').mentionsPrefix, isTrue);
+    expect(of('dark:md:flex-1').mentionsPrefix, isTrue);
+    expect(of('flex-1 p-2').mentionsPrefix, isFalse);
   });
 
   test('a flex class that waits for an interaction alone is told apart', () {

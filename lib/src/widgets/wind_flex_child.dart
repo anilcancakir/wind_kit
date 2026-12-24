@@ -13,11 +13,25 @@ import 'w_button.dart';
 import 'w_card.dart';
 import 'w_checkbox.dart';
 import 'w_code_input.dart';
+import 'w_date_picker.dart';
 import 'w_div.dart';
+import 'w_form_checkbox.dart';
+import 'w_form_date_picker.dart';
+import 'w_form_input.dart';
+import 'w_form_select.dart';
+import 'w_icon.dart';
+import 'w_image.dart';
 import 'w_input.dart';
+import 'w_popover.dart';
 import 'w_radio.dart';
+import 'w_select.dart';
+import 'w_spacer.dart';
+import 'w_svg.dart';
 import 'w_switch.dart';
+import 'w_tabs.dart';
 import 'w_text.dart';
+import 'w_tooltip.dart';
+import 'w_wheel_picker.dart';
 import 'wind_percent_padding.dart';
 
 /// [box] in the `Expanded` or `Flexible` that [styles] asks for, or [box]
@@ -151,7 +165,10 @@ WindFlexStatus? wFlexStatus(
   // Each draws one div from its className. What a badge puts before it names
   // no flex class.
   WCard(:final className) ||
-  WBadge(:final className) => wFlexStatus(context, WDiv(className: className)),
+  WBadge(:final className) ||
+  WWheelPicker(
+    :final className,
+  ) => wFlexStatus(context, WDiv(className: className)),
   WText(:final className, :final style, :final states) => _statusOf(
     context,
     className,
@@ -209,6 +226,22 @@ WindFlexStatus? wFlexStatus(
     null,
     states: () => const {},
   ),
+  // The outermost widget of each is a box, whatever its classes: a wrapper it
+  // draws sits below that. A `FormField` puts a `Semantics` around its content.
+  WIcon() ||
+  WImage() ||
+  WSvg() ||
+  WSpacer() ||
+  WTabs() ||
+  WTooltip() ||
+  WPopover() ||
+  WSelect() ||
+  WDatePicker() ||
+  WFormInput() ||
+  WFormSelect() ||
+  WFormMultiSelect() ||
+  WFormCheckbox() ||
+  WFormDatePicker() => WindFlexStatus.off,
   _ => null,
 };
 

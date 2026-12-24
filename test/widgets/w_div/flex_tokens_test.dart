@@ -1653,6 +1653,16 @@ void main() {
             (String classes) =>
                 WBadge(longLabel, key: first, className: classes),
           ),
+          (
+            'WWheelPicker',
+            (String classes) => WWheelPicker<String>(
+              key: first,
+              items: const [longLabel],
+              value: longLabel,
+              onChanged: (_) {},
+              className: classes,
+            ),
+          ),
         ]) {
       testWidgets('$name "md:flex-1" keeps one wrapper as a share ends', (
         tester,
@@ -1874,6 +1884,223 @@ void main() {
             input,
           ]),
         );
+      });
+    }
+
+    for (final (String parent, List<Widget> children)
+        in const <(String, List<Widget>)>[
+          (
+            'items-center justify-between',
+            [
+              WDiv(className: 'md:flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+              WDiv(className: 'md:flex-1'),
+            ],
+          ),
+          (
+            'items-center justify-between gap-2',
+            [
+              WText('Logo', className: 'md:flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+              WText('End', className: 'md:flex-1 text-right'),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'flex-1 md:grow-0'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'md:flex-1'),
+            ],
+          ),
+          (
+            'overflow-hidden',
+            [
+              WDiv(className: 'md:flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+              WDiv(className: 'md:flex-1'),
+            ],
+          ),
+          (
+            'flex-col h-full',
+            [
+              WDiv(className: 'md:flex-1'),
+              WDiv(child: WInput()),
+              WDiv(className: 'md:flex-1'),
+            ],
+          ),
+        ]) {
+      testWidgets('a field between ${children.first} and ${children.last} '
+          'keeps its text, $parent', (tester) async {
+        await expectTyped(tester, row(parent, children));
+      });
+    }
+
+    testWidgets('a field keeps its State while selected:flex-1 moves from one '
+        'side of it to the other', (tester) async {
+      Widget tabs({required bool firstIsSelected}) => row('justify-between', [
+        WDiv(
+          className: 'selected:flex-1',
+          states: {if (firstIsSelected) 'selected'},
+        ),
+        const WDiv(className: 'w-24', child: WInput()),
+        WDiv(
+          className: 'selected:flex-1',
+          states: {if (!firstIsSelected) 'selected'},
+        ),
+      ]);
+
+      await tester.pumpWidget(tabs(firstIsSelected: true));
+      final State before = tester.state(find.byType(EditableText));
+
+      for (final bool firstIsSelected in const [false, true]) {
+        await tester.pumpWidget(tabs(firstIsSelected: firstIsSelected));
+
+        expect(tester.takeException(), isNull);
+        expect(tester.state(find.byType(EditableText)), same(before));
+      }
+    });
+
+    for (final double window in const [390, 900]) {
+      for (final (String name, Widget late) in const <(String, Widget)>[
+        ('WIcon', WIcon(Icons.close, className: 'text-lg')),
+        ('widget of the app', _Cell()),
+      ]) {
+        for (final String parent in const [
+          'justify-between',
+          'md:justify-between',
+        ]) {
+          testWidgets('a $name that comes and goes leaves the field beside it '
+              'alone at $window, $parent', (tester) async {
+            useViewport(tester, window);
+            Widget search({required bool isTyped}) => row(parent, [
+              const WDiv(
+                className: 'flex-1 md:flex-none',
+                child: WText('Orders'),
+              ),
+              const WDiv(className: 'w-24', child: WInput()),
+              if (isTyped) late,
+            ]);
+
+            await tester.pumpWidget(search(isTyped: false));
+            await tester.enterText(find.byType(EditableText), 'ab');
+            final EditableTextState before = tester.state(
+              find.byType(EditableText),
+            );
+
+            for (final bool isTyped in const [true, false]) {
+              await tester.pumpWidget(search(isTyped: isTyped));
+
+              expect(tester.takeException(), isNull);
+              expect(tester.state(find.byType(EditableText)), same(before));
+              expect(before.textEditingValue.text, 'ab');
+              expect(before.widget.focusNode.hasFocus, isTrue);
+            }
+          });
+        }
+      }
+    }
+
+    const List<SelectOption<int>> options = [
+      SelectOption(value: 1, label: 'One'),
+    ];
+    for (final (String name, Widget child) in <(String, Widget)>[
+      ('WIcon', const WIcon(Icons.close)),
+      (
+        'WImage',
+        WImage(
+          src: 'asset://x.png',
+          className: 'w-10 h-10',
+          errorBuilder: (_, _, _) => const SizedBox(),
+        ),
+      ),
+      (
+        'WSvg',
+        const WSvg.string(
+          '<svg viewBox="0 0 4 4"></svg>',
+          className: 'w-5 h-5',
+        ),
+      ),
+      ('WSpacer', const WSpacer(className: 'w-4')),
+      (
+        'WTabs',
+        WTabs(
+          tabs: const ['A'],
+          selectedIndex: 0,
+          panelBuilder: (_) => const SizedBox(),
+        ),
+      ),
+      ('WTooltip', const WTooltip(message: 'm', child: WText('x'))),
+      (
+        'WPopover',
+        WPopover(
+          triggerBuilder: (_, _, _) => const WText('x'),
+          contentBuilder: (_, _) => const SizedBox(),
+        ),
+      ),
+      ('WSelect', const WSelect<int>(options: options, placeholder: 'x')),
+      ('WDatePicker', const WDatePicker(placeholder: 'x')),
+      ('WFormSelect', WFormSelect<int>(options: options, placeholder: 'x')),
+      (
+        'WFormMultiSelect',
+        WFormMultiSelect<int>(options: options, placeholder: 'x'),
+      ),
+      ('WFormDatePicker', WFormDatePicker(placeholder: 'x')),
+      ('a bare WFormInput', WFormInput()),
+      ('a labelled WFormInput', WFormInput(label: 'x')),
+      ('a bare WFormCheckbox', WFormCheckbox()),
+      ('a labelled WFormCheckbox', WFormCheckbox(labelText: 'x')),
+      (
+        'WWheelPicker',
+        WWheelPicker<String>(items: const ['x'], value: 'x', onChanged: (_) {}),
+      ),
+    ]) {
+      testWidgets('a text shrinks beside $name once a share has ended', (
+        tester,
+      ) async {
+        useViewport(tester, 900);
+        await tester.pumpWidget(
+          row('justify-between', [
+            const WDiv(className: 'flex-1 md:hidden'),
+            const WText(longLabel),
+            child,
+          ]),
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (String name, Widget child) in const <(String, Widget)>[
+      ('WIcon', WIcon(Icons.close, className: 'text-lg')),
+      (
+        'WSvg',
+        WSvg.string(
+          '<svg viewBox="0 0 4 4"></svg>',
+          className: 'w-[18px] h-[18px]',
+        ),
+      ),
+      ('WSpacer', WSpacer(className: 'w-[18px]')),
+    ]) {
+      testWidgets('a $name takes no share from a text once one has ended', (
+        tester,
+      ) async {
+        useViewport(tester, 900);
+        for (final (String text, Matcher width) in <(String, Matcher)>[
+          ('fifteen letters', greaterThan(200)),
+          (longLabel, equals(282)),
+        ]) {
+          await tester.pumpWidget(
+            row('justify-between', [
+              const WDiv(className: 'flex-1 md:hidden'),
+              WText(text, key: second),
+              child,
+            ]),
+          );
+
+          expect(tester.takeException(), isNull, reason: text);
+          expect(tester.getSize(find.byKey(second)).width, width, reason: text);
+        }
       });
     }
 

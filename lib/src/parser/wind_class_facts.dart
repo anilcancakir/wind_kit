@@ -40,10 +40,6 @@ class WindClassFacts {
   /// Whether an unprefixed token takes a share of a row's free space.
   bool get growsUnprefixed => _tokens.growsUnprefixed;
 
-  /// Whether a class that takes a flex share away again is present, under any
-  /// prefix: `grow-0`, `shrink-0`, `flex-none`, `hidden`, `absolute`.
-  bool get mayTurnFlexOff => _tokens.mayTurnFlexOff;
-
   /// Whether a `justify-between`, `justify-around` or `justify-evenly` is
   /// present behind a prefix.
   bool get spreadsUnderPrefix => _tokens.spreadsUnderPrefix;
@@ -89,6 +85,9 @@ class WindClassFacts {
   // The `mentions*` facts search the text, not its tokens: false rules a class
   // out, true can be another class around the same letters (`inactive:p-2`
   // mentions `active:`), so the parse still decides.
+
+  /// Whether the text names any prefix.
+  late final bool mentionsPrefix = _className.contains(':');
 
   /// Whether the text names the `hover:` prefix.
   late final bool mentionsHover = _className.contains('hover:');
@@ -185,7 +184,6 @@ class _TokenFacts {
         if (!_interaction.hasMatch(raw)) flexesAtRest = true;
       }
       if (grows && bare) growsUnprefixed = true;
-      if (_flexOff.contains(token)) mayTurnFlexOff = true;
       if (_spreads.contains(token)) {
         bare ? spreadsUnprefixed = true : spreadsUnderPrefix = true;
       }
@@ -234,14 +232,6 @@ class _TokenFacts {
     'large-text',
   };
 
-  static const Set<String> _flexOff = {
-    'grow-0',
-    'shrink-0',
-    'flex-none',
-    'hidden',
-    'absolute',
-  };
-
   static const Set<String> _spreads = {
     'justify-between',
     'justify-around',
@@ -268,7 +258,6 @@ class _TokenFacts {
   bool selfWrapsInFlex = false;
   bool flexesAtRest = false;
   bool growsUnprefixed = false;
-  bool mayTurnFlexOff = false;
   bool spreadsUnderPrefix = false;
   bool spreadsUnprefixed = false;
   bool neverShrinks = false;

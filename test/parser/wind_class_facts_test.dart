@@ -50,12 +50,6 @@ void main() {
     }
   });
 
-  test('a prefix is mentioned wherever it stands', () {
-    expect(of('flex-1 md:p-2').mentionsPrefix, isTrue);
-    expect(of('dark:md:flex-1').mentionsPrefix, isTrue);
-    expect(of('flex-1 p-2').mentionsPrefix, isFalse);
-  });
-
   test('a flex class that waits for an interaction alone is told apart', () {
     for (final String classes in [
       'hover:flex-1',

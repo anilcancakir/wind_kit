@@ -86,9 +86,6 @@ class WindClassFacts {
   // out, true can be another class around the same letters (`inactive:p-2`
   // mentions `active:`), so the parse still decides.
 
-  /// Whether the text names any prefix.
-  late final bool mentionsPrefix = _className.contains(':');
-
   /// Whether the text names the `hover:` prefix.
   late final bool mentionsHover = _className.contains('hover:');
 

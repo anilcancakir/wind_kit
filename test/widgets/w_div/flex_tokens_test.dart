@@ -1961,6 +1961,56 @@ void main() {
       }
     });
 
+    for (final String parent in const ['', 'justify-between', 'flex-col']) {
+      testWidgets('a box keeps its field when an equal one before it goes, '
+          'parent "$parent"', (tester) async {
+        Widget form({required bool isShown}) => row(parent, [
+          if (isShown) const WDiv(className: 'md:flex-1', child: WInput()),
+          const WDiv(className: 'w-24', child: WText('or')),
+          const WDiv(className: 'md:flex-1', child: WInput()),
+        ]);
+
+        await tester.pumpWidget(form(isShown: true));
+        await tester.enterText(find.byType(EditableText).last, 'kept');
+        await tester.pumpWidget(form(isShown: false));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .state<EditableTextState>(find.byType(EditableText))
+              .textEditingValue
+              .text,
+          'kept',
+        );
+      });
+
+      for (final (String name, Widget Function(String) field) in [
+        ('a WInput', (classes) => WInput(className: classes)),
+        ('a keyed WInput', (classes) => WInput(key: first, className: classes)),
+        (
+          'a WDiv around a field',
+          (classes) => WDiv(className: classes, child: const WInput()),
+        ),
+      ]) {
+        testWidgets('$name keeps its text when its className gains a dark: '
+            'class, parent "$parent"', (tester) async {
+          await tester.pumpWidget(row(parent, [field('flex-1 bg-white')]));
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State before = tester.state(find.byType(EditableText));
+
+          for (final String classes in const [
+            'flex-1 bg-white dark:bg-black',
+            'flex-1 bg-white',
+          ]) {
+            await tester.pumpWidget(row(parent, [field(classes)]));
+
+            expect(tester.takeException(), isNull);
+            expect(tester.state(find.byType(EditableText)), same(before));
+          }
+        });
+      }
+    }
+
     for (final double window in const [390, 900]) {
       for (final (String name, Widget late) in const <(String, Widget)>[
         ('WIcon', WIcon(Icons.close, className: 'text-lg')),

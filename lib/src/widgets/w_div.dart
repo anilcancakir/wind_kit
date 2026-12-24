@@ -1285,35 +1285,23 @@ class WDiv extends StatelessWidget {
     return key == null ? null : _WrapperKey(key);
   }
 
-  /// [built], the widgets made of [children], each in a keyed slot where its
-  /// flex wrapper can come and go.
+  /// [built], the widgets made of [children], each in a slot of one type where
+  /// a flex class can add and remove the wrapper.
   ///
   /// Flutter matches siblings from both ends, and every unkeyed one between two
   /// that changed their type is mounted again: a field between two `md:flex-1`
-  /// boxes would lose its text at `md`. The slot keeps its type and its key.
+  /// boxes would lose its text at `md`. The slot has the child's key and never
+  /// one of its own, which would hand the State of a child that goes to the
+  /// next one like it.
   static List<Widget> _keepPlaces(
     List<Widget> children,
     List<Widget> built,
     BuildContext context,
   ) {
-    final Map<Type, int> seen = {};
-
     return [
       for (final (int i, Widget child) in children.indexed)
-        if (_flexMayChange(child, context))
-          KeyedSubtree(
-            key:
-                _wrapperKey(child) ??
-                ValueKey<(Type, int)>((
-                  child.runtimeType,
-                  seen.update(
-                    child.runtimeType,
-                    (int count) => count + 1,
-                    ifAbsent: () => 0,
-                  ),
-                )),
-            child: built[i],
-          )
+        if (_namesFlexClass(child, context))
+          KeyedSubtree(key: _wrapperKey(child), child: built[i])
         else
           built[i],
     ];
@@ -1384,7 +1372,7 @@ class WDiv extends StatelessWidget {
   static bool _flexesOnlyInteracting(String? className) =>
       className != null && WindClassFacts.of(className).flexesOnlyInteracting;
 
-  /// Whether [child] names a flex class, on or off.
+  /// Whether [child] names a flex class, on or off, under any prefix or none.
   static bool _namesFlexClass(Widget child, BuildContext context) {
     final String? className = wExpandThemeAliases(
       context,
@@ -1392,18 +1380,6 @@ class WDiv extends StatelessWidget {
     );
 
     return className != null && WindClassFacts.of(className).selfWrapsInFlex;
-  }
-
-  /// Whether [child] names a flex class beside a prefix, which may switch it.
-  static bool _flexMayChange(Widget child, BuildContext context) {
-    final String? className = wExpandThemeAliases(
-      context,
-      _claimClassName(child),
-    );
-    if (className == null) return false;
-    final WindClassFacts facts = WindClassFacts.of(className);
-
-    return facts.mentionsPrefix && facts.selfWrapsInFlex;
   }
 
   /// Whether this row names a `justify-*` that spreads its children, on now or

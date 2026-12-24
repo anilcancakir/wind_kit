@@ -203,6 +203,9 @@ const WImage({
   Widget? placeholder,
   ImageErrorBuilder? errorBuilder,                   // (context, error, stack) => Widget
   ImageLoadingBuilder? loadingBuilder,
+  ImageFrameBuilder? frameBuilder,
+  VoidCallback? onLoaded,
+  void Function(Object error, StackTrace? stackTrace)? onError,
 })
 ```
 
@@ -210,8 +213,17 @@ Assertion: `src != null || image != null`.
 
 Source dispatch:
 - `image: ImageProvider` wins (precedence over `src`).
-- `src: 'asset://path/to/asset.png'` → `Image.asset('path/to/asset.png')` (prefix stripped).
-- `src: 'https://...'` → `Image.network(src)`.
+- `src: 'asset://path/to/asset.png'` → `AssetImage('path/to/asset.png')` (prefix stripped).
+- `src: 'https://...'` → `NetworkImage(src)`.
+
+Loading (the same on every source):
+- `placeholder` shows until the first frame. A `loadingBuilder` or `frameBuilder` takes its place.
+- `duration-*` (plus optional `ease-*`) fades the image in over the placeholder, which stays beneath until the fade ends. It also works without a placeholder; without `duration-*` the image swaps at once.
+- An already loaded image, `MediaQuery.disableAnimations` and iOS Reduce Motion cut in.
+- Placeholder and image share one box; size the `WImage` (`w-*` `h-*` or a sized parent) so nothing moves when the image arrives.
+- Semantics: the placeholder's until the first frame, then the image's `alt`. Never both.
+- `frameBuilder` is Flutter's `Image.frameBuilder`; with it Wind draws no placeholder and no fade.
+- `onLoaded` / `onError` run once per source after the frame (safe to `setState`), synchronously loaded images included. `onError` does not handle the error: without `errorBuilder` Flutter still reports it (debug builds draw its error box; release builds keep the placeholder).
 
 Tokens consumed:
 - `object-cover` (default) / `object-contain` / `object-fill` / `object-none` / `object-scale-down` → `BoxFit`
@@ -222,6 +234,7 @@ Tokens consumed:
 - `w-*` / `h-*` → outer `SizedBox`
 - `opacity-*` → `Opacity`
 - `grayscale` → one filter around the image, its placeholder and its error builder
+- `duration-*` / `ease-*` → the fade-in of the first frame
 
 ### `WSvg`
 

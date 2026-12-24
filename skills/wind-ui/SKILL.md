@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.61.0
+version: 2.62.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.25.x | Skill v2.61.0 (2026-12-24) -->
+<!-- wind_kit 1.25.x | Skill v2.62.0 (2026-12-24) -->
 
 # Wind UI
 
@@ -88,7 +88,7 @@ The headline 29 (table below) are the ones an agent reaches for daily. Three mor
 | `WBreakpoint` | Structural | `base:` | Per-breakpoint `WidgetBuilder` map (`base`, `sm`, `md`, `lg`, `xl`, `xxl`, plus theme-defined custom keys). Escape hatch when className prefixes are not enough. |
 | `WText` | Display | `data` (positional) | Typography; supports `selectable` prop. Inline colour prop: `foregroundColor`. `semanticsLabel:` is spoken in place of the visible text. No `child` / `children`. A sentence with a differently styled part is `WText.rich([WSpan('Stir '), WSpan('6 minutes', className: 'font-bold whitespace-nowrap')], className: '...')`, never a row of `WText`s. A link in it is a `WSpan` with `onTap:` (no keyboard focus, see the reference). |
 | `WIcon` | Display | `icon` (positional) | Material icons; use `Icons.*_outlined` variants by convention. Reads `text-*` for size and colour (overloaded). Inherits from `DefaultTextStyle` when className is absent. Inline colour prop: `foregroundColor`. |
-| `WImage` | Display | none (requires `src` or `image`) | Network (URL) or asset (prefix `asset://path`) or `ImageProvider`. `object-cover` default; `object-top` / `object-left-bottom` / ... (default `object-center`) pick which part of a cropped image stays in view. |
+| `WImage` | Display | none (requires `src` or `image`) | Network (URL) or asset (prefix `asset://path`) or `ImageProvider`. `object-cover` default; `object-top` / `object-left-bottom` / ... (default `object-center`) pick which part of a cropped image stays in view. `placeholder` shows until the first frame; `duration-*` `ease-*` fade the image in; `onLoaded` / `onError`. |
 | `WSvg` / `WSvg.string` | Display | `src:` / `svg` (positional) | Vector graphics. `fill-*` / `stroke-*` for colour. `preserve-colors` token disables tint for multi-colour SVGs (QR codes, logos). |
 | `WAnchor` | Interactive | `child:` | Low-level gesture + focus + hover propagator. Emits `Semantics(button: true)` only when it carries a gesture, or when `semanticLabel` or a state (`selected:`, `toggled:`, `checked:`, `expanded:`, on `WButton` too) is set; prefer those four over a `Semantics` wrapper. Takes a caller-owned `focusNode` and `autofocus`. |
 | `WButton` | Interactive | `child:` | Wraps `WAnchor` + `WDiv` + built-in spinner. `isLoading: true` injects `loading:` state and keeps the button named. `semanticLabel` names it alone when set. Otherwise, without a `loadingWidget`, a non-blank `loadingText` names it alone. Otherwise the child's text names it, mounted but unpainted. With a `loadingWidget`, its text is announced together with the child's text. `disabled: true` injects `disabled:` state and blocks taps. Takes a caller-owned `focusNode` and `autofocus`, forwarded to `WAnchor`. |

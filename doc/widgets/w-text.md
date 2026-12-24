@@ -60,6 +60,8 @@ const WText.rich(
 const WSpan(
   String text, {
   String? className,
+  VoidCallback? onTap,
+  String? semanticsLabel,
 })
 ```
 
@@ -119,7 +121,7 @@ WText.rich(
 )
 ```
 
-The style of the `WText` is the base, and a span changes only what its own `className` sets. Prefixes, aliases and `states` work on a span as they do on a `WText`, and like a `WText` it reacts to `hover:` only when an ancestor such as a `WAnchor` publishes the state. A `foregroundColor` is the base colour of the paragraph, so a span's `text-*` wins over it.
+The style of the `WText` is the base, and a span changes only what its own `className` sets. Prefixes, aliases and `states` work on a span as they do on a `WText`, and like a `WText` a span without `onTap` reacts to `hover:` only when an ancestor such as a `WAnchor` publishes the state. A `foregroundColor` is the base colour of the paragraph, so a span's `text-*` wins over it.
 
 | On a span | What it does |
 |:----------|:-------------|
@@ -129,6 +131,7 @@ The style of the `WText` is the base, and a span changes only what its own `clas
 | `uppercase`, `lowercase`, `capitalize`, `normal-case` | Replaces the transform of the paragraph; `normal-case` turns it off. |
 | `bg-{color}` | Paints a solid colour behind the words. Gradients, images and rounded corners need a box and are ignored. |
 | `whitespace-nowrap`, `text-nowrap` | Keeps the words of the span on one line. |
+| `hover:`, `active:` | Follow the anchor around the text, or on a [link](#links) the pointer on its words. |
 | `hidden` | Drops the span, from the semantics as well. |
 | Padding, margin, size, flex, alignment, borders, `truncate`, `line-clamp-{n}` | Ignored. On the `WText` they cover the whole paragraph. |
 
@@ -141,7 +144,38 @@ Flutter has no wrap switch for a part of a paragraph, so `whitespace-nowrap` dra
 - `tracking-*` adds one extra step at each word joiner.
 - A screen reader gets the original text, while text copied from a selection carries the no-break characters. With `selectable`, the offsets a screen reader gets for a selection count the joiners too.
 
-The paragraph reads as one string in one node; `semanticsLabel` replaces all of it.
+The paragraph reads as one string in one node; `semanticsLabel` replaces all of it. A span takes a `semanticsLabel` of its own, spoken in place of its words alone.
+
+### Links
+
+`onTap` makes a span a link. It wraps with the sentence, shows the click cursor, and only its own words are tappable.
+
+```dart
+WText.rich(
+  [
+    WSpan('Read the '),
+    WSpan(
+      'terms',
+      className: 'underline text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200',
+      onTap: () => openTerms(),
+      semanticsLabel: 'Open the terms',
+    ),
+    WSpan(' first.'),
+  ],
+  className: 'text-base text-gray-800 dark:text-gray-100',
+)
+```
+
+`WText` creates and disposes the gesture recognizer, so a closure written in `build` is fine: a rebuild with the same spans during a press keeps the press and calls the new closure. When the list changes during a press, a link is found again by its words and its `semanticsLabel`, so give links that read the same (`Remove`, `Remove`) labels of their own. While the number of spans stays the same, a link whose words change in place keeps the press, so a countdown stays tappable. A span with `onTap` has no look of its own; style it as a link.
+
+**A link in a text cannot take keyboard focus.** Flutter gives focus to widgets, never to a part of a text, so Tab passes the link and `focus:` does not follow it. Where the target has to be reachable by keyboard, offer it as a control as well, such as a [WButton](./w-button.md) or a tappable [WAnchor](./w-anchor.md) beside the text.
+
+- `hover:` and `active:` on the span follow the pointer on its own words, not the anchor around the text. In a `selectable` text they stay off, because a restyle would clear the selection.
+- A screen reader stops at the link on its own, with its own tap action, and reads the text before and after it as separate parts. It speaks the span's `semanticsLabel`, or the words as drawn, `uppercase` included.
+- A `semanticsLabel` on the `WText`, or an `excludeSemantics` around it, hides the link from a screen reader while a pointer still taps it. Put the label on the span instead.
+- Inside a tappable `WAnchor` a tap on the link calls only the link. A screen reader sees the anchor as one button and can activate only the anchor, so keep a link out of a tappable row or offer it elsewhere too.
+- A link that `truncate` or `line-clamp-{n}` cuts off entirely can be neither tapped nor read. A `hidden` one is gone as well.
+- On macOS a `selectable` text is one node for a screen reader, so its links are not announced there.
 
 <a name="typography-styling"></a>
 ## Typography Styling

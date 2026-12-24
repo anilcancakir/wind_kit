@@ -71,6 +71,42 @@ Future<Color> _paint(
 void main() {
   setUp(WindParser.clearCache);
 
+  group('a text with a link in a relative box (#453)', () {
+    for (final (String className, Color painted) in [
+      ('', _red),
+      ('relative', _red),
+      ('z-10', _green),
+      ('relative z-10', _green),
+    ]) {
+      testWidgets('"$className" before a scrim is painted in its order', (
+        tester,
+      ) async {
+        final Color color = await _paint(tester, [
+          WText.rich([
+            const WSpan('Read '),
+            WSpan('terms', onTap: () {}),
+          ], className: '$className w-10 h-10 bg-[#00ff00] text-transparent'),
+          const WDiv(className: _scrim),
+        ]);
+
+        expect(tester.takeException(), isNull);
+        expect(color, painted);
+      });
+    }
+
+    testWidgets('"relative" after a scrim is painted over it', (tester) async {
+      final Color color = await _paint(tester, [
+        const WDiv(className: _scrim),
+        WText.rich([
+          WSpan('terms', onTap: () {}),
+        ], className: 'relative w-10 h-10 bg-[#00ff00] text-transparent'),
+      ]);
+
+      expect(tester.takeException(), isNull);
+      expect(color, _green);
+    });
+  });
+
   group('an in-flow child of a relative box (#418)', () {
     testWidgets(
       'without relative or z-* is painted under an absolute sibling',

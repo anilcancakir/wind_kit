@@ -255,7 +255,11 @@ class WindPaintOrderScope extends InheritedWidget {
 
     bool isChild(Widget widget) =>
         scope.children.any((Widget child) => identical(child, widget));
-    if (isChild(owner)) return context as Element;
+    // A text with a link builds itself one element further down, and only the
+    // element that holds the child is found among the siblings.
+    if (identical(context.widget, owner) && isChild(owner)) {
+      return context as Element;
+    }
 
     Element? sibling;
     context.visitAncestorElements((Element ancestor) {

@@ -82,6 +82,11 @@ void main() {
     }
   });
 
+  test('a justify-* that spreads the children is found without a prefix', () {
+    expect(of('flex justify-evenly md:flex-col').spreadsUnprefixed, isTrue);
+    expect(of('justify-start md:justify-evenly').spreadsUnprefixed, isFalse);
+  });
+
   test('a justify-* that spreads the children is found under a prefix', () {
     for (final String classes in [
       'flex md:justify-between',

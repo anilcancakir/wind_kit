@@ -1007,37 +1007,49 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
       late final bool alignsTextAway = _alignsTextAway(context);
-      final List<Widget> columnChildren = stretchActive
-          ? basisChildren.map((child) {
-              // Gaps, pre-wrapped flex widgets, and basis-sized children carry
-              // their own cross size and are never stretched.
-              if (child is SizedBox ||
-                  child is Flexible ||
-                  child is Expanded ||
-                  child is WindFractionBasis) {
-                return child;
-              }
-              final bool stretches = child is WText
-                  ? _stretchesText(child, context) ?? alignsTextAway
-                  : _shouldStretchColumnChild(
-                      child,
-                      context,
-                      scrolls: isMainAxisScrollable,
-                    );
-              // A button never wraps itself, so a flex class that turns on
-              // would only take this wrapper off and mount the button again.
-              if (!stretches &&
-                  !(child is WButton &&
-                      _leavesTheWidthToItsParent(child.className))) {
-                return child;
-              }
-              return WindCrossStretch(
-                key: _wrapperKey(child),
-                stretches: stretches,
-                child: child,
+      final List<Widget> columnChildren = basisChildren.map((child) {
+        // Told in every column, as in a row, so an `absolute` that a breakpoint
+        // turns on leaves the wrapper of the code input where it is.
+        if (child is WCodeInput && _namesFlexClass(child, context)) {
+          return WindInputFlexScope(
+            key: _wrapperKey(child),
+            shrinks: false,
+            child: child,
+          );
+        }
+        // Gaps, pre-wrapped flex widgets, and basis-sized children carry
+        // their own cross size and are never stretched.
+        if (!stretchActive ||
+            child is SizedBox ||
+            child is Flexible ||
+            child is Expanded ||
+            child is WindFractionBasis) {
+          return child;
+        }
+        final bool stretches = child is WText
+            ? _stretchesText(child, context) ?? alignsTextAway
+            : _shouldStretchColumnChild(
+                child,
+                context,
+                scrolls: isMainAxisScrollable,
               );
-            }).toList()
-          : basisChildren;
+        // A button never wraps itself, nor does a div in a column that scrolls,
+        // so a flex class that turns on would only take this wrapper off and
+        // mount the child again.
+        final bool holdsStretch = switch (child) {
+          WButton(:final className) => _leavesTheWidthToItsParent(className),
+          WDiv(:final className) =>
+            isMainAxisScrollable && _leavesTheWidthToItsParent(className),
+          _ => false,
+        };
+        if (!stretches && !holdsStretch) return child;
+
+        return WindCrossStretch(
+          key: _wrapperKey(child),
+          stretches: stretches,
+          child: child,
+        );
+      }).toList();
 
       return _flexOverflowScope(
         context: context,
@@ -1077,12 +1089,13 @@ class WDiv extends StatelessWidget {
       // only ever about shrinking, which `overflow-hidden` still asks for
       // explicitly and keeps.
       //
-      // `md:justify-between` starts the wrap at a breakpoint, so the claim is
-      // read on both sides of it, for the hold below.
+      // `md:justify-between` starts the wrap at a breakpoint and
+      // `md:justify-start` ends it, so the claim is read on both sides of it,
+      // for the hold below.
       final bool mayDistribute =
           !hasOverflowClip &&
           !isMainAxisScrollable &&
-          (needsSpaceDistribution || _spreadsUnderPrefix(context));
+          (needsSpaceDistribution || _namesSpread(context));
       // A child that cannot be asked may flex itself, and then throws in any
       // wrapper. Its row takes the claims from the class text, which no
       // breakpoint changes, and holds no zero flex. Leaving out that child
@@ -1346,11 +1359,14 @@ class WDiv extends StatelessWidget {
     return className != null && WindClassFacts.of(className).selfWrapsInFlex;
   }
 
-  /// Whether a breakpoint or a state can make this row spread its children.
-  bool _spreadsUnderPrefix(BuildContext context) {
+  /// Whether this row names a `justify-*` that spreads its children, on now or
+  /// not.
+  bool _namesSpread(BuildContext context) {
     final String? classes = wExpandThemeAliases(context, className);
+    if (classes == null) return false;
+    final WindClassFacts facts = WindClassFacts.of(classes);
 
-    return classes != null && WindClassFacts.of(classes).spreadsUnderPrefix;
+    return facts.spreadsUnderPrefix || facts.spreadsUnprefixed;
   }
 
   /// Resolves a child's `basis-*` main-axis size by parsing its className

@@ -1908,6 +1908,81 @@ void main() {
       }
     }
 
+    for (final String classes in const [
+      'flex-1 md:grow-0',
+      'flex-1 md:flex-none',
+      'absolute flex-1',
+    ]) {
+      testWidgets('md:justify-start mounts nothing beside "$classes"', (
+        tester,
+      ) async {
+        await expectTyped(
+          tester,
+          row('justify-between md:justify-start', [
+            WDiv(className: classes, child: const WText('x')),
+            const WDiv(className: 'w-24', child: WInput()),
+          ]),
+        );
+      });
+    }
+
+    for (final String classes in const [
+      'md:flex-1',
+      'flex-1 md:grow-0',
+      'flex-auto md:shrink-0',
+    ]) {
+      testWidgets('a "$classes" div keeps its child in a scrolling column', (
+        tester,
+      ) async {
+        await expectTyped(
+          tester,
+          inBox(
+            WDiv(
+              className: 'flex flex-col overflow-y-auto',
+              children: [
+                WDiv(
+                  className: classes,
+                  child: const SizedBox(width: 90, child: WInput()),
+                ),
+              ],
+            ),
+          ),
+        );
+      });
+    }
+
+    for (final String parent in const ['', 'items-center']) {
+      testWidgets('a WCodeInput that turns absolute keeps its field in a '
+          '"$parent" column', (tester) async {
+        final Widget tree = inBox(
+          WDiv(
+            className: 'flex flex-col $parent',
+            children: const [
+              WCodeInput(
+                length: 4,
+                className: 'flex flex-row flex-1 md:absolute',
+                boxClassName: 'w-8 h-8',
+              ),
+            ],
+          ),
+        );
+        useViewport(tester, 390);
+        await tester.pumpWidget(tree);
+        final State field = tester.state(find.byType(EditableText));
+
+        for (final double window in const [900, 390]) {
+          useViewport(tester, window);
+          await tester.pumpWidget(tree);
+          expect(tester.takeException(), isNull, reason: '$window');
+          expect(
+            tester.state(find.byType(EditableText)),
+            same(field),
+            reason: '$window',
+          );
+        }
+      });
+    }
+
     testWidgets('a column asks a plain div for no anchor states', (
       tester,
     ) async {

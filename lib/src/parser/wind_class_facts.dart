@@ -48,6 +48,9 @@ class WindClassFacts {
   /// present behind a prefix.
   bool get spreadsUnderPrefix => _tokens.spreadsUnderPrefix;
 
+  /// Whether one of them is present without a prefix.
+  bool get spreadsUnprefixed => _tokens.spreadsUnprefixed;
+
   /// Whether `shrink-0` or `flex-none` is present, under any prefix.
   bool get neverShrinks => _tokens.neverShrinks;
 
@@ -183,7 +186,9 @@ class _TokenFacts {
       }
       if (grows && bare) growsUnprefixed = true;
       if (_flexOff.contains(token)) mayTurnFlexOff = true;
-      if (!bare && _spreads.contains(token)) spreadsUnderPrefix = true;
+      if (_spreads.contains(token)) {
+        bare ? spreadsUnprefixed = true : spreadsUnderPrefix = true;
+      }
       if (token == 'shrink-0' || token == 'flex-none') neverShrinks = true;
       if (raw == 'w-full') hasBareFullWidth = true;
       if (raw == 'absolute') hasBareAbsolute = true;
@@ -265,6 +270,7 @@ class _TokenFacts {
   bool growsUnprefixed = false;
   bool mayTurnFlexOff = false;
   bool spreadsUnderPrefix = false;
+  bool spreadsUnprefixed = false;
   bool neverShrinks = false;
   bool hasBareFullWidth = false;
   bool hasBareAbsolute = false;

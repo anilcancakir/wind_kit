@@ -6,6 +6,7 @@ The `WImage` widget brings utility-first styling to images in Flutter, providing
 - [Constructor](#constructor)
 - [Props](#props)
 - [Layout Modes](#layout-modes)
+- [Loading and Fade](#loading-and-fade)
 - [Event Handling](#event-handling)
 - [State Variants](#state-variants)
 - [Styling Examples](#styling-examples)
@@ -56,6 +57,9 @@ const WImage({
   Widget? placeholder,
   ImageErrorBuilder? errorBuilder,
   Widget Function(BuildContext, Widget, ImageChunkEvent?)? loadingBuilder,
+  ImageFrameBuilder? frameBuilder,
+  VoidCallback? onLoaded,
+  void Function(Object error, StackTrace? stackTrace)? onError,
 })
 ```
 
@@ -69,9 +73,12 @@ const WImage({
 | `alt` | `String?` | `null` | Alternative text for accessibility (semantic label). |
 | `className` | `String?` | `null` | Wind utility classes for sizing, fit, and decoration. |
 | `states` | `Set<String>?` | `null` | Custom states for dynamic styling. |
-| `placeholder` | `Widget?` | `null` | Widget to show while a network image is loading. Only applies to a network `src`; ignored for `asset://` sources and `image` providers. |
+| `placeholder` | `Widget?` | `null` | Widget shown until the first frame, on every source. Ignored when `loadingBuilder` or `frameBuilder` is set. |
 | `errorBuilder` | `ImageErrorBuilder?` | `null` | Custom builder for error handling. |
-| `loadingBuilder` | `Widget Function(BuildContext, Widget, ImageChunkEvent?)?` | `null` | Custom builder for loading indicators. Only applies to a network `src`, and takes precedence over `placeholder`. |
+| `loadingBuilder` | `Widget Function(BuildContext, Widget, ImageChunkEvent?)?` | `null` | Custom builder for loading indicators, passed to `Image` on every source. Takes precedence over `placeholder`. |
+| `frameBuilder` | `ImageFrameBuilder?` | `null` | Passed to `Image` on every source. It owns the frame look: Wind draws no placeholder and no fade. |
+| `onLoaded` | `VoidCallback?` | `null` | Called once per load, after the frame that has its first image. |
+| `onError` | `void Function(Object, StackTrace?)?` | `null` | Called once per load, after the frame in which it failed. |
 
 > [!NOTE]
 > Either `src` or `image` must be provided. If both are provided, `image` takes precedence.
@@ -125,8 +132,47 @@ WImage(
 )
 ```
 
+<a name="loading-and-fade"></a>
+## Loading and Fade
+
+The `placeholder` stands in until the first frame, for a network `src`, an `asset://` path and an `image` provider alike. Add a `duration-*` class, with an optional `ease-*`, to fade the image in over it. The fade also runs without a placeholder; without `duration-*` the image replaces the placeholder at the first frame.
+
+<x-preview path="images/image_basic" size="md" source="example/lib/pages/images/image_basic.dart"></x-preview>
+
+```dart
+WImage(
+  src: 'https://example.com/photo.jpg',
+  className: 'w-64 h-40 rounded-xl object-cover duration-300 ease-out',
+  placeholder: const WImage(src: 'asset://assets/images/plate.png'),
+)
+```
+
+An image that is already loaded shows at once, and so does any image when the platform asks for less motion (`MediaQuery.disableAnimations` or iOS Reduce Motion) or its ticker is off (`TickerMode`).
+
+The placeholder and the image share one box, clipped and sized alike. Give the `WImage` a size (`w-*` and `h-*`, or a sized parent) so nothing moves when the image arrives: without one, the box follows the placeholder first and the image after.
+
+While the placeholder stands in, it takes the taps and a screen reader meets it; from the first frame on the image takes them and the reader meets the image and its `alt`. It never meets both.
+
+When the load fails, the `errorBuilder` replaces the placeholder. Without one, Flutter's own error handling applies: a debug build draws its error box, a release or profile build keeps the placeholder.
+
 <a name="event-handling"></a>
 ## Event Handling
+
+`onLoaded` and `onError` tell the app that the first frame arrived or that the load failed. Both run once per load, after the frame, so they may call `setState`. A new source reports again, and so does a retry: `Image` loads a failed network image again by itself, for instance when its route comes back into view. `onError` does not handle the error: without an `errorBuilder`, Flutter still reports it.
+
+Keep an `ImageProvider` of your own that has no `==` in a field: when it is also its own cache key, one built inline in `build` loads again on every rebuild, and a `setState` in `onLoaded` then loops.
+
+```dart
+WImage(
+  src: 'https://example.com/photo.jpg',
+  className: 'w-64 h-40',
+  onLoaded: () => setState(() => _isLoaded = true),
+  onError: (error, stackTrace) => setState(() => _hasFailed = true),
+  errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+)
+```
+
+A `frameBuilder` gives you Flutter's own hook on every source, in place of the placeholder and the fade.
 
 `WImage` is a display-only widget and does not include built-in gesture handlers. To make an image interactive, wrap it in a `WAnchor` or `WButton`.
 
@@ -193,6 +239,7 @@ WImage(
 | Aspect Ratio | `aspect-square`, `aspect-video`, `aspect-{ratio}` |
 | Borders | `border`, `border-{width}`, `border-{color}`, `rounded-{size}` |
 | Effects | `opacity-{n}`, `grayscale` |
+| Fade-in | `duration-{ms}`, `ease-{curve}` |
 
 `WImage` does not apply `shadow-*` classes. To cast a shadow, put the image inside a `WDiv` that carries the shadow.
 

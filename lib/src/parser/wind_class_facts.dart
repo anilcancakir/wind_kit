@@ -86,6 +86,9 @@ class WindClassFacts {
   // out, true can be another class around the same letters (`inactive:p-2`
   // mentions `active:`), so the parse still decides.
 
+  /// Whether a class that gives or takes a flex share is behind a prefix.
+  bool get switchesFlex => _tokens.switchesFlex;
+
   /// Whether the text names the `hover:` prefix.
   late final bool mentionsHover = _className.contains('hover:');
 
@@ -179,8 +182,10 @@ class _TokenFacts {
           token == 'flex-initial') {
         selfWrapsInFlex = true;
         if (!_interaction.hasMatch(raw)) flexesAtRest = true;
+        if (!bare) switchesFlex = true;
       }
       if (grows && bare) growsUnprefixed = true;
+      if (!bare && _flexOff.contains(token)) switchesFlex = true;
       if (_spreads.contains(token)) {
         bare ? spreadsUnprefixed = true : spreadsUnderPrefix = true;
       }
@@ -229,6 +234,14 @@ class _TokenFacts {
     'large-text',
   };
 
+  static const Set<String> _flexOff = {
+    'grow-0',
+    'shrink-0',
+    'flex-none',
+    'hidden',
+    'absolute',
+  };
+
   static const Set<String> _spreads = {
     'justify-between',
     'justify-around',
@@ -254,6 +267,7 @@ class _TokenFacts {
 
   bool selfWrapsInFlex = false;
   bool flexesAtRest = false;
+  bool switchesFlex = false;
   bool growsUnprefixed = false;
   bool spreadsUnderPrefix = false;
   bool spreadsUnprefixed = false;

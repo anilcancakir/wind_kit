@@ -2011,6 +2011,91 @@ void main() {
       }
     }
 
+    const Widget boxedField = WDiv(className: 'w-24', child: WInput());
+    const Widget bareField = WInput(className: 'flex-1');
+    const Widget button = WButton(child: WText('go'));
+
+    // What a sibling or a class does to a field in a row that no prefix
+    // changes: the same as without any wrapper.
+    for (final (
+          String name,
+          List<String> parents,
+          List<Widget> before,
+          List<Widget> after,
+        )
+        in const <(String, List<String>, List<Widget>, List<Widget>)>[
+          (
+            'a text arrives between a flex-1 box and its box',
+            ['', 'justify-between'],
+            [WDiv(className: 'flex-1'), boxedField],
+            [WDiv(className: 'flex-1'), WText('t'), boxedField],
+          ),
+          (
+            'a text arrives beside a w-full title',
+            ['', 'justify-between'],
+            [WText('title', className: 'w-full'), boxedField],
+            [WText('title', className: 'w-full'), WText('t'), boxedField],
+          ),
+          (
+            'a text arrives beside an Expanded',
+            ['', 'justify-between'],
+            [Expanded(child: SizedBox()), boxedField],
+            [Expanded(child: SizedBox()), WText('t'), boxedField],
+          ),
+          (
+            'its box gains shrink-0',
+            ['', 'justify-between'],
+            [WDiv(className: 'flex-1'), boxedField],
+            [
+              WDiv(className: 'flex-1'),
+              WDiv(className: 'w-24 shrink-0', child: WInput()),
+            ],
+          ),
+          (
+            'a flex-1 text arrives before it',
+            ['', 'justify-between', 'flex-col'],
+            [bareField, button],
+            [WText('Error', className: 'flex-1'), bareField, button],
+          ),
+          (
+            'its flex-1 becomes a width',
+            ['', 'flex-col'],
+            [bareField, button],
+            [WInput(className: 'w-24'), button],
+          ),
+          (
+            'the boxes on both sides lose their flex-1',
+            ['', 'flex-col'],
+            [
+              WDiv(className: 'flex-1'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'flex-1'),
+            ],
+            [
+              WDiv(className: 'w-4'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'w-4'),
+            ],
+          ),
+        ]) {
+      for (final String parent in parents) {
+        testWidgets('a field keeps its State when $name, parent "$parent"', (
+          tester,
+        ) async {
+          await tester.pumpWidget(row(parent, before));
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State state = tester.state(find.byType(EditableText));
+
+          for (final List<Widget> children in [after, before]) {
+            await tester.pumpWidget(row(parent, children));
+
+            expect(tester.takeException(), isNull);
+            expect(tester.state(find.byType(EditableText)), same(state));
+          }
+        });
+      }
+    }
+
     for (final double window in const [390, 900]) {
       for (final (String name, Widget late) in const <(String, Widget)>[
         ('WIcon', WIcon(Icons.close, className: 'text-lg')),

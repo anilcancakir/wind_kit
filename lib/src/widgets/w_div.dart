@@ -1118,7 +1118,15 @@ class WDiv extends StatelessWidget {
       // A claim that ends, or a prefixed `justify-*`, would take the wrap off
       // the children and put it back, mounting each of them again. The wrap
       // stays on with a zero flex, which lays a child out as if bare.
-      final bool holdsFlexible = mayDistribute && !needsFlexible;
+      // A claim that nothing ends needs none of it, and a wrapper there would
+      // hide the type of a child from the match when a sibling comes or goes.
+      final bool holdsFlexible =
+          mayDistribute &&
+          !needsFlexible &&
+          (!hasGrowingChild ||
+              basisChildren.any(
+                (Widget child) => _claimMayEnd(child, context),
+              ));
       // An icon would halve the room of a text once it shares with it, where it
       // took only its own width beside the claim.
       late final bool claimEnded =
@@ -1183,10 +1191,13 @@ class WDiv extends StatelessWidget {
             status == WindFlexStatus.absolute) {
           return Flexible(key: _wrapperKey(child), child: child);
         }
-        if (!needsFlexible &&
-            (!holdsFlexible || _cannotBeAsked(child, context))) {
-          return child;
-        }
+        // An input is told in every such row: its scope hides no type, and a
+        // claim that leaves with its child would add one.
+        final bool isInput = child is WInput || child is WCodeInput;
+        final bool holds = isInput
+            ? mayDistribute
+            : holdsFlexible && !_cannotBeAsked(child, context);
+        if (!needsFlexible && !holds) return child;
         // Don't wrap gaps, already-flex widgets, or basis-sized children
         // (WindFractionBasis/FractionallySizedBox/SizedBox carry an explicit
         // main size).
@@ -1199,7 +1210,7 @@ class WDiv extends StatelessWidget {
         }
         // An input would lose its State to a wrapper that comes and goes with
         // its flex class, so it is told and wraps itself for both.
-        if (child is WInput || child is WCodeInput) {
+        if (isInput) {
           return WindInputFlexScope(
             key: _wrapperKey(child),
             shrinks: needsFlexible,
@@ -1285,26 +1296,38 @@ class WDiv extends StatelessWidget {
     return key == null ? null : _WrapperKey(key);
   }
 
-  /// [built], the widgets made of [children], each in a slot of one type where
-  /// a flex class can add and remove the wrapper.
+  /// [built], the widgets made of [children], each in a slot where its flex
+  /// wrapper can come and go.
   ///
   /// Flutter matches siblings from both ends, and every unkeyed one between two
   /// that changed their type is mounted again: a field between two `md:flex-1`
-  /// boxes would lose its text at `md`. The slot has the child's key and never
-  /// one of its own, which would hand the State of a child that goes to the
-  /// next one like it.
+  /// boxes would lose its text at `md`. The slot keeps its type, which names
+  /// the child as the bare child would, and has a key only where the child has
+  /// one: a number would shift when a sibling comes or goes.
   static List<Widget> _keepPlaces(
     List<Widget> children,
     List<Widget> built,
     BuildContext context,
-  ) {
-    return [
-      for (final (int i, Widget child) in children.indexed)
-        if (_namesFlexClass(child, context))
-          KeyedSubtree(key: _wrapperKey(child), child: built[i])
-        else
-          built[i],
-    ];
+  ) => [
+    for (final (int i, Widget child) in children.indexed)
+      if (_flexMayChange(child, context))
+        _placeOf(child, built[i])
+      else
+        built[i],
+  ];
+
+  static Widget _placeOf(Widget child, Widget built) {
+    final Key? key = _wrapperKey(child);
+
+    return switch (child) {
+      WDiv() => _FlexPlace<WDiv>(key: key, child: built),
+      WText() => _FlexPlace<WText>(key: key, child: built),
+      WInput() => _FlexPlace<WInput>(key: key, child: built),
+      WCodeInput() => _FlexPlace<WCodeInput>(key: key, child: built),
+      WButton() => _FlexPlace<WButton>(key: key, child: built),
+      WAnchor() => _FlexPlace<WAnchor>(key: key, child: built),
+      _ => _FlexPlace<Widget>(key: key, child: built),
+    };
   }
 
   /// Returns whether the container's main axis is scrollable.
@@ -1372,7 +1395,7 @@ class WDiv extends StatelessWidget {
   static bool _flexesOnlyInteracting(String? className) =>
       className != null && WindClassFacts.of(className).flexesOnlyInteracting;
 
-  /// Whether [child] names a flex class, on or off, under any prefix or none.
+  /// Whether [child] names a flex class, on or off.
   static bool _namesFlexClass(Widget child, BuildContext context) {
     final String? className = wExpandThemeAliases(
       context,
@@ -1380,6 +1403,18 @@ class WDiv extends StatelessWidget {
     );
 
     return className != null && WindClassFacts.of(className).selfWrapsInFlex;
+  }
+
+  /// Whether [child] names a flex class beside a prefix, which may switch it.
+  static bool _flexMayChange(Widget child, BuildContext context) {
+    final String? className = wExpandThemeAliases(
+      context,
+      _claimClassName(child),
+    );
+    if (className == null) return false;
+    final WindClassFacts facts = WindClassFacts.of(className);
+
+    return facts.selfWrapsInFlex && facts.switchesFlex;
   }
 
   /// Whether this row names a `justify-*` that spreads its children, on now or
@@ -1742,6 +1777,20 @@ class WDiv extends StatelessWidget {
         !facts.selfWrapsInFlex &&
         child is! WAnchor &&
         !_setsFixedWidth(child, context);
+  }
+
+  /// Whether a prefix can end the claim of [child] ([_claimsGrowShare]).
+  static bool _claimMayEnd(Widget child, BuildContext context) {
+    final String? className = wExpandThemeAliases(
+      context,
+      _claimClassName(child),
+    );
+    if (className == null) return false;
+    final WindClassFacts facts = WindClassFacts.of(className);
+
+    return facts.selfWrapsInFlex
+        ? facts.growsUnprefixed && facts.switchesFlex
+        : facts.hasBareFullWidth && facts.hasFixedWidth;
   }
 
   /// The className by which [child] claims a share of its row.
@@ -3511,4 +3560,15 @@ class _FocusLiftClaim extends InheritedWidget {
 /// it never equals a [ValueKey] a caller wrote on a sibling.
 class _WrapperKey extends ValueKey<Key> {
   const _WrapperKey(super.value);
+}
+
+/// The slot of a child of type [T] whose flex wrapper a prefix can add or
+/// remove. [T] keeps two kinds of child from matching each other's slot.
+class _FlexPlace<T extends Widget> extends StatelessWidget {
+  const _FlexPlace({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }

@@ -1083,9 +1083,19 @@ class WDiv extends StatelessWidget {
           !hasOverflowClip &&
           !isMainAxisScrollable &&
           (needsSpaceDistribution || _spreadsUnderPrefix(context));
+      // A child that cannot be asked may flex itself, and then throws in any
+      // wrapper. Its row takes the claims from the class text, which no
+      // breakpoint changes, and holds no zero flex. Leaving out that child
+      // alone would still wrap it, and mount it again, once the claim ends.
+      final bool readsClaimText =
+          mayDistribute &&
+          basisChildren.any((Widget child) => _cannotBeAsked(child, context));
       final bool hasGrowingChild =
           mayDistribute &&
-          basisChildren.any((Widget child) => _claimsGrowShare(child, context));
+          basisChildren.any(
+            (Widget child) =>
+                _claimsGrowShare(child, context, readsText: readsClaimText),
+          );
       final bool needsFlexible =
           !isMainAxisScrollable &&
           (hasOverflowClip || (needsSpaceDistribution && !hasGrowingChild));
@@ -1093,8 +1103,9 @@ class WDiv extends StatelessWidget {
       // the children and put it back, mounting each of them again, and so
       // would a prefixed `justify-*` around a child with a flex class. The
       // wrap stays on there with a zero flex, which lays a child out as if
-      // bare.
-      final bool holdsFlexible =
+      // bare. An input, which wraps itself, is held beside a child that cannot
+      // be asked too.
+      final bool holdsInputs =
           mayDistribute &&
           !needsFlexible &&
           basisChildren.any(
@@ -1102,6 +1113,7 @@ class WDiv extends StatelessWidget {
                 ? _claimMayEnd(child, context)
                 : _namesFlexClass(child, context),
           );
+      final bool holdsFlexible = holdsInputs && !readsClaimText;
       // A Row hands non-flex children an UNBOUNDED main-axis constraint, so a
       // direct child carrying `w-full` (-> SizedBox(width: infinity)) asserts
       // "RenderBox was not laid out". Treat a bare `w-full` child as flex-1:
@@ -1116,11 +1128,30 @@ class WDiv extends StatelessWidget {
       bool hasFullWidthChild = false;
       final List<Widget> rowChildren = basisChildren.map((child) {
         final String? childClassName = _extractChildClassName(child);
-        if (canExpandFullWidth &&
+        late final WindFlexStatus? status = wFlexStatus(context, child);
+        late final bool isHidden = status == WindFlexStatus.hidden;
+        final bool fillsWidth =
+            canExpandFullWidth &&
             childClassName != null &&
             _hasBareFullWidth(childClassName) &&
-            !_flexesItself(child, childClassName, context) &&
-            !_setsFixedWidth(child, context)) {
+            !isHidden &&
+            !_setsFixedWidth(child, context);
+        // A code input would lose its State to any wrapper that comes and goes
+        // with its flex class, so it is told in every row and wraps itself. In
+        // a row that scrolls it adds nothing.
+        if (child is WCodeInput && _namesFlexClass(child, context)) {
+          hasFullWidthChild |= fillsWidth;
+
+          return WindInputFlexScope(
+            key: _wrapperKey(child),
+            shrinks:
+                fillsWidth ||
+                status == WindFlexStatus.absolute ||
+                (needsFlexible && !isHidden),
+            child: child,
+          );
+        }
+        if (fillsWidth && !_flexesItself(child, childClassName, context)) {
           hasFullWidthChild = true;
           // The same widget as the shrink wrap below, so `flex-1 w-full
           // md:w-10` does not mount the button again.
@@ -1132,7 +1163,18 @@ class WDiv extends StatelessWidget {
                 )
               : Expanded(key: _wrapperKey(child), child: child);
         }
-        if (!needsFlexible && !holdsFlexible) return child;
+        // An `absolute` text leaves its own flex wrapper off. Outside a
+        // `relative` parent it is still laid out here, and without a bound its
+        // one line would run out of the row.
+        if (child is WText &&
+            !isMainAxisScrollable &&
+            status == WindFlexStatus.absolute) {
+          return Flexible(key: _wrapperKey(child), child: child);
+        }
+        final bool isInput = child is WInput || child is WCodeInput;
+        if (!needsFlexible && !(isInput ? holdsInputs : holdsFlexible)) {
+          return child;
+        }
         // Don't wrap gaps, already-flex widgets, or basis-sized children
         // (WindFractionBasis/FractionallySizedBox/SizedBox carry an explicit
         // main size).
@@ -1145,7 +1187,7 @@ class WDiv extends StatelessWidget {
         }
         // An input would lose its State to a wrapper that comes and goes with
         // its flex class, so it is told and wraps itself for both.
-        if (child is WInput || child is WCodeInput) {
+        if (isInput) {
           return WindInputFlexScope(
             key: _wrapperKey(child),
             shrinks: needsFlexible,
@@ -1156,12 +1198,8 @@ class WDiv extends StatelessWidget {
         // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
         // flex-loose-N, flex-shrink): wrapping them again asserts
         // ParentDataWidget. One whose class is off is laid out unbounded
-        // without us, and a WButton never wraps itself. A widget that cannot
-        // be asked takes no zero flex either: it may wrap itself.
-        final bool flexesNow =
-            wFlexIsOn(context, child) ??
-            (!needsFlexible && _namesFlexClass(child, context));
-        if (child is! WButton && flexesNow) return child;
+        // without us, and a WButton never wraps itself.
+        if (child is! WButton && status == WindFlexStatus.on) return child;
         // A div whose every flex class waits for the pointer or the focus
         // never takes a share, and keeps the width of its content: wrapped,
         // a small hover control would take half the row from a long text.
@@ -1175,9 +1213,13 @@ class WDiv extends StatelessWidget {
         if (child is WText && _hasShrinkZero(child.className)) {
           return child;
         }
+        final bool shares =
+            needsFlexible &&
+            !_leavesTheShare(child, status, context, clips: hasOverflowClip);
+
         return Flexible(
           key: _wrapperKey(child),
-          flex: needsFlexible ? 1 : 0,
+          flex: shares ? 1 : 0,
           child: child,
         );
       }).toList();
@@ -1257,6 +1299,37 @@ class WDiv extends StatelessWidget {
   /// tokens and prefixed variants like `md:shrink-0` / `md:flex-none`.
   static bool _hasShrinkZero(String? className) =>
       className != null && WindClassFacts.of(className).neverShrinks;
+
+  /// Whether [child] leaves its share of a row that shrinks its children to
+  /// its siblings, [status] being what its flex class does now.
+  ///
+  /// A hidden child does, and one that a breakpoint or a state made
+  /// `absolute`; one that is `absolute` from the start shrinks like the rest.
+  /// So does one whose `flex-1` a `flex-none` turned off, which keeps its
+  /// width. In a row that [clips], which asks its children to shrink, the last
+  /// two hold for a `WDiv` alone: it was never wrapped there.
+  static bool _leavesTheShare(
+    Widget child,
+    WindFlexStatus? status,
+    BuildContext context, {
+    required bool clips,
+  }) {
+    if (status == WindFlexStatus.hidden) return true;
+
+    final String? className = _extractChildClassName(child);
+    final bool keepsWidth =
+        child is WDiv ||
+        (!clips &&
+            className != null &&
+            WindClassFacts.of(className).growsUnprefixed);
+    if (!keepsWidth) return false;
+
+    return switch (status) {
+      WindFlexStatus.absolute => !_hasBareAbsolute(className, context),
+      WindFlexStatus.off => _hasShrinkZero(className),
+      _ => false,
+    };
+  }
 
   /// Whether every flex class of [className] is behind `hover:`, `focus:` or
   /// `active:`.
@@ -1513,11 +1586,20 @@ class WDiv extends StatelessWidget {
 
   /// Whether a flex class of [child], whose classes are [className], is on.
   ///
-  /// A widget [wFlexIsOn] cannot ask (a `WCard`, a `WBadge`) counts as on for
-  /// a flex class under any prefix: it may wrap itself, and a second wrapper
-  /// around it throws "Incorrect use of ParentDataWidget".
+  /// A widget [wFlexIsOn] cannot ask (a `WFormInput`) counts as on for a flex
+  /// class under any prefix: it may wrap itself, and a second wrapper around it
+  /// throws "Incorrect use of ParentDataWidget".
   static bool _flexIsOn(Widget child, String className, BuildContext context) =>
       wFlexIsOn(context, child) ?? WindClassFacts.of(className).selfWrapsInFlex;
+
+  /// Whether [child] may put a flex wrapper on itself that the row cannot see:
+  /// a widget of the app, a `Builder`, a `Spacer`.
+  ///
+  /// A widget that is a render box itself has none, and a `Flexible` is one.
+  static bool _cannotBeAsked(Widget child, BuildContext context) =>
+      child is! RenderObjectWidget &&
+      child is! Flexible &&
+      wFlexStatus(context, child) == null;
 
   /// Whether [child] is left to its own flex wrapper, bare `w-full` or not.
   ///
@@ -1544,6 +1626,13 @@ class WDiv extends StatelessWidget {
   /// responsive intent at breakpoints where it does not apply.
   static bool _hasBareFullWidth(String? className) =>
       className != null && WindClassFacts.of(className).hasBareFullWidth;
+
+  /// Whether [className] carries a bare (unprefixed) `absolute` token.
+  static bool _hasBareAbsolute(String? className, BuildContext context) {
+    final String? classes = wExpandThemeAliases(context, className);
+
+    return classes != null && WindClassFacts.of(classes).hasBareAbsolute;
+  }
 
   /// Whether a later class gives [child] a fixed width over its bare `w-full`
   /// (`w-full md:w-32` from `md` on), which a share of the row would override.
@@ -1587,14 +1676,25 @@ class WDiv extends StatelessWidget {
   /// `md:flex-1` does not claim even while it is on, exactly as
   /// [_hasBareFullWidth] ignores `md:w-full`: it keeps the equal split with its
   /// siblings, who never asked to lose their shrink protection.
-  static bool _claimsGrowShare(Widget child, BuildContext context) {
+  ///
+  /// With [readsText] an unprefixed token claims while it is off too, so the
+  /// answer is the same at every breakpoint. An anchor is asked all the same:
+  /// it has no class of its own, so its text never claimed.
+  static bool _claimsGrowShare(
+    Widget child,
+    BuildContext context, {
+    required bool readsText,
+  }) {
     if (child is Expanded || child is Flexible) return true;
 
     final String? className = _claimClassName(child);
     if (className == null || className.isEmpty) return false;
 
     final WindClassFacts facts = WindClassFacts.of(className);
-    if (facts.growsUnprefixed) return _flexIsOn(child, className, context);
+    if (facts.growsUnprefixed) {
+      return (readsText && child is! WAnchor) ||
+          _flexIsOn(child, className, context);
+    }
 
     // An anchor carries no width of its own for the `w-full` rule. Beside a
     // flex class (`md:flex-1 w-full`) it claims nothing, on or off, so the

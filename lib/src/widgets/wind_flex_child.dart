@@ -8,7 +8,9 @@ import '../state/wind_flex_overflow_scope.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
+import 'w_badge.dart';
 import 'w_button.dart';
+import 'w_card.dart';
 import 'w_checkbox.dart';
 import 'w_code_input.dart';
 import 'w_div.dart';
@@ -68,7 +70,9 @@ Widget wFlexOutside(
     return scoped;
   }
 
-  final WindStyle? styles = _blindFlex(context, className, style, states);
+  final WindStyle? styles = wActiveFlex(
+    _blindStyle(context, className, style, states()),
+  );
 
   return styles == null ? scoped : wFlexWrap(styles, scoped);
 }
@@ -122,67 +126,84 @@ wAnchorFlexSource(BuildContext context, WAnchor anchor) {
 ///
 /// Reads no [WindFlexOverflowScope]: a parent asks from above the scope it
 /// publishes, so it has to apply its own scroll state.
-bool? wFlexIsOn(BuildContext context, Widget child) => switch (child) {
-  WDiv(:final className, :final style) => _isOn(
+bool? wFlexIsOn(BuildContext context, Widget child) =>
+    switch (wFlexStatus(context, child)) {
+      null => null,
+      final WindFlexStatus status => status == WindFlexStatus.on,
+    };
+
+/// What the classes of [child] make of it in its flex now, or null for a
+/// widget that cannot be asked ([wFlexIsOn]).
+WindFlexStatus? wFlexStatus(
+  BuildContext context,
+  Widget child,
+) => switch (child) {
+  WDiv(:final className, :final style) => _statusOf(
     context,
     className,
     style,
-    blindStates: child.anchoredFlexStates(context),
+    blindStates: () => child.anchoredFlexStates(context)?.call(),
     states: () => {
       ...?child.states,
       ...?WindAnchorStateProvider.restingOf(context)?.customStates,
     },
   ),
-  WText(:final className, :final style, :final states) => _isOn(
+  // Each draws one div from its className. What a badge puts before it names
+  // no flex class.
+  WCard(:final className) ||
+  WBadge(:final className) => wFlexStatus(context, WDiv(className: className)),
+  WText(:final className, :final style, :final states) => _statusOf(
     context,
     className,
     style,
     states: () => {...?states},
   ),
   WAnchor() => switch (wAnchorFlexSource(context, child)) {
-    null => false,
-    final source => _isOn(
+    null => WindFlexStatus.off,
+    final source => _statusOf(
       context,
       source.className,
       source.style,
       blindStates: source.states,
     ),
   },
-  WCheckbox(:final className) => _isOn(
+  WCheckbox(:final className) => _statusOf(
     context,
     className,
     null,
     blindStates: () => child.activeStates(context),
   ),
-  WRadio(:final className) => _isOn(
+  WRadio(:final className) => _statusOf(
     context,
     className,
     null,
     blindStates: () => child.activeStates,
   ),
-  WSwitch(:final className) => _isOn(
+  WSwitch(:final className) => _statusOf(
     context,
     className,
     null,
     blindStates: () => child.activeStates,
   ),
-  WButton(:final className) => _isOn(
+  WButton(:final className) => _statusOf(
     context,
     className,
     null,
+    neverHides: true,
     blindStates: () => child.activeStates,
   ),
-  WInput(:final className) => _isOn(
+  WInput(:final className) => _statusOf(
     context,
     className,
     null,
+    neverHides: true,
     states: () => {
       ...?child.states,
       if (!child.enabled) 'disabled',
       if (child.readOnly) 'readonly',
     },
   ),
-  WCodeInput(:final className) => _isOn(
+  WCodeInput(:final className) => _statusOf(
     context,
     className,
     null,
@@ -191,21 +212,40 @@ bool? wFlexIsOn(BuildContext context, Widget child) => switch (child) {
   _ => null,
 };
 
-/// Whether [className] over [style] asks for a wrapper now: under
-/// [blindStates] alone when given, else under [states] and whatever the
-/// enclosing anchor holds.
-bool _isOn(
+/// What the flex class of a child does now.
+enum WindFlexStatus {
+  /// It gives the child a share.
+  on,
+
+  /// It gives none, or there is no flex class.
+  off,
+
+  /// The child has a flex class and is hidden.
+  hidden,
+
+  /// The child has a flex class and is `absolute`, out of the flow.
+  absolute,
+}
+
+/// The [WindFlexStatus] of [className] over [style]: under [blindStates] alone
+/// when it answers any, else under [states] and whatever the enclosing anchor
+/// holds. A widget that [neverHides] draws itself and keeps its flex class
+/// under `hidden` and `absolute`.
+WindFlexStatus _statusOf(
   BuildContext context,
   String? className,
   WindStyle? style, {
-  Set<String> Function()? blindStates,
+  Set<String>? Function()? blindStates,
   Set<String> Function()? states,
+  bool neverHides = false,
 }) {
-  if (!_mayFlex(context, className, style)) return false;
-  if (blindStates != null) {
-    return _blindFlex(context, className, style, blindStates) != null;
-  }
-  final WindStyle styles = className == null
+  // First, so a child without a flex class costs no look at an anchor.
+  if (!_mayFlex(context, className, style)) return WindFlexStatus.off;
+
+  final Set<String>? blind = blindStates?.call();
+  final WindStyle styles = blind != null
+      ? _blindStyle(context, className, style, blind)
+      : className == null
       ? style!
       : WindParser.parse(
           className,
@@ -213,8 +253,14 @@ bool _isOn(
           baseStyle: style,
           states: states!(),
         );
+  if (!neverHides && styles.isHidden) return WindFlexStatus.hidden;
+  if (!neverHides && styles.positionType == WindPositionType.absolute) {
+    return WindFlexStatus.absolute;
+  }
 
-  return wActiveFlex(styles) != null;
+  return styles.flex == null && styles.flexFit == null
+      ? WindFlexStatus.off
+      : WindFlexStatus.on;
 }
 
 /// Whether any class or [style] field could ask for a wrapper, under any
@@ -226,23 +272,21 @@ bool _mayFlex(BuildContext context, String? className, WindStyle? style) =>
         WindClassFacts.of(wExpandThemeAliases(context, className)!)
             .selfWrapsInFlex);
 
-/// The style [wFlexWrap] wraps by with [states] as the only active ones, or
-/// null when it adds nothing.
-WindStyle? _blindFlex(
+/// The style [className] over [style] gives with [states] as the only active
+/// ones.
+WindStyle _blindStyle(
   BuildContext context,
   String? className,
   WindStyle? style,
-  Set<String> Function() states,
-) => wActiveFlex(
-  className == null
-      ? style!
-      : WindParser.parseBlind(
-          className,
-          context,
-          states: states(),
-          baseStyle: style,
-        ),
-);
+  Set<String> states,
+) => className == null
+    ? style!
+    : WindParser.parseBlind(
+        className,
+        context,
+        states: states,
+        baseStyle: style,
+      );
 
 /// [styles] when a box drawn with them takes a flex wrapper, null for one that
 /// asks for none, is hidden or has left the flow.

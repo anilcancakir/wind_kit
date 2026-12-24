@@ -14,8 +14,10 @@ class WindInputFlexScope extends InheritedWidget {
     required super.child,
   });
 
-  /// Whether the row shrinks its children now. False while a sibling takes the
-  /// free space: the input holds its `Flexible` then, with a zero flex.
+  /// Whether the input takes a loose share while its own flex class is off: the
+  /// row shrinks its children now, or a `WCodeInput` fills it with `w-full`.
+  /// False while a sibling takes the free space: the input holds its `Flexible`
+  /// then, with a zero flex.
   final bool shrinks;
 
   /// The [shrinks] of the scope whose child is [input] itself, not an ancestor

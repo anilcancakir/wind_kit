@@ -41,7 +41,7 @@ class WindClassFacts {
   bool get growsUnprefixed => _tokens.growsUnprefixed;
 
   /// Whether a class that takes a flex share away again is present, under any
-  /// prefix: `grow-0`, `flex-none`, `hidden`, `absolute`.
+  /// prefix: `grow-0`, `shrink-0`, `flex-none`, `hidden`, `absolute`.
   bool get mayTurnFlexOff => _tokens.mayTurnFlexOff;
 
   /// Whether a `justify-between`, `justify-around` or `justify-evenly` is
@@ -53,6 +53,9 @@ class WindClassFacts {
 
   /// Whether an unprefixed `w-full` is present.
   bool get hasBareFullWidth => _tokens.hasBareFullWidth;
+
+  /// Whether an unprefixed `absolute` is present.
+  bool get hasBareAbsolute => _tokens.hasBareAbsolute;
 
   /// Whether a width class is present, under any prefix.
   bool get setsCrossWidth => _tokens.setsCrossWidth;
@@ -183,6 +186,7 @@ class _TokenFacts {
       if (!bare && _spreads.contains(token)) spreadsUnderPrefix = true;
       if (token == 'shrink-0' || token == 'flex-none') neverShrinks = true;
       if (raw == 'w-full') hasBareFullWidth = true;
+      if (raw == 'absolute') hasBareAbsolute = true;
       if (token.startsWith('w-') ||
           token.startsWith('size-') ||
           token.startsWith('min-w-') ||
@@ -227,6 +231,7 @@ class _TokenFacts {
 
   static const Set<String> _flexOff = {
     'grow-0',
+    'shrink-0',
     'flex-none',
     'hidden',
     'absolute',
@@ -262,6 +267,7 @@ class _TokenFacts {
   bool spreadsUnderPrefix = false;
   bool neverShrinks = false;
   bool hasBareFullWidth = false;
+  bool hasBareAbsolute = false;
   bool setsCrossWidth = false;
   bool hasWidthFraction = false;
   bool hasFixedWidth = false;

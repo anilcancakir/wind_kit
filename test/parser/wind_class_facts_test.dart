@@ -51,7 +51,13 @@ void main() {
   });
 
   test('a class that takes a flex share away counts under any prefix', () {
-    for (final String token in ['grow-0', 'flex-none', 'hidden', 'absolute']) {
+    for (final String token in [
+      'grow-0',
+      'shrink-0',
+      'flex-none',
+      'hidden',
+      'absolute',
+    ]) {
       expect(of('flex-1 $token').mayTurnFlexOff, isTrue, reason: token);
       expect(of('flex-1 md:$token').mayTurnFlexOff, isTrue, reason: token);
     }
@@ -141,6 +147,11 @@ void main() {
     expect(of('flex\nw-full\n').hasBareFullWidth, isTrue);
     expect(of('md:w-full').hasBareFullWidth, isFalse);
     expect(of('max-w-full').hasBareFullWidth, isFalse);
+  });
+
+  test('only an unprefixed absolute is a bare one', () {
+    expect(of('flex-1 absolute').hasBareAbsolute, isTrue);
+    expect(of('flex-1 md:absolute').hasBareAbsolute, isFalse);
   });
 
   test('a width under any prefix sets the cross width', () {

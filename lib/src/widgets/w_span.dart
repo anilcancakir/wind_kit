@@ -50,7 +50,9 @@ final class WSpan {
   ///
   /// When the list of spans changes during a press, the link is found again by
   /// [text] and [semanticsLabel]: links that read the same need labels of their
-  /// own to be told apart.
+  /// own to be told apart. While the number of spans stays the same, a link
+  /// whose words change in place keeps the press, so a countdown stays
+  /// tappable.
   final VoidCallback? onTap;
 
   /// Spoken by a screen reader in place of [text], as written here: a case

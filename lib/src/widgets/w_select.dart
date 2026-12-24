@@ -5,12 +5,14 @@ import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
+import '../theme/wind_theme.dart';
 import '../utils/wind_extensions.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_overlay_space.dart';
 import '../utils/wind_perf_counters.dart';
 import 'select_option.dart';
 import 'w_div.dart';
+import 'w_icon.dart';
 import 'w_input.dart';
 import 'w_popover.dart';
 import 'w_text.dart';
@@ -335,6 +337,25 @@ class _WSelectState<T> extends State<WSelect<T>> {
   /// Picks [light] or [dark] for a raw colour that cannot take a `dark:` class.
   Color _paired({required Color light, required Color dark}) =>
       context.windIsDark ? dark : light;
+
+  /// Whether the theme names its own primary text colour, which the chosen
+  /// option takes over the fixed shades: in a ramp whose dark primary is near
+  /// white, shades 300 and 400 are dim greys.
+  bool get _hasPrimaryTextAlias =>
+      WindTheme.dataOf(context).aliases.containsKey('text-primary');
+
+  /// The check of a chosen option, in the colour of its words.
+  Widget _buildChosenMark(IconData icon) {
+    if (_hasPrimaryTextAlias) {
+      return WIcon(icon, className: 'w-[18px] text-primary');
+    }
+
+    return Icon(
+      icon,
+      size: 18,
+      color: _paired(light: _primaryShade(600), dark: _primaryShade(400)),
+    );
+  }
 
   /// Shared [TapRegion] group for the trigger and the open menu, so re-tapping
   /// the trigger toggles it closed (the tap is inside the group) rather than
@@ -1686,7 +1707,9 @@ class _WSelectState<T> extends State<WSelect<T>> {
     final String textColorClass = option.disabled
         ? 'text-gray-400 dark:text-gray-500'
         : isSelected
-        ? 'text-primary-700 dark:text-primary-300 font-medium'
+        ? _hasPrimaryTextAlias
+              ? 'text-primary font-medium'
+              : 'text-primary-700 dark:text-primary-300 font-medium'
         : 'text-gray-800 dark:text-gray-200';
 
     return WindAnchorStateProvider(
@@ -1708,33 +1731,22 @@ class _WSelectState<T> extends State<WSelect<T>> {
             className: 'flex items-center gap-2 px-3 py-2 $bgClass',
             children: [
               if (widget.isMulti)
-                Icon(
-                  isSelected ? Icons.check_box : Icons.check_box_outline_blank,
-                  size: 18,
-                  color: isSelected
-                      ? _paired(
-                          light: _primaryShade(600),
-                          dark: _primaryShade(400),
-                        )
-                      : _paired(
+                isSelected
+                    ? _buildChosenMark(Icons.check_box)
+                    : Icon(
+                        Icons.check_box_outline_blank,
+                        size: 18,
+                        color: _paired(
                           light: Colors.grey.shade400,
                           dark: Colors.grey.shade600,
                         ),
-                ),
+                      ),
               if (option.icon != null) option.icon!,
               WDiv(
                 className: 'flex-1',
                 child: WText(option.label, className: textColorClass),
               ),
-              if (!widget.isMulti && isSelected)
-                Icon(
-                  Icons.check,
-                  size: 18,
-                  color: _paired(
-                    light: _primaryShade(600),
-                    dark: _primaryShade(400),
-                  ),
-                ),
+              if (!widget.isMulti && isSelected) _buildChosenMark(Icons.check),
             ],
           ),
         ),

@@ -2200,4 +2200,112 @@ void main() {
       expect(find.text('Apple'), findsNothing);
     });
   });
+
+  group('WSelect chosen option colour', () {
+    // A primary whose light shades are dim greys, as in a ramp that ends near
+    // white for dark mode.
+    const MaterialColor nearWhite = MaterialColor(0xFFFAFAFA, {
+      300: Color(0xFFA3A3A3),
+      400: Color(0xFF8A8A8A),
+      500: Color(0xFFFAFAFA),
+      600: Color(0xFF525252),
+      700: Color(0xFF404040),
+    });
+    const Map<String, String> primaryAlias = {
+      'text-primary': 'text-[#18181B] dark:text-[#FAFAFA]',
+    };
+
+    /// Opens a select with 'banana' chosen and returns the colours its row
+    /// draws the words and the mark in.
+    Future<({Color? words, Color? mark})> chosenColours(
+      WidgetTester tester, {
+      required Brightness brightness,
+      required bool isMulti,
+      required Map<String, String> aliases,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(
+              brightness: brightness,
+              syncWithSystem: false,
+              colors: const {'primary': nearWhite},
+              aliases: aliases,
+            ),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: WSelect<String>(
+                  isMulti: isMulti,
+                  value: isMulti ? null : 'banana',
+                  values: isMulti ? const ['banana'] : null,
+                  options: testOptions,
+                  onChange: (_) {},
+                  onMultiChange: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+
+      final RichText words = tester.widget<RichText>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(ListView),
+            matching: find.text('Banana'),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      final Icon mark = tester.widget<Icon>(
+        find.byIcon(isMulti ? Icons.check_box : Icons.check),
+      );
+      expect(mark.size, 18);
+
+      return (words: words.text.style?.color, mark: mark.color);
+    }
+
+    for (final bool isMulti in [false, true]) {
+      final String mode = isMulti ? 'multi' : 'single';
+
+      for (final Brightness brightness in Brightness.values) {
+        final bool isDark = brightness == Brightness.dark;
+
+        testWidgets('reads the text-primary alias, $mode, ${brightness.name}', (
+          tester,
+        ) async {
+          final colours = await chosenColours(
+            tester,
+            brightness: brightness,
+            isMulti: isMulti,
+            aliases: primaryAlias,
+          );
+          final Color expected = isDark
+              ? const Color(0xFFFAFAFA)
+              : const Color(0xFF18181B);
+
+          expect(colours.words, expected);
+          expect(colours.mark, expected);
+        });
+
+        testWidgets(
+          'keeps the primary shades without an alias, $mode, ${brightness.name}',
+          (tester) async {
+            final colours = await chosenColours(
+              tester,
+              brightness: brightness,
+              isMulti: isMulti,
+              aliases: const {},
+            );
+
+            expect(colours.words, nearWhite[isDark ? 300 : 700]);
+            expect(colours.mark, nearWhite[isDark ? 400 : 600]);
+          },
+        );
+      }
+    }
+  });
 }

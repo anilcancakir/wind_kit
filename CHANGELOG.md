@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chosen `WSelect` option draws its words and its check in the colour of the theme's `text-primary` alias, where the theme defines one.** The fixed shades (700 and 300 for the words, 600 and 400 for the check) read as disabled in a ramp whose dark primary is near white: 300 and 400 are dim greys there, dimmer than the options that are not chosen. A theme without the alias draws as before. Single and multi select both follow it; chips and the create row keep their shades. Reading the alias in every theme was rejected, because `text-primary` alone is the 500 shade and would change every existing app. `lib/src/widgets/w_select.dart`, `test/widgets/w_select_test.dart`, `doc/widgets/w-select.md`, `skills/wind-ui/references/theme.md`, `skills/wind-ui/references/widgets.md` ([#454](https://github.com/anilcancakir/wind_kit/issues/454))
+
 ## [1.24.0] - 2026-12-24
 
 ### Added

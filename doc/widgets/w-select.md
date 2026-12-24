@@ -300,6 +300,16 @@ WindThemeData(
 )
 ```
 
+The chosen option's words are shade 700 of `primary` (dark: 300) and its check is shade 600 (dark: 400). A primary whose dark side is near white leaves those shades dim, so a theme that defines a `text-primary` alias has both drawn in that colour instead:
+
+```dart
+WindThemeData(
+  aliases: {
+    'text-primary': 'text-gray-900 dark:text-gray-50',
+  },
+)
+```
+
 <a name="related-documentation"></a>
 ## Related Documentation
 

@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.60.1
+version: 2.61.1
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.25.x | Skill v2.60.1 (2026-12-24) -->
+<!-- wind_kit 1.25.x | Skill v2.61.1 (2026-12-24) -->
 
 # Wind UI
 
@@ -142,7 +142,7 @@ Resolution order (strict, never sorted): `base ++ variant-classes(definition ord
 
 A compound condition value is a `String` (exact) or a `List<String>` (OR match): `WindCompoundVariant(conditions: {'intent': ['primary', 'ghost']}, className: '...')`. `WindSlotRecipe` takes `WindSlotCompoundVariant(conditions: {...}, classNames: {'slot': '...'})`. Selecting an axis the recipe does not define throws `ArgumentError` naming the known axes.
 
-**Override contract:** a variant comes after the base, so it overrides it. Padding, margin and inset longhands compose with shorthands per side (`p-4` then `px-2` gives 8 left and right, 16 top and bottom). Border width and radius do not: `rounded-lg` then `rounded-t-none` squares every corner and `border-2` then `border-t-4` keeps only the top border, so a variant over such a base restates every side or corner.
+**Override contract:** a variant comes after the base, so it overrides it. Padding, margin and inset longhands compose with shorthands per side (`p-4` then `px-2` gives 8 left and right, 16 top and bottom). Radius composes per corner: `rounded-lg` then `rounded-t-none` is square at the top and `lg` at the bottom. Border width does not: `border-2` then `border-t-4` keeps only the top border, so a variant over such a base restates every side.
 
 `WindSlotRecipe` returns `Map<String, String>` (slot -> className). Use the slot keys directly on widget `className:` props.
 

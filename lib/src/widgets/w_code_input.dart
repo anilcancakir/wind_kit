@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -62,9 +61,8 @@ class WCodeInput extends StatefulWidget {
 
   /// Called when an edit by the user fills the last box, typed or pasted.
   ///
-  /// Also called for a whole code pasted after the same code, which leaves the
-  /// text as it was and so calls no [onChanged]. Deleting from a code set from
-  /// outside that was longer than [length] completes nothing.
+  /// Not called for the code already there, which changes nothing, nor for
+  /// deleting from a code set from outside that was longer than [length].
   final ValueChanged<String>? onCompleted;
 
   /// A controller the caller owns and disposes.
@@ -149,9 +147,8 @@ class _WCodeInputState extends State<WCodeInput> {
   TextEditingController? _ownedController;
   FocusNode? _ownedFocusNode;
 
-  /// Whether the edit being reported started from more text than the boxes
-  /// hold, which only a code set from outside can be.
-  bool _editedTooLong = false;
+  /// The digits the edit being reported may only have cut down.
+  String _digitsBefore = '';
 
   TextEditingController get _controller =>
       widget.controller ?? _ownedController!;
@@ -228,11 +225,10 @@ class _WCodeInputState extends State<WCodeInput> {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    _editedTooLong = oldValue.text.length > widget.length;
-
     // 1. A replaced selection holds nothing old, so the limiter cuts it right.
     final String before = oldValue.text.replaceAll(_notADigit, '');
     final String after = newValue.text;
+    _digitsBefore = before;
     if (!oldValue.selection.isCollapsed ||
         after.length - before.length < widget.length) {
       return newValue;
@@ -246,13 +242,7 @@ class _WCodeInputState extends State<WCodeInput> {
         continue;
       }
       final String code = after.substring(at, at + widget.length);
-      _editedTooLong = false;
-      // 3. EditableText reports no change for the code already there.
-      if (code == oldValue.text) {
-        scheduleMicrotask(() {
-          if (mounted) widget.onCompleted?.call(code);
-        });
-      }
+      _digitsBefore = '';
 
       return TextEditingValue(
         text: code,
@@ -266,8 +256,11 @@ class _WCodeInputState extends State<WCodeInput> {
   void _handleChanged(String code) {
     widget.onChanged?.call(code);
     // Only a user edit reaches here, and one that changed the text, so a full
-    // field has just been completed, unless it was cut down from a longer one.
-    if (code.length == widget.length && !_editedTooLong) {
+    // field has just been completed, unless it was cut down from a longer code
+    // set from outside.
+    final bool wasCutDown =
+        _digitsBefore.length > widget.length && _digitsBefore.startsWith(code);
+    if (code.length == widget.length && !wasCutDown) {
       widget.onCompleted?.call(code);
     }
   }

@@ -141,9 +141,11 @@ The insertion point is always after the last digit: a tap, an arrow key or a lon
 
 A long press opens the field's menu. Inserting at least `length` digits at once, by a paste or the platform's autofill, replaces the code with the first `length` of them. Fewer are added after the digits already there. A full field takes no further single digit, so clear it after a refusal.
 
-`onCompleted` also fires when the code already there is pasted after itself, which changes no text and so calls no `onChanged`. Pasting it over a selection of itself changes nothing and calls neither.
+Pasting the code already there changes nothing and calls neither `onChanged` nor `onCompleted`. To try the same code again, clear the field first or offer a button.
 
-A code set from outside (`code.clear()`, a new `value`, a shorter `length`) redraws the boxes and calls neither `onChanged` nor `onCompleted`. The boxes draw its digits only, the first `length` of them. Deleting from a code longer than `length` completes nothing.
+As in any text field, a double tap on a phone and gaining focus on the web or a desktop select the whole code too.
+
+A code set from outside (`code.clear()`, a new `value`, a shorter `length`) redraws the boxes and calls neither `onChanged` nor `onCompleted`. The boxes draw its digits only, the first `length` of them. The field, and so a screen reader, keeps the value as given, so pass digits only. Deleting from a code longer than `length` completes nothing.
 
 <a name="autofill-and-accessibility"></a>
 ## Autofill and Accessibility

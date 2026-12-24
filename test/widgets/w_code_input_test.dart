@@ -729,13 +729,49 @@ void main() {
         expect(completed, ['482917']);
       });
 
-      testWidgets('completes again for the code already there', (tester) async {
+      testWidgets('reports nothing for the code already there', (tester) async {
         final (String code, List<String> changed, List<String> completed) =
             await paste(tester, text: '482917', clipboard: '482917');
 
         expect(code, '482917');
         expect(changed, isEmpty);
+        expect(completed, isEmpty);
+      });
+
+      testWidgets('completes once when it arrives twice', (tester) async {
+        final (String code, _, List<String> completed) = await paste(
+          tester,
+          text: '',
+          clipboard: '482917',
+        );
+        await _control(tester, LogicalKeyboardKey.keyV);
+
+        expect(code, '482917');
         expect(completed, ['482917']);
+      });
+
+      testWidgets('completes over a selected code that was too long', (
+        tester,
+      ) async {
+        _mockClipboard(tester, '111111');
+        final TextEditingController code = _controller('4829175');
+        final List<String> completed = <String>[];
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WCodeInput(
+              controller: code,
+              autofocus: true,
+              onCompleted: completed.add,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await _control(tester, LogicalKeyboardKey.keyA);
+        await _control(tester, LogicalKeyboardKey.keyV);
+
+        expect(code.text, '111111');
+        expect(completed, ['111111']);
       });
 
       testWidgets('adds fewer digits than the boxes to the end', (

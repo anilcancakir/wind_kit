@@ -2211,17 +2211,17 @@ void main() {
       600: Color(0xFF525252),
       700: Color(0xFF404040),
     });
+    const Color aliasDark = Color(0xFFF4F4F5);
     const Map<String, String> primaryAlias = {
-      'text-primary': 'text-[#18181B] dark:text-[#FAFAFA]',
+      'text-primary': 'text-[#18181B] dark:text-[#F4F4F5]',
     };
 
-    /// Opens a select with 'banana' chosen and returns the colours its row
-    /// draws the words and the mark in.
-    Future<({Color? words, Color? mark})> chosenColours(
+    /// Pumps [select] under the near-white primary and opens its menu.
+    Future<void> openSelect(
       WidgetTester tester, {
       required Brightness brightness,
-      required bool isMulti,
       required Map<String, String> aliases,
+      required WSelect<String> select,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -2233,39 +2233,95 @@ void main() {
               aliases: aliases,
             ),
             child: Scaffold(
-              body: Align(
-                alignment: Alignment.topLeft,
-                child: WSelect<String>(
-                  isMulti: isMulti,
-                  value: isMulti ? null : 'banana',
-                  values: isMulti ? const ['banana'] : null,
-                  options: testOptions,
-                  onChange: (_) {},
-                  onMultiChange: (_) {},
-                ),
-              ),
+              body: Align(alignment: Alignment.topLeft, child: select),
             ),
           ),
         ),
       );
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pumpAndSettle();
+    }
 
-      final RichText words = tester.widget<RichText>(
-        find.descendant(
-          of: find.descendant(
-            of: find.byType(ListView),
-            matching: find.text('Banana'),
-          ),
-          matching: find.byType(RichText),
+    /// The colour [text] is painted in.
+    Color? paintedColour(WidgetTester tester, Finder text) => tester
+        .widget<RichText>(
+          find.descendant(of: text, matching: find.byType(RichText)),
+        )
+        .text
+        .style
+        ?.color;
+
+    /// Opens a select with 'banana' chosen and returns the colours its row
+    /// draws the words and the mark in.
+    Future<({Color? words, Color? mark})> chosenColours(
+      WidgetTester tester, {
+      required Brightness brightness,
+      required bool isMulti,
+      required Map<String, String> aliases,
+      bool disabled = false,
+    }) async {
+      await openSelect(
+        tester,
+        brightness: brightness,
+        aliases: aliases,
+        select: WSelect<String>(
+          isMulti: isMulti,
+          value: isMulti ? null : 'banana',
+          values: isMulti ? const ['banana'] : null,
+          options: [
+            SelectOption(value: 'banana', label: 'Banana', disabled: disabled),
+          ],
+          onChange: (_) {},
+          onMultiChange: (_) {},
         ),
       );
+
       final Icon mark = tester.widget<Icon>(
         find.byIcon(isMulti ? Icons.check_box : Icons.check),
       );
       expect(mark.size, 18);
 
-      return (words: words.text.style?.color, mark: mark.color);
+      return (
+        words: paintedColour(
+          tester,
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.text('Banana'),
+          ),
+        ),
+        mark: mark.color,
+      );
+    }
+
+    /// Searches for a missing option and returns the colours the "create" row
+    /// draws its words and its icon in.
+    Future<({Color? words, Color? icon})> createColours(
+      WidgetTester tester, {
+      required Brightness brightness,
+      required Map<String, String> aliases,
+    }) async {
+      await openSelect(
+        tester,
+        brightness: brightness,
+        aliases: aliases,
+        select: WSelect<String>(
+          options: testOptions,
+          searchable: true,
+          onChange: (_) {},
+          onCreateOption: (query) async =>
+              SelectOption(value: query, label: query),
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'Kiwi');
+      await tester.pumpAndSettle();
+
+      final Icon icon = tester.widget<Icon>(find.byIcon(Icons.add));
+      expect(icon.size, 16);
+
+      return (
+        words: paintedColour(tester, find.text('Create "Kiwi"')),
+        icon: icon.color,
+      );
     }
 
     for (final bool isMulti in [false, true]) {
@@ -2274,22 +2330,20 @@ void main() {
       for (final Brightness brightness in Brightness.values) {
         final bool isDark = brightness == Brightness.dark;
 
-        testWidgets('reads the text-primary alias, $mode, ${brightness.name}', (
-          tester,
-        ) async {
-          final colours = await chosenColours(
-            tester,
-            brightness: brightness,
-            isMulti: isMulti,
-            aliases: primaryAlias,
-          );
-          final Color expected = isDark
-              ? const Color(0xFFFAFAFA)
-              : const Color(0xFF18181B);
+        testWidgets(
+          'takes the text-primary alias in dark only, $mode, ${brightness.name}',
+          (tester) async {
+            final colours = await chosenColours(
+              tester,
+              brightness: brightness,
+              isMulti: isMulti,
+              aliases: primaryAlias,
+            );
 
-          expect(colours.words, expected);
-          expect(colours.mark, expected);
-        });
+            expect(colours.words, isDark ? aliasDark : nearWhite[700]);
+            expect(colours.mark, isDark ? aliasDark : nearWhite[600]);
+          },
+        );
 
         testWidgets(
           'keeps the primary shades without an alias, $mode, ${brightness.name}',
@@ -2306,6 +2360,89 @@ void main() {
           },
         );
       }
+
+      testWidgets('keeps a disabled chosen option off the alias, $mode', (
+        tester,
+      ) async {
+        final colours = await chosenColours(
+          tester,
+          brightness: Brightness.dark,
+          isMulti: isMulti,
+          aliases: primaryAlias,
+          disabled: true,
+        );
+
+        expect(colours.words, WindThemeData().getColor('gray', 500));
+        expect(colours.mark, nearWhite[400]);
+      });
+    }
+
+    for (final String classes in [
+      'text-lg',
+      'font-bold',
+      'hover:text-red-500',
+      'text-grren-500',
+    ]) {
+      final Map<String, String> colourless = {'text-primary': classes};
+
+      testWidgets('keeps the shades under the alias "$classes"', (
+        tester,
+      ) async {
+        final chosen = await chosenColours(
+          tester,
+          brightness: Brightness.dark,
+          isMulti: false,
+          aliases: colourless,
+        );
+
+        expect(chosen.words, nearWhite[300]);
+        expect(chosen.mark, nearWhite[400]);
+      });
+
+      testWidgets('keeps the create row shades under the alias "$classes"', (
+        tester,
+      ) async {
+        final create = await createColours(
+          tester,
+          brightness: Brightness.dark,
+          aliases: colourless,
+        );
+
+        expect(create.words, nearWhite[400]);
+        expect(create.icon, nearWhite[400]);
+      });
+    }
+
+    for (final Brightness brightness in Brightness.values) {
+      final bool isDark = brightness == Brightness.dark;
+
+      testWidgets(
+        'gives the create row the alias in dark only, ${brightness.name}',
+        (tester) async {
+          final colours = await createColours(
+            tester,
+            brightness: brightness,
+            aliases: primaryAlias,
+          );
+
+          expect(colours.words, isDark ? aliasDark : nearWhite[500]);
+          expect(colours.icon, isDark ? aliasDark : nearWhite[400]);
+        },
+      );
+
+      testWidgets(
+        'keeps the create row shades without an alias, ${brightness.name}',
+        (tester) async {
+          final colours = await createColours(
+            tester,
+            brightness: brightness,
+            aliases: const {},
+          );
+
+          expect(colours.words, nearWhite[isDark ? 400 : 500]);
+          expect(colours.icon, nearWhite[400]);
+        },
+      );
     }
   });
 }

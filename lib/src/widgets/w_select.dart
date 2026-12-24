@@ -338,22 +338,38 @@ class _WSelectState<T> extends State<WSelect<T>> {
   Color _paired({required Color light, required Color dark}) =>
       context.windIsDark ? dark : light;
 
-  /// Whether the theme names its own primary text colour, which the chosen
-  /// option takes over the fixed shades: in a ramp whose dark primary is near
-  /// white, shades 300 and 400 are dim greys.
+  /// Whether the theme names its own primary text colour. An enabled chosen
+  /// option and the "create" row take it in dark mode only: in a ramp whose
+  /// dark primary is near white, shades 300 and 400 are dim greys there. The
+  /// classes keep their shades first, so an alias that names no colour leaves
+  /// them.
   bool get _hasPrimaryTextAlias =>
       WindTheme.dataOf(context).aliases.containsKey('text-primary');
 
-  /// The check of a chosen option, in the colour of its words.
-  Widget _buildChosenMark(IconData icon) {
-    if (_hasPrimaryTextAlias) {
-      return WIcon(icon, className: 'w-[18px] text-primary');
+  /// An [icon] in the primary swatch, at shade [light] or [dark], that follows
+  /// the `text-primary` alias like the words beside it unless [enabled] is
+  /// false.
+  Widget _buildPrimaryIcon(
+    IconData icon, {
+    required int size,
+    required int light,
+    required int dark,
+    bool enabled = true,
+  }) {
+    if (enabled && _hasPrimaryTextAlias) {
+      // The size comes last, so no class of the alias can change it.
+      return WIcon(
+        icon,
+        className:
+            'text-primary-$light dark:text-primary-$dark dark:text-primary '
+            'w-[${size}px]',
+      );
     }
 
     return Icon(
       icon,
-      size: 18,
-      color: _paired(light: _primaryShade(600), dark: _primaryShade(400)),
+      size: size.toDouble(),
+      color: _paired(light: _primaryShade(light), dark: _primaryShade(dark)),
     );
   }
 
@@ -1626,10 +1642,13 @@ class _WSelectState<T> extends State<WSelect<T>> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else
-            Icon(Icons.add, size: 16, color: _primaryShade(400)),
+            _buildPrimaryIcon(Icons.add, size: 16, light: 400, dark: 400),
           WText(
             'Create "$_searchQuery"',
-            className: 'text-primary-500 dark:text-primary-400 font-medium',
+            className: _hasPrimaryTextAlias
+                ? 'text-primary-500 dark:text-primary-400 dark:text-primary '
+                      'font-medium'
+                : 'text-primary-500 dark:text-primary-400 font-medium',
           ),
         ],
       ),
@@ -1708,7 +1727,8 @@ class _WSelectState<T> extends State<WSelect<T>> {
         ? 'text-gray-400 dark:text-gray-500'
         : isSelected
         ? _hasPrimaryTextAlias
-              ? 'text-primary font-medium'
+              ? 'text-primary-700 dark:text-primary-300 dark:text-primary '
+                    'font-medium'
               : 'text-primary-700 dark:text-primary-300 font-medium'
         : 'text-gray-800 dark:text-gray-200';
 
@@ -1732,7 +1752,13 @@ class _WSelectState<T> extends State<WSelect<T>> {
             children: [
               if (widget.isMulti)
                 isSelected
-                    ? _buildChosenMark(Icons.check_box)
+                    ? _buildPrimaryIcon(
+                        Icons.check_box,
+                        size: 18,
+                        light: 600,
+                        dark: 400,
+                        enabled: !option.disabled,
+                      )
                     : Icon(
                         Icons.check_box_outline_blank,
                         size: 18,
@@ -1746,7 +1772,14 @@ class _WSelectState<T> extends State<WSelect<T>> {
                 className: 'flex-1',
                 child: WText(option.label, className: textColorClass),
               ),
-              if (!widget.isMulti && isSelected) _buildChosenMark(Icons.check),
+              if (!widget.isMulti && isSelected)
+                _buildPrimaryIcon(
+                  Icons.check,
+                  size: 18,
+                  light: 600,
+                  dark: 400,
+                  enabled: !option.disabled,
+                ),
             ],
           ),
         ),

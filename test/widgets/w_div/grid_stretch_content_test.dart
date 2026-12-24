@@ -1,0 +1,582 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/wind_kit.dart';
+
+Widget wrapWithTheme(Widget child) => MaterialApp(
+  home: WindTheme(
+    data: WindThemeData(),
+    child: Scaffold(body: child),
+  ),
+);
+
+void setWidth(WidgetTester tester, double width) {
+  tester.view.physicalSize = Size(width, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// The box of the card that holds [text]: its border.
+Rect cardOf(WidgetTester tester, String text) => tester.getRect(
+  find.ancestor(of: find.text(text), matching: find.byType(DecoratedBox)).first,
+);
+
+const Widget tallCard = WDiv(
+  className: 'flex flex-col p-2 border',
+  children: [WText('A'), WText('1'), WText('2'), WText('3')],
+);
+
+Widget priceCard(
+  String name, {
+  String className = 'flex flex-col p-2 border',
+  String priceClass = 'mt-auto',
+}) => WDiv(
+  className: className,
+  children: [
+    WText(name),
+    WText('$name price', className: priceClass),
+  ],
+);
+
+Widget grid(List<Widget> children, {String cols = 'grid-cols-3'}) => WDiv(
+  className: 'grid $cols items-stretch gap-2 w-full',
+  children: children,
+);
+
+/// p-2 plus the 1px border.
+const double inset = 9;
+
+void main() {
+  setUp(WindParser.clearCache);
+
+  group('grid items-stretch fills the cell content (#463)', () {
+    testWidgets('mt-auto puts the price at the bottom of each card', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(grid([tallCard, priceCard('B'), priceCard('C')])),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(cardOf(tester, 'B').height, cardOf(tester, 'A').height);
+      expect(cardOf(tester, 'C').height, cardOf(tester, 'A').height);
+      for (final name in ['B', 'C']) {
+        expect(
+          tester.getRect(find.text('$name price')).bottom,
+          cardOf(tester, name).bottom - inset,
+        );
+      }
+    });
+
+    testWidgets('justify-between puts the price at the bottom', (tester) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            priceCard(
+              'B',
+              className: 'flex flex-col justify-between p-2 border',
+              priceClass: '',
+            ),
+          ]),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.text('B price')).bottom,
+        cardOf(tester, 'B').bottom - inset,
+      );
+    });
+
+    testWidgets('a flex-1 child takes the free height of the card', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(
+              className: 'flex flex-col p-2 border',
+              children: [
+                WText('B'),
+                WDiv(className: 'flex-1 bg-blue-500', child: WText('middle')),
+                WText('B price'),
+              ],
+            ),
+          ]),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.text('B price')).bottom,
+        cardOf(tester, 'B').bottom - inset,
+      );
+      // 80px of content less the two 20px lines around it.
+      expect(cardOf(tester, 'middle').height, 40);
+    });
+
+    testWidgets('the row grows when content inside a cell grows later', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      final ValueNotifier<int> lines = ValueNotifier<int>(1);
+      addTearDown(lines.dispose);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            const WDiv(className: 'border', child: WText('A')),
+            WDiv(
+              className: 'flex flex-col border',
+              children: [
+                WDiv(
+                  className: 'flex-1',
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: lines,
+                    builder: (context, count, _) => WDiv(
+                      className: 'flex flex-col',
+                      children: [
+                        for (var i = 0; i < count; i++) WText('line $i'),
+                      ],
+                    ),
+                  ),
+                ),
+                const WText('foot'),
+              ],
+            ),
+          ]),
+        ),
+      );
+      expect(cardOf(tester, 'A').height, 42);
+
+      lines.value = 4;
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(cardOf(tester, 'A').height, 102);
+      expect(tester.getRect(find.text('foot')).bottom, 101);
+    });
+
+    testWidgets('a single flex-1 child under items-stretch stays as wide', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(
+              className: 'flex flex-col items-stretch p-2 border',
+              child: WDiv(className: 'flex-1 bg-blue-500', child: WText('m')),
+            ),
+          ]),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final Rect child = cardOf(tester, 'm');
+      expect(child.height, 80);
+      expect(
+        child.left,
+        moreOrLessEquals(cardOf(tester, 'A').right + 8 + inset),
+      );
+      expect(
+        child.width,
+        moreOrLessEquals(cardOf(tester, 'A').width - 2 * inset),
+      );
+    });
+
+    testWidgets('a centred flex-1 column keeps its width and centres', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(
+              className: 'flex flex-col items-center p-2 border',
+              children: [
+                WDiv(className: 'flex-1 w-4 bg-blue-500', child: WText('m')),
+                WText('B foot'),
+              ],
+            ),
+          ]),
+        ),
+      );
+
+      final Rect card = cardOf(tester, 'B foot');
+      expect(cardOf(tester, 'm').center.dx, card.center.dx);
+      expect(cardOf(tester, 'm').height, 60);
+    });
+
+    testWidgets('flex-1 children of unequal content overflow nothing', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            const WDiv(
+              className: 'flex flex-col border',
+              children: [
+                WDiv(className: 'flex-1', child: WText('one')),
+                WDiv(
+                  className: 'flex-1 flex flex-col',
+                  children: [WText('two'), WText('three'), WText('four')],
+                ),
+              ],
+            ),
+            const WDiv(className: 'border', child: WText('D')),
+          ]),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      // Equal shares of twice the taller child, as CSS sizes the column.
+      expect(cardOf(tester, 'D').height, 120 + 2);
+    });
+
+    testWidgets('a mt-auto card sits still when the row is its own height', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(grid([priceCard('B'), priceCard('C')])),
+      );
+
+      expect(cardOf(tester, 'B').height, 40 + 2 * inset);
+      expect(tester.getRect(find.text('B price')).top, inset + 20);
+    });
+
+    testWidgets('md:mt-auto applies only from its breakpoint', (tester) async {
+      for (final (width, bottom) in [(390.0, false), (900.0, true)]) {
+        setWidth(tester, width);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            grid([tallCard, priceCard('B', priceClass: 'md:mt-auto')]),
+          ),
+        );
+
+        expect(
+          tester.getRect(find.text('B price')).top,
+          bottom ? cardOf(tester, 'B').bottom - inset - 20 : inset + 20,
+        );
+      }
+    });
+
+    testWidgets('a mt-auto child of a scrolled grid is at the bottom too', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          SingleChildScrollView(child: grid([tallCard, priceCard('B')])),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.text('B price')).bottom,
+        cardOf(tester, 'B').bottom - inset,
+      );
+    });
+  });
+
+  group('grid items-stretch leaves what CSS leaves (#463)', () {
+    testWidgets('a cell with its own h-* keeps its height at the top', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(className: 'h-10 border', child: WText('B')),
+            const WAnchor(
+              child: WDiv(className: 'h-10 border', child: WText('C')),
+            ),
+          ]),
+        ),
+      );
+
+      for (final name in ['B', 'C']) {
+        expect(cardOf(tester, name).height, 40);
+        expect(cardOf(tester, name).top, 0);
+      }
+    });
+
+    testWidgets('a size-* cell keeps its height and a h-full cell stretches', (
+      tester,
+    ) async {
+      setWidth(tester, 900);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(className: 'size-8 border', child: WText('s')),
+            const WDiv(className: 'h-full border', child: WText('f')),
+          ]),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(cardOf(tester, 's').height, 32);
+      expect(cardOf(tester, 'f').height, cardOf(tester, 'A').height);
+    });
+
+    testWidgets('self-* keeps its own height and place', (tester) async {
+      setWidth(tester, 900);
+      await tester.pumpWidget(
+        wrapWithTheme(
+          grid([
+            tallCard,
+            const WDiv(className: 'self-start border', child: WText('s')),
+            const WDiv(className: 'self-center border', child: WText('c')),
+            const WDiv(className: 'self-end border', child: WText('e')),
+            const WDiv(className: 'self-end h-10 border', child: WText('h')),
+          ], cols: 'grid-cols-5'),
+        ),
+      );
+
+      final Rect row = cardOf(tester, 'A');
+      expect(cardOf(tester, 's').top, 0);
+      expect(cardOf(tester, 's').height, 22);
+      expect(cardOf(tester, 'c').height, 22);
+      expect(cardOf(tester, 'c').center.dy, row.center.dy);
+      expect(cardOf(tester, 'e').height, 22);
+      expect(cardOf(tester, 'e').bottom, row.bottom);
+      expect(cardOf(tester, 'h').height, 40);
+      expect(cardOf(tester, 'h').bottom, row.bottom);
+    });
+
+    for (final width in [390.0, 900.0]) {
+      for (final scrolls in [false, true]) {
+        testWidgets('mixed cells lay out at $width px, scroll: $scrolls', (
+          tester,
+        ) async {
+          setWidth(tester, width);
+          final Widget body = grid([
+            WDiv(
+              className: 'flex flex-col border',
+              children: [
+                WDiv(
+                  className: 'aspect-video bg-gray-200',
+                  child: WImage(
+                    src: 'https://example.com/a.png',
+                    errorBuilder: (_, _, _) => const SizedBox(),
+                  ),
+                ),
+                const WText('image'),
+              ],
+            ),
+            const WText('text alone'),
+            const WButton(child: WText('button')),
+            WAnchor(onTap: () {}, child: priceCard('anchored')),
+            Builder(builder: (context) => priceCard('built')),
+            const WDiv(
+              className: 'grid grid-cols-2 items-stretch',
+              children: [WText('n1'), WText('n2')],
+            ),
+            const WDiv(
+              className: 'col-span-2 flex flex-col justify-between border',
+              children: [WText('wide'), WText('end')],
+            ),
+          ]);
+          await tester.pumpWidget(
+            wrapWithTheme(scrolls ? SingleChildScrollView(child: body) : body),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('wide'), findsOneWidget);
+        });
+      }
+    }
+  });
+
+  group('grid items-stretch keeps state (#463)', () {
+    Widget fieldGrid(String cols, {required bool taller}) => wrapWithTheme(
+      grid([
+        const WDiv(className: 'flex flex-col', children: [WInput()]),
+        WDiv(
+          className: 'flex flex-col',
+          children: [
+            const WText('b'),
+            if (taller) ...const [WText('c'), WText('d'), WText('e')],
+          ],
+        ),
+      ], cols: cols),
+    );
+
+    testWidgets('a field keeps its text when a taller sibling arrives', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(fieldGrid('grid-cols-2', taller: false));
+      await tester.enterText(find.byType(EditableText), 'typed');
+
+      await tester.pumpWidget(fieldGrid('grid-cols-2', taller: true));
+
+      expect(find.text('typed'), findsOneWidget);
+    });
+
+    testWidgets('a field keeps its text when the column count changes', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      await tester.pumpWidget(
+        fieldGrid('grid-cols-1 md:grid-cols-2', taller: true),
+      );
+      await tester.enterText(find.byType(EditableText), 'typed');
+
+      setWidth(tester, 900);
+      await tester.pumpWidget(
+        fieldGrid('grid-cols-1 md:grid-cols-2', taller: true),
+      );
+
+      expect(find.text('typed'), findsOneWidget);
+    });
+
+    testWidgets('a field keeps its text when a mt-auto sibling arrives', (
+      tester,
+    ) async {
+      setWidth(tester, 390);
+      Widget build({required bool footer}) => wrapWithTheme(
+        grid([
+          tallCard,
+          WDiv(
+            className: 'flex flex-col',
+            children: [
+              const WInput(),
+              if (footer) const WText('footer', className: 'mt-auto'),
+            ],
+          ),
+        ]),
+      );
+      await tester.pumpWidget(build(footer: false));
+      await tester.enterText(find.byType(EditableText), 'typed');
+
+      await tester.pumpWidget(build(footer: true));
+
+      expect(find.text('typed'), findsOneWidget);
+    });
+  });
+
+  group('mt-auto in a flex column (#463)', () {
+    testWidgets('pushes the child to the bottom of a column with a height', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'flex flex-col h-40',
+            children: [
+              WText('top'),
+              WText('bottom', className: 'mt-auto'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.getRect(find.text('bottom')).bottom, 160);
+    });
+
+    testWidgets('pushes in a column given a min height or a flex share', (
+      tester,
+    ) async {
+      for (final (parent, column, bottom) in [
+        ('flex flex-col', 'flex flex-col min-h-[100px]', 100.0),
+        ('flex flex-col h-40', 'flex-1 flex flex-col', 160.0),
+        ('h-40', 'flex flex-col h-full', 160.0),
+      ]) {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WDiv(
+              className: parent,
+              children: [
+                WDiv(
+                  className: column,
+                  children: const [
+                    WText('top'),
+                    WText('bottom', className: 'mt-auto'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.getRect(find.text('bottom')).bottom, bottom);
+      }
+    });
+
+    testWidgets('shares the free height between two children', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'flex flex-col h-40',
+            children: [
+              WText('a', className: 'mt-auto'),
+              WText('b', className: 'mt-auto'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.getRect(find.text('a')).top, 60);
+      expect(tester.getRect(find.text('b')).bottom, 160);
+    });
+
+    testWidgets('pushes a single child given as child', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'flex flex-col h-40',
+            child: WText('only', className: 'mt-auto'),
+          ),
+        ),
+      );
+
+      expect(tester.getRect(find.text('only')).bottom, 160);
+    });
+
+    testWidgets('puts the free height above the child in flex-col-reverse', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'flex flex-col-reverse h-40',
+            children: [
+              WText('first', className: 'mt-auto'),
+              WText('second'),
+            ],
+          ),
+        ),
+      );
+
+      // CSS: `second` is above `first`, whose top margin takes the free space.
+      expect(tester.getRect(find.text('second')).top, 0);
+      expect(tester.getRect(find.text('first')).bottom, 160);
+    });
+
+    testWidgets('a later mt-4 replaces mt-auto', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          const WDiv(
+            className: 'flex flex-col h-40',
+            children: [
+              WText('top'),
+              WText('low', className: 'mt-auto mt-4'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.getRect(find.text('low')).top, 36);
+    });
+  });
+}

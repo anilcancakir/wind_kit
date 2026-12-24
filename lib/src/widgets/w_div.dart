@@ -720,7 +720,9 @@ class WDiv extends StatelessWidget {
           return _flexOverflowScope(
             context: context,
             skipExpanded: singleIsMainAxisScrollable,
-            child: Column(
+            child: _column(
+              context: context,
+              ordered: [child!],
               mainAxisAlignment:
                   styles.mainAxisAlignment ?? MainAxisAlignment.start,
               crossAxisAlignment:
@@ -948,6 +950,7 @@ class WDiv extends StatelessWidget {
       final Widget flex = _composeFlex(
         styles: styles,
         isColumn: isColumn,
+        unsizedChildren: gappedChildren,
         basisChildren: resolvedChildren,
         flexSpacing: flexSpacing,
         effectiveMainAxisSize: effectiveMainAxisSize,
@@ -970,6 +973,7 @@ class WDiv extends StatelessWidget {
     return _composeFlex(
       styles: styles,
       isColumn: isColumn,
+      unsizedChildren: gappedChildren,
       basisChildren: gappedChildren,
       flexSpacing: flexSpacing,
       effectiveMainAxisSize: effectiveMainAxisSize,
@@ -987,6 +991,7 @@ class WDiv extends StatelessWidget {
   Widget _composeFlex({
     required WindStyle styles,
     required bool isColumn,
+    required List<Widget> unsizedChildren,
     required List<Widget> basisChildren,
     required double flexSpacing,
     required MainAxisSize effectiveMainAxisSize,
@@ -1057,7 +1062,9 @@ class WDiv extends StatelessWidget {
       return _flexOverflowScope(
         context: context,
         skipExpanded: isMainAxisScrollable,
-        child: Column(
+        child: _column(
+          context: context,
+          ordered: unsizedChildren,
           mainAxisAlignment:
               styles.mainAxisAlignment ?? MainAxisAlignment.start,
           // `WindCrossStretch` performs the stretch, so the Column itself never
@@ -1282,6 +1289,75 @@ class WDiv extends StatelessWidget {
       );
     }
   }
+
+  /// The `Column` of a `flex-col` over [children], the widgets made of
+  /// [ordered]: a [WindFlexColumn] where a child names `mt-auto`, and in every
+  /// column of an `items-stretch` grid cell, so that a flex child or an auto
+  /// margin that comes and goes there never changes the widget and remounts
+  /// its siblings.
+  Widget _column({
+    required BuildContext context,
+    required List<Widget> ordered,
+    required MainAxisAlignment mainAxisAlignment,
+    required CrossAxisAlignment crossAxisAlignment,
+    required MainAxisSize mainAxisSize,
+    required List<Widget> children,
+    TextBaseline? textBaseline,
+    VerticalDirection verticalDirection = VerticalDirection.down,
+    double spacing = 0,
+  }) {
+    final bool inStretchGrid = WindStretchGridScope.covers(context);
+    final bool mayPush = ordered.any(
+      (Widget child) => _mentionsAutoTopMargin(child, context),
+    );
+    if (!inStretchGrid && !mayPush) {
+      return Column(
+        mainAxisAlignment: mainAxisAlignment,
+        crossAxisAlignment: crossAxisAlignment,
+        mainAxisSize: mainAxisSize,
+        textBaseline: textBaseline,
+        verticalDirection: verticalDirection,
+        spacing: spacing,
+        children: children,
+      );
+    }
+
+    return WindFlexColumn(
+      autoTopMargins: {
+        if (mayPush)
+          for (final (int i, Widget child) in ordered.indexed)
+            if (_hasAutoTopMargin(child, context)) i,
+      },
+      growsNaturally: inStretchGrid,
+      mainAxisAlignment: mainAxisAlignment,
+      crossAxisAlignment: crossAxisAlignment,
+      mainAxisSize: mainAxisSize,
+      textBaseline: textBaseline,
+      verticalDirection: verticalDirection,
+      spacing: spacing,
+      children: children,
+    );
+  }
+
+  /// Whether [child] names `mt-auto`, under any prefix.
+  static bool _mentionsAutoTopMargin(Widget child, BuildContext context) {
+    final String? className = wExpandThemeAliases(
+      context,
+      _claimClassName(child),
+    );
+
+    return className != null &&
+        WindClassFacts.of(className).mentionsAutoTopMargin;
+  }
+
+  /// Whether the top margin of [child] is auto now.
+  static bool _hasAutoTopMargin(Widget child, BuildContext context) =>
+      _mentionsAutoTopMargin(child, context) &&
+      WindParser.parse(
+        _claimClassName(child)!,
+        context,
+        states: _extractChildStates(child),
+      ).marginTopAuto;
 
   /// The key for a widget this div puts around [child] in a list of siblings,
   /// or null when the child has none.
@@ -2052,9 +2128,16 @@ class WDiv extends StatelessWidget {
     // `items-stretch` opts into equal-height rows (CSS Grid's default
     // `align-items: stretch`). The default Wrap path sizes each cell to its own
     // content, so a taller cell leaves its row ragged. Build a Column of
-    // IntrinsicHeight Rows instead, so every cell in a row matches the tallest.
+    // equal-height rows instead, so every cell in a row matches the tallest.
     if (styles.crossAxisAlignment == CrossAxisAlignment.stretch) {
-      return _buildStretchGrid(cols, gapX, gapY, spans, logger);
+      return _buildStretchGrid(
+        cols,
+        gapX,
+        gapY,
+        spans,
+        _resolveKeptHeights(context),
+        logger,
+      );
     }
 
     logger.setCoreWidget(
@@ -2165,6 +2248,50 @@ class WDiv extends StatelessWidget {
     return spans;
   }
 
+  /// Which cells of an `items-stretch` grid have a height of their own (`h-10`,
+  /// `size-8`, `h-screen`), which CSS does not stretch; null when none does.
+  /// A cell that places itself with `self-start`, `self-center` or `self-end`
+  /// is not listed, since its own wrapper takes the row's height and aligns it
+  /// there. A share of the row (`h-full`) is no height of its own.
+  ///
+  /// The class is read as [_resolveColSpans] reads `col-span-*`, from the
+  /// `WDiv` inside a `WAnchor` where the cell is one.
+  List<bool>? _resolveKeptHeights(BuildContext context) {
+    final WindThemeData? theme = WindTheme.maybeDataOf(context);
+    final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
+      context,
+    )?.customStates;
+    List<bool>? kept;
+    for (var i = 0; i < children!.length; i++) {
+      final className = _claimClassName(children![i]);
+      final baseStyle = _extractChildStyle(children![i]);
+      WindStyle? style = baseStyle;
+      if (className != null &&
+          WindClassFacts.of(
+            theme == null
+                ? className
+                : WindParser.expandedClassName(className, theme),
+          ).mentionsHeight) {
+        style = WindParser.parse(
+          className,
+          context,
+          baseStyle: baseStyle,
+          states: {...?_extractChildStates(children![i]), ...?inheritedStates},
+        );
+      }
+      if (style?.height == null) continue;
+      if (style!.alignSelf
+          case WindSelfPlacement.start ||
+              WindSelfPlacement.center ||
+              WindSelfPlacement.end) {
+        continue;
+      }
+      kept ??= List<bool>.filled(children!.length, false);
+      kept[i] = true;
+    }
+    return kept;
+  }
+
   /// Width of a cell spanning [span] of [cols] columns. A full-row span takes
   /// [availableWidth] exactly: rebuilding it from `cols * itemWidth + gaps`
   /// could land a hair over and make the Wrap push the cell onto its own line,
@@ -2188,9 +2315,10 @@ class WDiv extends StatelessWidget {
   ///
   /// A `Column` of [WindEqualHeightRow]s, up to `cols` columns per row. Each
   /// row lays its cells out for real (a loose-height pass to measure the
-  /// tallest, then a re-layout to at least that height via a min constraint)
-  /// and gives each its `spans` of the column grid, so every cell matches the
-  /// row's tallest. Rows pack greedily: a cell whose span does not fit the
+  /// tallest, a re-layout to at least that height, then one at exactly the
+  /// settled height) and gives each its `spans` of the column grid, so every
+  /// cell, and its box, matches the row's tallest. A cell of [keptHeights]
+  /// stays as tall as it is. Rows pack greedily: a cell whose span does not fit the
   /// remaining columns starts the next row, as `Wrap` does. A short row keeps
   /// its columns aligned through `columns`, with no blank padding cells.
   ///
@@ -2205,6 +2333,7 @@ class WDiv extends StatelessWidget {
     double gapX,
     double gapY,
     List<int>? spans,
+    List<bool>? keptHeights,
     WindLogger logger,
   ) {
     logger.setCoreWidget(
@@ -2226,31 +2355,35 @@ class WDiv extends StatelessWidget {
       }
       final rowChildren = items.sublist(start, end);
       final rowSpans = spans?.sublist(start, end);
+      final rowKeeps = keptHeights?.sublist(start, end);
       start = end;
 
       if (rows.isNotEmpty && gapY > 0) {
         rows.add(SizedBox(height: gapY));
       }
       // WindEqualHeightRow measures each cell with a real (loose-height) layout
-      // and re-lays it to at least the row max via a MIN height, instead of the
-      // intrinsic query IntrinsicHeight would run. That kept a `flex flex-col`
-      // cell clear of the "LayoutBuilder does not support returning intrinsic
-      // dimensions" assert (#139) back when it carried one, and the
-      // min (never tight) height leaves no residual RenderFlex overflow (#141).
+      // and re-lays it to the row max, instead of the intrinsic query
+      // IntrinsicHeight would run. That kept a `flex flex-col` cell clear of the
+      // "LayoutBuilder does not support returning intrinsic dimensions" assert
+      // (#139) back when it carried one, and the tight height comes from a MIN
+      // height pass, so it leaves no residual RenderFlex overflow (#141).
       rows.add(
         WindEqualHeightRow(
           spacing: gapX,
           columns: cols,
           spans: rowSpans,
+          keepsHeight: rowKeeps,
           children: rowChildren,
         ),
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
+    return WindStretchGridScope(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      ),
     );
   }
 

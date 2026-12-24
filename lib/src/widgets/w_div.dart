@@ -726,7 +726,9 @@ class WDiv extends StatelessWidget {
           return _flexOverflowScope(
             context: context,
             skipExpanded: singleIsMainAxisScrollable,
-            child: Column(
+            child: _column(
+              context: context,
+              ordered: [child!],
               mainAxisAlignment:
                   styles.mainAxisAlignment ?? MainAxisAlignment.start,
               crossAxisAlignment:
@@ -935,7 +937,7 @@ class WDiv extends StatelessWidget {
     // own extent to the box at layout time (see WindMainExtentProvider below),
     // with no LayoutBuilder. Only taken when a child actually carries `basis-*`,
     // so the common case is unwrapped.
-    final bool hasBasisChild = _anyChildHasBasis(gappedChildren);
+    final bool hasBasisChild = _anyChildHasBasis(gappedChildren, context);
     if (hasBasisChild) {
       // Resolve `basis-*` intrinsic-safely: fixed `basis-[Npx]` becomes a
       // SizedBox at build time; fractional `basis-1/2` becomes a
@@ -954,6 +956,7 @@ class WDiv extends StatelessWidget {
       final Widget flex = _composeFlex(
         styles: styles,
         isColumn: isColumn,
+        unsizedChildren: gappedChildren,
         basisChildren: resolvedChildren,
         flexSpacing: flexSpacing,
         effectiveMainAxisSize: effectiveMainAxisSize,
@@ -976,6 +979,7 @@ class WDiv extends StatelessWidget {
     return _composeFlex(
       styles: styles,
       isColumn: isColumn,
+      unsizedChildren: gappedChildren,
       basisChildren: gappedChildren,
       flexSpacing: flexSpacing,
       effectiveMainAxisSize: effectiveMainAxisSize,
@@ -993,6 +997,7 @@ class WDiv extends StatelessWidget {
   Widget _composeFlex({
     required WindStyle styles,
     required bool isColumn,
+    required List<Widget> unsizedChildren,
     required List<Widget> basisChildren,
     required double flexSpacing,
     required MainAxisSize effectiveMainAxisSize,
@@ -1050,9 +1055,13 @@ class WDiv extends StatelessWidget {
         // so a flex class that turns on would only take this wrapper off and
         // mount the child again.
         final bool holdsStretch = switch (child) {
-          WButton(:final className) => _leavesTheWidthToItsParent(className),
+          WButton(:final className) => _leavesTheWidthToItsParent(
+            className,
+            context,
+          ),
           WDiv(:final className) =>
-            isMainAxisScrollable && _leavesTheWidthToItsParent(className),
+            isMainAxisScrollable &&
+                _leavesTheWidthToItsParent(className, context),
           _ => false,
         };
         if (!isEligible && !holdsStretch) return child;
@@ -1067,7 +1076,9 @@ class WDiv extends StatelessWidget {
       return _flexOverflowScope(
         context: context,
         skipExpanded: isMainAxisScrollable,
-        child: Column(
+        child: _column(
+          context: context,
+          ordered: unsizedChildren,
           mainAxisAlignment:
               styles.mainAxisAlignment ?? MainAxisAlignment.start,
           // `WindCrossStretch` performs the stretch, so the Column itself never
@@ -1096,11 +1107,12 @@ class WDiv extends StatelessWidget {
                 switch (child) {
                   WText() => true,
                   WButton(:final className) =>
-                    stretchMaySwitch && _leavesTheWidthToItsParent(className),
+                    stretchMaySwitch &&
+                        _leavesTheWidthToItsParent(className, context),
                   WDiv(:final className) ||
                   WAnchor(child: WDiv(:final className)) =>
                     (stretchMaySwitch || !isMainAxisScrollable) &&
-                        _leavesTheWidthToItsParent(className) &&
+                        _leavesTheWidthToItsParent(className, context) &&
                         facts.switchesFlexInFlow,
                   WAnchor() => stretchMaySwitch || !isMainAxisScrollable,
                   _ => false,
@@ -1185,7 +1197,7 @@ class WDiv extends StatelessWidget {
         final bool fillsWidth =
             canExpandFullWidth &&
             childClassName != null &&
-            _hasBareFullWidth(childClassName) &&
+            _hasBareFullWidth(childClassName, context) &&
             !isHidden &&
             !_setsFixedWidth(child, context);
         // A code input would lose its State to any wrapper that comes and goes
@@ -1258,14 +1270,14 @@ class WDiv extends StatelessWidget {
         // A div whose every flex class waits for the pointer or the focus
         // never takes a share, and keeps the width of its content: wrapped,
         // a small hover control would take half the row from a long text.
-        if (child is WDiv && _flexesOnlyInteracting(child.className)) {
+        if (child is WDiv && _flexesOnlyInteracting(child.className, context)) {
           return child;
         }
         // Skip shrink-0 children (should not shrink, keep intrinsic size)
-        if (child is WDiv && _hasShrinkZero(child.className)) {
+        if (child is WDiv && _hasShrinkZero(child.className, context)) {
           return child;
         }
-        if (child is WText && _hasShrinkZero(child.className)) {
+        if (child is WText && _hasShrinkZero(child.className, context)) {
           return child;
         }
         final bool shares =
@@ -1322,6 +1334,88 @@ class WDiv extends StatelessWidget {
         ),
       );
     }
+  }
+
+  /// The `Column` of a `flex-col` over [children], the widgets made of
+  /// [ordered]: a [WindFlexColumn] where a child names `mt-auto`, and in every
+  /// column of an `items-stretch` grid cell, so that a flex child or an auto
+  /// margin that comes and goes there never changes the widget and remounts
+  /// its siblings.
+  Widget _column({
+    required BuildContext context,
+    required List<Widget> ordered,
+    required MainAxisAlignment mainAxisAlignment,
+    required CrossAxisAlignment crossAxisAlignment,
+    required MainAxisSize mainAxisSize,
+    required List<Widget> children,
+    TextBaseline? textBaseline,
+    VerticalDirection verticalDirection = VerticalDirection.down,
+    double spacing = 0,
+  }) {
+    final bool inStretchGrid = WindStretchGridScope.covers(context);
+    final bool mayPush = ordered.any(
+      (Widget child) => _mayHaveAutoTopMargin(child, context),
+    );
+    final Set<String>? inheritedStates = mayPush
+        ? WindAnchorStateProvider.restingOf(context)?.customStates
+        : null;
+    if (!inStretchGrid && !mayPush) {
+      return Column(
+        mainAxisAlignment: mainAxisAlignment,
+        crossAxisAlignment: crossAxisAlignment,
+        mainAxisSize: mainAxisSize,
+        textBaseline: textBaseline,
+        verticalDirection: verticalDirection,
+        spacing: spacing,
+        children: children,
+      );
+    }
+
+    return WindFlexColumn(
+      autoTopMargins: {
+        if (mayPush)
+          for (final (int i, Widget child) in ordered.indexed)
+            if (_hasAutoTopMargin(child, context, inheritedStates)) i,
+      },
+      growsNaturally: inStretchGrid,
+      mainAxisAlignment: mainAxisAlignment,
+      crossAxisAlignment: crossAxisAlignment,
+      mainAxisSize: mainAxisSize,
+      textBaseline: textBaseline,
+      verticalDirection: verticalDirection,
+      spacing: spacing,
+      children: children,
+    );
+  }
+
+  /// Whether [child] has an auto top margin in its `style`, or names `mt-auto`
+  /// under any prefix.
+  static bool _mayHaveAutoTopMargin(Widget child, BuildContext context) {
+    if (_claimStyle(child)?.marginTopAuto ?? false) return true;
+
+    return _factsOf(_claimClassName(child), context)?.mentionsAutoTopMargin ??
+        false;
+  }
+
+  /// Whether the top margin of [child] is auto now, and it is on screen.
+  static bool _hasAutoTopMargin(
+    Widget child,
+    BuildContext context,
+    Set<String>? inheritedStates,
+  ) {
+    if (!_mayHaveAutoTopMargin(child, context)) return false;
+    final WindStyle? baseStyle = _claimStyle(child);
+    final String? className = _claimClassName(child);
+    final WindStyle? style = className == null
+        ? baseStyle
+        : WindParser.parse(
+            className,
+            context,
+            baseStyle: baseStyle,
+            states: {...?_claimStates(child), ...?inheritedStates},
+          );
+
+    return style != null && style.marginTopAuto && !style.isHidden;
   }
 
   /// The key for a widget this div puts around [child] in a list of siblings,
@@ -1409,8 +1503,16 @@ class WDiv extends StatelessWidget {
   /// AND no shrink). Uses token-based matching to avoid false positives from
   /// substring matches (e.g. a hypothetical `no-shrink-0`). Matches both bare
   /// tokens and prefixed variants like `md:shrink-0` / `md:flex-none`.
-  static bool _hasShrinkZero(String? className) =>
-      className != null && WindClassFacts.of(className).neverShrinks;
+  static bool _hasShrinkZero(String? className, BuildContext context) =>
+      _factsOf(className, context)?.neverShrinks ?? false;
+
+  /// What the text of [className] names, its theme aliases expanded: an alias
+  /// for `flex-1` or `w-full` is laid out like the class it stands for.
+  static WindClassFacts? _factsOf(String? className, BuildContext context) {
+    final String? classes = wExpandThemeAliases(context, className);
+
+    return classes == null ? null : WindClassFacts.of(classes);
+  }
 
   /// Whether [child] leaves its share of a row that shrinks its children to
   /// its siblings, [status] being what its flex class does now.
@@ -1431,32 +1533,24 @@ class WDiv extends StatelessWidget {
     final String? className = _extractChildClassName(child);
     final bool keepsWidth =
         child is WDiv ||
-        (!clips &&
-            className != null &&
-            WindClassFacts.of(className).growsUnprefixed);
+        (!clips && (_factsOf(className, context)?.growsUnprefixed ?? false));
     if (!keepsWidth) return false;
 
     return switch (status) {
       WindFlexStatus.absolute => !_hasBareAbsolute(className, context),
-      WindFlexStatus.off => _hasShrinkZero(className),
+      WindFlexStatus.off => _hasShrinkZero(className, context),
       _ => false,
     };
   }
 
   /// Whether every flex class of [className] is behind `hover:`, `focus:` or
   /// `active:`.
-  static bool _flexesOnlyInteracting(String? className) =>
-      className != null && WindClassFacts.of(className).flexesOnlyInteracting;
+  static bool _flexesOnlyInteracting(String? className, BuildContext context) =>
+      _factsOf(className, context)?.flexesOnlyInteracting ?? false;
 
   /// Whether [child] names a flex class, on or off.
-  static bool _namesFlexClass(Widget child, BuildContext context) {
-    final String? className = wExpandThemeAliases(
-      context,
-      _claimClassName(child),
-    );
-
-    return className != null && WindClassFacts.of(className).selfWrapsInFlex;
-  }
+  static bool _namesFlexClass(Widget child, BuildContext context) =>
+      _factsOf(_claimClassName(child), context)?.selfWrapsInFlex ?? false;
 
   /// Whether [child] names a flex class beside a prefix, which may switch it,
   /// and is no child that [slots] leaves out.
@@ -1465,30 +1559,22 @@ class WDiv extends StatelessWidget {
     BuildContext context, {
     required bool Function(Widget child, WindClassFacts facts) slots,
   }) {
-    final String? className = wExpandThemeAliases(
-      context,
-      _claimClassName(child),
-    );
-    if (className == null) return false;
-    final WindClassFacts facts = WindClassFacts.of(className);
+    final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
+    if (facts == null) return false;
 
     return facts.selfWrapsInFlex && facts.switchesFlex && slots(child, facts);
   }
 
   /// Whether this column names an `items-*` beside a prefix, which may turn
   /// the stretch of its children on or off.
-  bool _namesItemsUnderPrefix(BuildContext context) {
-    final String? classes = wExpandThemeAliases(context, className);
-
-    return classes != null && WindClassFacts.of(classes).alignsItemsUnderPrefix;
-  }
+  bool _namesItemsUnderPrefix(BuildContext context) =>
+      _factsOf(className, context)?.alignsItemsUnderPrefix ?? false;
 
   /// Whether this row names a `justify-*` that spreads its children, on now or
   /// not.
   bool _namesSpread(BuildContext context) {
-    final String? classes = wExpandThemeAliases(context, className);
-    if (classes == null) return false;
-    final WindClassFacts facts = WindClassFacts.of(classes);
+    final WindClassFacts? facts = _factsOf(className, context);
+    if (facts == null) return false;
 
     return facts.spreadsUnderPrefix || facts.spreadsUnprefixed;
   }
@@ -1507,7 +1593,7 @@ class WDiv extends StatelessWidget {
   ) {
     final className = _extractChildClassName(child);
     if (className == null || className.isEmpty) return null;
-    if (!WindClassFacts.of(className).mentionsBasis) return null;
+    if (!_factsOf(className, context)!.mentionsBasis) return null;
     final states = _extractChildStates(child);
     final styles = WindParser.parse(className, context, states: states);
     if (styles.basisFactor == null && styles.basisSize == null) return null;
@@ -1516,15 +1602,12 @@ class WDiv extends StatelessWidget {
 
   /// Whether any direct flex child carries a `basis-*` token. Cheap pre-check
   /// (substring) so the common no-basis case skips the extent-provider wrap.
-  static bool _anyChildHasBasis(List<Widget> children) {
-    for (final child in children) {
-      final className = _extractChildClassName(child);
-      if (className != null && WindClassFacts.of(className).mentionsBasis) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static bool _anyChildHasBasis(List<Widget> children, BuildContext context) =>
+      children.any(
+        (Widget child) =>
+            _factsOf(_extractChildClassName(child), context)?.mentionsBasis ??
+            false,
+      );
 
   /// Applies `basis-*` main-axis sizing to direct flex children. Each
   /// basis-bearing Wind child is wrapped in a fixed-size `SizedBox` along the
@@ -1576,8 +1659,8 @@ class WDiv extends StatelessWidget {
   /// `SizedBox`. Prefix-agnostic token scan: `hover:w-32` and `md:max-w-sm`
   /// count too, because a state-conditional width must still disable the
   /// stretch wrap (a parse without those states active would miss them).
-  static bool _hasExplicitCrossWidth(String? className) =>
-      className != null && WindClassFacts.of(className).setsCrossWidth;
+  static bool _hasExplicitCrossWidth(String? className, BuildContext context) =>
+      _factsOf(className, context)?.setsCrossWidth ?? false;
 
   /// Whether a column child qualifies for smart cross-axis stretch: it must be
   /// a `WDiv`, must NOT already control its cross-axis width, must NOT have a
@@ -1621,7 +1704,7 @@ class WDiv extends StatelessWidget {
       WButton(:final className) ||
       WAnchor(
         child: WDiv(:final className),
-      ) => _leavesTheWidthToItsParent(className),
+      ) => _leavesTheWidthToItsParent(className, context),
       WAnchor() => true,
       _ => false,
     };
@@ -1638,9 +1721,12 @@ class WDiv extends StatelessWidget {
   }
 
   /// Whether [className] sets no cross-axis width and does not leave the flow.
-  static bool _leavesTheWidthToItsParent(String? className) =>
-      !_hasExplicitCrossWidth(className) &&
-      (className == null || !WindClassFacts.of(className).isAbsolute);
+  static bool _leavesTheWidthToItsParent(
+    String? className,
+    BuildContext context,
+  ) =>
+      !_hasExplicitCrossWidth(className, context) &&
+      !(_factsOf(className, context)?.isAbsolute ?? false);
 
   /// Whether the column stretches its text leaf [text], or null when the text
   /// names no alignment and [_alignsTextAway] decides.
@@ -1653,7 +1739,7 @@ class WDiv extends StatelessWidget {
   static bool? _stretchesText(WText text, BuildContext context) {
     final String? className = wExpandThemeAliases(context, text.className);
     final WindStyle? style = text.style;
-    if (!_leavesTheWidthToItsParent(className) ||
+    if (!_leavesTheWidthToItsParent(className, context) ||
         (style != null && _styleHoldsWidth(style)) ||
         (wFlexIsOn(context, text) ?? false)) {
       return false;
@@ -1736,7 +1822,8 @@ class WDiv extends StatelessWidget {
   /// as on for a flex class under any prefix: it may wrap itself, and a second
   /// wrapper around it throws "Incorrect use of ParentDataWidget".
   static bool _flexIsOn(Widget child, String className, BuildContext context) =>
-      wFlexIsOn(context, child) ?? WindClassFacts.of(className).selfWrapsInFlex;
+      wFlexIsOn(context, child) ??
+      _factsOf(className, context)!.selfWrapsInFlex;
 
   /// Whether [child] may put a flex wrapper on itself that the row cannot see:
   /// a widget of the app, a `Builder`, a `Spacer`.
@@ -1759,7 +1846,7 @@ class WDiv extends StatelessWidget {
     BuildContext context,
   ) => switch (child) {
     WButton() => false,
-    WInput() => WindClassFacts.of(className).selfWrapsInFlex,
+    WInput() => _factsOf(className, context)!.selfWrapsInFlex,
     _ => _flexIsOn(child, className, context),
   };
 
@@ -1770,15 +1857,12 @@ class WDiv extends StatelessWidget {
   /// unbounded main axis. A prefixed `md:w-full` is deliberately excluded: it is
   /// conditional, so wrapping it in `Expanded` unconditionally would break the
   /// responsive intent at breakpoints where it does not apply.
-  static bool _hasBareFullWidth(String? className) =>
-      className != null && WindClassFacts.of(className).hasBareFullWidth;
+  static bool _hasBareFullWidth(String? className, BuildContext context) =>
+      _factsOf(className, context)?.hasBareFullWidth ?? false;
 
   /// Whether [className] carries a bare (unprefixed) `absolute` token.
-  static bool _hasBareAbsolute(String? className, BuildContext context) {
-    final String? classes = wExpandThemeAliases(context, className);
-
-    return classes != null && WindClassFacts.of(classes).hasBareAbsolute;
-  }
+  static bool _hasBareAbsolute(String? className, BuildContext context) =>
+      _factsOf(className, context)?.hasBareAbsolute ?? false;
 
   /// Whether a later class gives [child] a fixed width over its bare `w-full`
   /// (`w-full md:w-32` from `md` on), which a share of the row would override.
@@ -1796,11 +1880,9 @@ class WDiv extends StatelessWidget {
         WindParser.parse(className, context, states: states).width != null;
 
     return fixedWith(states) &&
-        WindClassFacts.of(wExpandThemeAliases(context, className)!)
-            .stateWidthFractions
-            .every(
-              (Set<String> prefixes) => fixedWith({...?states, ...prefixes}),
-            );
+        _factsOf(className, context)!.stateWidthFractions.every(
+          (Set<String> prefixes) => fixedWith({...?states, ...prefixes}),
+        );
   }
 
   /// Whether [child] takes a share of the row's free space.
@@ -1836,7 +1918,7 @@ class WDiv extends StatelessWidget {
     final String? className = _claimClassName(child);
     if (className == null || className.isEmpty) return false;
 
-    final WindClassFacts facts = WindClassFacts.of(className);
+    final WindClassFacts facts = _factsOf(className, context)!;
     if (facts.growsUnprefixed) {
       return (readsText && child is! WAnchor) ||
           _flexIsOn(child, className, context);
@@ -1853,12 +1935,8 @@ class WDiv extends StatelessWidget {
 
   /// Whether a prefix can end the claim of [child] ([_claimsGrowShare]).
   static bool _claimMayEnd(Widget child, BuildContext context) {
-    final String? className = wExpandThemeAliases(
-      context,
-      _claimClassName(child),
-    );
-    if (className == null) return false;
-    final WindClassFacts facts = WindClassFacts.of(className);
+    final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
+    if (facts == null) return false;
 
     return facts.selfWrapsInFlex
         ? facts.growsUnprefixed && facts.switchesFlex
@@ -1871,6 +1949,24 @@ class WDiv extends StatelessWidget {
       className,
     WAnchor() => null,
     _ => _extractChildClassName(child),
+  };
+
+  /// The explicit `style` of [child], read where [_claimClassName] reads.
+  static WindStyle? _claimStyle(Widget child) => switch (child) {
+    WAnchor(child: WDiv(:final style) || WText(:final style)) => style,
+    WAnchor() => null,
+    _ => _extractChildStyle(child),
+  };
+
+  /// The explicit `states` of [child], with those of the `WDiv` or `WText`
+  /// inside a `WAnchor`.
+  static Set<String>? _claimStates(Widget child) => switch (child) {
+    WAnchor(
+      :final states,
+      child: WDiv(states: final own) || WText(states: final own),
+    ) =>
+      {...?states, ...?own},
+    _ => _extractChildStates(child),
   };
 
   /// Extracts `className` from any Wind widget via dynamic access.
@@ -1921,10 +2017,10 @@ class WDiv extends StatelessWidget {
   /// Cheap pre-check: does this className contain an `order-` token? Avoids
   /// the full `WindParser.parse` round-trip for the common case where no
   /// children opt into `order-*`.
-  static bool _classNameMentionsOrder(String? className) {
-    if (className == null || className.isEmpty) return false;
-    return WindClassFacts.of(className).mentionsOrder;
-  }
+  static bool _classNameMentionsOrder(
+    String? className,
+    BuildContext context,
+  ) => _factsOf(className, context)?.mentionsOrder ?? false;
 
   /// Single-pass resolution: returns the child list, stable-sorted by any
   /// `order-*` class on its children. Each child's className is parsed at
@@ -1941,7 +2037,7 @@ class WDiv extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       final child = children[i];
       final className = _extractChildClassName(child);
-      if (!_classNameMentionsOrder(className)) continue;
+      if (!_classNameMentionsOrder(className, context)) continue;
       final states = _extractChildStates(child);
       final styles = WindParser.parse(className!, context, states: states);
       final order = styles.order ?? 0;
@@ -2124,9 +2220,16 @@ class WDiv extends StatelessWidget {
     // `items-stretch` opts into equal-height rows (CSS Grid's default
     // `align-items: stretch`). The default Wrap path sizes each cell to its own
     // content, so a taller cell leaves its row ragged. Build a Column of
-    // IntrinsicHeight Rows instead, so every cell in a row matches the tallest.
+    // equal-height rows instead, so every cell in a row matches the tallest.
     if (styles.crossAxisAlignment == CrossAxisAlignment.stretch) {
-      return _buildStretchGrid(cols, gapX, gapY, spans, logger);
+      return _buildStretchGrid(
+        cols,
+        gapX,
+        gapY,
+        spans,
+        _resolveKeptHeights(context),
+        logger,
+      );
     }
 
     logger.setCoreWidget(
@@ -2237,6 +2340,44 @@ class WDiv extends StatelessWidget {
     return spans;
   }
 
+  /// Which cells of an `items-stretch` grid have a height of their own (`h-10`,
+  /// `size-8`, `h-screen`), which CSS does not stretch; null when none does.
+  /// A cell that places itself with `self-start`, `self-center` or `self-end`
+  /// is not listed, since its own wrapper takes the row's height and aligns it
+  /// there. A share of the row (`h-full`) is no height of its own.
+  ///
+  /// The `className`, `style` and `states` are read from the `WDiv` or `WText`
+  /// inside a `WAnchor` where the cell is one.
+  List<bool>? _resolveKeptHeights(BuildContext context) {
+    final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
+      context,
+    )?.customStates;
+    List<bool>? kept;
+    for (var i = 0; i < children!.length; i++) {
+      final className = _claimClassName(children![i]);
+      final baseStyle = _claimStyle(children![i]);
+      WindStyle? style = baseStyle;
+      if (_factsOf(className, context)?.mentionsHeight ?? false) {
+        style = WindParser.parse(
+          className!,
+          context,
+          baseStyle: baseStyle,
+          states: {...?_claimStates(children![i]), ...?inheritedStates},
+        );
+      }
+      if (style?.height == null) continue;
+      if (style!.alignSelf
+          case WindSelfPlacement.start ||
+              WindSelfPlacement.center ||
+              WindSelfPlacement.end) {
+        continue;
+      }
+      kept ??= List<bool>.filled(children!.length, false);
+      kept[i] = true;
+    }
+    return kept;
+  }
+
   /// Width of a cell spanning [span] of [cols] columns. A full-row span takes
   /// [availableWidth] exactly: rebuilding it from `cols * itemWidth + gaps`
   /// could land a hair over and make the Wrap push the cell onto its own line,
@@ -2260,10 +2401,11 @@ class WDiv extends StatelessWidget {
   ///
   /// A `Column` of [WindEqualHeightRow]s, up to `cols` columns per row. Each
   /// row lays its cells out for real (a loose-height pass to measure the
-  /// tallest, then a re-layout to at least that height via a min constraint)
-  /// and gives each its `spans` of the column grid, so every cell matches the
-  /// row's tallest. Rows pack greedily: a cell whose span does not fit the
-  /// remaining columns starts the next row, as `Wrap` does. A short row keeps
+  /// tallest, a re-layout to at least that height, then one to at least the
+  /// settled height) and gives each its `spans` of the column grid, so every
+  /// cell, and its box, matches the row's tallest. A cell of [keptHeights]
+  /// stays as tall as it is. Rows pack greedily: a cell whose span does not fit
+  /// the remaining columns starts the next row, as `Wrap` does. A short row keeps
   /// its columns aligned through `columns`, with no blank padding cells.
   ///
   /// Because the row uses real layout rather than the intrinsic protocol, cells
@@ -2277,6 +2419,7 @@ class WDiv extends StatelessWidget {
     double gapX,
     double gapY,
     List<int>? spans,
+    List<bool>? keptHeights,
     WindLogger logger,
   ) {
     logger.setCoreWidget(
@@ -2298,31 +2441,35 @@ class WDiv extends StatelessWidget {
       }
       final rowChildren = items.sublist(start, end);
       final rowSpans = spans?.sublist(start, end);
+      final rowKeeps = keptHeights?.sublist(start, end);
       start = end;
 
       if (rows.isNotEmpty && gapY > 0) {
         rows.add(SizedBox(height: gapY));
       }
       // WindEqualHeightRow measures each cell with a real (loose-height) layout
-      // and re-lays it to at least the row max via a MIN height, instead of the
-      // intrinsic query IntrinsicHeight would run. That kept a `flex flex-col`
-      // cell clear of the "LayoutBuilder does not support returning intrinsic
-      // dimensions" assert (#139) back when it carried one, and the
-      // min (never tight) height leaves no residual RenderFlex overflow (#141).
+      // and re-lays it to the row max, instead of the intrinsic query
+      // IntrinsicHeight would run. That kept a `flex flex-col` cell clear of the
+      // "LayoutBuilder does not support returning intrinsic dimensions" assert
+      // (#139) back when it carried one, and every pass gives a MIN height, never
+      // a tight one, so it leaves no residual RenderFlex overflow (#141).
       rows.add(
         WindEqualHeightRow(
           spacing: gapX,
           columns: cols,
           spans: rowSpans,
+          keepsHeight: rowKeeps,
           children: rowChildren,
         ),
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
+    return WindStretchGridScope(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      ),
     );
   }
 

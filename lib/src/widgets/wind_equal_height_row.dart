@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show listEquals;
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -19,7 +21,8 @@ import 'package:flutter/widgets.dart';
 /// flex-col` cell stretches without asserting; and because a cell is never
 /// forced BELOW its own content height, a stretched cell leaves no residual
 /// `RenderFlex overflowed` warning the way a tight re-lay could on fractional
-/// (sub-pixel) content (issue #141).
+/// (sub-pixel) content (issue #141). A child flagged in [keepsHeight] sets its
+/// own height and is never stretched.
 ///
 /// The incoming width is split into [columns] equal columns, each
 /// `(maxWidth - spacing * (columns - 1)) / columns` wide, and each child spans
@@ -41,11 +44,17 @@ class WindEqualHeightRow extends MultiChildRenderObjectWidget {
   /// for every child.
   final List<int>? spans;
 
+  /// Whether each child has a height of its own, one entry per child. Such a
+  /// child stays as tall as it is, at the top of the row. Defaults to false for
+  /// every child.
+  final List<bool>? keepsHeight;
+
   const WindEqualHeightRow({
     super.key,
     this.spacing = 0,
     this.columns,
     this.spans,
+    this.keepsHeight,
     required super.children,
   }) : assert(
          spacing >= 0 && spacing < double.infinity,
@@ -58,7 +67,12 @@ class WindEqualHeightRow extends MultiChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderEqualHeightRow(spacing: spacing, columns: columns, spans: spans);
+      _RenderEqualHeightRow(
+        spacing: spacing,
+        columns: columns,
+        spans: spans,
+        keepsHeight: keepsHeight,
+      );
 
   @override
   void updateRenderObject(
@@ -68,7 +82,8 @@ class WindEqualHeightRow extends MultiChildRenderObjectWidget {
     (renderObject as _RenderEqualHeightRow)
       ..spacing = spacing
       ..columns = columns
-      ..spans = spans;
+      ..spans = spans
+      ..keepsHeight = keepsHeight;
   }
 }
 
@@ -82,6 +97,7 @@ class _RenderEqualHeightRow extends RenderBox
     required this._spacing,
     required this._columns,
     required this._spans,
+    required this._keepsHeight,
   });
 
   double _spacing;
@@ -110,6 +126,13 @@ class _RenderEqualHeightRow extends RenderBox
   set spans(List<int>? value) {
     if (listEquals(value, _spans)) return;
     _spans = value;
+    markNeedsLayout();
+  }
+
+  List<bool>? _keepsHeight;
+  set keepsHeight(List<bool>? value) {
+    if (listEquals(value, _keepsHeight)) return;
+    _keepsHeight = value;
     markNeedsLayout();
   }
 
@@ -201,14 +224,9 @@ class _RenderEqualHeightRow extends RenderBox
     index = 0;
     child = firstChild;
     while (child != null) {
-      final double cellWidth = _cellWidth(index++, unit, columns);
+      final double cellWidth = _cellWidth(index, unit, columns);
       child.layout(
-        BoxConstraints(
-          minWidth: cellWidth,
-          maxWidth: cellWidth,
-          minHeight: target,
-          maxHeight: constraints.maxHeight,
-        ),
+        _cellConstraints(index++, cellWidth, target),
         parentUsesSize: true,
       );
       if (child.size.height > rowHeight) rowHeight = child.size.height;
@@ -223,14 +241,9 @@ class _RenderEqualHeightRow extends RenderBox
     index = 0;
     child = firstChild;
     while (child != null) {
-      final double cellWidth = _cellWidth(index++, unit, columns);
+      final double cellWidth = _cellWidth(index, unit, columns);
       child.layout(
-        BoxConstraints(
-          minWidth: cellWidth,
-          maxWidth: cellWidth,
-          minHeight: rowHeight,
-          maxHeight: constraints.maxHeight,
-        ),
+        _cellConstraints(index++, cellWidth, rowHeight),
         parentUsesSize: true,
       );
       (child.parentData as _EqualHeightParentData).offset = Offset(dx, 0);
@@ -244,6 +257,16 @@ class _RenderEqualHeightRow extends RenderBox
     size = constraints.constrain(Size(width, rowHeight));
   }
 
+  /// The constraints of the cell at [index] in the passes that stretch it to
+  /// [minHeight]. A cell that keeps its own height stays loose.
+  BoxConstraints _cellConstraints(int index, double width, double minHeight) =>
+      BoxConstraints(
+        minWidth: width,
+        maxWidth: width,
+        minHeight: (_keepsHeight?[index] ?? false) ? 0 : minHeight,
+        maxHeight: constraints.maxHeight,
+      );
+
   @override
   void paint(PaintingContext context, Offset offset) =>
       defaultPaint(context, offset);
@@ -251,6 +274,251 @@ class _RenderEqualHeightRow extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+}
+
+/// Marks everything under an `items-stretch` grid, whose cells get the row's
+/// height: a flex column there is built as a [WindFlexColumn].
+class WindStretchGridScope extends InheritedWidget {
+  const WindStretchGridScope({super.key, required super.child});
+
+  /// Whether [context] is under such a grid.
+  static bool covers(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<WindStretchGridScope>() != null;
+
+  @override
+  bool updateShouldNotify(WindStretchGridScope oldWidget) => false;
+}
+
+/// A [Column] with the two parts of a CSS flex column that `RenderFlex` lacks.
+///
+/// The children at [autoTopMargins] (`mt-auto`) get the free height above
+/// them, before `justify-content` is applied. With [growsNaturally], a column
+/// with no bounded height takes the height of its content, or the minimum it
+/// is given, and shares what is left among its `flex-1` children, instead of
+/// asserting on a share of an unbounded height.
+class WindFlexColumn extends Column {
+  const WindFlexColumn({
+    super.key,
+    super.mainAxisAlignment,
+    super.mainAxisSize,
+    super.crossAxisAlignment,
+    super.verticalDirection,
+    super.textBaseline,
+    super.spacing,
+    super.children,
+    required this.autoTopMargins,
+    required this.growsNaturally,
+  });
+
+  /// Indices into [children] of the children with an auto top margin.
+  final Set<int> autoTopMargins;
+
+  /// Whether a `flex-1` child is sized this way when the column has no bounded
+  /// height.
+  final bool growsNaturally;
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _RenderFlexColumn(
+    autoTopMargins: autoTopMargins,
+    growsNaturally: growsNaturally,
+    mainAxisAlignment: mainAxisAlignment,
+    mainAxisSize: mainAxisSize,
+    crossAxisAlignment: crossAxisAlignment,
+    textDirection: getEffectiveTextDirection(context),
+    verticalDirection: verticalDirection,
+    textBaseline: textBaseline,
+    spacing: spacing,
+  );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderFlex renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderFlexColumn)
+      ..autoTopMargins = autoTopMargins
+      ..growsNaturally = growsNaturally;
+  }
+}
+
+class _RenderFlexColumn extends RenderFlex {
+  _RenderFlexColumn({
+    required this._autoTopMargins,
+    required this._growsNaturally,
+    super.mainAxisAlignment,
+    super.mainAxisSize,
+    super.crossAxisAlignment,
+    super.textDirection,
+    super.verticalDirection,
+    super.textBaseline,
+    super.spacing,
+  }) : super(direction: Axis.vertical);
+
+  Set<int> _autoTopMargins;
+  set autoTopMargins(Set<int> value) {
+    if (setEquals(value, _autoTopMargins)) return;
+    _autoTopMargins = value;
+    markNeedsLayout();
+  }
+
+  bool _growsNaturally;
+  set growsNaturally(bool value) {
+    if (value == _growsNaturally) return;
+    _growsNaturally = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    if (_growsNaturally && !constraints.hasBoundedHeight) {
+      _layoutUnbounded();
+    } else {
+      super.performLayout();
+    }
+    if (_autoTopMargins.isEmpty) return;
+    final double free = size.height - _contentHeight((child) => child.size);
+    if (free > 0) _placeFromTop(free);
+  }
+
+  /// Without this a dry layout of a `flex-1` child under an unbounded height
+  /// asserts, as `RenderFlex` cannot share what it was never given.
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    if (!_growsNaturally || constraints.hasBoundedHeight) {
+      return super.computeDryLayout(constraints);
+    }
+
+    final Map<RenderBox, int> flexes = _takeGrowingFlexes();
+    final Size content = super.computeDryLayout(constraints);
+    if (flexes.isEmpty) return content;
+    _restoreFlexes(flexes);
+
+    final BoxConstraints natural =
+        crossAxisAlignment == CrossAxisAlignment.stretch
+        ? BoxConstraints.tightFor(width: constraints.maxWidth)
+        : BoxConstraints(maxWidth: constraints.maxWidth);
+
+    return _grownSize(
+      constraints,
+      content,
+      flexes,
+      (child) => child.getDryLayout(natural),
+    );
+  }
+
+  /// Lays the growing children out as ordinary ones to find their content
+  /// height, sizes the column so every share holds its content (as CSS and
+  /// Flutter's own intrinsic height do), then gives each its share.
+  void _layoutUnbounded() {
+    final Map<RenderBox, int> flexes = _takeGrowingFlexes();
+    super.performLayout();
+    if (flexes.isEmpty) return;
+    _restoreFlexes(flexes);
+    size = _grownSize(constraints, size, flexes, (child) => child.size);
+
+    // Only a minimum height, never a maximum: a tight box, as `w-full` or
+    // `items-stretch` would make it, is a relayout boundary, and content growing
+    // inside it later would not measure the column, and the row, again.
+    final double totalFlex = flexes.values.fold(0, (a, b) => a + b);
+    final double unit =
+        (size.height - _fixedHeight(flexes, (child) => child.size)) / totalFlex;
+    final double minWidth = crossAxisAlignment == CrossAxisAlignment.stretch
+        ? constraints.maxWidth
+        : 0;
+    flexes.forEach((RenderBox child, int flex) {
+      child.layout(
+        BoxConstraints(
+          minWidth: minWidth,
+          maxWidth: constraints.maxWidth,
+          minHeight: unit * flex,
+        ),
+        parentUsesSize: true,
+      );
+    });
+    _placeFromTop(0);
+  }
+
+  /// Makes the `flex-1` children ordinary ones for a pass at their content
+  /// height and returns their flex factors for [_restoreFlexes].
+  Map<RenderBox, int> _takeGrowingFlexes() {
+    final Map<RenderBox, int> flexes = {};
+    for (final RenderBox child in getChildrenAsList()) {
+      final FlexParentData data = child.parentData! as FlexParentData;
+      // A loose child (`shrink`) takes its content height as it stands.
+      if ((data.flex ?? 0) == 0 || data.fit == FlexFit.loose) continue;
+      flexes[child] = data.flex!;
+      data.flex = 0;
+    }
+    return flexes;
+  }
+
+  void _restoreFlexes(Map<RenderBox, int> flexes) {
+    flexes.forEach(
+      (RenderBox child, int flex) =>
+          (child.parentData! as FlexParentData).flex = flex,
+    );
+  }
+
+  /// [content], grown until every share of [flexes] holds the content of its
+  /// child. [sizeOf] is the natural size of a child, real or dry.
+  Size _grownSize(
+    BoxConstraints constraints,
+    Size content,
+    Map<RenderBox, int> flexes,
+    Size Function(RenderBox child) sizeOf,
+  ) {
+    double totalFlex = 0;
+    double natural = 0;
+    flexes.forEach((RenderBox child, int flex) {
+      totalFlex += flex;
+      natural = math.max(natural, sizeOf(child).height / flex);
+    });
+
+    return constraints.constrain(
+      Size(
+        content.width,
+        math.max(
+          content.height,
+          _fixedHeight(flexes, sizeOf) + natural * totalFlex,
+        ),
+      ),
+    );
+  }
+
+  /// The height of everything but the [flexes] children, gaps included.
+  double _fixedHeight(
+    Map<RenderBox, int> flexes,
+    Size Function(RenderBox child) sizeOf,
+  ) =>
+      _contentHeight(sizeOf) -
+      flexes.keys.fold<double>(
+        0,
+        (double total, RenderBox child) => total + sizeOf(child).height,
+      );
+
+  /// Places the children top to bottom, with [free] height in equal parts above
+  /// the auto margins. Both callers have used up the rest of the height, so
+  /// `justify-content` has nothing left to place.
+  void _placeFromTop(double free) {
+    final List<RenderBox> children = getChildrenAsList();
+    final bool reversed = verticalDirection == VerticalDirection.up;
+    double y = 0;
+    for (int i = 0; i < children.length; i++) {
+      final int index = reversed ? children.length - 1 - i : i;
+      final RenderBox child = children[index];
+      if (_autoTopMargins.contains(index)) y += free / _autoTopMargins.length;
+      final FlexParentData data = child.parentData! as FlexParentData;
+      data.offset = Offset(data.offset.dx, y);
+      y += child.size.height + spacing;
+    }
+  }
+
+  double _contentHeight(Size Function(RenderBox child) sizeOf) =>
+      getChildrenAsList().fold(
+        spacing * math.max(0, childCount - 1),
+        (double total, RenderBox child) => total + sizeOf(child).height,
+      );
 }
 
 /// Stretches its child to the enclosing column's cross-axis (width) when that

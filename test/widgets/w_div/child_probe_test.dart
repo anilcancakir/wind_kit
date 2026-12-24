@@ -48,7 +48,8 @@ void main() {
 
   for (final (String className, Widget child, Set<Symbol> missing) in [
     ('flex flex-row w-full', const _Plain(), {#className}),
-    ('flex flex-col', const _Plain(), {#className}),
+    // A column looks for `mt-auto` in the `style` too.
+    ('flex flex-col', const _Plain(), {#className, #style}),
     ('grid grid-cols-2', const _Plain(), {#className, #style}),
     ('relative', const _Plain(), {#className}),
     ('relative', const _Classed(), {#states}),

@@ -95,6 +95,32 @@ WDiv(
 )
 ```
 
+### Pushing to the Bottom
+
+Use `mt-auto` on a child of a `flex flex-col` to give it the free height above it, so the child and everything after it sit at the bottom. Several `mt-auto` children share the height equally, and `justify-*` has nothing left to place. It needs a column with free height: one with a height (`h-40`, `h-full`, `min-h-*`, `flex-1`) or a cell of an [`items-stretch` grid](grid.md#equal-height-rows).
+
+```dart
+WDiv(
+  className: 'flex flex-col h-40',
+  children: [
+    WText('Title'),
+    WText('Price', className: 'mt-auto'),
+  ],
+)
+```
+
+> [!NOTE]
+> Only the top margin has `auto` (`mb-auto`, `ml-auto`, `mr-auto` and `my-auto` set nothing), and only in a column: `mt-auto` in a `flex-row` does not move the child. A later `mt-{value}` or `m-{value}` replaces it.
+
+> [!NOTE]
+> The column reads `mt-auto` from the `className` or `style` of its direct child (of the `WDiv` or `WText` inside a `WAnchor`). On the root of your app's own widget it is not read: put it on a `WDiv` around the widget.
+
+> [!NOTE]
+> In a `relative` column `mt-auto` does nothing, and nor does `justify-between`: the positioning layer gives the column no minimum height, so it shrinks to its content. On a column with a height, add `axis-max` (`relative flex flex-col h-40 axis-max`). A stretched grid cell has no height of its own to fill, so keep `relative` off a cell that uses `mt-auto`.
+
+> [!NOTE]
+> A column that scrolls (`overflow-y-auto`, `overflow-y-scroll`) has no free height, so `mt-auto` does nothing in it. Scroll the body alone and keep the footer beside it: a `flex flex-col` with a height, a `flex-1 overflow-y-auto` child and the footer after it.
+
 <a name="responsive-design"></a>
 ## Responsive Design
 

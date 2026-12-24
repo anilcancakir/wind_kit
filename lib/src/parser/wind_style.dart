@@ -99,6 +99,10 @@ class WindStyle {
   /// Whether horizontal margin is auto (mx-auto) for centering
   final bool marginXAuto;
 
+  /// Whether the top margin is auto (mt-auto): in a flex column the free
+  /// height goes above the element.
+  final bool marginTopAuto;
+
   /// Flex direction for flex display type e.g., flex-row, flex-col
   final Axis? flexDirection;
 
@@ -379,6 +383,7 @@ class WindStyle {
     this.paddingFraction,
     this.margin,
     this.marginXAuto = false,
+    this.marginTopAuto = false,
     this.flexDirection,
     this.mainAxisAlignment,
     this.crossAxisAlignment,
@@ -473,6 +478,7 @@ class WindStyle {
     EdgeInsets? paddingFraction,
     EdgeInsets? margin,
     bool? marginXAuto,
+    bool? marginTopAuto,
     Axis? flexDirection,
     MainAxisAlignment? mainAxisAlignment,
     CrossAxisAlignment? crossAxisAlignment,
@@ -589,6 +595,7 @@ class WindStyle {
       paddingFraction: replacesPadding ? paddingFraction : this.paddingFraction,
       margin: margin ?? this.margin,
       marginXAuto: marginXAuto ?? this.marginXAuto,
+      marginTopAuto: marginTopAuto ?? this.marginTopAuto,
       flexDirection: flexDirection ?? this.flexDirection,
       mainAxisAlignment: mainAxisAlignment ?? this.mainAxisAlignment,
       crossAxisAlignment: crossAxisAlignment ?? this.crossAxisAlignment,
@@ -710,6 +717,7 @@ class WindStyle {
           paddingFraction == other.paddingFraction &&
           margin == other.margin &&
           marginXAuto == other.marginXAuto &&
+          marginTopAuto == other.marginTopAuto &&
           flexDirection == other.flexDirection &&
           mainAxisAlignment == other.mainAxisAlignment &&
           crossAxisAlignment == other.crossAxisAlignment &&
@@ -798,6 +806,7 @@ class WindStyle {
       paddingFraction.hashCode ^
       margin.hashCode ^
       marginXAuto.hashCode ^
+      marginTopAuto.hashCode ^
       flexDirection.hashCode ^
       mainAxisAlignment.hashCode ^
       crossAxisAlignment.hashCode ^
@@ -1036,6 +1045,7 @@ class WindStyle {
         'paddingFraction: $paddingFraction, '
         'margin: $margin, '
         'marginXAuto: $marginXAuto, '
+        'marginTopAuto: $marginTopAuto, '
         'flexDirection: $flexDirection, '
         'mainAxisAlignment: $mainAxisAlignment, '
         'crossAxisAlignment: $crossAxisAlignment, '

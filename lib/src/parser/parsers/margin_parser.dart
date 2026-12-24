@@ -12,7 +12,8 @@ import 'wind_parser_interface.dart';
 /// - **All Sides:** `m-{value}`, `m-[{arbitrary}]`
 /// - **Axis:** `mx-{value}` (horizontal), `my-{value}` (vertical)
 /// - **Sides:** `mt-` (top), `mr-` (right), `mb-` (bottom), `ml-` (left)
-/// - **Special:** `mx-auto` (horizontal centering)
+/// - **Special:** `mx-auto` (horizontal centering), `mt-auto` (takes the free
+///   height above the element in a flex column)
 ///
 /// ### Values:
 /// - **Theme:** `m-4`, `mx-2`, `my-1/2` (fractions supported)
@@ -65,6 +66,7 @@ class MarginParser implements WindParserInterface {
     double? mLeft;
     double? mRight;
     bool? marginXAuto;
+    bool? marginTopAuto;
 
     for (var i = classes.length - 1; i >= 0; i--) {
       final className = classes[i];
@@ -72,6 +74,13 @@ class MarginParser implements WindParserInterface {
       // Handle mx-auto specially
       if (className == 'mx-auto') {
         marginXAuto ??= true;
+        continue;
+      }
+
+      // A zero top margin the flex column fills; a later `mt-4` wins over it.
+      if (className == 'mt-auto') {
+        marginTopAuto ??= mTop == null;
+        mTop ??= 0;
         continue;
       }
 
@@ -93,7 +102,7 @@ class MarginParser implements WindParserInterface {
         root = match.namedGroup('root')!;
         final valueKey = match.namedGroup('value')!; // "4", "1/2"
 
-        // Skip 'auto' value - it's handled by mx-auto
+        // `mx-auto` and `mt-auto` are handled above; no other side has one.
         if (valueKey == 'auto') continue;
 
         // Use `tryGetSpacing` so an unknown token (e.g. `m-foo`) is dropped
@@ -141,7 +150,8 @@ class MarginParser implements WindParserInterface {
         mBottom != null ||
         mLeft != null ||
         mRight != null ||
-        marginXAuto != null;
+        marginXAuto != null ||
+        marginTopAuto != null;
 
     if (!didChange) {
       return styles;
@@ -159,6 +169,8 @@ class MarginParser implements WindParserInterface {
             )
           : null,
       marginXAuto: marginXAuto,
+      // A top margin class replaces an auto margin that `style` carries.
+      marginTopAuto: marginTopAuto ?? (mTop == null ? null : false),
     );
   }
 

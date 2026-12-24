@@ -141,6 +141,31 @@ void main() {
       });
     });
 
+    group('mt-auto', () {
+      test('marks the top margin auto and zero', () {
+        final styles = parser.parse(WindStyle(), ['m-4', 'mt-auto'], context);
+
+        expect(styles.marginTopAuto, isTrue);
+        expect(styles.margin, const EdgeInsets.fromLTRB(16, 0, 16, 16));
+      });
+
+      test('gives way to a later top margin', () {
+        for (final String later in ['mt-4', 'my-4', 'm-4']) {
+          final styles = parser.parse(WindStyle(), ['mt-auto', later], context);
+
+          expect(styles.marginTopAuto, isFalse, reason: later);
+          expect(styles.margin?.top, 16, reason: later);
+        }
+      });
+
+      test('is no other side auto', () {
+        final styles = parser.parse(WindStyle(), ['mb-auto'], context);
+
+        expect(styles.marginTopAuto, isFalse);
+        expect(styles.margin, isNull);
+      });
+    });
+
     group('unknown theme tokens', () {
       test('drops m-<unknown-token> silently instead of throwing', () {
         final styles = WindStyle();

@@ -1,9 +1,12 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
 
-/// Tests for the flex child tokens `grow`, `grow-0`, `basis-*`, and the
-/// corrected `flex-none` (CSS `flex: 0 0 auto` — no grow AND no shrink).
+/// Tests for the flex child tokens `grow`, `grow-0`, `basis-*`, the corrected
+/// `flex-none` (CSS `flex: 0 0 auto`: no grow AND no shrink), and a flex child
+/// class on a widget that wraps itself in an anchor.
 Widget wrapWithTheme(Widget child) {
   return MaterialApp(
     home: WindTheme(
@@ -13,8 +16,717 @@ Widget wrapWithTheme(Widget child) {
   );
 }
 
+/// A 300 x 300 box around [child], so a share of it is a round number.
+Widget inBox(Widget child) {
+  return wrapWithTheme(
+    Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(width: 300, height: 300, child: child),
+    ),
+  );
+}
+
+/// Counts the times it was mounted, so a remount is visible.
+class _Mounted extends StatefulWidget {
+  const _Mounted();
+
+  @override
+  State<_Mounted> createState() => _MountedState();
+}
+
+class _MountedState extends State<_Mounted> {
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+Future<TestGesture> hover(WidgetTester tester, Finder finder) async {
+  final TestGesture gesture = await tester.createGesture(
+    kind: PointerDeviceKind.mouse,
+  );
+  await gesture.addPointer(location: const Offset(700, 500));
+  addTearDown(gesture.removePointer);
+  await gesture.moveTo(tester.getCenter(finder));
+  await tester.pump();
+
+  return gesture;
+}
+
+/// The background colours painted under [finder].
+Iterable<Color?> colorsUnder(WidgetTester tester, Finder finder) => tester
+    .widgetList<DecoratedBox>(
+      find.descendant(of: finder, matching: find.byType(DecoratedBox)),
+    )
+    .map((DecoratedBox box) => (box.decoration as BoxDecoration).color);
+
 void main() {
   setUp(WindParser.clearCache);
+
+  group('a flex child class beside a state class', () {
+    const Key first = Key('first');
+    const Key second = Key('second');
+
+    for (final String state in const ['focus', 'hover', 'active']) {
+      testWidgets('flex-1 with $state: takes the free share of a row', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row w-full',
+              children: [
+                WDiv(
+                  key: first,
+                  className: 'flex-1 h-10 $state:bg-blue-500',
+                  child: const SizedBox(),
+                ),
+                const WDiv(className: 'w-25 h-10', child: SizedBox()),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 200);
+      });
+
+      testWidgets('two flex-1 $state: boxes share a row evenly', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row w-full',
+              children: [
+                WDiv(
+                  key: first,
+                  className: 'flex-1 h-10 $state:bg-blue-500',
+                  child: const SizedBox(),
+                ),
+                WDiv(
+                  key: second,
+                  className: 'flex-1 h-10 $state:bg-blue-500',
+                  child: const SizedBox(),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 150);
+        expect(tester.getSize(find.byKey(second)).width, 150);
+      });
+
+      testWidgets('flex-1 with $state: takes the free share of a column', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-col h-full',
+              children: [
+                WDiv(
+                  key: first,
+                  className: 'flex-1 $state:bg-blue-500',
+                  child: const SizedBox(),
+                ),
+                const WDiv(className: 'h-25', child: SizedBox()),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).height, 200);
+      });
+    }
+
+    testWidgets('the Expanded sits outside the anchor', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [WDiv(className: 'flex-1 h-10 hover:bg-blue-500')],
+          ),
+        ),
+      );
+
+      expect(
+        find.ancestor(
+          of: find.byType(WAnchor),
+          matching: find.byType(Expanded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(Expanded), findsOneWidget);
+    });
+
+    testWidgets('hover still styles the box and keeps its share and State', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WDiv(
+                key: first,
+                className: 'flex-1 h-10 bg-red-500 hover:bg-blue-500',
+                child: _Mounted(),
+              ),
+              WDiv(className: 'w-25 h-10'),
+            ],
+          ),
+        ),
+      );
+      final State before = tester.state(find.byType(_Mounted));
+      final Iterable<Color?> resting = colorsUnder(
+        tester,
+        find.byKey(first),
+      ).toList();
+
+      await hover(tester, find.byKey(first));
+
+      expect(tester.takeException(), isNull);
+      expect(colorsUnder(tester, find.byKey(first)), isNot(resting));
+      expect(tester.getSize(find.byKey(first)).width, 200);
+      expect(tester.state(find.byType(_Mounted)), same(before));
+    });
+
+    testWidgets('keyboard focus still styles the box', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WDiv(
+                key: first,
+                className: 'flex-1 h-10 bg-red-500 focus:bg-blue-500',
+              ),
+            ],
+          ),
+        ),
+      );
+      final Iterable<Color?> resting = colorsUnder(
+        tester,
+        find.byKey(first),
+      ).toList();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(colorsUnder(tester, find.byKey(first)), isNot(resting));
+      expect(tester.getSize(find.byKey(first)).width, 300);
+    });
+
+    testWidgets('flex weights apply', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WDiv(key: first, className: 'flex-2 h-10 hover:bg-blue-500'),
+              WDiv(key: second, className: 'grow h-10 hover:bg-blue-500'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 200);
+      expect(tester.getSize(find.byKey(second)).width, 100);
+    });
+
+    for (final String token in const [
+      'flex-auto',
+      'flex-initial',
+      'shrink',
+      'flex-loose-2',
+    ]) {
+      testWidgets('$token with hover: is a loose child of its row', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row',
+              children: [
+                WDiv(
+                  className: '$token h-10 hover:bg-blue-500',
+                  child: const SizedBox(width: 40),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(Flexible), findsOneWidget);
+      });
+    }
+
+    testWidgets('self-* and order-* apply with a state class', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row h-full',
+            children: [
+              WDiv(key: first, className: 'w-10 h-10 hover:bg-blue-500'),
+              WDiv(
+                key: second,
+                className: 'order-first self-end w-10 h-10 hover:bg-blue-500',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(find.byKey(second)).dx, 0);
+      expect(tester.getBottomLeft(find.byKey(first)).dy, 40);
+      expect(tester.getBottomLeft(find.byType(WAnchor).first).dy, 300);
+    });
+
+    testWidgets('md:flex-1 follows the breakpoint', (tester) async {
+      const Widget row = WDiv(
+        className: 'flex flex-row',
+        children: [
+          WDiv(key: first, className: 'md:flex-1 w-10 h-10 hover:bg-blue-500'),
+        ],
+      );
+
+      // The default test surface is 800 wide, above md.
+      await tester.pumpWidget(inBox(row));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+
+      tester.view.physicalSize = const Size(400, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(inBox(row));
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 40);
+    });
+
+    testWidgets('a state class behind a breakpoint keeps the share', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WDiv(key: first, className: 'flex-1 h-10 md:hover:bg-blue-500'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+    });
+
+    for (final String state in const ['hover', 'focus', 'active']) {
+      testWidgets('$state:flex-1 is not followed and never throws', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row',
+              children: [
+                WDiv(
+                  key: first,
+                  className: 'w-10 h-10 $state:flex-1',
+                  child: const _Mounted(),
+                ),
+              ],
+            ),
+          ),
+        );
+        final State before = tester.state(find.byType(_Mounted));
+
+        await hover(tester, find.byKey(first));
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 40);
+        expect(tester.state(find.byType(_Mounted)), same(before));
+      });
+    }
+
+    testWidgets('a custom state of the div itself turns the share on', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WDiv(
+                key: first,
+                className: 'w-10 h-10 selected:flex-1 hover:bg-blue-500',
+                states: {'selected'},
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+    });
+
+    for (final String extra in const [
+      'hover:opacity-50 opacity-80',
+      'selected:opacity-50',
+      'hover:bg-blue-500 cursor-pointer',
+      'opacity-50',
+    ]) {
+      testWidgets('flex-1 beside "$extra" keeps the Expanded outermost', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row',
+              children: [
+                WDiv(
+                  key: first,
+                  className: 'flex-1 h-10 $extra',
+                  states: const {'selected'},
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 300);
+      });
+    }
+
+    testWidgets('a scrollable row gets no Expanded', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row overflow-x-auto',
+            children: [WDiv(className: 'flex-1 w-10 h-10 hover:bg-blue-500')],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Expanded), findsNothing);
+    });
+
+    testWidgets('a lifted child of a relative row keeps its share', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'relative flex flex-row w-full',
+            children: [
+              WDiv(key: first, className: 'flex-1 h-10 z-10 hover:bg-blue-500'),
+              WDiv(className: 'w-25 h-10'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 200);
+    });
+
+    testWidgets('a div outside a flex is unchanged', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const Center(
+            child: WDiv(key: first, className: 'w-20 h-10 hover:bg-blue-500'),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)), const Size(80, 40));
+      expect(find.byType(Expanded), findsNothing);
+      expect(find.byType(Flexible), findsNothing);
+    });
+  });
+
+  group('a flex child class under a WAnchor', () {
+    const Key first = Key('first');
+    const Key second = Key('second');
+
+    testWidgets('two tappable boxes share a row and answer a press', (
+      tester,
+    ) async {
+      int taps = 0;
+      await tester.pumpWidget(
+        inBox(
+          WDiv(
+            className: 'flex flex-row',
+            children: [
+              WAnchor(
+                onTap: () => taps++,
+                child: const WDiv(
+                  key: first,
+                  className: 'flex-1 h-10 bg-red-500 active:bg-blue-500',
+                ),
+              ),
+              WAnchor(
+                onTap: () => taps++,
+                child: const WDiv(key: second, className: 'flex-1 h-10'),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 150);
+      expect(tester.getSize(find.byKey(second)).width, 150);
+
+      final Iterable<Color?> resting = colorsUnder(
+        tester,
+        find.byKey(first),
+      ).toList();
+      final TestGesture press = await tester.startGesture(
+        tester.getCenter(find.byKey(first)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(colorsUnder(tester, find.byKey(first)), isNot(resting));
+      await press.up();
+      await tester.pump();
+      expect(taps, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a justify-between sibling keeps its own width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          WDiv(
+            className: 'flex flex-row justify-between',
+            children: [
+              WAnchor(
+                onTap: () {},
+                child: const WDiv(key: first, className: 'flex-1 h-10'),
+              ),
+              const SizedBox(width: 40, height: 10),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 260);
+    });
+
+    testWidgets('a loose child in a justify-between row is wrapped once', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          WDiv(
+            className: 'flex flex-row justify-between overflow-hidden',
+            children: [
+              WAnchor(
+                onTap: () {},
+                child: const WDiv(className: 'flex-initial w-10 h-10'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Flexible), findsOneWidget);
+    });
+
+    for (final String direction in const ['flex-row', 'flex-col h-full']) {
+      testWidgets('a WText with flex-1 under an anchor, $direction', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex $direction',
+              children: [
+                WAnchor(
+                  onTap: () {},
+                  child: const WText('Label', className: 'flex-1'),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(Expanded), findsOneWidget);
+      });
+    }
+
+    testWidgets('hover on the anchor keeps the child State', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          WDiv(
+            className: 'flex flex-row',
+            children: [
+              WAnchor(
+                onTap: () {},
+                child: const WDiv(
+                  key: first,
+                  className: 'flex-1 h-10 hover:bg-blue-500',
+                  child: _Mounted(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      final State before = tester.state(find.byType(_Mounted));
+
+      await hover(tester, find.byKey(first));
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+      expect(tester.state(find.byType(_Mounted)), same(before));
+    });
+
+    testWidgets('a disabled anchor turns disabled:flex-1 on', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WAnchor(
+                isDisabled: true,
+                child: WDiv(key: first, className: 'w-10 h-10 disabled:flex-1'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+    });
+
+    testWidgets('a tv:focus: div under an anchor keeps its share', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WAnchor(
+                states: {'tv'},
+                child: WDiv(
+                  key: first,
+                  className: 'flex-1 h-10 tv:focus:ring-2',
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+    });
+
+    testWidgets('a flex set by a style or an alias counts too', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(aliases: const {'share': 'flex-1'}),
+            child: const Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 300,
+                child: WDiv(
+                  className: 'flex flex-row',
+                  children: [
+                    WDiv(key: first, className: 'share h-10 hover:bg-blue-500'),
+                    WDiv(
+                      key: second,
+                      className: 'h-10 hover:bg-blue-500',
+                      style: WindStyle(flex: 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 150);
+      expect(tester.getSize(find.byKey(second)).width, 150);
+    });
+
+    testWidgets('WTabs share their list with flex-1', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          WTabs(
+            tabs: const ['One', 'Two'],
+            selectedIndex: 0,
+            onChanged: (_) {},
+            listClassName: 'flex flex-row',
+            tabClassName: 'flex-1 hover:bg-blue-500',
+            panelBuilder: (_) => const SizedBox(),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Expanded), findsNWidgets(2));
+    });
+
+    for (final (String name, Widget control) in <(String, Widget)>[
+      (
+        'WCheckbox',
+        WCheckbox(value: true, onChanged: (_) {}, className: 'flex-1'),
+      ),
+      (
+        'WRadio',
+        WRadio<int>(
+          value: 1,
+          groupValue: 1,
+          onChanged: (_) {},
+          className: 'flex-1 h-10',
+        ),
+      ),
+      (
+        'WSwitch',
+        WSwitch(value: true, onChanged: (_) {}, className: 'flex-1 h-10'),
+      ),
+    ]) {
+      testWidgets('$name with flex-1 takes the row', (tester) async {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row justify-between',
+              children: [control, const SizedBox(width: 40, height: 10)],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byWidget(control)).width, 260);
+      });
+    }
+  });
 
   group('grow / grow-0', () {
     testWidgets('grow makes a Row child expand to fill (flex: 1)', (

@@ -8,6 +8,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
 import 'w_icon.dart';
+import 'wind_flex_child.dart';
 
 /// **A Utility-First Checkbox Component**
 ///
@@ -170,7 +171,19 @@ class WCheckbox extends StatelessWidget {
     // folds this node into it and carries the label plus the checked state.
     WindPerfCounters.recordWrapperEmission('Semantics');
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
-    return Semantics(
+    final WDiv box = WDiv(
+      className:
+          'w-5 h-5 rounded border border-gray-300 items-center justify-center error:border-red-500 checked:bg-primary checked:border-transparent ${className != null ? ' $className' : ''}',
+      states: activeStates, // Pass states to WDiv for checked: prefix
+      children: [
+        if (value)
+          WIcon(
+            checkIcon ?? const IconData(0xe156, fontFamily: 'MaterialIcons'),
+            className: iconClassName ?? 'text-white text-sm',
+          ),
+      ],
+    );
+    final Widget control = Semantics(
       container: true,
       checked: value,
       enabled: !isDisabled,
@@ -196,21 +209,18 @@ class WCheckbox extends StatelessWidget {
           // focus still reaches the box through the inherited state.
           trackFocus: !_isIndicator,
           states: activeStates,
-          child: WDiv(
-            className:
-                'w-5 h-5 rounded border border-gray-300 items-center justify-center error:border-red-500 checked:bg-primary checked:border-transparent ${className != null ? ' $className' : ''}',
-            states: activeStates, // Pass states to WDiv for checked: prefix
-            children: [
-              if (value)
-                WIcon(
-                  checkIcon ??
-                      const IconData(0xe156, fontFamily: 'MaterialIcons'),
-                  className: iconClassName ?? 'text-white text-sm',
-                ),
-            ],
-          ),
+          child: box,
         ),
       ),
+    );
+
+    return wFlexOutside(
+      context,
+      owner: box,
+      className: box.className,
+      style: null,
+      states: () => activeStates,
+      child: control,
     );
   }
 }

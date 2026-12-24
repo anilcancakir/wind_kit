@@ -13,6 +13,7 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_span.dart';
+import 'wind_flex_child.dart';
 import 'wind_fraction_width.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
@@ -696,22 +697,12 @@ class WText extends StatelessWidget {
       widgetToBuild = place(widgetToBuild, styles: styles);
     }
 
-    // Step E: Flex (Expanded/Flexible), skipped inside a scrollable main axis.
-    if (!skipFlexWrap) {
-      if (styles.flex != null) {
-        logger.wrapWith("Expanded", "flex: ${styles.flex}");
-        WindPerfCounters.recordWrapperEmission('Expanded');
-        widgetToBuild = Expanded(flex: styles.flex!, child: widgetToBuild);
-      } else if (styles.flexFit != null) {
-        final int weight = styles.flexLooseWeight ?? 1;
-        logger.wrapWith("Flexible", "flex: $weight, fit: ${styles.flexFit}");
-        WindPerfCounters.recordWrapperEmission('Flexible');
-        widgetToBuild = Flexible(
-          flex: weight,
-          fit: styles.flexFit!,
-          child: widgetToBuild,
-        );
-      }
+    // Step E: Flex (Expanded/Flexible), skipped inside a scrollable main axis
+    // and where an anchor around this text already carries it.
+    if (!skipFlexWrap &&
+        (styles.flex != null || styles.flexFit != null) &&
+        !WindFlexTakenScope.covers(context, this)) {
+      widgetToBuild = wFlexWrap(styles, widgetToBuild, logger: logger);
     }
 
     return widgetToBuild;

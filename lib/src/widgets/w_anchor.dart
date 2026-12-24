@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 
+import '../parser/wind_style.dart';
 import '../state/wind_anchor_state.dart';
 import '../state/wind_anchor_state_provider.dart';
 import '../state/wind_control_node.dart';
 import '../state/wind_tooltip_semantics.dart';
 import '../utils/wind_perf_counters.dart';
+import 'w_div.dart';
+import 'w_text.dart';
+import 'wind_flex_child.dart';
 
 /// **The Foundational State Wrapper**
 ///
@@ -389,7 +393,49 @@ class _WAnchorState extends State<WAnchor> {
     setState(() => _isPressed = isPressed);
   }
 
-  /// Builds the widget tree for `WAnchor`.
+  /// Whether any gesture callback is set, which is what makes this anchor a
+  /// control rather than a styling wrapper.
+  bool get _hasGestures =>
+      widget.onTap != null ||
+      widget.onLongPress != null ||
+      widget.onDoubleTap != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget control = _buildControl(context);
+
+    // A `flex-*` child wraps itself in `Expanded` or `Flexible`, which has to
+    // go outside everything this anchor puts around it.
+    final (String?, WindStyle?, Set<String>?)? box = switch (widget.child) {
+      final WDiv div => (
+        div.className,
+        div.style,
+        {...?div.states, ...?widget.states},
+      ),
+      final WText text => (text.className, text.style, text.states),
+      _ => null,
+    };
+    if (box == null) return control;
+    final (String? className, WindStyle? style, Set<String>? states) = box;
+
+    return wFlexOutside(
+      context,
+      owner: widget.child,
+      className: className,
+      style: style,
+      states: () => {
+        ...?states,
+        if (widget.isDisabled ||
+            (!_hasGestures &&
+                (WindAnchorStateProvider.restingOf(context)?.isDisabled ??
+                    false)))
+          'disabled',
+      },
+      child: control,
+    );
+  }
+
+  /// Builds the anchor itself around [WAnchor.child].
   ///
   /// This method constructs a `WindPressableState` from the current internal
   /// state (`_isHovering`, `_isFocused`, `widget.isDisabled`) and provides it
@@ -397,14 +443,10 @@ class _WAnchorState extends State<WAnchor> {
   ///
   /// It wraps the `child` in a `MouseRegion` for hover detection and a
   /// `GestureDetector` for tap events, disabling them if `widget.isDisabled` is true.
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildControl(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WAnchor');
 
-    final hasGestures =
-        widget.onTap != null ||
-        widget.onLongPress != null ||
-        widget.onDoubleTap != null;
+    final bool hasGestures = _hasGestures;
 
     // A gestureless anchor is a styling wrapper, so it inherits the interaction
     // it cannot originate rather than competing for it.

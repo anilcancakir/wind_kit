@@ -19,10 +19,14 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_button.dart';
+import 'w_checkbox.dart';
 import 'w_input.dart';
+import 'w_radio.dart';
+import 'w_switch.dart';
 import 'w_text.dart';
 import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
+import 'wind_flex_child.dart';
 import 'wind_full_height.dart';
 import 'wind_grayscale.dart';
 import 'wind_min_width_scroll.dart';
@@ -202,7 +206,10 @@ class WDiv extends StatelessWidget {
         ),
       );
 
-      return place == null ? anchor : place(anchor);
+      return _flexOutsideAnchor(
+        context,
+        place == null ? anchor : place(anchor),
+      );
     }
 
     // A `tv:focus:` live only through an enclosing anchor's `tv` state would
@@ -236,10 +243,36 @@ class WDiv extends StatelessWidget {
         ),
       );
 
-      return place == null ? anchor : place(anchor);
+      return _flexOutsideAnchor(
+        context,
+        place == null ? anchor : place(anchor),
+        inherited: enclosing.customStates,
+      );
     }
 
     return _buildImpl(context, place: place);
+  }
+
+  /// [anchored], the anchor this div draws for itself, inside the div's flex
+  /// wrapper. [inherited] are the custom states that anchor republishes.
+  Widget _flexOutsideAnchor(
+    BuildContext context,
+    Widget anchored, {
+    Set<String>? inherited,
+  }) {
+    return wFlexOutside(
+      context,
+      owner: this,
+      className: className,
+      style: style,
+      states: () => {
+        ...?states,
+        ...?inherited,
+        if (WindAnchorStateProvider.restingOf(context)?.isDisabled ?? false)
+          'disabled',
+      },
+      child: anchored,
+    );
   }
 
   /// The [className] without the classes a `tv:` prefix switches off here.
@@ -371,21 +404,11 @@ class WDiv extends StatelessWidget {
     final bool skipFlexWrap =
         WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false;
 
-    // The place goes around everything the div paints, opacity and animation
-    // included, but inside an `Expanded` or a `Flexible`, which has to stay the
-    // direct child of its flex.
-    final bool placesInsideFlex =
-        !skipFlexWrap &&
-        styles.positionType != WindPositionType.absolute &&
-        (styles.flex != null || styles.flexFit != null);
-
     Widget finalWidget = _buildCompositionPipeline(
-      place: placesInsideFlex ? place : null,
       styles: styles,
       content: coreContent,
       logger: logger,
       context: context,
-      skipFlexWrap: skipFlexWrap,
       focusLift: focusLift,
       shape: shape,
     );
@@ -499,9 +522,18 @@ class WDiv extends StatelessWidget {
     }
 
     // 10. PAINT ORDER (inside a `relative` parent)
-    if (place != null && !placesInsideFlex) {
+    if (place != null) {
       logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
       finalWidget = place(finalWidget, styles: styles);
+    }
+
+    // 11. FLEX (`flex-*`), outermost: an `Expanded` or a `Flexible` has to
+    // reach its flex with no box in between. Skipped on a scrollable main axis,
+    // where either one asserts, and where it is already around the anchor.
+    if (!skipFlexWrap &&
+        (styles.flex != null || styles.flexFit != null) &&
+        !WindFlexTakenScope.covers(context, this)) {
+      finalWidget = wFlexWrap(styles, finalWidget, logger: logger);
     }
 
     // Final: Print debug log if enabled
@@ -1047,10 +1079,7 @@ class WDiv extends StatelessWidget {
         // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
         // flex-loose-N, flex-shrink): wrapping them again asserts
         // ParentDataWidget.
-        if (child is WDiv && _selfWrapsInFlex(child.className)) {
-          return child;
-        }
-        if (child is WText && _selfWrapsInFlex(child.className)) {
+        if (_selfWrapsInFlex(_selfWrappingClassName(child))) {
           return child;
         }
         // Skip shrink-0 children (should not shrink, keep intrinsic size)
@@ -1255,14 +1284,9 @@ class WDiv extends StatelessWidget {
   ///   `WAnchor` tap surface fills the column, and any explicit width on the
   ///   wrapped widget still constrains its own content.
   ///
-  /// The inner-WDiv self-flex check mirrors the direct-`WDiv` rule: stretching a
-  /// self-flexing `WDiv` (a `SizedBox(width: infinity)` around a `WDiv` that
-  /// self-wraps in `Expanded`/`Flexible`) asserts ParentDataWidget, so
-  /// `_selfWrapsInFlex` excludes it. A `WAnchor > WDiv(grow)` is itself an
-  /// unsupported configuration: the inner `WDiv`'s `Expanded` asserts because
-  /// its parent is the `WAnchor`'s non-`Flex` wrappers, not a `Flex`. Excluding
-  /// it from stretch does not rescue that case; it only keeps the eligibility
-  /// rule consistent with a direct `WDiv`.
+  /// A self-flexing child is never stretched, under a `WAnchor` or not: the
+  /// anchor puts the child's `Expanded`/`Flexible` around itself, and a
+  /// `SizedBox(width: infinity)` around that asserts ParentDataWidget.
   static bool _shouldStretchColumnChild(Widget child) {
     final String? className;
     if (child is WDiv) {
@@ -1278,7 +1302,7 @@ class WDiv extends StatelessWidget {
         // WText / raw widget: stretch the WAnchor surface by policy so the tap
         // area fills the column; any explicit width on the wrapped widget still
         // constrains its own content.
-        return true;
+        return !_selfWrapsInFlex(_selfWrappingClassName(child));
       }
     } else {
       // Non-Wind children (raw Flutter widgets) are untouched.
@@ -1387,10 +1411,10 @@ class WDiv extends StatelessWidget {
   }
 
   /// Whether a child's className makes it self-wrap in `Expanded`/`Flexible`
-  /// (i.e. sets `styles.flex` or `styles.flexFit`, see the composition pipeline
-  /// at the bottom of `_buildCompositionPipeline`). Such a child must never be
-  /// wrapped again by a parent (`Flexible` in a Row, `SizedBox(width: infinity)`
-  /// stretch in a Column) or Flutter throws "Incorrect use of ParentDataWidget".
+  /// (i.e. sets `styles.flex` or `styles.flexFit`, see [wFlexWrap]). Such a
+  /// child must never be wrapped again by a parent (`Flexible` in a Row,
+  /// `SizedBox(width: infinity)` stretch in a Column) or Flutter throws
+  /// "Incorrect use of ParentDataWidget".
   ///
   /// Prefix-agnostic token scan so state/breakpoint variants like `md:grow` or
   /// `hover:flex-1` are caught too. `grow-0`, `shrink-0`, and `flex-none` are
@@ -1398,6 +1422,20 @@ class WDiv extends StatelessWidget {
   /// `Flexible`), so they are absent here.
   static bool _selfWrapsInFlex(String? className) =>
       className != null && WindClassFacts.of(className).selfWrapsInFlex;
+
+  /// The className by which [child] puts its own `Expanded`/`Flexible` on, for
+  /// a widget that does; null otherwise. A `WButton`, say, reads no flex class.
+  static String? _selfWrappingClassName(Widget child) => switch (child) {
+    WDiv(:final className) ||
+    WText(:final className) ||
+    WCheckbox(:final className) ||
+    WRadio(:final className) ||
+    WSwitch(:final className) ||
+    WAnchor(
+      child: WDiv(:final className) || WText(:final className),
+    ) => className,
+    _ => null,
+  };
 
   /// Whether [className] carries a bare (unprefixed) `w-full` token.
   ///
@@ -1462,6 +1500,13 @@ class WDiv extends StatelessWidget {
   /// siblings that never asked for it.
   static bool _claimsGrowShare(Widget child, BuildContext context) {
     if (child is Expanded || child is Flexible) return true;
+
+    // An anchor carries no width of its own for the `w-full` rule below.
+    if (child is WAnchor) {
+      final String? inner = _selfWrappingClassName(child);
+
+      return inner != null && WindClassFacts.of(inner).growsUnprefixed;
+    }
 
     final String? className = _extractChildClassName(child);
     if (className == null || className.isEmpty) return false;
@@ -2072,18 +2117,15 @@ class WDiv extends StatelessWidget {
   /// A percentage padding (`p-[10%]`) needs the containing block's width, so
   /// only then are the box layers built under a `LayoutBuilder`. It sits
   /// outside the margin, where the incoming constraints are the containing
-  /// block's, and inside the parent-data wrappers, which must stay the direct
-  /// children of their `Flex`. An unbounded width (a `Row` child, a
-  /// horizontal scroll) resolves against the screen width, as `grid` does.
+  /// block's. An unbounded width (a `Row` child, a horizontal scroll) resolves
+  /// against the screen width, as `grid` does.
   Widget _buildCompositionPipeline({
     required WindStyle styles,
     required Widget? content,
     required WindLogger logger,
     required BuildContext context,
-    bool skipFlexWrap = false,
     double? focusLift,
     WindStateShape? shape,
-    WindPlaceBox? place,
   }) {
     Widget? widgetToBuild;
     if (wNeedsPercentPadding(context, className: className, styles: styles)) {
@@ -2119,9 +2161,8 @@ class WDiv extends StatelessWidget {
       );
     }
 
-    // 3. OUTER LAYER: Parent Data / Layout Instructions
+    // 3. OUTER LAYER: Layout Instructions
     // ---------------------------------------------------------
-    // These must be the outermost widgets to communicate with parents (Row/Column).
 
     // Apply self placement (`self-*`, `justify-self-*`, `place-self-*`).
     if (styles.alignSelf != null || styles.justifySelf != null) {
@@ -2142,43 +2183,6 @@ class WDiv extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: widgetToBuild,
       );
-    }
-
-    // Absolute-positioned elements are out of normal flow:
-    // skip Expanded/Flexible wrapping (parent handles Positioned).
-    if (styles.positionType == WindPositionType.absolute) {
-      return widgetToBuild ?? const SizedBox.shrink();
-    }
-
-    if (place != null) {
-      logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
-      widgetToBuild = place(
-        widgetToBuild ?? const SizedBox.shrink(),
-        styles: styles,
-      );
-    }
-
-    // Apply Flex/Expanded (flex-*). Skipped when an ancestor signals that
-    // the flex main axis is scrollable: `Expanded`/`Flexible` inside an
-    // unbounded-width/height flex would assert.
-    if (!skipFlexWrap) {
-      if (styles.flex != null) {
-        logger.wrapWith("Expanded", "flex: ${styles.flex}");
-        WindPerfCounters.recordWrapperEmission('Expanded');
-        widgetToBuild = Expanded(
-          flex: styles.flex!,
-          child: widgetToBuild ?? const SizedBox.shrink(),
-        );
-      } else if (styles.flexFit != null) {
-        final int weight = styles.flexLooseWeight ?? 1;
-        logger.wrapWith("Flexible", "flex: $weight, fit: ${styles.flexFit}");
-        WindPerfCounters.recordWrapperEmission('Flexible');
-        widgetToBuild = Flexible(
-          flex: weight,
-          fit: styles.flexFit!,
-          child: widgetToBuild ?? const SizedBox.shrink(),
-        );
-      }
     }
 
     return widgetToBuild ?? const SizedBox.shrink();
@@ -2919,9 +2923,9 @@ class WDiv extends StatelessWidget {
     }
 
     // Apply semantics (`semanticLabel` / `excludeSemantics`).
-    // Inside the margin and the parent-data wrappers below: an `Expanded` must
-    // sit directly under its `Flex`, so a semantics render object may not wrap
-    // it. The hidden early return in `_buildImpl` never reaches here, so a
+    // Inside the margin and the flex wrapper `_buildImpl` adds: an `Expanded`
+    // must sit directly under its `Flex`, so a semantics render object may not
+    // wrap it. The hidden early return in `_buildImpl` never reaches here, so a
     // hidden WDiv stays unlabelled. Never a button role: the auto WAnchor is
     // gestureless.
     if (semanticLabel != null) {
@@ -2943,7 +2947,7 @@ class WDiv extends StatelessWidget {
 
     // Apply `grayscale`. Around the box, its shadow, its ring and the children
     // as a CSS filter is; inside the scale and the opacity, which CSS applies
-    // after it, and inside the parent-data wrappers below.
+    // after it.
     if (styles.grayscale != null) {
       logger.wrapWith("WindGrayscale", "amount: ${styles.grayscale}");
       widgetToBuild = wrapWithGrayscale(
@@ -2954,9 +2958,8 @@ class WDiv extends StatelessWidget {
 
     // Apply `scale-*` and the focus lift (`WindThemeData.focusScale`), as one
     // product. Around the box and its ring but inside the margin, as a CSS
-    // transform scales the border box, and inside the parent-data wrappers
-    // below. Always an AnimatedScale while present, so no state changes the
-    // tree; with no duration class it snaps, as the opacity does. Held at 1.0
+    // transform scales the border box. Always an AnimatedScale while present,
+    // so no state changes the tree; with no duration class it snaps, as the opacity does. Held at 1.0
     // while a state that scales the div is off.
     final double? ownScale =
         styles.scale ?? ((shape?.scale ?? false) ? 1.0 : null);

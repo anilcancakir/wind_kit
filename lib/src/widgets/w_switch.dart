@@ -6,6 +6,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
+import 'wind_flex_child.dart';
 
 /// **A Utility-First Toggle Switch Component**
 ///
@@ -152,26 +153,35 @@ class WSwitch extends StatelessWidget {
     //    and Playwright `getByRole('switch')` resolution.
     WindPerfCounters.recordWrapperEmission('Semantics');
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
-    return Semantics(
-      container: true,
-      toggled: value,
-      enabled: !isDisabled,
-      child: MergeSemantics(
-        child: WAnchor(
-          onTap: isDisabled ? null : () => onChanged!.call(!value),
-          isDisabled: isDisabled,
-          states: activeStates,
-          semanticLabel: semanticLabel,
-          // 4. Render track and thumb as WDivs so className + state
-          //    prefixes flow through WindParser normally.
-          child: WDiv(
-            // No `relative`: a single-child WDiv with `relative` renders as a
-            // Stack (thumb pinned top-left), which kills `justify-*`. The track
-            // must stay a flex Row so `justify-start` -> `checked:justify-end`
-            // (supplied by the caller className) actually slides the thumb.
-            className: trackClassName,
+    // 4. Render track and thumb as WDivs so className + state prefixes flow
+    //    through WindParser normally.
+    final WDiv track = WDiv(
+      // No `relative`: a single-child WDiv with `relative` renders as a Stack
+      // (thumb pinned top-left), which kills `justify-*`. The track must stay a
+      // flex Row so `justify-start` -> `checked:justify-end` (supplied by the
+      // caller className) actually slides the thumb.
+      className: trackClassName,
+      states: activeStates,
+      child: WDiv(className: thumbClassName, states: activeStates),
+    );
+
+    return wFlexOutside(
+      context,
+      owner: track,
+      className: trackClassName,
+      style: null,
+      states: () => activeStates,
+      child: Semantics(
+        container: true,
+        toggled: value,
+        enabled: !isDisabled,
+        child: MergeSemantics(
+          child: WAnchor(
+            onTap: isDisabled ? null : () => onChanged!.call(!value),
+            isDisabled: isDisabled,
             states: activeStates,
-            child: WDiv(className: thumbClassName, states: activeStates),
+            semanticLabel: semanticLabel,
+            child: track,
           ),
         ),
       ),

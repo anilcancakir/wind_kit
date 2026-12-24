@@ -6,6 +6,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
+import 'wind_flex_child.dart';
 
 /// **A Utility-First Radio Button Component**
 ///
@@ -167,12 +168,19 @@ class WRadio<T> extends StatelessWidget {
     // in the accessibility tree alongside the checked state.
     WindPerfCounters.recordWrapperEmission('Semantics');
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
-    return Semantics(
-      container: true,
-      checked: _isSelected,
-      enabled: !isDisabled,
-      inMutuallyExclusiveGroup: true,
-      child: MergeSemantics(child: anchor),
+    return wFlexOutside(
+      context,
+      owner: shell,
+      className: className,
+      style: null,
+      states: () => activeStates,
+      child: Semantics(
+        container: true,
+        checked: _isSelected,
+        enabled: !isDisabled,
+        inMutuallyExclusiveGroup: true,
+        child: MergeSemantics(child: anchor),
+      ),
     );
   }
 }

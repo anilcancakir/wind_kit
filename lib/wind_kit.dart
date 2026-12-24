@@ -94,6 +94,7 @@ export 'src/widgets/w_breakpoint.dart';
 export 'src/widgets/w_button.dart';
 export 'src/widgets/w_card.dart';
 export 'src/widgets/w_checkbox.dart';
+export 'src/widgets/w_code_input.dart';
 export 'src/widgets/w_date_picker.dart';
 export 'src/widgets/w_div.dart';
 export 'src/widgets/w_focus_region.dart';

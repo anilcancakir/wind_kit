@@ -218,6 +218,7 @@ import 'pages/widgets/w_radio_basic.dart';
 import 'pages/widgets/w_switch_basic.dart';
 import 'pages/widgets/w_tabs_basic.dart';
 import 'pages/widgets/w_wheel_picker_basic.dart';
+import 'pages/widgets/w_code_input_basic.dart';
 
 import 'pages/widgets/w_svg.dart';
 
@@ -453,6 +454,7 @@ final Map<String, Widget> appRoutes = {
   '/widgets/w_switch_basic': const WSwitchBasicExamplePage(),
   '/widgets/w_tabs_basic': const WTabsBasicExamplePage(),
   '/widgets/w_wheel_picker_basic': const WWheelPickerBasicExamplePage(),
+  '/widgets/w_code_input_basic': const WCodeInputBasicExamplePage(),
 
   '/widgets/w_svg': const WSvgExamplePage(),
 };

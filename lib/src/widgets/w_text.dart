@@ -896,6 +896,9 @@ class _LinkedTextState extends State<_LinkedText> {
   /// index in the list.
   Map<int, _SpanLink> _links = {};
 
+  /// The number of spans in the last build, plain ones included.
+  int _spanCount = 0;
+
   @override
   Widget build(BuildContext context) {
     _links = _matched(widget.text.spans!);
@@ -912,7 +915,9 @@ class _LinkedTextState extends State<_LinkedText> {
   }
 
   /// The links of [spans], each one kept for the span it was for, so a press
-  /// that a rebuild interrupts ends on the words it began on.
+  /// that a rebuild interrupts does not end on other words elsewhere in the
+  /// text. Links with the same words and label cannot be told apart once they
+  /// move.
   Map<int, _SpanLink> _matched(List<WSpan> spans) {
     final Map<int, _SpanLink> free = {..._links};
     final Map<int, _SpanLink> matched = {};
@@ -921,13 +926,20 @@ class _LinkedTextState extends State<_LinkedText> {
         if (span.onTap != null) index,
     ];
 
-    // 1. By what the reader sees and hears, wherever it moved in the list.
+    // 1. What reads the same in the same place, before a twin elsewhere can
+    // claim it.
     for (final int index in tappable) {
-      final WSpan span = spans[index];
+      if (free[index]?.readsAs(spans[index]) ?? false) {
+        matched[index] = free.remove(index)!;
+      }
+    }
+
+    // 2. What reads the same and moved in the list.
+    for (final int index in tappable) {
+      if (matched.containsKey(index)) continue;
       for (final MapEntry(key: int previous, value: _SpanLink link)
           in free.entries) {
-        if (link.span.text == span.text &&
-            link.span.semanticsLabel == span.semanticsLabel) {
+        if (link.readsAs(spans[index])) {
           matched[index] = link;
           free.remove(previous);
           break;
@@ -935,14 +947,18 @@ class _LinkedTextState extends State<_LinkedText> {
       }
     }
 
-    // 2. By place, for words that changed under the finger (a countdown).
+    // 3. By place, for words that changed under the finger (a countdown). With
+    // a span more or less, the place says nothing.
+    final bool keepsPlaces = spans.length == _spanCount;
+    _spanCount = spans.length;
     for (final int index in tappable) {
       final _SpanLink link = matched[index] ??=
-          free.remove(index) ?? _SpanLink(spans[index], _onPointerChanged);
+          (keepsPlaces ? free.remove(index) : null) ??
+          _SpanLink(spans[index], _onPointerChanged);
       link.span = spans[index];
     }
 
-    // 3. The rest lost their span or its `onTap`.
+    // 4. The rest lost their span or its `onTap`.
     for (final _SpanLink link in free.values) {
       link.release();
     }
@@ -982,6 +998,10 @@ class _SpanLink {
 
   bool get isHovering => _isHovering;
   bool get isPressed => _isPressed;
+
+  /// Whether [other] has the words and the label of this link.
+  bool readsAs(WSpan other) =>
+      span.text == other.text && span.semanticsLabel == other.semanticsLabel;
 
   /// Whether the pointer restyles the link. Without it no hover and no press
   /// rebuilds the paragraph.
@@ -1037,9 +1057,9 @@ class _SpanLink {
   }
 }
 
-/// A [TextSpan] whose new [semanticsLabel] is announced: [TextSpan.compareTo]
-/// leaves the label out, so a paragraph kept the old one when nothing else
-/// changed.
+/// A [TextSpan] whose new [semanticsLabel], [onEnter] and [onExit] reach the
+/// paragraph: [TextSpan.compareTo] leaves them out, so the old span stayed
+/// when nothing else changed.
 class _LabelledSpan extends TextSpan {
   const _LabelledSpan({
     super.text,
@@ -1052,13 +1072,16 @@ class _LabelledSpan extends TextSpan {
   @override
   RenderComparison compareTo(InlineSpan other) {
     final RenderComparison comparison = super.compareTo(other);
-    // `metadata` would do for a link, but a paragraph without one refreshes
-    // the label it holds from `paint` on.
-    final bool isRelabelled =
-        other is _LabelledSpan && other.semanticsLabel != semanticsLabel;
+    if (other is! _LabelledSpan) return comparison;
 
-    return isRelabelled && comparison.index < RenderComparison.paint.index
+    // `metadata` would do for the label of a link, but a paragraph without one
+    // refreshes the label it holds from `paint` on.
+    final RenderComparison least = other.semanticsLabel != semanticsLabel
         ? RenderComparison.paint
-        : comparison;
+        : other.onEnter != onEnter || other.onExit != onExit
+        ? RenderComparison.metadata
+        : RenderComparison.identical;
+
+    return comparison.index < least.index ? least : comparison;
   }
 }

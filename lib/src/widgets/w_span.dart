@@ -47,6 +47,10 @@ final class WSpan {
   final String? className;
 
   /// Called when the words of this part are tapped; it makes them a link.
+  ///
+  /// When the list of spans changes during a press, the link is found again by
+  /// [text] and [semanticsLabel]: links that read the same need labels of their
+  /// own to be told apart.
   final VoidCallback? onTap;
 
   /// Spoken by a screen reader in place of [text], as written here: a case
@@ -57,7 +61,8 @@ final class WSpan {
 
   /// The callback counts, so a closure written in `build` makes a new value
   /// each time: two parts that do different things are not equal. `WText` does
-  /// not compare spans, so that costs neither a recognizer nor a press.
+  /// not compare spans, so a new closure alone costs neither a recognizer nor a
+  /// press.
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

@@ -161,7 +161,7 @@ WText.rich(
 - `whitespace-nowrap` keeps a span on one line; write the space to its neighbours in the neighbouring spans. A span longer than the line still breaks, inside a word.
 - `hidden` (with any prefix) drops the span, from the semantics too. Without `onTap`, `hover:` needs an anchor around the text, as on any `WText`.
 - `data` is the text of all spans joined. `semanticsLabel` on the `WText` replaces the whole paragraph, links included; on a span it replaces that span's words.
-- `onTap` makes the span a link: click cursor, link semantics with its own tap action, `hover:` / `active:` from the pointer on its own words (off in a `selectable` text). Style it as a link yourself. `WText` owns the recognizer: never drop to `Text.rich` with a `TapGestureRecognizer`, and a closure written in `build` is fine.
+- `onTap` makes the span a link: click cursor, link semantics with its own tap action, `hover:` / `active:` from the pointer on its own words (off in a `selectable` text). Style it as a link yourself. `WText` owns the recognizer: never drop to `Text.rich` with a `TapGestureRecognizer`, and a closure written in `build` is fine. Give links with the same words different `semanticsLabel`s: a list that changes during a press finds a link again by its words and label.
 - A link in a text takes no keyboard focus (a Flutter limit; `focus:` does not follow it). Add a `WButton` or a tappable `WAnchor` for the same target where keyboard access matters. Inside a tappable `WAnchor` a screen reader can activate only the anchor.
 
 ### `WIcon`

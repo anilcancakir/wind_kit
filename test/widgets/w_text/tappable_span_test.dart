@@ -236,6 +236,46 @@ void main() {
       expect(calls, ['Resend (2)']);
     });
 
+    testWidgets('a press does not move to a link that reads the same', (
+      tester,
+    ) async {
+      final List<String> calls = [];
+      Widget text({required bool firstTappable}) => wrapWithTheme(
+        WText.rich([
+          WSpan('Remove', onTap: firstTappable ? () => calls.add('1') : null),
+          const WSpan(' or '),
+          WSpan('Remove', onTap: () => calls.add('2')),
+        ]),
+      );
+      await tester.pumpWidget(text(firstTappable: true));
+      final TestGesture press = await tester.startGesture(
+        centerOf(tester, 'Remove'),
+      );
+
+      await tester.pumpWidget(text(firstTappable: false));
+      await press.up();
+
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('a press does not move to a new link in its old place', (
+      tester,
+    ) async {
+      final List<String> calls = [];
+      WSpan link(String text) => WSpan(text, onTap: () => calls.add(text));
+      await tester.pumpWidget(wrapWithTheme(WText.rich([link('Resend (3)')])));
+      final TestGesture press = await tester.startGesture(
+        centerOf(tester, 'Resend (3)'),
+      );
+
+      await tester.pumpWidget(
+        wrapWithTheme(WText.rich([link('Privacy'), link('Resend (2)')])),
+      );
+      await press.up();
+
+      expect(calls, isEmpty);
+    });
+
     testWidgets('a link that loses onTap during a press calls nothing', (
       tester,
     ) async {
@@ -573,6 +613,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(colorOf(tester, 'terms'), green);
       expect(colorOf(tester, 'help'), blue);
+    });
+
+    testWidgets('a mounted link that gains hover: reacts to the pointer', (
+      tester,
+    ) async {
+      final Color red = WindThemeData().getColor('red', 500)!;
+      Widget text(String className) => wrapWithTheme(
+        WText.rich([
+          const WSpan('Read the '),
+          WSpan('terms', className: className, onTap: () {}),
+        ]),
+      );
+      await tester.pumpWidget(text('underline'));
+      final TestGesture mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: centerOf(tester, 'Read the '));
+
+      await tester.pumpWidget(text('underline hover:text-red-500'));
+      await mouse.moveTo(centerOf(tester, 'terms'));
+      await tester.pumpAndSettle();
+      expect(colorOf(tester, 'terms'), red);
+
+      await mouse.moveTo(centerOf(tester, 'Read the '));
+      await tester.pumpAndSettle();
+      expect(colorOf(tester, 'terms'), isNot(red));
+
+      await tester.pumpWidget(text('underline'));
+      await mouse.moveTo(centerOf(tester, 'terms'));
+      await tester.pumpWidget(text('underline hover:text-red-500'));
+      await tester.pumpAndSettle();
+      expect(colorOf(tester, 'terms'), red, reason: 'already under the mouse');
     });
 
     testWidgets('focus:, disabled: and states: still reach the link', (

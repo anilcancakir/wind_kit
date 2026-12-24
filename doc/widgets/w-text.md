@@ -166,7 +166,7 @@ WText.rich(
 )
 ```
 
-`WText` creates and disposes the gesture recognizer, so a closure written in `build` is fine: a rebuild during a press keeps the press and calls the new closure. A span with `onTap` has no look of its own; style it as a link.
+`WText` creates and disposes the gesture recognizer, so a closure written in `build` is fine: a rebuild with the same spans during a press keeps the press and calls the new closure. When the list changes during a press, a link is found again by its words and its `semanticsLabel`, so give links that read the same (`Remove`, `Remove`) labels of their own. A span with `onTap` has no look of its own; style it as a link.
 
 **A link in a text cannot take keyboard focus.** Flutter gives focus to widgets, never to a part of a text, so Tab passes the link and `focus:` does not follow it. Where the target has to be reachable by keyboard, offer it as a control as well, such as a [WButton](./w-button.md) or a tappable [WAnchor](./w-anchor.md) beside the text.
 

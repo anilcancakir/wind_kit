@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_class_facts.dart';
@@ -196,8 +197,7 @@ class WDiv extends StatelessWidget {
       style: style,
     );
 
-    if (facts != null &&
-        (facts.mentionsHover || facts.mentionsFocus || facts.mentionsActive)) {
+    if (facts != null && _isInteractive(facts)) {
       final Widget anchor = WAnchor(
         isDisabled: false,
         trackFocus: facts.mentionsFocus,
@@ -253,6 +253,18 @@ class WDiv extends StatelessWidget {
 
     return _buildImpl(context, place: place);
   }
+
+  /// Whether this div draws its own anchor for [_isInteractive] classes. That
+  /// anchor's provider hides the custom states of any anchor around the div.
+  @internal
+  bool anchorsItself(BuildContext context) {
+    final String? live = _liveClassName(context);
+
+    return live != null && _isInteractive(WindClassFacts.of(live));
+  }
+
+  static bool _isInteractive(WindClassFacts facts) =>
+      facts.mentionsHover || facts.mentionsFocus || facts.mentionsActive;
 
   /// [anchored], the anchor this div draws for itself, inside the div's flex
   /// wrapper. [inherited] are the custom states that anchor republishes.
@@ -994,7 +1006,11 @@ class WDiv extends StatelessWidget {
               }
               final bool stretches = child is WText
                   ? _stretchesText(child, context) ?? alignsTextAway
-                  : _shouldStretchColumnChild(child);
+                  : _shouldStretchColumnChild(
+                      child,
+                      context,
+                      scrolls: isMainAxisScrollable,
+                    );
               if (!stretches) return child;
               return WindCrossStretch(key: _wrapperKey(child), child: child);
             }).toList()
@@ -1079,13 +1095,12 @@ class WDiv extends StatelessWidget {
         // Don't wrap children that self-wrap in Expanded/Flexible
         // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
         // flex-loose-N, flex-shrink): wrapping them again asserts
-        // ParentDataWidget.
-        if (_selfWrapsInFlex(_selfWrappingClassName(child))) {
-          return child;
-        }
-        if (child is WCodeInput && _selfWrapsInFlex(child.className)) {
-          return child;
-        }
+        // ParentDataWidget. An anchor is asked whether it wraps itself now,
+        // because one whose class is off is laid out unbounded without us.
+        final bool wrapsItself = child is WAnchor
+            ? wAnchorTakesFlex(context, child)
+            : _selfWrapsInFlex(_selfWrappingClassName(child));
+        if (wrapsItself) return child;
         // Skip shrink-0 children (should not shrink, keep intrinsic size)
         if (child is WDiv && _hasShrinkZero(child.className)) {
           return child;
@@ -1288,42 +1303,38 @@ class WDiv extends StatelessWidget {
   ///   `WAnchor` tap surface fills the column, and any explicit width on the
   ///   wrapped widget still constrains its own content.
   ///
-  /// A self-flexing child is never stretched, under a `WAnchor` or not: the
-  /// anchor puts the child's `Expanded`/`Flexible` around itself, and a
-  /// `SizedBox(width: infinity)` around that asserts ParentDataWidget.
-  static bool _shouldStretchColumnChild(Widget child) {
-    final String? className;
-    if (child is WDiv) {
-      className = child.className;
-    } else if (child is WButton) {
-      className = child.className;
-    } else if (child is WAnchor) {
-      // A WAnchor has no className of its own; delegate to its effective child.
-      final Widget inner = child.child;
-      if (inner is WDiv) {
-        className = inner.className;
-      } else {
-        // WText / raw widget: stretch the WAnchor surface by policy so the tap
-        // area fills the column; any explicit width on the wrapped widget still
-        // constrains its own content.
-        return !_selfWrapsInFlex(_selfWrappingClassName(child));
-      }
-    } else {
-      // Non-Wind children (raw Flutter widgets) are untouched.
-      return false;
-    }
+  /// A child that wraps itself in `Expanded`/`Flexible` is never stretched: a
+  /// `SizedBox(width: infinity)` around that asserts ParentDataWidget. An
+  /// anchor wraps itself only while its child's flex class is active and the
+  /// column does not scroll ([scrolls]); a direct child is judged by the text
+  /// of its className.
+  static bool _shouldStretchColumnChild(
+    Widget child,
+    BuildContext context, {
+    required bool scrolls,
+  }) {
+    if (child is WDiv) return _leavesCrossWidthOpen(child.className);
+    if (child is WButton) return _leavesCrossWidthOpen(child.className);
 
-    return _leavesCrossWidthOpen(className);
+    // Non-Wind children (raw Flutter widgets) are untouched.
+    if (child is! WAnchor) return false;
+    if (!scrolls && wAnchorTakesFlex(context, child)) return false;
+
+    // A WAnchor has no className of its own; delegate to its effective child.
+    final Widget inner = child.child;
+
+    return inner is! WDiv || _leavesTheWidthToItsParent(inner.className);
   }
 
   /// Whether [className] neither sets its own cross-axis width, nor self-wraps
   /// in `Expanded`/`Flexible`, nor leaves the flow.
-  static bool _leavesCrossWidthOpen(String? className) {
-    if (_selfWrapsInFlex(className)) return false;
-    if (_hasExplicitCrossWidth(className)) return false;
+  static bool _leavesCrossWidthOpen(String? className) =>
+      !_selfWrapsInFlex(className) && _leavesTheWidthToItsParent(className);
 
-    return className == null || !WindClassFacts.of(className).isAbsolute;
-  }
+  /// Whether [className] sets no cross-axis width and does not leave the flow.
+  static bool _leavesTheWidthToItsParent(String? className) =>
+      !_hasExplicitCrossWidth(className) &&
+      (className == null || !WindClassFacts.of(className).isAbsolute);
 
   /// Whether the column stretches its text leaf [text], or null when the text
   /// names no alignment and [_alignsTextAway] decides.
@@ -1435,6 +1446,7 @@ class WDiv extends StatelessWidget {
     WCheckbox(:final className) ||
     WRadio(:final className) ||
     WSwitch(:final className) ||
+    WCodeInput(:final className) ||
     WAnchor(
       child: WDiv(:final className) || WText(:final className),
     ) => className,

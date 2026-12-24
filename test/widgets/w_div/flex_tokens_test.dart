@@ -51,6 +51,16 @@ Future<TestGesture> hover(WidgetTester tester, Finder finder) async {
   return gesture;
 }
 
+/// Sets the window to [width] logical pixels wide for the rest of the test.
+void useViewport(WidgetTester tester, double width) {
+  tester.view.physicalSize = Size(width, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// Wider than a 300 px row in the test font.
+const String longLabel = 'A label far too long for one narrow row';
+
 /// The background colours painted under [finder].
 Iterable<Color?> colorsUnder(WidgetTester tester, Finder finder) => tester
     .widgetList<DecoratedBox>(
@@ -726,6 +736,207 @@ void main() {
         expect(tester.getSize(find.byWidget(control)).width, 260);
       });
     }
+  });
+
+  group('a flex class that is off under a WAnchor', () {
+    const Key first = Key('first');
+
+    final Map<String, Widget Function()> children = <String, Widget Function()>{
+      'WText md:flex-1': () => const WText(longLabel, className: 'md:flex-1'),
+      'WDiv md:flex-1': () =>
+          const WDiv(className: 'md:flex-1 p-1', child: WText(longLabel)),
+      'WDiv hover:flex-1': () =>
+          const WDiv(className: 'hover:flex-1 p-1', child: WText(longLabel)),
+      'WDiv disabled:flex-1': () =>
+          const WDiv(className: 'disabled:flex-1 p-1', child: WText(longLabel)),
+      'WDiv selected:flex-1': () =>
+          const WDiv(className: 'selected:flex-1 p-1', child: WText(longLabel)),
+    };
+
+    for (final String row in const ['justify-between', 'overflow-hidden']) {
+      for (final MapEntry<String, Widget Function()> entry
+          in children.entries) {
+        testWidgets('${entry.key} shrinks in a $row row', (tester) async {
+          useViewport(tester, 390);
+          await tester.pumpWidget(
+            inBox(
+              WDiv(
+                className: 'flex flex-row $row',
+                children: [
+                  WAnchor(key: first, onTap: () {}, child: entry.value()),
+                  WAnchor(onTap: () {}, child: entry.value()),
+                ],
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(find.byKey(first)).width, 150);
+        });
+      }
+
+      testWidgets('WTabs with md:flex-1 shrink in a $row list', (tester) async {
+        useViewport(tester, 390);
+        await tester.pumpWidget(
+          inBox(
+            WTabs(
+              tabs: const [longLabel, longLabel],
+              selectedIndex: 0,
+              onChanged: (_) {},
+              listClassName: 'flex flex-row $row',
+              tabClassName: 'p-1 md:flex-1',
+              panelBuilder: (_) => const SizedBox(),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(WAnchor).first).width, 150);
+      });
+    }
+
+    for (final MapEntry<String, Widget Function()> entry
+        in <String, Widget Function()>{
+          'WText md:flex-1': () => const WText('Go', className: 'md:flex-1'),
+          'WDiv md:flex-1': () =>
+              const WDiv(className: 'md:flex-1 p-1', child: WText('Go')),
+        }.entries) {
+      testWidgets('${entry.key} is stretched in a column', (tester) async {
+        useViewport(tester, 390);
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-col',
+              children: [
+                WAnchor(key: first, onTap: () {}, child: entry.value()),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 300);
+      });
+    }
+
+    for (final MapEntry<String, Widget Function()> entry
+        in <String, Widget Function()>{
+          'WText flex-1': () => const WText('Go', className: 'flex-1'),
+          'WDiv flex-1': () =>
+              const WDiv(className: 'flex-1 p-1', child: WText('Go')),
+        }.entries) {
+      testWidgets('${entry.key} is stretched in a scrolling column', (
+        tester,
+      ) async {
+        useViewport(tester, 390);
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-col overflow-y-auto',
+              children: [
+                WAnchor(key: first, onTap: () {}, child: entry.value()),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 300);
+      });
+    }
+
+    testWidgets('a style flex is not stretched into a ParentDataWidget', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          WDiv(
+            className: 'flex flex-col h-full',
+            children: [
+              WAnchor(
+                key: first,
+                onTap: () {},
+                child: const WDiv(style: WindStyle(flex: 1)),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).height, 300);
+    });
+
+    testWidgets('md:flex-1 takes its share from md on', (tester) async {
+      final Widget row = inBox(
+        WDiv(
+          className: 'flex flex-row justify-between',
+          children: [
+            WAnchor(
+              key: first,
+              onTap: () {},
+              child: const WText('Go', className: 'md:flex-1'),
+            ),
+            const SizedBox(width: 40, height: 10),
+          ],
+        ),
+      );
+
+      useViewport(tester, 900);
+      await tester.pumpWidget(row);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 260);
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpWidget(row);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, lessThan(150));
+    });
+
+    testWidgets('an anchor state the div cannot see gives it no share', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WAnchor(
+                states: {'selected'},
+                child: WDiv(
+                  key: first,
+                  className: 'w-10 h-10 selected:flex-1 hover:bg-red-500',
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 40);
+    });
+
+    testWidgets('an anchor state the div sees gives it a share', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-row',
+            children: [
+              WAnchor(
+                states: {'selected'},
+                child: WDiv(key: first, className: 'w-10 h-10 selected:flex-1'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 300);
+    });
   });
 
   group('grow / grow-0', () {

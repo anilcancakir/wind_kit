@@ -644,6 +644,24 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('takes no share while absolute', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            const WDiv(
+              className: 'relative flex flex-row w-full h-20',
+              children: <Widget>[
+                WCodeInput(
+                  className: 'absolute top-0 left-0 flex flex-row flex-1',
+                  boxClassName: 'w-10 h-12',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+
       for (final String share in <String>['flex-1', 'shrink']) {
         testWidgets('is wrapped once for $share in a row that clips', (
           tester,

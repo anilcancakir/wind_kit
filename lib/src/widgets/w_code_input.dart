@@ -10,6 +10,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
 import 'w_input.dart';
 import 'w_text.dart';
+import 'wind_flex_child.dart';
 
 const String _kDefaultClassName = 'flex flex-row w-full gap-2';
 
@@ -281,17 +282,14 @@ class _WCodeInputState extends State<WCodeInput> {
   /// unless the flex around it [scrolls] and so has none to give.
   ///
   /// A `WDiv` adds its `Expanded` around its own box, which may sit under a
-  /// render object (the anchor of a `focus:` class, the stack here) where no
-  /// flex can read it; the scope tells the `WDiv` to leave it to us.
+  /// render object (the stack here) where no flex can read it; the scope tells
+  /// the `WDiv` to leave it to us.
   Widget _withFlex(WindStyle style, Widget child, {required bool scrolls}) {
-    final int? flex = style.flex;
-    final FlexFit? fit = style.flexFit;
-    if (scrolls || (flex == null && fit == null)) return child;
+    if (scrolls || (style.flex == null && style.flexFit == null)) return child;
 
-    return Flexible(
-      flex: flex ?? style.flexLooseWeight ?? 1,
-      fit: flex != null ? FlexFit.tight : fit!,
-      child: WindFlexOverflowScope(skipExpanded: true, child: child),
+    return wFlexWrap(
+      style,
+      WindFlexOverflowScope(skipExpanded: true, child: child),
     );
   }
 

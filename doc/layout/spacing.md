@@ -112,6 +112,12 @@ WDiv(
 > [!NOTE]
 > Only the top margin has `auto` (`mb-auto`, `ml-auto`, `mr-auto` and `my-auto` set nothing), and only in a column: `mt-auto` in a `flex-row` does not move the child. A later `mt-{value}` or `m-{value}` replaces it.
 
+> [!NOTE]
+> The column reads `mt-auto` from the `className` or `style` of its direct child (of the `WDiv` or `WText` inside a `WAnchor`). On the root of your app's own widget it is not read: put it on a `WDiv` around the widget.
+
+> [!NOTE]
+> In a `relative` column `mt-auto` does nothing, and nor does `justify-between`: the positioning layer gives the column no minimum height, so it shrinks to its content. On a column with a height, add `axis-max` (`relative flex flex-col h-40 axis-max`). A stretched grid cell has no height of its own to fill, so keep `relative` off a cell that uses `mt-auto`.
+
 <a name="responsive-design"></a>
 ## Responsive Design
 

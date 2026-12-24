@@ -377,42 +377,52 @@ class _RenderFlexColumn extends RenderFlex {
       super.performLayout();
     }
     if (_autoTopMargins.isEmpty) return;
-    final double free = size.height - _contentHeight();
+    final double free = size.height - _contentHeight((child) => child.size);
     if (free > 0) _placeFromTop(free);
+  }
+
+  /// Without this a dry layout of a `flex-1` child under an unbounded height
+  /// asserts, as `RenderFlex` cannot share what it was never given.
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    if (!_growsNaturally || constraints.hasBoundedHeight) {
+      return super.computeDryLayout(constraints);
+    }
+
+    final Map<RenderBox, int> flexes = _takeGrowingFlexes();
+    final Size content = super.computeDryLayout(constraints);
+    if (flexes.isEmpty) return content;
+    _restoreFlexes(flexes);
+
+    final BoxConstraints natural =
+        crossAxisAlignment == CrossAxisAlignment.stretch
+        ? BoxConstraints.tightFor(width: constraints.maxWidth)
+        : BoxConstraints(maxWidth: constraints.maxWidth);
+
+    return _grownSize(
+      constraints,
+      content,
+      flexes,
+      (child) => child.getDryLayout(natural),
+    );
   }
 
   /// Lays the growing children out as ordinary ones to find their content
   /// height, sizes the column so every share holds its content (as CSS and
   /// Flutter's own intrinsic height do), then gives each its share.
   void _layoutUnbounded() {
-    final Map<RenderBox, int> flexes = {};
-    for (final RenderBox child in getChildrenAsList()) {
-      final FlexParentData data = child.parentData! as FlexParentData;
-      // A loose child (`shrink`) takes its content height as it stands.
-      if ((data.flex ?? 0) == 0 || data.fit == FlexFit.loose) continue;
-      flexes[child] = data.flex!;
-      data.flex = 0;
-    }
+    final Map<RenderBox, int> flexes = _takeGrowingFlexes();
     super.performLayout();
     if (flexes.isEmpty) return;
+    _restoreFlexes(flexes);
+    size = _grownSize(constraints, size, flexes, (child) => child.size);
 
-    double totalFlex = 0;
-    double natural = 0;
-    double grown = 0;
-    flexes.forEach((RenderBox child, int flex) {
-      (child.parentData! as FlexParentData).flex = flex;
-      totalFlex += flex;
-      natural = math.max(natural, child.size.height / flex);
-      grown += child.size.height;
-    });
-    final double fixed = _contentHeight() - grown;
-    size = constraints.constrain(
-      Size(size.width, math.max(size.height, fixed + natural * totalFlex)),
-    );
-
-    // The width stays loose, so the child is no relayout boundary and content
-    // growing inside it later still measures the column, and the row, again.
-    final double unit = (size.height - fixed) / totalFlex;
+    // Only a minimum height, never a maximum: a tight box, as `w-full` or
+    // `items-stretch` would make it, is a relayout boundary, and content growing
+    // inside it later would not measure the column, and the row, again.
+    final double totalFlex = flexes.values.fold(0, (a, b) => a + b);
+    final double unit =
+        (size.height - _fixedHeight(flexes, (child) => child.size)) / totalFlex;
     final double minWidth = crossAxisAlignment == CrossAxisAlignment.stretch
         ? constraints.maxWidth
         : 0;
@@ -422,13 +432,70 @@ class _RenderFlexColumn extends RenderFlex {
           minWidth: minWidth,
           maxWidth: constraints.maxWidth,
           minHeight: unit * flex,
-          maxHeight: unit * flex,
         ),
         parentUsesSize: true,
       );
     });
     _placeFromTop(0);
   }
+
+  /// Makes the `flex-1` children ordinary ones for a pass at their content
+  /// height and returns their flex factors for [_restoreFlexes].
+  Map<RenderBox, int> _takeGrowingFlexes() {
+    final Map<RenderBox, int> flexes = {};
+    for (final RenderBox child in getChildrenAsList()) {
+      final FlexParentData data = child.parentData! as FlexParentData;
+      // A loose child (`shrink`) takes its content height as it stands.
+      if ((data.flex ?? 0) == 0 || data.fit == FlexFit.loose) continue;
+      flexes[child] = data.flex!;
+      data.flex = 0;
+    }
+    return flexes;
+  }
+
+  void _restoreFlexes(Map<RenderBox, int> flexes) {
+    flexes.forEach(
+      (RenderBox child, int flex) =>
+          (child.parentData! as FlexParentData).flex = flex,
+    );
+  }
+
+  /// [content], grown until every share of [flexes] holds the content of its
+  /// child. [sizeOf] is the natural size of a child, real or dry.
+  Size _grownSize(
+    BoxConstraints constraints,
+    Size content,
+    Map<RenderBox, int> flexes,
+    Size Function(RenderBox child) sizeOf,
+  ) {
+    double totalFlex = 0;
+    double natural = 0;
+    flexes.forEach((RenderBox child, int flex) {
+      totalFlex += flex;
+      natural = math.max(natural, sizeOf(child).height / flex);
+    });
+
+    return constraints.constrain(
+      Size(
+        content.width,
+        math.max(
+          content.height,
+          _fixedHeight(flexes, sizeOf) + natural * totalFlex,
+        ),
+      ),
+    );
+  }
+
+  /// The height of everything but the [flexes] children, gaps included.
+  double _fixedHeight(
+    Map<RenderBox, int> flexes,
+    Size Function(RenderBox child) sizeOf,
+  ) =>
+      _contentHeight(sizeOf) -
+      flexes.keys.fold<double>(
+        0,
+        (double total, RenderBox child) => total + sizeOf(child).height,
+      );
 
   /// Places the children top to bottom, with [free] height in equal parts above
   /// the auto margins. Both callers have used up the rest of the height, so
@@ -447,10 +514,11 @@ class _RenderFlexColumn extends RenderFlex {
     }
   }
 
-  double _contentHeight() => getChildrenAsList().fold(
-    spacing * math.max(0, childCount - 1),
-    (double total, RenderBox child) => total + child.size.height,
-  );
+  double _contentHeight(Size Function(RenderBox child) sizeOf) =>
+      getChildrenAsList().fold(
+        spacing * math.max(0, childCount - 1),
+        (double total, RenderBox child) => total + sizeOf(child).height,
+      );
 }
 
 /// Stretches its child to the enclosing column's cross-axis (width) when that

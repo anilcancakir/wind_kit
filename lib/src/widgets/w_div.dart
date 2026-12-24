@@ -1308,8 +1308,11 @@ class WDiv extends StatelessWidget {
   }) {
     final bool inStretchGrid = WindStretchGridScope.covers(context);
     final bool mayPush = ordered.any(
-      (Widget child) => _mentionsAutoTopMargin(child, context),
+      (Widget child) => _mayHaveAutoTopMargin(child, context),
     );
+    final Set<String>? inheritedStates = mayPush
+        ? WindAnchorStateProvider.restingOf(context)?.customStates
+        : null;
     if (!inStretchGrid && !mayPush) {
       return Column(
         mainAxisAlignment: mainAxisAlignment,
@@ -1326,7 +1329,7 @@ class WDiv extends StatelessWidget {
       autoTopMargins: {
         if (mayPush)
           for (final (int i, Widget child) in ordered.indexed)
-            if (_hasAutoTopMargin(child, context)) i,
+            if (_hasAutoTopMargin(child, context, inheritedStates)) i,
       },
       growsNaturally: inStretchGrid,
       mainAxisAlignment: mainAxisAlignment,
@@ -1339,8 +1342,10 @@ class WDiv extends StatelessWidget {
     );
   }
 
-  /// Whether [child] names `mt-auto`, under any prefix.
-  static bool _mentionsAutoTopMargin(Widget child, BuildContext context) {
+  /// Whether [child] has an auto top margin in its `style`, or names `mt-auto`
+  /// under any prefix.
+  static bool _mayHaveAutoTopMargin(Widget child, BuildContext context) {
+    if (_claimStyle(child)?.marginTopAuto ?? false) return true;
     final String? className = wExpandThemeAliases(
       context,
       _claimClassName(child),
@@ -1350,14 +1355,26 @@ class WDiv extends StatelessWidget {
         WindClassFacts.of(className).mentionsAutoTopMargin;
   }
 
-  /// Whether the top margin of [child] is auto now.
-  static bool _hasAutoTopMargin(Widget child, BuildContext context) =>
-      _mentionsAutoTopMargin(child, context) &&
-      WindParser.parse(
-        _claimClassName(child)!,
-        context,
-        states: _extractChildStates(child),
-      ).marginTopAuto;
+  /// Whether the top margin of [child] is auto now, and it is on screen.
+  static bool _hasAutoTopMargin(
+    Widget child,
+    BuildContext context,
+    Set<String>? inheritedStates,
+  ) {
+    if (!_mayHaveAutoTopMargin(child, context)) return false;
+    final WindStyle? baseStyle = _claimStyle(child);
+    final String? className = _claimClassName(child);
+    final WindStyle? style = className == null
+        ? baseStyle
+        : WindParser.parse(
+            className,
+            context,
+            baseStyle: baseStyle,
+            states: {...?_claimStates(child), ...?inheritedStates},
+          );
+
+    return style != null && style.marginTopAuto && !style.isHidden;
+  }
 
   /// The key for a widget this div puts around [child] in a list of siblings,
   /// or null when the child has none.
@@ -1877,6 +1894,24 @@ class WDiv extends StatelessWidget {
     _ => _extractChildClassName(child),
   };
 
+  /// The explicit `style` of [child], read where [_claimClassName] reads.
+  static WindStyle? _claimStyle(Widget child) => switch (child) {
+    WAnchor(child: WDiv(:final style) || WText(:final style)) => style,
+    WAnchor() => null,
+    _ => _extractChildStyle(child),
+  };
+
+  /// The explicit `states` of [child], with those of the `WDiv` or `WText`
+  /// inside a `WAnchor`.
+  static Set<String>? _claimStates(Widget child) => switch (child) {
+    WAnchor(
+      :final states,
+      child: WDiv(states: final own) || WText(states: final own),
+    ) =>
+      {...?states, ...?own},
+    _ => _extractChildStates(child),
+  };
+
   /// Extracts `className` from any Wind widget via dynamic access.
   static String? _extractChildClassName(Widget child) {
     if (child is WDiv) return child.className;
@@ -2254,8 +2289,8 @@ class WDiv extends StatelessWidget {
   /// is not listed, since its own wrapper takes the row's height and aligns it
   /// there. A share of the row (`h-full`) is no height of its own.
   ///
-  /// The class is read as [_resolveColSpans] reads `col-span-*`, from the
-  /// `WDiv` inside a `WAnchor` where the cell is one.
+  /// The `className`, `style` and `states` are read from the `WDiv` or `WText`
+  /// inside a `WAnchor` where the cell is one.
   List<bool>? _resolveKeptHeights(BuildContext context) {
     final WindThemeData? theme = WindTheme.maybeDataOf(context);
     final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
@@ -2264,7 +2299,7 @@ class WDiv extends StatelessWidget {
     List<bool>? kept;
     for (var i = 0; i < children!.length; i++) {
       final className = _claimClassName(children![i]);
-      final baseStyle = _extractChildStyle(children![i]);
+      final baseStyle = _claimStyle(children![i]);
       WindStyle? style = baseStyle;
       if (className != null &&
           WindClassFacts.of(
@@ -2276,7 +2311,7 @@ class WDiv extends StatelessWidget {
           className,
           context,
           baseStyle: baseStyle,
-          states: {...?_extractChildStates(children![i]), ...?inheritedStates},
+          states: {...?_claimStates(children![i]), ...?inheritedStates},
         );
       }
       if (style?.height == null) continue;
@@ -2315,11 +2350,11 @@ class WDiv extends StatelessWidget {
   ///
   /// A `Column` of [WindEqualHeightRow]s, up to `cols` columns per row. Each
   /// row lays its cells out for real (a loose-height pass to measure the
-  /// tallest, a re-layout to at least that height, then one at exactly the
+  /// tallest, a re-layout to at least that height, then one to at least the
   /// settled height) and gives each its `spans` of the column grid, so every
   /// cell, and its box, matches the row's tallest. A cell of [keptHeights]
-  /// stays as tall as it is. Rows pack greedily: a cell whose span does not fit the
-  /// remaining columns starts the next row, as `Wrap` does. A short row keeps
+  /// stays as tall as it is. Rows pack greedily: a cell whose span does not fit
+  /// the remaining columns starts the next row, as `Wrap` does. A short row keeps
   /// its columns aligned through `columns`, with no blank padding cells.
   ///
   /// Because the row uses real layout rather than the intrinsic protocol, cells
@@ -2365,8 +2400,8 @@ class WDiv extends StatelessWidget {
       // and re-lays it to the row max, instead of the intrinsic query
       // IntrinsicHeight would run. That kept a `flex flex-col` cell clear of the
       // "LayoutBuilder does not support returning intrinsic dimensions" assert
-      // (#139) back when it carried one, and the tight height comes from a MIN
-      // height pass, so it leaves no residual RenderFlex overflow (#141).
+      // (#139) back when it carried one, and every pass gives a MIN height, never
+      // a tight one, so it leaves no residual RenderFlex overflow (#141).
       rows.add(
         WindEqualHeightRow(
           spacing: gapX,

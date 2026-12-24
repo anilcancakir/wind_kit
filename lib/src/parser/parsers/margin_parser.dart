@@ -169,7 +169,8 @@ class MarginParser implements WindParserInterface {
             )
           : null,
       marginXAuto: marginXAuto,
-      marginTopAuto: marginTopAuto,
+      // A top margin class replaces an auto margin that `style` carries.
+      marginTopAuto: marginTopAuto ?? (mTop == null ? null : false),
     );
   }
 

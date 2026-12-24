@@ -47,6 +47,16 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) => const WDiv(className: 'flex-1 h-10');
 }
 
+/// A widget of an app that hands its className to a div the row cannot see.
+class _Classed extends StatelessWidget {
+  const _Classed({required this.className});
+
+  final String className;
+
+  @override
+  Widget build(BuildContext context) => WDiv(className: className);
+}
+
 /// A div that counts how often its parent asks for its anchor states.
 class _CountingDiv extends WDiv {
   const _CountingDiv({super.className});
@@ -1929,6 +1939,91 @@ void main() {
               WDiv(className: 'md:flex-1'),
             ],
           ),
+          (
+            'flex-col h-full',
+            [
+              WDiv(className: 'hidden md:flex flex-1'),
+              WDiv(child: WInput()),
+              WDiv(className: 'flex-1 md:hidden'),
+            ],
+          ),
+          (
+            'flex-col md:items-center h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WDiv(className: 'flex-1 md:flex-none'),
+            ],
+          ),
+          (
+            'flex-col md:items-start h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WButton(className: 'flex-1 md:flex-none', child: WText('go')),
+            ],
+          ),
+          (
+            'flex-col md:items-center h-full',
+            [
+              WDiv(className: 'md:flex-1'),
+              WInput(className: 'w-64'),
+              WDiv(className: 'md:flex-1'),
+            ],
+          ),
+          (
+            'flex-col items-center md:items-stretch h-full',
+            [
+              WDiv(className: 'p-2', child: WText('title')),
+              WInput(className: 'w-64'),
+              WDiv(className: 'flex-1 md:flex-none'),
+            ],
+          ),
+          (
+            'flex-col h-full',
+            [
+              WAnchor(child: WText('a', className: 'max-w-xs md:flex-1')),
+              WInput(className: 'w-64'),
+              WAnchor(child: WText('b', className: 'max-w-xs md:flex-1')),
+            ],
+          ),
+          (
+            '',
+            [
+              WDiv(className: 'w-full md:hidden'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'hidden md:flex w-full'),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'w-full md:hidden'),
+              WInput(className: 'w-24'),
+              WDiv(className: 'hidden md:flex w-full'),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'hidden md:flex flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'hidden md:flex-wrap flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'absolute md:relative flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+            ],
+          ),
         ]) {
       testWidgets('a field between ${children.first} and ${children.last} '
           'keeps its text, $parent', (tester) async {
@@ -1961,7 +2056,122 @@ void main() {
       }
     });
 
-    for (final String parent in const ['', 'justify-between', 'flex-col']) {
+    for (final (String parent, String share) in const [
+      ('', 'flex-1'),
+      ('flex-col', 'flex-1'),
+      ('', 'w-full'),
+      ('justify-between', 'w-full'),
+    ]) {
+      testWidgets(
+        'a pane of $share keeps its field when it swaps to a class that '
+        'hides it below md, parent "$parent"',
+        (tester) async {
+          Widget page({required bool isOpen}) => row(parent, [
+            const WDiv(className: 'w-20', child: WText('list')),
+            WDiv(
+              className: isOpen
+                  ? 'flex flex-col $share'
+                  : 'hidden md:flex flex-col $share',
+              child: const WInput(),
+            ),
+          ]);
+
+          await tester.pumpWidget(page(isOpen: true));
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State before = tester.state(find.byType(EditableText));
+
+          for (final bool isOpen in const [false, true]) {
+            await tester.pumpWidget(page(isOpen: isOpen));
+
+            expect(tester.takeException(), isNull);
+            expect(tester.state(find.byType(EditableText)), same(before));
+          }
+        },
+      );
+    }
+
+    for (final (String parent, double width, String name, List<Widget> swap)
+        in [
+          for (final String parent in const ['', 'flex-col']) ...[
+            (
+              parent,
+              900.0,
+              'a card',
+              const [
+                WCard(className: 'flex flex-col flex-1', child: WInput()),
+                WCard(
+                  className: 'hidden md:flex flex-col flex-1',
+                  child: WInput(),
+                ),
+              ],
+            ),
+            for (final double width in const [390, 900]) ...[
+              (
+                parent,
+                width,
+                'an input that may hide',
+                const [
+                  WInput(className: 'flex-1'),
+                  WInput(className: 'flex-1 md:hidden'),
+                ],
+              ),
+              (
+                parent,
+                width,
+                'an input that widens',
+                const [
+                  WInput(className: 'w-64'),
+                  WInput(className: 'w-64 md:flex-1'),
+                ],
+              ),
+            ],
+          ],
+          for (final double width in const [390, 900])
+            (
+              'flex-col',
+              width,
+              'a button',
+              const [
+                WButton(className: 'flex-1', child: WInput()),
+                WButton(className: 'flex-1 md:hidden', child: WInput()),
+              ],
+            ),
+          for (final String parent in const [
+            'flex-col',
+            'flex-col md:flex-row',
+          ])
+            for (final String closed in const ['w-full md:w-80', 'w-full'])
+              (
+                parent,
+                390.0,
+                'a box of "$closed"',
+                [
+                  WDiv(className: closed, child: const WInput()),
+                  const WDiv(className: 'w-full md:flex-1', child: WInput()),
+                ],
+              ),
+        ]) {
+      testWidgets('$name keeps its field when its own class changes, '
+          'parent "$parent" at $width', (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(row(parent, [swap.first]));
+        await tester.enterText(find.byType(EditableText), 'ab');
+        final State before = tester.state(find.byType(EditableText));
+
+        // There and back: a hidden half has no field on screen to compare.
+        for (final Widget child in swap.reversed) {
+          await tester.pumpWidget(row(parent, [child]));
+
+          expect(tester.takeException(), isNull);
+        }
+        expect(tester.state(find.byType(EditableText)), same(before));
+      });
+    }
+
+    for (final String parent in const ['justify-between', 'flex-col']) {
       testWidgets('a box keeps its field when an equal one before it goes, '
           'parent "$parent"', (tester) async {
         Widget form({required bool isShown}) => row(parent, [
@@ -1983,7 +2193,9 @@ void main() {
           'kept',
         );
       });
+    }
 
+    for (final String parent in const ['', 'justify-between', 'flex-col']) {
       for (final (String name, Widget Function(String) field) in [
         ('a WInput', (classes) => WInput(className: classes)),
         ('a keyed WInput', (classes) => WInput(key: first, className: classes)),
@@ -2007,6 +2219,48 @@ void main() {
             expect(tester.takeException(), isNull);
             expect(tester.state(find.byType(EditableText)), same(before));
           }
+        });
+      }
+    }
+
+    for (final String parent in const ['', 'justify-between', 'flex-col']) {
+      for (final (String name, Widget sibling) in <(String, Widget)>[
+        ('WBadge', const WBadge('new', className: 'md:flex-1')),
+        (
+          'WCheckbox',
+          WCheckbox(value: true, onChanged: (_) {}, className: 'md:flex-1'),
+        ),
+        (
+          'WRadio',
+          WRadio<int>(
+            value: 1,
+            groupValue: 1,
+            onChanged: (_) {},
+            className: 'md:flex-1',
+          ),
+        ),
+        (
+          'WSwitch',
+          WSwitch(value: true, onChanged: (_) {}, className: 'md:flex-1'),
+        ),
+        ('WIcon', const WIcon(Icons.close, className: 'md:flex-1')),
+        ('a widget of the app', const _Classed(className: 'md:flex-1')),
+      ]) {
+        // A row that shrinks its children wraps a widget it cannot ask, and one
+        // that flexes itself throws there.
+        if (sibling is _Classed && parent == 'justify-between') continue;
+
+        testWidgets('a WCard keeps its field when $name before it goes, '
+            'parent "$parent"', (tester) async {
+          const Widget card = WCard(className: 'md:flex-1', child: WInput());
+
+          await tester.pumpWidget(row(parent, [sibling, card]));
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State state = tester.state(find.byType(EditableText));
+          await tester.pumpWidget(row(parent, [card]));
+
+          expect(tester.takeException(), isNull);
+          expect(tester.state(find.byType(EditableText)), same(state));
         });
       }
     }

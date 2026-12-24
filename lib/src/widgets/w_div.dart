@@ -20,13 +20,19 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
+import 'w_badge.dart';
 import 'w_button.dart';
+import 'w_card.dart';
+import 'w_checkbox.dart';
 import 'w_code_input.dart';
 import 'w_icon.dart';
 import 'w_input.dart';
+import 'w_radio.dart';
 import 'w_spacer.dart';
 import 'w_svg.dart';
+import 'w_switch.dart';
 import 'w_text.dart';
+import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_flex_child.dart';
@@ -1014,6 +1020,9 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
+      // `md:items-center` starts or ends the stretch at a breakpoint, so it can
+      // take the wrapper off a child whose own flex class has not changed.
+      final bool stretchMaySwitch = _namesItemsUnderPrefix(context);
       late final bool alignsTextAway = _alignsTextAway(context);
       final List<Widget> columnChildren = basisChildren.map((child) {
         // Told in every column, as in a row, so an `absolute` that a breakpoint
@@ -1080,7 +1089,29 @@ class WDiv extends StatelessWidget {
               ? VerticalDirection.up
               : VerticalDirection.down,
           spacing: flexSpacing,
-          children: _keepPlaces(basisChildren, columnChildren, context),
+          children: _keepPlaces(
+            basisChildren,
+            columnChildren,
+            context,
+            // Only the stretch comes and goes here: with the child's own flex
+            // class for these kinds, by the rule of [_shouldStretchColumnChild],
+            // and with the column's `items-*`, which takes it off a button and
+            // in a column that scrolls too.
+            slots: (Widget child, WindClassFacts facts) =>
+                (stretchActive || stretchMaySwitch) &&
+                switch (child) {
+                  WText() => true,
+                  WButton(:final className) =>
+                    stretchMaySwitch && _leavesTheWidthToItsParent(className),
+                  WDiv(:final className) ||
+                  WAnchor(child: WDiv(:final className)) =>
+                    (stretchMaySwitch || !isMainAxisScrollable) &&
+                        _leavesTheWidthToItsParent(className) &&
+                        facts.switchesFlexInFlow,
+                  WAnchor() => stretchMaySwitch || !isMainAxisScrollable,
+                  _ => false,
+                },
+          ),
         ),
       );
     } else {
@@ -1284,7 +1315,16 @@ class WDiv extends StatelessWidget {
           textBaseline: styles.textBaseline,
           textDirection: rowTextDirection,
           spacing: flexSpacing,
-          children: _keepPlaces(basisChildren, rowChildren, context),
+          children: _keepPlaces(
+            basisChildren,
+            rowChildren,
+            context,
+            slots: (Widget child, WindClassFacts facts) =>
+                needsFlexible ||
+                mayDistribute ||
+                facts.hasBareFullWidth ||
+                (child is WText && facts.isAbsolute),
+          ),
         ),
       );
     }
@@ -1396,14 +1436,20 @@ class WDiv extends StatelessWidget {
   /// that changed their type is mounted again: a field between two `md:flex-1`
   /// boxes would lose its text at `md`. The slot keeps its type, which names
   /// the child as the bare child would, and has a key only where the child has
-  /// one: a number would shift when a sibling comes or goes.
+  /// one: a number would shift when a sibling comes or goes. A kind that never
+  /// wraps itself, or that the row cannot ask, gets none, because one type for
+  /// several kinds would match one with the other. A child gets one only where
+  /// [slots] says that a wrapper around it can come and go here: a slot that
+  /// comes with a new `className` (`flex-1` to `hidden md:flex flex-1`) would
+  /// mount it again.
   static List<Widget> _keepPlaces(
     List<Widget> children,
     List<Widget> built,
-    BuildContext context,
-  ) => [
+    BuildContext context, {
+    required bool Function(Widget child, WindClassFacts facts) slots,
+  }) => [
     for (final (int i, Widget child) in children.indexed)
-      if (_flexMayChange(child, context))
+      if (_flexMayChange(child, context, slots: slots))
         _placeOf(child, built[i])
       else
         built[i],
@@ -1419,7 +1465,13 @@ class WDiv extends StatelessWidget {
       WCodeInput() => _FlexPlace<WCodeInput>(key: key, child: built),
       WButton() => _FlexPlace<WButton>(key: key, child: built),
       WAnchor() => _FlexPlace<WAnchor>(key: key, child: built),
-      _ => _FlexPlace<Widget>(key: key, child: built),
+      WCard() => _FlexPlace<WCard>(key: key, child: built),
+      WBadge() => _FlexPlace<WBadge>(key: key, child: built),
+      WCheckbox() => _FlexPlace<WCheckbox>(key: key, child: built),
+      WRadio() => _FlexPlace<WRadio>(key: key, child: built),
+      WSwitch() => _FlexPlace<WSwitch>(key: key, child: built),
+      WWheelPicker() => _FlexPlace<WWheelPicker>(key: key, child: built),
+      _ => built,
     };
   }
 
@@ -1498,8 +1550,13 @@ class WDiv extends StatelessWidget {
     return className != null && WindClassFacts.of(className).selfWrapsInFlex;
   }
 
-  /// Whether [child] names a flex class beside a prefix, which may switch it.
-  static bool _flexMayChange(Widget child, BuildContext context) {
+  /// Whether [child] names a flex class beside a prefix, which may switch it,
+  /// and is no child that [slots] leaves out.
+  static bool _flexMayChange(
+    Widget child,
+    BuildContext context, {
+    required bool Function(Widget child, WindClassFacts facts) slots,
+  }) {
     final String? className = wExpandThemeAliases(
       context,
       _claimClassName(child),
@@ -1507,7 +1564,15 @@ class WDiv extends StatelessWidget {
     if (className == null) return false;
     final WindClassFacts facts = WindClassFacts.of(className);
 
-    return facts.selfWrapsInFlex && facts.switchesFlex;
+    return facts.selfWrapsInFlex && facts.switchesFlex && slots(child, facts);
+  }
+
+  /// Whether this column names an `items-*` beside a prefix, which may turn
+  /// the stretch of its children on or off.
+  bool _namesItemsUnderPrefix(BuildContext context) {
+    final String? classes = wExpandThemeAliases(context, className);
+
+    return classes != null && WindClassFacts.of(classes).alignsItemsUnderPrefix;
   }
 
   /// Whether this row names a `justify-*` that spreads its children, on now or
@@ -1655,7 +1720,13 @@ class WDiv extends StatelessWidget {
     if (!leavesTheWidth) return false;
     if (scrolls && child is WAnchor) return true;
 
-    return !(wFlexIsOn(context, child) ?? false);
+    // A hidden child with a flex class is drawn bare once it shows, so a
+    // stretch here would come off and mount it again.
+    return switch (wFlexStatus(context, child)) {
+      WindFlexStatus.on => false,
+      WindFlexStatus.hidden => !_namesFlexClass(child, context),
+      _ => true,
+    };
   }
 
   /// Whether [className] sets no cross-axis width and does not leave the flow.

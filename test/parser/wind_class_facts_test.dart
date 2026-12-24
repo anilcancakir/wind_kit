@@ -177,6 +177,62 @@ void main() {
     expect(of('text-lg').prefixedTextAligns, isNull);
   });
 
+  test('a flex share switches with its class and with the child itself', () {
+    for (final String classes in const [
+      'md:flex-1',
+      'flex-1 md:flex-none',
+      'flex-1 md:hidden',
+      'hidden md:flex flex-1',
+      'hidden lg:grid flex-1',
+      'absolute md:relative flex-1',
+    ]) {
+      expect(of(classes).switchesFlex, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'flex-1',
+      'flex-1 dark:bg-black',
+      'block md:flex flex-1',
+      'flex-1 md:relative',
+    ]) {
+      expect(of(classes).switchesFlex, isFalse, reason: classes);
+    }
+  });
+
+  test('an items-* class behind a prefix', () {
+    for (final String classes in const [
+      'flex-col md:items-center',
+      'items-center dark:md:items-stretch',
+      'flex-col\nmd:items-start\n',
+    ]) {
+      expect(of(classes).alignsItemsUnderPrefix, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'items-center',
+      'items-center md:flex-row',
+      'md:place-items-center',
+    ]) {
+      expect(of(classes).alignsItemsUnderPrefix, isFalse, reason: classes);
+    }
+  });
+
+  test('a flex share that starts or ends in the flow', () {
+    for (final String classes in const [
+      'md:flex-1',
+      'flex-1 md:flex-none',
+      'hidden lg:flex flex-1 md:grow-0',
+    ]) {
+      expect(of(classes).switchesFlexInFlow, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'flex-1',
+      'flex-1 md:hidden',
+      'hidden md:flex flex-1',
+      'absolute md:relative flex-1',
+    ]) {
+      expect(of(classes).switchesFlexInFlow, isFalse, reason: classes);
+    }
+  });
+
   test('reads the percentages, the screen size and absolute', () {
     expect(of('md:p-[5%]').hasPercentPadding, isTrue);
     expect(of('p-[5px]').hasPercentPadding, isFalse);

@@ -47,6 +47,9 @@ class WindClassFacts {
   /// Whether one of them is present without a prefix.
   bool get spreadsUnprefixed => _tokens.spreadsUnprefixed;
 
+  /// Whether an `items-*` is present behind a prefix.
+  bool get alignsItemsUnderPrefix => _tokens.alignsItemsUnderPrefix;
+
   /// Whether `shrink-0` or `flex-none` is present, under any prefix.
   bool get neverShrinks => _tokens.neverShrinks;
 
@@ -88,6 +91,10 @@ class WindClassFacts {
 
   /// Whether a class that gives or takes a flex share is behind a prefix.
   bool get switchesFlex => _tokens.switchesFlex;
+
+  /// The same, leaving out a child that `hidden` or `absolute` takes away: a
+  /// share that starts or ends while the child stays in the flow.
+  bool get switchesFlexInFlow => _tokens.switchesFlexInFlow;
 
   /// Whether the text names the `hover:` prefix.
   late final bool mentionsHover = _className.contains('hover:');
@@ -190,13 +197,18 @@ class _TokenFacts {
           token == 'flex-initial') {
         selfWrapsInFlex = true;
         if (!_interaction.hasMatch(raw)) flexesAtRest = true;
-        if (!bare) switchesFlex = true;
+        if (!bare) switchesFlexInFlow = true;
       }
       if (grows && bare) growsUnprefixed = true;
-      if (!bare && _flexOff.contains(token)) switchesFlex = true;
+      if (!bare && _leaves.contains(token)) switchesFlex = true;
+      if (!bare && _flexOff.contains(token)) switchesFlexInFlow = true;
+      if (raw == 'hidden') hasBareHidden = true;
+      if (!bare && FlexboxGridParser.isDisplay(token)) showsUnderPrefix = true;
+      if (!bare && token == 'relative') returnsUnderPrefix = true;
       if (_spreads.contains(token)) {
         bare ? spreadsUnprefixed = true : spreadsUnderPrefix = true;
       }
+      if (!bare && token.startsWith('items-')) alignsItemsUnderPrefix = true;
       if (token == 'shrink-0' || token == 'flex-none') neverShrinks = true;
       if (raw == 'w-full') hasBareFullWidth = true;
       if (raw == 'absolute') hasBareAbsolute = true;
@@ -228,6 +240,13 @@ class _TokenFacts {
         (prefixedTextAligns ??= <TextAlign>{}).add(align);
       }
     }
+    // `hidden md:flex` and `absolute md:relative` bring a child, and the
+    // share it claims, back.
+    if (switchesFlexInFlow ||
+        (hasBareHidden && showsUnderPrefix) ||
+        (hasBareAbsolute && returnsUnderPrefix)) {
+      switchesFlex = true;
+    }
   }
 
   static const Set<String> _devicePrefixes = {
@@ -242,13 +261,9 @@ class _TokenFacts {
     'large-text',
   };
 
-  static const Set<String> _flexOff = {
-    'grow-0',
-    'shrink-0',
-    'flex-none',
-    'hidden',
-    'absolute',
-  };
+  static const Set<String> _flexOff = {'grow-0', 'shrink-0', 'flex-none'};
+
+  static const Set<String> _leaves = {'hidden', 'absolute'};
 
   static const Set<String> _spreads = {
     'justify-between',
@@ -276,9 +291,14 @@ class _TokenFacts {
   bool selfWrapsInFlex = false;
   bool flexesAtRest = false;
   bool switchesFlex = false;
+  bool switchesFlexInFlow = false;
+  bool hasBareHidden = false;
+  bool showsUnderPrefix = false;
+  bool returnsUnderPrefix = false;
   bool growsUnprefixed = false;
   bool spreadsUnderPrefix = false;
   bool spreadsUnprefixed = false;
+  bool alignsItemsUnderPrefix = false;
   bool neverShrinks = false;
   bool hasBareFullWidth = false;
   bool hasBareAbsolute = false;

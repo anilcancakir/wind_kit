@@ -300,6 +300,18 @@ WindThemeData(
 )
 ```
 
+The chosen option's words are shade 700 of `primary` (dark: 300) and its check is shade 600 (dark: 400). The "create" row's words are shade 500 (dark: 400) and its icon is shade 400. A primary whose dark side is near white leaves the dark shades dim, so in dark mode an enabled chosen option and the "create" row take the colour of a `text-primary` alias where the theme defines one. Light mode keeps the shades.
+
+```dart
+WindThemeData(
+  aliases: {
+    'text-primary': 'text-primary-600 dark:text-gray-50',
+  },
+)
+```
+
+The alias recolours every `text-primary` in the app, not only the select, and debug builds print a one-time notice that it shadows the built-in token.
+
 <a name="related-documentation"></a>
 ## Related Documentation
 

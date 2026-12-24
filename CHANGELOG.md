@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **In dark mode, an enabled chosen `WSelect` option and the "create" row take the colour of the theme's `text-primary` alias, where the theme defines one.** Their fixed shades read as disabled in a ramp whose dark primary is near white: 300 and 400 are dim greys there, dimmer than the options that are not chosen. Light mode keeps its shades, because they were not broken there and an app with a brand green alias would drop from 6.38:1 to 4.17:1. An alias that names no colour leaves the shades, and a theme without the alias draws as before. Chips keep their shades. Reading `text-primary` in every theme was rejected, because alone it is the 500 shade and would change every existing app. `lib/src/widgets/w_select.dart`, `test/widgets/w_select_test.dart`, `doc/widgets/w-select.md`, `skills/wind-ui/references/theme.md`, `skills/wind-ui/references/widgets.md` ([#454](https://github.com/anilcancakir/wind_kit/issues/454), [#455](https://github.com/anilcancakir/wind_kit/pull/455))
+
 ## [1.24.0] - 2026-12-24
 
 ### Added

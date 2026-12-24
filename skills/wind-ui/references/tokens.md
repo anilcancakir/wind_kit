@@ -109,6 +109,7 @@ Base unit: `4 px` per step (`WindThemeData.baseSpacingUnit`). `p-4` = 16 px.
 | `p-N` / `px-N` / `py-N` / `pt-N` / `pr-N` / `pb-N` / `pl-N` | Padding (all four / horizontal / vertical / one side) |
 | `m-N` / `mx-N` / `my-N` / `mt-N` / `mr-N` / `mb-N` / `ml-N` | Margin |
 | `mx-auto` | Horizontal centring |
+| `mt-auto` | In a `flex-col`, takes the free height above the child (pushes it and the children after it to the bottom); no `mb-auto` / `my-auto` / `ml-auto` |
 
 `N` is any number (`p-0.5`, `p-13` is 52 px) or a container key (`p-md` is 448 px); fractions drop silently; never `p-full` (infinite padding).
 

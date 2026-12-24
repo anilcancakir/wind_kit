@@ -85,6 +85,32 @@ WDiv(
 
 The equal-height rows are laid out for real (each cell is measured with a loose height, then re-laid to at least the row's tallest via a **min** height, never a tight squeeze), NOT via `IntrinsicHeight`, so cells whose content is itself a `flex flex-col`, or that use `h-full` / `basis-*` (neither of which carries a `LayoutBuilder` any more), stretch correctly instead of asserting `LayoutBuilder does not support returning intrinsic dimensions`. Because a cell is never forced below its own content height, a stretched cell also produces no residual `RenderFlex overflowed` warning (#141).
 
+A stretched cell gives its child the row height as its **minimum** height, so the child's own border and background fill the row. Inside a `flex flex-col` cell the free height is shared the way CSS shares it:
+
+- `mt-auto` on a child pushes it, and everything after it, to the bottom of the card.
+- `flex-1` on a child takes the height the other children leave.
+- `justify-between` and the other `justify-*` classes spread the children over the cell.
+
+A cell is left at its own height in two cases, as in CSS: it sets one (`h-10`, `size-8`, `h-screen`; `h-full` is the row's height and still stretches), or it places itself with `self-start`, `self-center` or `self-end`. The grid reads `h-*` from the `className` or `style` of its direct child (of the `WDiv` inside a `WAnchor`), so a widget of your app whose root carries `h-10` is stretched; put the class on a `WDiv` around it. A fractional height such as `h-1/2` on a cell is not supported: the row has no height yet when the cell is measured.
+
+```dart
+// Plan cards whose prices sit on one line at the bottom
+WDiv(
+  className: 'grid grid-cols-3 gap-2 items-stretch',
+  children: [
+    for (final plan in plans)
+      WDiv(
+        className: 'flex flex-col gap-1 p-2 border rounded-lg border-gray-200 dark:border-gray-700',
+        children: [
+          WText(plan.name),
+          for (final line in plan.features) WText(line),
+          WText(plan.price, className: 'mt-auto'),
+        ],
+      ),
+  ],
+)
+```
+
 <a name="column-span"></a>
 ## Column Span
 

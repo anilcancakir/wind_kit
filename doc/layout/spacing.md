@@ -95,6 +95,23 @@ WDiv(
 )
 ```
 
+### Pushing to the Bottom
+
+Use `mt-auto` on a child of a `flex flex-col` to give it the free height above it, so the child and everything after it sit at the bottom. Several `mt-auto` children share the height equally, and `justify-*` has nothing left to place. It needs a column with free height: one with a height (`h-40`, `h-full`, `min-h-*`, `flex-1`) or a cell of an [`items-stretch` grid](grid.md#equal-height-rows).
+
+```dart
+WDiv(
+  className: 'flex flex-col h-40',
+  children: [
+    WText('Title'),
+    WText('Price', className: 'mt-auto'),
+  ],
+)
+```
+
+> [!NOTE]
+> Only the top margin has `auto` (`mb-auto`, `ml-auto`, `mr-auto` and `my-auto` set nothing), and only in a column: `mt-auto` in a `flex-row` does not move the child. A later `mt-{value}` or `m-{value}` replaces it.
+
 <a name="responsive-design"></a>
 ## Responsive Design
 

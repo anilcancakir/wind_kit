@@ -32,8 +32,21 @@ class WindClassFacts {
   /// under any prefix.
   bool get selfWrapsInFlex => _tokens.selfWrapsInFlex;
 
+  /// Whether [selfWrapsInFlex] holds through tokens behind `hover:`, `focus:`
+  /// or `active:` alone.
+  bool get flexesOnlyInteracting =>
+      _tokens.selfWrapsInFlex && !_tokens.flexesAtRest;
+
   /// Whether an unprefixed token takes a share of a row's free space.
   bool get growsUnprefixed => _tokens.growsUnprefixed;
+
+  /// Whether a class that takes a flex share away again is present, under any
+  /// prefix: `grow-0`, `flex-none`, `hidden`, `absolute`.
+  bool get mayTurnFlexOff => _tokens.mayTurnFlexOff;
+
+  /// Whether a `justify-between`, `justify-around` or `justify-evenly` is
+  /// present behind a prefix.
+  bool get spreadsUnderPrefix => _tokens.spreadsUnderPrefix;
 
   /// Whether `shrink-0` or `flex-none` is present, under any prefix.
   bool get neverShrinks => _tokens.neverShrinks;
@@ -163,8 +176,11 @@ class _TokenFacts {
           token == 'flex-shrink' ||
           token == 'flex-initial') {
         selfWrapsInFlex = true;
+        if (!_interaction.hasMatch(raw)) flexesAtRest = true;
       }
       if (grows && bare) growsUnprefixed = true;
+      if (_flexOff.contains(token)) mayTurnFlexOff = true;
+      if (!bare && _spreads.contains(token)) spreadsUnderPrefix = true;
       if (token == 'shrink-0' || token == 'flex-none') neverShrinks = true;
       if (raw == 'w-full') hasBareFullWidth = true;
       if (token.startsWith('w-') ||
@@ -209,6 +225,21 @@ class _TokenFacts {
     'large-text',
   };
 
+  static const Set<String> _flexOff = {
+    'grow-0',
+    'flex-none',
+    'hidden',
+    'absolute',
+  };
+
+  static const Set<String> _spreads = {
+    'justify-between',
+    'justify-around',
+    'justify-evenly',
+  };
+
+  static final RegExp _interaction = RegExp(r'(?:^|:)(?:hover|focus|active):');
+
   static final RegExp _numericFlex = RegExp(r'^flex-[0-9]+$');
 
   static final RegExp _widthFraction = RegExp(
@@ -225,7 +256,10 @@ class _TokenFacts {
   };
 
   bool selfWrapsInFlex = false;
+  bool flexesAtRest = false;
   bool growsUnprefixed = false;
+  bool mayTurnFlexOff = false;
+  bool spreadsUnderPrefix = false;
   bool neverShrinks = false;
   bool hasBareFullWidth = false;
   bool setsCrossWidth = false;

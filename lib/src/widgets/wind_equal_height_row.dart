@@ -267,14 +267,36 @@ class _RenderEqualHeightRow extends RenderBox
 /// `Row` main-axis slot, `UnconstrainedBox`, a horizontal scroll) it degrades to
 /// the child's content width instead of forcing an infinite width.
 class WindCrossStretch extends SingleChildRenderObjectWidget {
-  const WindCrossStretch({super.key, required super.child});
+  const WindCrossStretch({
+    super.key,
+    this.stretches = true,
+    required super.child,
+  });
+
+  /// False lays the child out as if bare. The widget stays in the tree, so a
+  /// stretch that comes and goes does not mount the child again.
+  final bool stretches;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderCrossStretch();
+      _RenderCrossStretch(stretches);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderCrossStretch).stretches = stretches;
+  }
 }
 
 class _RenderCrossStretch extends RenderProxyBox {
+  _RenderCrossStretch(this._stretches);
+
+  bool _stretches;
+  set stretches(bool value) {
+    if (value == _stretches) return;
+    _stretches = value;
+    markNeedsLayout();
+  }
+
   @override
   void performLayout() {
     final RenderBox? child = this.child;
@@ -282,7 +304,7 @@ class _RenderCrossStretch extends RenderProxyBox {
       size = constraints.smallest;
       return;
     }
-    if (constraints.maxWidth.isFinite) {
+    if (_stretches && constraints.maxWidth.isFinite) {
       child.layout(
         BoxConstraints(
           minWidth: constraints.maxWidth,

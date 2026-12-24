@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -187,6 +188,14 @@ class WButton extends StatelessWidget {
          toggled == null || checked == null,
          'A button is a switch (toggled) or a tick (checked), not both.',
        );
+
+  /// The states the button resolves its classes with, before any interaction.
+  @internal
+  Set<String> get activeStates => {
+    ...?states,
+    if (isLoading) 'loading',
+    if (isLoading || disabled) 'disabled',
+  };
 
   @override
   Widget build(BuildContext context) {

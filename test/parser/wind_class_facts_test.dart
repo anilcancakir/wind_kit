@@ -50,6 +50,49 @@ void main() {
     }
   });
 
+  test('a class that takes a flex share away counts under any prefix', () {
+    for (final String token in ['grow-0', 'flex-none', 'hidden', 'absolute']) {
+      expect(of('flex-1 $token').mayTurnFlexOff, isTrue, reason: token);
+      expect(of('flex-1 md:$token').mayTurnFlexOff, isTrue, reason: token);
+    }
+    expect(of('flex-1 md:p-2 overflow-hidden').mayTurnFlexOff, isFalse);
+  });
+
+  test('a flex class that waits for an interaction alone is told apart', () {
+    for (final String classes in [
+      'hover:flex-1',
+      'p-2 md:focus:grow',
+      'active:shrink hover:flex-1',
+    ]) {
+      expect(of(classes).flexesOnlyInteracting, isTrue, reason: classes);
+    }
+    for (final String classes in [
+      'p-2 hover:p-4',
+      'flex-1 hover:p-4',
+      'md:flex-1 hover:flex-1',
+      'inactive:flex-1',
+    ]) {
+      expect(of(classes).flexesOnlyInteracting, isFalse, reason: classes);
+    }
+  });
+
+  test('a justify-* that spreads the children is found under a prefix', () {
+    for (final String classes in [
+      'flex md:justify-between',
+      'selected:justify-around',
+      'md:dark:justify-evenly',
+    ]) {
+      expect(of(classes).spreadsUnderPrefix, isTrue, reason: classes);
+    }
+    for (final String classes in [
+      'flex justify-between',
+      'md:justify-center',
+      'md:gap-2',
+    ]) {
+      expect(of(classes).spreadsUnderPrefix, isFalse, reason: classes);
+    }
+  });
+
   test('a mention is read off the text, whatever stands before it', () {
     final Map<String, bool Function(WindClassFacts)> mentions = {
       'hover:p-2': (facts) => facts.mentionsHover,

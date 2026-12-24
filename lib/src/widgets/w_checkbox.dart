@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_parser.dart';
@@ -120,30 +121,34 @@ class WCheckbox extends StatelessWidget {
   }) : onChanged = null,
        _isIndicator = true;
 
+  /// A null onChanged means the checkbox is non-interactive: treat it exactly
+  /// like disabled == true so the disabled: prefix activates, no gesture is
+  /// attached, and Semantics reports the control as not enabled. WRadio and
+  /// WSwitch derive it the same way; a display-only checkbox reporting itself
+  /// as enabled was the odd one out of the three. An indicator has no
+  /// callback by design, because the enclosing anchor toggles it, so it
+  /// takes that anchor's disabled state instead: the anchor merges this node
+  /// into its own, and an enabled box flipped a disabled control to enabled.
+  bool _isDisabled(BuildContext context) =>
+      disabled ||
+      (_isIndicator
+          ? WindAnchorStateProvider.restingOf(context)?.isDisabled ?? false
+          : onChanged == null);
+
+  /// The states the box resolves its classes with, before any interaction.
+  @internal
+  Set<String> activeStates(BuildContext context) => {
+    if (value) 'checked',
+    if (_isDisabled(context)) 'disabled',
+    ...?states,
+  };
+
   @override
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WCheckbox');
 
-    // A null onChanged means the checkbox is non-interactive: treat it exactly
-    // like disabled == true so the disabled: prefix activates, no gesture is
-    // attached, and Semantics reports the control as not enabled. WRadio and
-    // WSwitch derive it the same way; a display-only checkbox reporting itself
-    // as enabled was the odd one out of the three. An indicator has no
-    // callback by design, because the enclosing anchor toggles it, so it
-    // takes that anchor's disabled state instead: the anchor merges this node
-    // into its own, and an enabled box flipped a disabled control to enabled.
-    final bool isDisabled =
-        disabled ||
-        (_isIndicator
-            ? WindAnchorStateProvider.restingOf(context)?.isDisabled ?? false
-            : onChanged == null);
-
-    // Build states set: merge built-in states with custom states
-    final Set<String> activeStates = {
-      if (value) 'checked',
-      if (isDisabled) 'disabled',
-      ...?states, // Merge custom states
-    };
+    final bool isDisabled = _isDisabled(context);
+    final Set<String> activeStates = this.activeStates(context);
 
     // Parse just for debug purposes (WCheckbox delegates to WDiv, but we want to log top-level too)
     // Note: This is a bit inefficient as WDiv will parse again, but needed for proper logging.

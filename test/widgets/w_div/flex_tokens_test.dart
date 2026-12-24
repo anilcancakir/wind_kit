@@ -939,6 +939,695 @@ void main() {
     });
   });
 
+  group('a flex class that is off counts for nothing', () {
+    const Key first = Key('first');
+    const Key second = Key('second');
+
+    /// The children a row or a column judges, each by the class it is given.
+    final Map<String, Widget Function(String)> boxes =
+        <String, Widget Function(String)>{
+          'WDiv': (String classes) => WDiv(
+            key: first,
+            className: classes,
+            child: const WText(longLabel),
+          ),
+          'WText': (String classes) =>
+              WText(longLabel, key: first, className: classes),
+          'WDiv with hover:': (String classes) => WDiv(
+            key: first,
+            className: '$classes hover:bg-red-500',
+            child: const WText(longLabel),
+          ),
+          'WAnchor > WDiv': (String classes) => WAnchor(
+            key: first,
+            child: WDiv(className: classes, child: const WText(longLabel)),
+          ),
+          'WAnchor > WText': (String classes) => WAnchor(
+            key: first,
+            child: WText(longLabel, className: classes),
+          ),
+        };
+
+    /// A row of [parent] with [child] and a text too long for it.
+    Widget rowOf(String parent, Widget child, {Set<String>? states}) => inBox(
+      WAnchor(
+        states: states,
+        child: WDiv(
+          className: 'flex flex-row $parent',
+          children: [
+            child,
+            const WText(longLabel, key: second),
+          ],
+        ),
+      ),
+    );
+
+    for (final MapEntry<String, Widget Function(String)> box in boxes.entries) {
+      for (final (String classes, double window) in <(String, double)>[
+        ('md:flex-1', 390),
+        ('md:shrink', 390),
+        ('disabled:flex-1', 390),
+        ('selected:flex-1', 390),
+        ('flex-1 grow-0', 390),
+        ('absolute flex-1', 390),
+        ('flex-1 md:grow-0', 900),
+      ]) {
+        for (final String parent in const [
+          'justify-between',
+          'overflow-hidden',
+        ]) {
+          testWidgets('${box.key} "$classes" shrinks at $window, $parent', (
+            tester,
+          ) async {
+            useViewport(tester, window);
+            await tester.pumpWidget(rowOf(parent, box.value(classes)));
+
+            expect(tester.takeException(), isNull);
+            expect(tester.getSize(find.byKey(first)).width, 150);
+            expect(tester.getSize(find.byKey(second)).width, 150);
+          });
+        }
+      }
+
+      for (final (String classes, double window) in <(String, double)>[
+        ('flex-1 hidden', 390),
+        ('flex-1 md:hidden', 900),
+        ('flex-1 md:flex-none', 900),
+      ]) {
+        testWidgets(
+          '${box.key} "$classes" leaves its sibling the shrink wrap',
+          (tester) async {
+            useViewport(tester, window);
+            await tester.pumpWidget(
+              inBox(
+                WDiv(
+                  className: 'flex flex-row justify-between',
+                  children: [
+                    switch (box.value(classes)) {
+                      // A `flex-none` box keeps its width, so it needs a short one.
+                      WDiv() => WDiv(
+                        key: first,
+                        className: classes,
+                        child: const WText('Go'),
+                      ),
+                      WText() => WText('Go', key: first, className: classes),
+                      final Widget anchored => anchored,
+                    },
+                    const WText(longLabel, key: second),
+                  ],
+                ),
+              ),
+            );
+
+            expect(tester.takeException(), isNull);
+            expect(
+              tester.getSize(find.byKey(second)).width,
+              lessThanOrEqualTo(300),
+            );
+          },
+        );
+      }
+
+      testWidgets('${box.key} "md:flex-1" takes its share at 900', (
+        tester,
+      ) async {
+        useViewport(tester, 900);
+        for (final String parent in const [
+          '',
+          'justify-between',
+          'overflow-hidden',
+        ]) {
+          await tester.pumpWidget(
+            inBox(
+              WDiv(
+                className: 'flex flex-row $parent',
+                children: [
+                  box.value('md:flex-1'),
+                  const SizedBox(width: 40, height: 10),
+                ],
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull, reason: parent);
+          expect(tester.getSize(find.byKey(first)).width, 260, reason: parent);
+        }
+      });
+    }
+
+    for (final (String name, Widget Function(String) control)
+        in <(String, Widget Function(String))>[
+          (
+            'WCheckbox',
+            (String classes) => WCheckbox(
+              key: first,
+              value: true,
+              onChanged: (_) {},
+              className: classes,
+            ),
+          ),
+          (
+            'WRadio',
+            (String classes) => WRadio<int>(
+              key: first,
+              value: 1,
+              groupValue: 1,
+              onChanged: (_) {},
+              className: classes,
+            ),
+          ),
+          (
+            'WSwitch',
+            (String classes) => WSwitch(
+              key: first,
+              value: true,
+              onChanged: (_) {},
+              className: classes,
+            ),
+          ),
+          (
+            'WButton',
+            (String classes) => WButton(
+              key: first,
+              onTap: () {},
+              className: classes,
+              child: const WText('Go'),
+            ),
+          ),
+          (
+            'WDiv',
+            (String classes) =>
+                WDiv(key: first, className: classes, child: const WText('Go')),
+          ),
+        ]) {
+      for (final String parent in const [
+        '',
+        'justify-between',
+        'overflow-hidden',
+      ]) {
+        testWidgets('$name "md:flex-1 w-full" fills a "$parent" row at 390', (
+          tester,
+        ) async {
+          useViewport(tester, 390);
+          await tester.pumpWidget(
+            inBox(
+              WDiv(
+                className: 'flex flex-row $parent',
+                children: [
+                  control('md:flex-1 w-full h-10'),
+                  const SizedBox(width: 40, height: 10),
+                ],
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(find.byKey(first)).width, 260);
+        });
+      }
+
+      testWidgets('$name "md:flex-1 w-full" lets a long sibling shrink', (
+        tester,
+      ) async {
+        useViewport(tester, 390);
+        await tester.pumpWidget(
+          rowOf('justify-between', control('md:flex-1 w-full h-10')),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 150);
+        expect(tester.getSize(find.byKey(second)).width, 150);
+      });
+
+      testWidgets('$name shrinks with md:flex-1 off', (tester) async {
+        useViewport(tester, 390);
+        await tester.pumpWidget(
+          rowOf('justify-between', control('md:flex-1 w-[250px] h-10')),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 150);
+      });
+    }
+
+    testWidgets('a state of the enclosing anchor turns a WDiv class on', (
+      tester,
+    ) async {
+      final Widget child = boxes['WDiv']!('selected:flex-1');
+
+      await tester.pumpWidget(rowOf('overflow-hidden', child));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Expanded), findsNothing);
+
+      await tester.pumpWidget(
+        rowOf('overflow-hidden', child, states: const {'selected'}),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Expanded), findsOneWidget);
+    });
+
+    testWidgets('a state of the enclosing anchor never reaches a WText', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        rowOf(
+          'overflow-hidden',
+          boxes['WText']!('selected:flex-1'),
+          states: const {'selected'},
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, 150);
+    });
+
+    testWidgets('an alias and a style flex are wrapped once', (tester) async {
+      for (final String parent in const [
+        'flex flex-row justify-between',
+        'flex flex-row overflow-hidden',
+        'flex flex-col h-full',
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(aliases: const {'share': 'flex-1'}),
+              child: Scaffold(
+                body: SizedBox(
+                  width: 300,
+                  height: 300,
+                  child: WDiv(
+                    className: parent,
+                    children: const [
+                      WDiv(className: 'share h-10'),
+                      WText('Go', className: 'share text-center'),
+                      WDiv(style: WindStyle(flex: 1)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull, reason: parent);
+        expect(find.byType(Expanded), findsNWidgets(3), reason: parent);
+      }
+    });
+
+    for (final (String name, Widget Function(String) box)
+        in <(String, Widget Function(String))>[
+          (
+            'WDiv',
+            (String classes) =>
+                WDiv(key: first, className: classes, child: const WText('Go')),
+          ),
+          (
+            'WText',
+            (String classes) =>
+                WText('Go', key: first, className: '$classes text-center'),
+          ),
+          (
+            'WButton',
+            (String classes) => WButton(
+              key: first,
+              onTap: () {},
+              className: classes,
+              child: const WText('Go'),
+            ),
+          ),
+          (
+            'WAnchor > WDiv',
+            (String classes) => WAnchor(
+              key: first,
+              child: WDiv(className: classes, child: const WText('Go')),
+            ),
+          ),
+        ]) {
+      for (final (String classes, double window) in <(String, double)>[
+        ('md:flex-1', 390),
+        ('flex-1 md:flex-none', 900),
+      ]) {
+        testWidgets('$name "$classes" is stretched in a column at $window', (
+          tester,
+        ) async {
+          useViewport(tester, window);
+          await tester.pumpWidget(
+            inBox(WDiv(className: 'flex flex-col', children: [box(classes)])),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(find.byKey(first)).width, 300);
+        });
+      }
+    }
+
+    testWidgets('a direct child with an active class keeps its own width in a '
+        'scrolling column', (tester) async {
+      await tester.pumpWidget(
+        inBox(
+          const WDiv(
+            className: 'flex flex-col overflow-y-auto',
+            children: [
+              WDiv(key: first, className: 'flex-1', child: WText('Go')),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(first)).width, lessThan(100));
+    });
+
+    testWidgets('a WInput whose flex-1 is off shrinks, and keeps its State', (
+      tester,
+    ) async {
+      for (final String classes in const [
+        'flex-1 md:flex-none',
+        'flex-1 md:grow-0',
+        'flex-1 md:flex-none w-full',
+        'md:flex-1 w-full',
+      ]) {
+        Future<void> pumpAt(double window) async {
+          useViewport(tester, window);
+          await tester.pumpWidget(
+            inBox(
+              WDiv(
+                className: 'flex flex-row justify-between',
+                children: [
+                  WInput(key: first, className: classes),
+                  const WText('ok'),
+                ],
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$classes, $window');
+        }
+
+        await pumpAt(390);
+        final State before = tester.state(find.byType(EditableText));
+
+        await pumpAt(900);
+        expect(tester.getSize(find.byKey(first)).width, 150, reason: classes);
+        expect(tester.state(find.byType(EditableText)), before);
+
+        await pumpAt(390);
+        expect(tester.state(find.byType(EditableText)), before);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    for (final (String name, Widget input) in <(String, Widget)>[
+      ('grow-0', const WInput(key: first, className: 'flex-1 grow-0')),
+      (
+        'disabled',
+        const WInput(
+          key: first,
+          enabled: false,
+          className: 'flex-1 disabled:flex-none',
+        ),
+      ),
+      (
+        'readonly',
+        const WInput(
+          key: first,
+          readOnly: true,
+          className: 'flex-1 readonly:flex-none',
+        ),
+      ),
+      (
+        'a custom state',
+        const WInput(
+          key: first,
+          states: {'error'},
+          className: 'flex-1 error:flex-none',
+        ),
+      ),
+    ]) {
+      testWidgets('a WInput whose flex-1 $name turns off shrinks', (
+        tester,
+      ) async {
+        await tester.pumpWidget(rowOf('justify-between', input));
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, 150);
+        expect(tester.getSize(find.byKey(second)).width, 150);
+      });
+    }
+
+    testWidgets('a WCard keeps its own wrapper beside a share that may end', (
+      tester,
+    ) async {
+      for (final String classes in const ['flex-1 md:flex-none', 'flex-1']) {
+        await tester.pumpWidget(
+          inBox(
+            WDiv(
+              className: 'flex flex-row justify-between',
+              children: [
+                WCard(className: classes, child: const SizedBox(height: 10)),
+                const WDiv(
+                  className: 'flex-1 selected:hidden',
+                  child: SizedBox(height: 10),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull, reason: classes);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    for (final (String parent, String classes) in <(String, String)>[
+      ('flex flex-col', 'md:flex-1'),
+      ('flex flex-col', 'shrink md:hidden'),
+      ('flex flex-row justify-between', 'md:flex-1 w-full'),
+      ('flex flex-row overflow-hidden', 'flex-1 md:flex-none w-full'),
+      ('flex flex-row overflow-hidden', 'flex-1 w-full md:w-10'),
+    ]) {
+      testWidgets('a WButton "$classes" keeps its child in $parent', (
+        tester,
+      ) async {
+        Future<State> pumpAt(double window) async {
+          useViewport(tester, window);
+          await tester.pumpWidget(
+            inBox(
+              WDiv(
+                className: parent,
+                children: [
+                  WButton(
+                    className: classes,
+                    onTap: () {},
+                    child: const _Mounted(),
+                  ),
+                  const WText('ok'),
+                ],
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+
+          return tester.state(find.byType(_Mounted, skipOffstage: false));
+        }
+
+        final State before = await pumpAt(390);
+        expect(await pumpAt(900), before);
+        expect(await pumpAt(390), before);
+      });
+    }
+
+    testWidgets('md:justify-between mounts nothing beside a flex class', (
+      tester,
+    ) async {
+      for (final Widget child in const <Widget>[
+        WDiv(className: 'flex-1 grow-0', child: _Mounted()),
+        WDiv(className: 'dark:flex-1', child: _Mounted()),
+        WDiv(className: 'absolute flex-1', child: _Mounted()),
+        WInput(className: 'flex-1 md:flex-none w-20'),
+        WCodeInput(
+          length: 1,
+          className: 'flex flex-row dark:flex-1',
+          boxClassName: 'w-4 h-4',
+        ),
+      ]) {
+        Future<List<State>> pumpAt(double window) async {
+          useViewport(tester, window);
+          await tester.pumpWidget(
+            inBox(
+              WDiv(
+                className: 'flex flex-row md:justify-between',
+                children: [
+                  child,
+                  const WDiv(child: _Mounted()),
+                ],
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$child, $window');
+
+          return [
+            ...tester.stateList(find.byType(_Mounted)),
+            ...tester.stateList(find.byType(EditableText)),
+          ];
+        }
+
+        final List<State> before = await pumpAt(390);
+        expect(before, hasLength(2), reason: '$child');
+        expect(await pumpAt(900), before, reason: '$child');
+        expect(await pumpAt(390), before, reason: '$child');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a sibling keeps its State when the growing child stops', (
+      tester,
+    ) async {
+      for (final (String classes, Set<String> off) in <(String, Set<String>)>[
+        ('flex-1 selected:hidden', {'selected'}),
+        ('flex-1 selected:grow-0', {'selected'}),
+        ('w-full selected:flex-1', {'selected'}),
+      ]) {
+        Widget row(Set<String> states) => inBox(
+          WDiv(
+            className: 'flex flex-row justify-between',
+            children: [
+              WDiv(className: classes, states: states),
+              const WDiv(key: first, child: _Mounted()),
+              const WInput(key: second, className: 'w-20'),
+              const WCodeInput(
+                length: 1,
+                className: 'flex flex-row',
+                boxClassName: 'w-4 h-4',
+              ),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(row(const {}));
+        expect(tester.takeException(), isNull, reason: classes);
+        final List<State> before = [
+          tester.state(find.byType(_Mounted)),
+          ...tester.stateList(find.byType(EditableText)),
+        ];
+        expect(before, hasLength(3));
+
+        await tester.pumpWidget(row(off));
+        expect(tester.takeException(), isNull, reason: classes);
+        expect(
+          [
+            tester.state(find.byType(_Mounted)),
+            ...tester.stateList(find.byType(EditableText)),
+          ],
+          before,
+          reason: classes,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  group('a flex child that draws its own anchor under another', () {
+    const Key first = Key('first');
+
+    testWidgets('a lifted tv:focus: box keeps its share and its place', (
+      tester,
+    ) async {
+      int taps = 0;
+      await tester.pumpWidget(
+        inBox(
+          WAnchor(
+            states: const {'live'},
+            child: WDiv(
+              className: 'relative flex flex-row h-20',
+              children: [
+                WDiv(
+                  key: first,
+                  className: 'flex-1 self-center z-10 h-10 tv:focus:ring-2',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => taps++,
+                  ),
+                ),
+                const WDiv(className: 'w-25 h-10'),
+                WDiv(
+                  className: 'absolute inset-0',
+                  child: GestureDetector(behavior: HitTestBehavior.opaque),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+
+      final Rect box = tester.getRect(find.byKey(first));
+      expect(box.width, 200);
+
+      // Above the later sibling that covers it only through its `z-10`.
+      await tester.tapAt(box.center);
+      expect(taps, 1);
+    });
+
+    for (final (Set<String> states, double width) in <(Set<String>, double)>[
+      ({'selected'}, 300),
+      ({'other'}, 40),
+    ]) {
+      testWidgets('a tv:focus: box follows the inherited $states', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WAnchor(
+              states: states,
+              child: const WDiv(
+                className: 'flex flex-row overflow-hidden',
+                children: [
+                  WDiv(
+                    key: first,
+                    className:
+                        'w-10 h-10 self-center selected:flex-1 tv:focus:ring-2',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, width);
+      });
+    }
+
+    for (final (bool isDisabled, double width) in const [
+      (true, 300.0),
+      (false, 40.0),
+    ]) {
+      testWidgets('disabled:flex-1 follows an anchor, disabled: $isDisabled', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          inBox(
+            WAnchor(
+              isDisabled: isDisabled,
+              child: const WDiv(
+                className: 'flex flex-row overflow-hidden',
+                children: [
+                  WDiv(
+                    key: first,
+                    className: 'w-10 h-10 disabled:flex-1 hover:bg-blue-500',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(first)).width, width);
+      });
+    }
+  });
+
   group('grow / grow-0', () {
     testWidgets('grow makes a Row child expand to fill (flex: 1)', (
       tester,

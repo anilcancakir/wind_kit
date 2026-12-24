@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
 import '../state/wind_flex_overflow_scope.dart';
+import '../state/wind_input_flex_scope.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
 import 'w_input.dart';
@@ -281,15 +282,37 @@ class _WCodeInputState extends State<WCodeInput> {
   /// Gives [child] the flex share [style] asks for, at this level of the tree,
   /// unless the flex around it [scrolls] and so has none to give.
   ///
+  /// With [rowShrinks] given, a [child] that asks for none takes the loose
+  /// share the row gives its children, or holds a zero one, so a class that
+  /// turns on or off never mounts the field again ([WindInputFlexScope]). A
+  /// hidden one with a flex class holds a zero share for the same reason.
+  ///
   /// A `WDiv` adds its `Expanded` around its own box, which may sit under a
   /// render object (the stack here) where no flex can read it; the scope tells
   /// the `WDiv` to leave it to us.
-  Widget _withFlex(WindStyle style, Widget child, {required bool scrolls}) {
-    if (scrolls || (style.flex == null && style.flexFit == null)) return child;
+  Widget _withFlex(
+    WindStyle style,
+    Widget child, {
+    required bool scrolls,
+    bool? rowShrinks,
+  }) {
+    final WindStyle? own = wActiveFlex(style);
+    final bool holds =
+        rowShrinks != null ||
+        (style.isHidden &&
+            style.positionType != WindPositionType.absolute &&
+            (style.flex != null || style.flexFit != null));
+    if (scrolls || (own == null && !holds)) return child;
 
-    return wFlexWrap(
-      style,
-      WindFlexOverflowScope(skipExpanded: true, child: child),
+    final int looseFlex = own == null
+        ? (rowShrinks ?? false ? 1 : 0)
+        : own.flexLooseWeight ?? 1;
+
+    // Never an `Expanded`: another widget type would mount the field again.
+    return Flexible(
+      flex: own?.flex ?? looseFlex,
+      fit: own?.flex != null ? FlexFit.tight : own?.flexFit ?? FlexFit.loose,
+      child: WindFlexOverflowScope(skipExpanded: true, child: child),
     );
   }
 
@@ -423,6 +446,7 @@ class _WCodeInputState extends State<WCodeInput> {
         ],
       ),
       scrolls: WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false,
+      rowShrinks: WindInputFlexScope.shrinksOf(context, widget),
     );
   }
 }

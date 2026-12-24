@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 
 import '../parser/wind_parser.dart';
@@ -108,21 +109,26 @@ class WSwitch extends StatelessWidget {
     this.semanticLabel,
   });
 
+  /// A null onChanged means the switch is non-interactive: treat it exactly
+  /// like disabled == true so the disabled: prefix activates, no gesture is
+  /// attached, and Semantics reports the control as not enabled.
+  bool get _isDisabled => disabled || onChanged == null;
+
+  /// The states the track resolves its classes with, before any interaction.
+  @internal
+  Set<String> get activeStates => {
+    if (value) 'checked',
+    if (_isDisabled) 'disabled',
+    ...?states,
+  };
+
   @override
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WSwitch');
 
-    // A null onChanged means the switch is non-interactive: treat it exactly
-    // like disabled == true so the disabled: prefix activates, no gesture is
-    // attached, and Semantics reports the control as not enabled.
-    final bool isDisabled = disabled || onChanged == null;
-
-    // 1. Build active states by merging built-in flags with caller states.
-    final Set<String> activeStates = {
-      if (value) 'checked',
-      if (isDisabled) 'disabled',
-      ...?states,
-    };
+    // 1. Read the active states, built-in flags merged with caller states.
+    final bool isDisabled = _isDisabled;
+    final Set<String> activeStates = this.activeStates;
 
     // 2. The track always renders as a flex Row so `justify-start` ->
     //    `checked:justify-end` slides the thumb; build the effective track

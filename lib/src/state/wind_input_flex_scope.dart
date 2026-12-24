@@ -1,22 +1,34 @@
 import 'package:flutter/widgets.dart';
 
-/// Tells a `WInput` that its row shrinks its children, in place of the
-/// `Flexible` the row puts around any other child.
+/// Tells a `WInput` or a `WCodeInput` how its row shrinks its children, in
+/// place of the `Flexible` the row puts around any other child.
 ///
 /// An input picks its flex from classes that come and go with a breakpoint, a
-/// state or its own focus. The row cannot know which are active, and a second
-/// `Flexible` around the input's own throws, so the input does the wrapping
-/// for both.
+/// state or its own focus. A second `Flexible` around the input's own throws,
+/// and one the row put on only while the input has none would mount the input,
+/// and what was typed into it, again. So the input does the wrapping for both.
 class WindInputFlexScope extends InheritedWidget {
-  const WindInputFlexScope({super.key, required super.child});
+  const WindInputFlexScope({
+    super.key,
+    required this.shrinks,
+    required super.child,
+  });
 
-  /// Whether [input] itself, not an ancestor of it, is the child of a scope.
-  static bool covers(BuildContext context, Widget input) => identical(
-    context.dependOnInheritedWidgetOfExactType<WindInputFlexScope>()?.child,
-    input,
-  );
+  /// Whether the row shrinks its children now. False while a sibling takes the
+  /// free space: the input holds its `Flexible` then, with a zero flex.
+  final bool shrinks;
 
-  /// The answer changes only with [child], and a new child rebuilds anyway.
+  /// The [shrinks] of the scope whose child is [input] itself, not an ancestor
+  /// of it, or null without one.
+  static bool? shrinksOf(BuildContext context, Widget input) {
+    final WindInputFlexScope? scope = context
+        .dependOnInheritedWidgetOfExactType<WindInputFlexScope>();
+
+    return identical(scope?.child, input) ? scope?.shrinks : null;
+  }
+
+  /// A new [child] rebuilds anyway.
   @override
-  bool updateShouldNotify(WindInputFlexScope oldWidget) => false;
+  bool updateShouldNotify(WindInputFlexScope oldWidget) =>
+      oldWidget.shrinks != shrinks;
 }

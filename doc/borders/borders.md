@@ -120,6 +120,13 @@ WDiv(className: 'rounded-tl-md bg-blue-100')
 | `rounded-br-*` | Bottom-right only |
 | `rounded-bl-*` | Bottom-left only |
 
+After a uniform class, a corner class changes only its own corners, so a chat bubble needs two classes. A uniform class after it sets all four again.
+
+```dart
+// 18 pixels on three corners, 4 on the bottom right
+WDiv(className: 'rounded-[18px] rounded-br-[4px] bg-blue-600')
+```
+
 ### Color Opacity
 
 You can control the opacity of border colours using the colour opacity modifier.

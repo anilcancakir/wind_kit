@@ -103,6 +103,8 @@ void main() {
       'order-2': (facts) => facts.mentionsOrder,
       'selectable': (facts) => facts.mentionsSelectable,
       'p-[4%]': (facts) => facts.mentionsPercent,
+      'mt-auto': (facts) => facts.mentionsAutoTopMargin,
+      'h-10': (facts) => facts.mentionsHeight,
     };
     mentions.forEach((String token, bool Function(WindClassFacts) mentioned) {
       for (final String other in mentions.keys) {

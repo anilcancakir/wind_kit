@@ -113,6 +113,14 @@ class WindClassFacts {
   /// Whether the text names a `basis-*`.
   late final bool mentionsBasis = _className.contains('basis-');
 
+  /// Whether the text names `mt-auto`.
+  late final bool mentionsAutoTopMargin = _className.contains('mt-auto');
+
+  /// Whether the text names a class that may set a height (`h-*`, `size-*`);
+  /// `min-h-*` counts too.
+  late final bool mentionsHeight =
+      _className.contains('h-') || _className.contains('size-');
+
   /// Whether the text names an `order-*`; a `border-*` counts too.
   late final bool mentionsOrder = _className.contains('order-');
 

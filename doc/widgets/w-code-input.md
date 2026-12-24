@@ -29,20 +29,35 @@ Drive it with `value` and `onChanged`, or with a `controller`, never both:
 
 ```dart
 final code = TextEditingController();
+final focus = FocusNode();
+bool _sending = false;
 bool _refused = false;
 
 WCodeInput(
   controller: code,
+  focusNode: focus,
   semanticLabel: 'Verification code',
   invalid: _refused,
+  disabled: _sending,
   onChanged: (_) => setState(() => _refused = false),
   onCompleted: (value) async {
-    if (await verify(value)) return;
+    setState(() => _sending = true);
+    final accepted = await verify(value);
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _refused = !accepted;
+    });
+    if (accepted) return;
     code.clear();
-    setState(() => _refused = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) focus.requestFocus();
+    });
   },
 )
 ```
+
+The field is disabled while the code is checked, so a refusal cannot clear a newer code. Disabling drops the focus and closes the keyboard: request it again after a refusal, once the frame has enabled the field.
 
 You own a `controller` or `focusNode` you pass in; the widget never disposes it.
 
@@ -91,7 +106,7 @@ const WCodeInput({
 |:-----|:-----|:--------|:------------|
 | `value` | `String?` | `null` | The code, when no `controller` is given |
 | `onChanged` | `ValueChanged<String>?` | `null` | Called after each edit the user makes |
-| `onCompleted` | `ValueChanged<String>?` | `null` | Called when an edit by the user fills the last box, typed or pasted |
+| `onCompleted` | `ValueChanged<String>?` | `null` | Called when an edit by the user fills the last box, typed or pasted; see [Typing and Pasting](#typing-and-pasting) |
 | `controller` | `TextEditingController?` | `null` | A controller you own; excludes `value` |
 | `focusNode` | `FocusNode?` | `null` | A focus node you own |
 | `autofocus` | `bool` | `false` | Takes focus on mount |
@@ -109,7 +124,7 @@ const WCodeInput({
 
 The same three prefixes work on `boxClassName`, `digitClassName` and `caretClassName`:
 
-- `focus:` is on for one box while the field has focus: the one that takes the next digit, or the last one when every box is full.
+- `focus:` is on for one box while the field has focus: the one that takes the next digit, or the last one when every box is full. While the whole code is selected it is the first, where the next digit lands.
 - `error:` is on for every box while `invalid` is `true`.
 - `disabled:` is on for every box while `disabled` is `true`.
 
@@ -122,9 +137,13 @@ Give the boxes a height (`h-[60px]`): an empty box has no content, so without on
 
 Anything but `0` to `9` is dropped, so typing or pasting `48 29-1755` leaves `482917`. Non-ASCII digits are dropped too.
 
-The insertion point is always after the last digit: a tap, an arrow key or a long press never puts it between two digits, and Backspace removes the last one. A long press opens the field's menu with `Paste`; a paste adds to the digits already there, and a full field takes nothing more, so clear it after a refusal.
+The insertion point is always after the last digit: a tap, an arrow key or a long press never puts it between two digits, and Backspace removes the last one. The one selection kept is that of the whole code (`Select all` in the menu, `Ctrl+A`, an Android long press on the digits): the next digit or paste replaces it and Backspace clears it.
 
-A code set from outside (`code.clear()`, a new `value`) redraws the boxes and calls neither `onChanged` nor `onCompleted`.
+A long press opens the field's menu. Inserting at least `length` digits at once, by a paste or the platform's autofill, replaces the code with the first `length` of them. Fewer are added after the digits already there. A full field takes no further single digit, so clear it after a refusal.
+
+`onCompleted` also fires when the code already there is pasted after itself, which changes no text and so calls no `onChanged`. Pasting it over a selection of itself changes nothing and calls neither.
+
+A code set from outside (`code.clear()`, a new `value`, a shorter `length`) redraws the boxes and calls neither `onChanged` nor `onCompleted`. The boxes draw its digits only, the first `length` of them. Deleting from a code longer than `length` completes nothing.
 
 <a name="autofill-and-accessibility"></a>
 ## Autofill and Accessibility

@@ -657,9 +657,11 @@ const WCodeInput({
 
 Behaviour:
 - Only `0` to `9`, at most `length`: a pasted `48 29-1755` reads `482917`.
-- The insertion point stays after the last digit; Backspace removes the last one; a full field takes nothing more, so `clear()` it after a refusal.
-- `focus:` is on the box that takes the next digit while the field has focus (the last one when full); no box is a Tab stop. `error:` and `disabled:` reach the digits and the caret too.
-- A code set from outside redraws the boxes without `onChanged` or `onCompleted`.
+- The insertion point stays after the last digit; Backspace removes the last one. The one selection kept is that of the whole code, which the next key replaces or clears.
+- At least `length` digits inserted at once (paste, autofill) replace the code with the first `length`; fewer are appended. A full field takes no further single digit, so `clear()` it after a refusal. Pasting the same code after itself calls `onCompleted` but not `onChanged`.
+- Disabling drops focus: after a refusal, `requestFocus()` in a post-frame callback once the field is enabled again.
+- `focus:` is on the box that takes the next digit while the field has focus (the last one when full, the first while the whole code is selected); no box is a Tab stop. `error:` and `disabled:` reach the digits and the caret too.
+- A code set from outside redraws the boxes (digits only, up to `length`) without `onChanged` or `onCompleted`.
 - Give the boxes a height: an empty box without one collapses. A digit too large for its box is scaled down. `w-px` is not in the spacing scale, so write a hairline caret as `w-[1px]`.
 - One text field for a screen reader, named by `semanticLabel`; the boxes read left to right in every locale.
 

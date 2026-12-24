@@ -154,7 +154,9 @@ class WInput extends StatefulWidget {
   ///
   /// [InputType.number] asks for a signed decimal keyboard; pass
   /// [TextInputType.number] for a digits-only one. It changes only the
-  /// keyboard: the formatters still follow [type] and [inputFormatters].
+  /// keyboard: the formatters still follow [type] and [inputFormatters]. An
+  /// [InputType.multiline] field needs [TextInputType.multiline] here, a pair
+  /// Material's `TextField` asserts and this widget does not check.
   final TextInputType? keyboardType;
 
   /// The action button on the keyboard (e.g., done, next, search, send).

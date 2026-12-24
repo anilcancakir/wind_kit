@@ -16,6 +16,7 @@ class _WCodeInputBasicExamplePageState
   static const String _expected = '482917';
 
   final TextEditingController _code = TextEditingController();
+  final FocusNode _focus = FocusNode();
 
   String? _message;
   bool _refused = false;
@@ -24,6 +25,7 @@ class _WCodeInputBasicExamplePageState
   @override
   void dispose() {
     _code.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -44,6 +46,7 @@ class _WCodeInputBasicExamplePageState
             children: [
               WCodeInput(
                 controller: _code,
+                focusNode: _focus,
                 semanticLabel: 'Verification code',
                 invalid: _refused,
                 disabled: _sending,
@@ -96,6 +99,13 @@ class _WCodeInputBasicExamplePageState
       _refused = code != _expected;
       _message = _refused ? 'That code is wrong.' : 'Verified.';
     });
-    if (_refused) _code.clear();
+    if (!_refused) return;
+
+    _code.clear();
+    // Disabling dropped the focus, and the field takes it again only once the
+    // frame has enabled it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 }

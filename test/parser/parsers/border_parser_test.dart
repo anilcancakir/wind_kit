@@ -259,13 +259,34 @@ void main() {
         );
       });
 
-      test('a uniform and a directional class replace each other', () {
+      test('a directional class keeps the uniform radius elsewhere', () {
         expect(
-          radiusOf(['rounded-lg', 'rounded-t-[6px]']),
+          radiusOf(['rounded-[18px]', 'rounded-br-[4px]']),
+          const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomLeft: Radius.circular(18),
+            bottomRight: Radius.circular(4),
+          ),
+        );
+        expect(
+          radiusOf(['rounded-lg', 'rounded-t-none']),
+          const BorderRadius.vertical(bottom: Radius.circular(8)),
+        );
+        expect(
+          radiusOf(['rounded-lg', 'rounded-t-none', 'rounded-tl-[6px]']),
           const BorderRadius.only(
             topLeft: Radius.circular(6),
-            topRight: Radius.circular(6),
+            bottomLeft: Radius.circular(8),
+            bottomRight: Radius.circular(8),
           ),
+        );
+      });
+
+      test('a uniform class after a directional one sets every corner', () {
+        expect(
+          radiusOf(['rounded-br-[4px]', 'rounded-[18px]']),
+          BorderRadius.circular(18),
         );
         expect(
           radiusOf(['rounded-t-lg', 'rounded-[6px]']),
@@ -338,8 +359,7 @@ void main() {
         expect(border.left, BorderSide.none);
       });
 
-      test('directional radius overrides uniform radius', () {
-        // rounded-lg rounded-t-sm should result in only top radius
+      test('directional radius overrides the uniform one on its corners', () {
         final result = parser.parse(const WindStyle(), [
           'rounded-lg',
           'rounded-t-sm',
@@ -350,6 +370,8 @@ void main() {
           const BorderRadius.only(
             topLeft: Radius.circular(2.0),
             topRight: Radius.circular(2.0),
+            bottomLeft: Radius.circular(8.0),
+            bottomRight: Radius.circular(8.0),
           ),
         );
       });

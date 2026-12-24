@@ -154,7 +154,7 @@ A recipe emits the base first and the variants after it, and the parser resolves
 | Family | A longhand after a shorthand | Result |
 |:-------|:-----------------------------|:-------|
 | Padding, margin, inset | `p-4` then `px-2` | Composes per side: 8 on the left and right, 16 on the top and bottom. |
-| Border radius | `rounded-lg` then `rounded-t-none` | Does not compose: every corner becomes square. |
+| Border radius | `rounded-lg` then `rounded-t-none` | Composes per corner: square at the top, `lg` at the bottom. |
 | Border width | `border-2` then `border-t-4` | Does not compose: only the top border is kept. |
 
 ```dart

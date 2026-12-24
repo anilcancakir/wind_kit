@@ -378,22 +378,20 @@ class BorderParser implements WindParserInterface {
             bottomRight = radius;
             break;
         }
-        // Reset uniform radius when directional is set
-        uniformRadius = null;
         continue;
       }
     }
 
-    // If directional radii are set
+    // A corner no directional class named keeps the uniform radius before it.
     if (topLeft != null ||
         topRight != null ||
         bottomLeft != null ||
         bottomRight != null) {
       return BorderRadius.only(
-        topLeft: Radius.circular(topLeft ?? 0),
-        topRight: Radius.circular(topRight ?? 0),
-        bottomLeft: Radius.circular(bottomLeft ?? 0),
-        bottomRight: Radius.circular(bottomRight ?? 0),
+        topLeft: Radius.circular(topLeft ?? uniformRadius ?? 0),
+        topRight: Radius.circular(topRight ?? uniformRadius ?? 0),
+        bottomLeft: Radius.circular(bottomLeft ?? uniformRadius ?? 0),
+        bottomRight: Radius.circular(bottomRight ?? uniformRadius ?? 0),
       );
     }
 

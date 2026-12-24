@@ -196,6 +196,24 @@ void main() {
     }
   });
 
+  test('a flex share that starts or ends in the flow', () {
+    for (final String classes in const [
+      'md:flex-1',
+      'flex-1 md:flex-none',
+      'hidden lg:flex flex-1 md:grow-0',
+    ]) {
+      expect(of(classes).switchesFlexInFlow, isTrue, reason: classes);
+    }
+    for (final String classes in const [
+      'flex-1',
+      'flex-1 md:hidden',
+      'hidden md:flex flex-1',
+      'absolute md:relative flex-1',
+    ]) {
+      expect(of(classes).switchesFlexInFlow, isFalse, reason: classes);
+    }
+  });
+
   test('reads the percentages, the screen size and absolute', () {
     expect(of('md:p-[5%]').hasPercentPadding, isTrue);
     expect(of('p-[5px]').hasPercentPadding, isFalse);

@@ -82,7 +82,8 @@ class FlexboxGridParser implements WindParserInterface {
   );
 
   /// Whether [token] sets a display that shows a `hidden` element again.
-  static bool isDisplay(String token) => _displayMap.containsKey(token);
+  static bool isDisplay(String token) =>
+      _displayMap.containsKey(token) || token == 'flex-wrap';
 
   /// The weight a `flex-loose-N` class carries, or null for any other class.
   ///

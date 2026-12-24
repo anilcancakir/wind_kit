@@ -1940,9 +1940,24 @@ void main() {
             ],
           ),
           (
+            'flex-col h-full',
+            [
+              WDiv(className: 'hidden md:flex flex-1'),
+              WDiv(child: WInput()),
+              WDiv(className: 'flex-1 md:hidden'),
+            ],
+          ),
+          (
             'justify-between',
             [
               WDiv(className: 'hidden md:flex flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'hidden md:flex-wrap flex-1'),
               WDiv(className: 'w-24', child: WInput()),
             ],
           ),
@@ -1985,7 +2000,36 @@ void main() {
       }
     });
 
-    for (final String parent in const ['', 'justify-between', 'flex-col']) {
+    for (final String parent in const ['', 'flex-col']) {
+      testWidgets(
+        'a pane keeps its field when it swaps flex-1 for a class that '
+        'hides it below md, parent "$parent"',
+        (tester) async {
+          Widget page({required bool isOpen}) => row(parent, [
+            const WDiv(className: 'w-20', child: WText('list')),
+            WDiv(
+              className: isOpen
+                  ? 'flex flex-col flex-1'
+                  : 'hidden md:flex flex-col flex-1',
+              child: const WInput(),
+            ),
+          ]);
+
+          await tester.pumpWidget(page(isOpen: true));
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State before = tester.state(find.byType(EditableText));
+
+          for (final bool isOpen in const [false, true]) {
+            await tester.pumpWidget(page(isOpen: isOpen));
+
+            expect(tester.takeException(), isNull);
+            expect(tester.state(find.byType(EditableText)), same(before));
+          }
+        },
+      );
+    }
+
+    for (final String parent in const ['justify-between', 'flex-col']) {
       testWidgets('a box keeps its field when an equal one before it goes, '
           'parent "$parent"', (tester) async {
         Widget form({required bool isShown}) => row(parent, [
@@ -2007,7 +2051,9 @@ void main() {
           'kept',
         );
       });
+    }
 
+    for (final String parent in const ['', 'justify-between', 'flex-col']) {
       for (final (String name, Widget Function(String) field) in [
         ('a WInput', (classes) => WInput(className: classes)),
         ('a keyed WInput', (classes) => WInput(key: first, className: classes)),

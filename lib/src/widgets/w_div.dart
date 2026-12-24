@@ -20,13 +20,19 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
+import 'w_badge.dart';
 import 'w_button.dart';
+import 'w_card.dart';
+import 'w_checkbox.dart';
 import 'w_code_input.dart';
 import 'w_icon.dart';
 import 'w_input.dart';
+import 'w_radio.dart';
 import 'w_spacer.dart';
 import 'w_svg.dart';
+import 'w_switch.dart';
 import 'w_text.dart';
+import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_flex_child.dart';
@@ -1303,7 +1309,9 @@ class WDiv extends StatelessWidget {
   /// that changed their type is mounted again: a field between two `md:flex-1`
   /// boxes would lose its text at `md`. The slot keeps its type, which names
   /// the child as the bare child would, and has a key only where the child has
-  /// one: a number would shift when a sibling comes or goes.
+  /// one: a number would shift when a sibling comes or goes. A kind that never
+  /// wraps itself, or that the row cannot ask, gets none, because one type for
+  /// several kinds would match one with the other.
   static List<Widget> _keepPlaces(
     List<Widget> children,
     List<Widget> built,
@@ -1326,7 +1334,13 @@ class WDiv extends StatelessWidget {
       WCodeInput() => _FlexPlace<WCodeInput>(key: key, child: built),
       WButton() => _FlexPlace<WButton>(key: key, child: built),
       WAnchor() => _FlexPlace<WAnchor>(key: key, child: built),
-      _ => _FlexPlace<Widget>(key: key, child: built),
+      WCard() => _FlexPlace<WCard>(key: key, child: built),
+      WBadge() => _FlexPlace<WBadge>(key: key, child: built),
+      WCheckbox() => _FlexPlace<WCheckbox>(key: key, child: built),
+      WRadio() => _FlexPlace<WRadio>(key: key, child: built),
+      WSwitch() => _FlexPlace<WSwitch>(key: key, child: built),
+      WWheelPicker() => _FlexPlace<WWheelPicker>(key: key, child: built),
+      _ => built,
     };
   }
 

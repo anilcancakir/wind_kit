@@ -186,6 +186,9 @@ class _TokenFacts {
       }
       if (grows && bare) growsUnprefixed = true;
       if (!bare && _flexOff.contains(token)) switchesFlex = true;
+      if (raw == 'hidden') hasBareHidden = true;
+      if (!bare && FlexboxGridParser.isDisplay(token)) showsUnderPrefix = true;
+      if (!bare && _inFlow.contains(token)) returnsUnderPrefix = true;
       if (_spreads.contains(token)) {
         bare ? spreadsUnprefixed = true : spreadsUnderPrefix = true;
       }
@@ -219,6 +222,12 @@ class _TokenFacts {
       } else {
         (prefixedTextAligns ??= <TextAlign>{}).add(align);
       }
+    }
+    // `hidden md:flex` and `absolute md:relative` bring a child, and the
+    // share it claims, back.
+    if ((hasBareHidden && showsUnderPrefix) ||
+        (hasBareAbsolute && returnsUnderPrefix)) {
+      switchesFlex = true;
     }
   }
 
@@ -256,6 +265,9 @@ class _TokenFacts {
     r'^(?:w|size)-(?:full|[0-9.]+/[0-9.]+|\[[0-9.]+%\])$',
   );
 
+  /// The positions that take the place of an earlier `absolute`.
+  static const Set<String> _inFlow = {'relative', 'fixed', 'sticky'};
+
   static const Map<String, TextAlign> _textAligns = {
     'text-left': TextAlign.left,
     'text-start': TextAlign.start,
@@ -268,6 +280,9 @@ class _TokenFacts {
   bool selfWrapsInFlex = false;
   bool flexesAtRest = false;
   bool switchesFlex = false;
+  bool hasBareHidden = false;
+  bool showsUnderPrefix = false;
+  bool returnsUnderPrefix = false;
   bool growsUnprefixed = false;
   bool spreadsUnderPrefix = false;
   bool spreadsUnprefixed = false;

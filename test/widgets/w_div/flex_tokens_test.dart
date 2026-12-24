@@ -47,6 +47,16 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) => const WDiv(className: 'flex-1 h-10');
 }
 
+/// A widget of an app that hands its className to a div the row cannot see.
+class _Classed extends StatelessWidget {
+  const _Classed({required this.className});
+
+  final String className;
+
+  @override
+  Widget build(BuildContext context) => WDiv(className: className);
+}
+
 /// A div that counts how often its parent asks for its anchor states.
 class _CountingDiv extends WDiv {
   const _CountingDiv({super.className});
@@ -1929,6 +1939,20 @@ void main() {
               WDiv(className: 'md:flex-1'),
             ],
           ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'hidden md:flex flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+            ],
+          ),
+          (
+            'justify-between',
+            [
+              WDiv(className: 'absolute md:relative flex-1'),
+              WDiv(className: 'w-24', child: WInput()),
+            ],
+          ),
         ]) {
       testWidgets('a field between ${children.first} and ${children.last} '
           'keeps its text, $parent', (tester) async {
@@ -2007,6 +2031,48 @@ void main() {
             expect(tester.takeException(), isNull);
             expect(tester.state(find.byType(EditableText)), same(before));
           }
+        });
+      }
+    }
+
+    for (final String parent in const ['', 'justify-between', 'flex-col']) {
+      for (final (String name, Widget sibling) in <(String, Widget)>[
+        ('WBadge', const WBadge('new', className: 'md:flex-1')),
+        (
+          'WCheckbox',
+          WCheckbox(value: true, onChanged: (_) {}, className: 'md:flex-1'),
+        ),
+        (
+          'WRadio',
+          WRadio<int>(
+            value: 1,
+            groupValue: 1,
+            onChanged: (_) {},
+            className: 'md:flex-1',
+          ),
+        ),
+        (
+          'WSwitch',
+          WSwitch(value: true, onChanged: (_) {}, className: 'md:flex-1'),
+        ),
+        ('WIcon', const WIcon(Icons.close, className: 'md:flex-1')),
+        ('a widget of the app', const _Classed(className: 'md:flex-1')),
+      ]) {
+        // A row that shrinks its children wraps a widget it cannot ask, and one
+        // that flexes itself throws there.
+        if (sibling is _Classed && parent == 'justify-between') continue;
+
+        testWidgets('a WCard keeps its field when $name before it goes, '
+            'parent "$parent"', (tester) async {
+          const Widget card = WCard(className: 'md:flex-1', child: WInput());
+
+          await tester.pumpWidget(row(parent, [sibling, card]));
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State state = tester.state(find.byType(EditableText));
+          await tester.pumpWidget(row(parent, [card]));
+
+          expect(tester.takeException(), isNull);
+          expect(tester.state(find.byType(EditableText)), same(state));
         });
       }
     }

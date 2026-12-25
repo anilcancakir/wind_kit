@@ -88,6 +88,7 @@ WindThemeData({
   Map<String, double>? scales,                     // scale-* key → painted factor (1.0 = own size)
   Map<String, int>? zIndices,                      // z-* key → integer
   Map<String, List<BoxShadow>>? shadows,           // shadow-* key → BoxShadow list
+  Map<String, double>? blurs,                      // backdrop-blur-* key → Gaussian sigma
   Map<String, Duration>? transitionDurations,      // duration-* key → Duration
   Map<String, Curve>? transitionCurves,            // ease-* key → Curve
   Map<String, WindAnimationType>? animations,      // animate-* key → enum value

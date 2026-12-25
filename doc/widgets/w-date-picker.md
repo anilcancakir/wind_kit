@@ -69,6 +69,7 @@ const WDatePicker({
   DateTime? minDate,
   DateTime? maxDate,
   String? className,
+  String? menuClassName,
   String placeholder = 'Select date',
   bool disabled = false,
   Set<String> states = const {},
@@ -92,6 +93,7 @@ const WDatePicker({
 | `minDate` | `DateTime?` | `null` | Earliest selectable date; day cells compare at day granularity, the composed instant is additionally clamped in `dateTime` mode |
 | `maxDate` | `DateTime?` | `null` | Latest selectable date; a bare-day bound is that day at `00:00`, so `dateTime` mode needs an explicit end-of-day to admit the whole last day |
 | `className` | `String?` | `null` | Wind utility classes for the trigger container |
+| `menuClassName` | `String?` | `null` | Wind utility classes for the calendar panel, appended to the stock ones |
 | `placeholder` | `String` | `'Select date'` | Text shown when no value is selected |
 | `disabled` | `bool` | `false` | Prevents interaction, shows forbidden cursor |
 | `states` | `Set<String>` | `const {}` | Custom states for dynamic styling |
@@ -422,7 +424,7 @@ The calendar grid consists of:
 | **Disabled** | `text-gray-300 dark:text-gray-600`, no click |
 
 > [!NOTE]
-> The calendar chrome (header, grid, day cells) uses hardcoded Wind classes and is not configurable via `className`. The `className` prop only controls the trigger element.
+> `className` styles the trigger and `menuClassName` the calendar panel. The header, grid and day cells inside the panel use hardcoded Wind classes.
 
 <a name="all-supported-classes"></a>
 ## All Supported Classes
@@ -444,9 +446,21 @@ The `className` prop styles the trigger container. All Wind utility classes are 
 | State prefixes | `hover:`, `focus:`, `open:`, `disabled:`, `selected:`, `dark:` |
 | Responsive | `sm:`, `md:`, `lg:`, `xl:`, `2xl:` |
 
-### What className Does NOT Control
+### Panel (menuClassName)
 
-The calendar popover, header, weekday labels, and day cells use internal Wind classes that are not configurable via props.
+`menuClassName` is appended to the panel's own `w-[320px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl p-4 overflow-y-auto`, so the last class of a family wins:
+
+```dart
+WDatePicker(
+  value: date,
+  onChanged: (picked) => setState(() => date = picked),
+  menuClassName: 'bg-white/80 dark:bg-black/80 backdrop-blur-lg rounded-3xl',
+)
+```
+
+### What Neither Controls
+
+The header, weekday labels, day cells and time row use internal Wind classes that are not configurable via props.
 
 <a name="customizing-theme"></a>
 ## Customizing Theme

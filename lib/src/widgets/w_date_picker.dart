@@ -159,6 +159,12 @@ class WDatePicker extends StatefulWidget {
   /// Wind utility classes for the trigger container.
   final String? className;
 
+  /// Wind utility classes for the calendar panel, appended to the stock ones,
+  /// so a class here wins over the same family there.
+  ///
+  /// The days, header and time row keep their own classes.
+  final String? menuClassName;
+
   /// Placeholder text when no date is selected.
   final String placeholder;
 
@@ -199,6 +205,7 @@ class WDatePicker extends StatefulWidget {
     this.minDate,
     this.maxDate,
     this.className,
+    this.menuClassName,
     this.placeholder = 'Select date',
     this.disabled = false,
     this.states = const {},
@@ -590,7 +597,11 @@ class _WDatePickerState extends State<WDatePicker> {
           ? _dateTimeMaxHeight
           : _calendarMaxHeight,
       disabled: widget.disabled,
-      className: 'w-[320px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl p-4 overflow-y-auto',
+      className:
+          'w-[320px] bg-white dark:bg-gray-800 '
+          'border border-gray-200 dark:border-gray-700 '
+          'rounded-xl shadow-xl p-4 overflow-y-auto '
+          '${widget.menuClassName ?? ''}',
       onOpen: () {
         setState(() {
           _isOpen = true;

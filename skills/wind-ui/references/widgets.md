@@ -590,7 +590,8 @@ const WDatePicker({
   DateTime? minDate,
   DateTime? maxDate,
   // Styling:
-  String? className,
+  String? className,                 // the trigger
+  String? menuClassName,             // appended to the calendar panel's classes; days keep their own
   String placeholder = 'Select date',
   bool disabled = false,             // injects the `disabled:` state, blocks opening
   Set<String> states = const {},
@@ -903,6 +904,7 @@ WFormDatePicker({                    // not const
   String errorClassName,             // default 'text-red-500 dark:text-red-400 text-xs mt-1'
   // Styling:
   String? className,
+  String? menuClassName,             // forwarded to WDatePicker
   String? placeholder,
   Set<String>? states,
   DateDisplayFormat? displayFormat,

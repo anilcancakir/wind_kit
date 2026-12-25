@@ -266,6 +266,16 @@ Grayscale (`WDiv` and every widget that hands it its className, such as `WCard` 
 
 One filter around the box, border, ring, shadow and children; `opacity-*` and `scale-*` apply to the result; `WSvg` tints first. A native view the platform composites itself (every `UiKitView`, Android hybrid composition) keeps its colours; one drawn into a Flutter texture (`AndroidView` by default, most video players) is filtered. Works behind any prefix, and a prefix that switches it (`dark:` and breakpoints included) keeps the child's `State`. Animates with `duration-*`. Each filtered element costs an offscreen buffer per frame: in a long list put one on the group, not one per item, or use grey colours.
 
+Backdrop filters (`WDiv` and every widget that hands it its className; `WButton`, `WInput`, `WText`, `WImage`, a `WSelect` `menuClassName`):
+
+| Token | Effect |
+|:---|:---|
+| `backdrop-blur-{none\|xs\|sm\|md\|lg\|xl\|2xl\|3xl}` / `backdrop-blur` | 0, 4, 8, 12, 16, 24, 40, 64 / 8 px (`WindThemeData.blurs`) |
+| `backdrop-blur-[14px]` | Arbitrary radius, `px` optional |
+| `backdrop-saturate-150` / `backdrop-saturate-[1.9]` | Any percentage / factor |
+
+One `BackdropFilter`, blur then saturate, behind the background colour (give a translucent one), clipped to the box's `rounded-*`; shadow and ring stay unclipped. Works behind any prefix and keeps the child's `State`. Not built under `MediaQuery.highContrast` (supply the solid colour through `states:`). Does not animate with `duration-*`. Inside `opacity-*` below 100 or `grayscale` it sees only that layer. Costs a buffer per frame: bars and menus, not every list row.
+
 Scale (`WDiv` and `WButton` only; paint only, the layout size and a button's tap area stay):
 
 | Token | Effect |
@@ -545,7 +555,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `divide-x-N` / `divide-y-N` (use explicit spacing instead)
 
 **Effects:**
-- `filter` / `blur-*` / `brightness-*` / `contrast-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*` / `drop-shadow-*` / `backdrop-blur-*` / `backdrop-*` / `grayscale-N` steps (`grayscale-[0.5]` exists)
+- `filter` / `blur-*` / `brightness-*` / `contrast-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*` / `drop-shadow-*` / `backdrop-*` other than `backdrop-blur-*` and `backdrop-saturate-*` / `grayscale-N` steps (`grayscale-[0.5]` exists)
 - `mix-blend-*` / `bg-blend-*`
 
 **Interactivity:**

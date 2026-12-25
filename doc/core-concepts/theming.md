@@ -313,6 +313,7 @@ WDiv(className: 'bg-brand/50 p-4')
 | `borderWidths` | `Map<String, double>` | Border width scale (`border-2`, etc.) |
 | `borderRadius` | `Map<String, double>` | Corner radius scale (`rounded-lg`, etc.) |
 | `shadows` | `Map<String, List<BoxShadow>>` | Shadow definitions (`shadow-md`, etc.) |
+| `blurs` | `Map<String, double>` | Backdrop blur steps (`backdrop-blur-md`, etc.) |
 | `opacities` | `Map<String, double>` | Opacity scale (`opacity-50`, etc.) |
 | `scales` | `Map<String, double>` | Painted scale factors (`scale-95`, etc.) |
 | `zIndices` | `Map<String, int>` | Z-index scale (`z-10`, etc.) |

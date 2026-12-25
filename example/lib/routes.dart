@@ -35,6 +35,7 @@ import 'pages/core-concepts/theming_example.dart';
 import 'pages/core-concepts/utility_first_hero.dart';
 
 // Effects
+import 'pages/effects/backdrop.dart';
 import 'pages/effects/grayscale.dart';
 import 'pages/effects/opacity.dart';
 import 'pages/effects/overflow_basic.dart';
@@ -260,6 +261,7 @@ final Map<String, Widget> appRoutes = {
   '/core-concepts/utility_first_hero': const UtilityFirstHeroExamplePage(),
 
   // Effects
+  '/effects/backdrop': const BackdropExamplePage(),
   '/effects/grayscale': const GrayscaleExamplePage(),
   '/effects/opacity': const OpacityExamplePage(),
   '/effects/overflow_basic': const OverflowBasicExamplePage(),

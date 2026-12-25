@@ -14,6 +14,7 @@ import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_backdrop_filter.dart';
 import 'wind_grayscale.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
@@ -354,6 +355,11 @@ class WButton extends StatelessWidget {
               ),
               child: content,
             ),
+          );
+
+          styledButton = wrapWithBackdropFilter(
+            styles: styles,
+            child: styledButton,
           );
 
           // The ring, an outline around the box (`WindStyle.ringOutline`).

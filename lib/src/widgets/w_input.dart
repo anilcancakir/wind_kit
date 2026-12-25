@@ -18,6 +18,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_keyboard_actions.dart';
 import 'w_text_selection.dart';
+import 'wind_backdrop_filter.dart';
 import 'wind_percent_padding.dart';
 
 /// Input type enum for WInput widget
@@ -1076,7 +1077,12 @@ class _WInputState extends State<WInput>
     // uses), recomputing on focus so the ring/border reacts to `_isFocused`.
     WindPerfCounters.recordWrapperEmission('DecoratedBox');
     final BoxDecoration decoration = _buildDecoration(styles);
-    Widget result = DecoratedBox(decoration: decoration, child: field);
+    Widget result = wrapWithBackdropFilter(
+      styles: styles,
+      // The field's default radius applies when the className sets none.
+      borderRadius: decoration.borderRadius,
+      child: DecoratedBox(decoration: decoration, child: field),
+    );
 
     // The ring outline while focused, on the field's own corner radius,
     // which falls back to the field's default when className sets none.

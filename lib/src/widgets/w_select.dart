@@ -16,6 +16,7 @@ import 'w_icon.dart';
 import 'w_input.dart';
 import 'w_popover.dart';
 import 'w_text.dart';
+import 'wind_backdrop_filter.dart';
 
 /// Signature for building a custom trigger widget for [WSelect].
 ///
@@ -1539,23 +1540,27 @@ class _WSelectState<T> extends State<WSelect<T>> {
             child: Material(
               elevation: 0,
               color: Colors.transparent,
-              child: Container(
-                width: menuWidth,
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                decoration: _menuDecoration(
-                  menuStyles.decoration,
-                  borderRadius,
-                ),
-                child: ClipRRect(
-                  borderRadius: borderRadius,
-                  child: ExcludeSemantics(
-                    excluding: !_placementWatch.isTriggerPainted,
-                    child: WDiv(
-                      className: 'flex flex-col',
-                      children: [
-                        if (widget.searchable) _buildSearchInput(),
-                        Flexible(child: _buildOptionsContent()),
-                      ],
+              child: wrapWithBackdropFilter(
+                styles: menuStyles,
+                borderRadius: borderRadius,
+                child: Container(
+                  width: menuWidth,
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  decoration: _menuDecoration(
+                    menuStyles.decoration,
+                    borderRadius,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: borderRadius,
+                    child: ExcludeSemantics(
+                      excluding: !_placementWatch.isTriggerPainted,
+                      child: WDiv(
+                        className: 'flex flex-col',
+                        children: [
+                          if (widget.searchable) _buildSearchInput(),
+                          Flexible(child: _buildOptionsContent()),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../parser/wind_style.dart';
 import '../utils/color_utils.dart' show hexToColor;
 import 'defaults/animations.dart' as default_animations;
+import 'defaults/blurs.dart' as default_blurs;
 import 'defaults/border_radius.dart' as default_border_radius;
 import 'defaults/border_widths.dart' as default_border_widths;
 import 'defaults/box_shadows.dart';
@@ -159,6 +160,10 @@ class WindThemeData {
   /// A map of shadow names to shadow lists.
   final Map<String, List<BoxShadow>> shadows;
 
+  /// A map of blur names (`backdrop-blur-md`) to Gaussian standard deviations
+  /// in logical pixels, `DEFAULT` for a bare `backdrop-blur`.
+  final Map<String, double> blurs;
+
   /// A map of transition duration names to durations.
   final Map<String, Duration> transitionDurations;
 
@@ -245,6 +250,7 @@ class WindThemeData {
     Map<String, double>? scales,
     Map<String, int>? zIndices,
     Map<String, List<BoxShadow>>? shadows,
+    Map<String, double>? blurs,
     Map<String, Duration>? transitionDurations,
     Map<String, Curve>? transitionCurves,
     Map<String, WindAnimationType>? animations,
@@ -291,6 +297,8 @@ class WindThemeData {
          ..addAll(zIndices ?? {})),
        shadows = (Map<String, List<BoxShadow>>.from(WindBoxShadows.shadows)
          ..addAll(shadows ?? {})),
+       blurs = (Map<String, double>.from(default_blurs.blurs)
+         ..addAll(blurs ?? {})),
        transitionDurations = (Map<String, Duration>.from(
          default_transitions.transitionDurations,
        )..addAll(transitionDurations ?? {})),
@@ -443,6 +451,7 @@ class WindThemeData {
     Map<String, double>? scales,
     Map<String, int>? zIndices,
     Map<String, List<BoxShadow>>? shadows,
+    Map<String, double>? blurs,
     Map<String, Duration>? transitionDurations,
     Map<String, Curve>? transitionCurves,
     Map<String, WindAnimationType>? animations,
@@ -507,6 +516,7 @@ class WindThemeData {
       shadows: shadows != null
           ? (Map.from(this.shadows)..addAll(shadows))
           : this.shadows,
+      blurs: blurs != null ? (Map.from(this.blurs)..addAll(blurs)) : this.blurs,
       transitionDurations: transitionDurations != null
           ? (Map.from(this.transitionDurations)..addAll(transitionDurations))
           : this.transitionDurations,
@@ -703,6 +713,7 @@ class WindThemeData {
         mapEquals(other.scales, scales) &&
         mapEquals(other.zIndices, zIndices) &&
         _sameShadows(other.shadows, shadows) &&
+        mapEquals(other.blurs, blurs) &&
         mapEquals(other.transitionDurations, transitionDurations) &&
         mapEquals(other.transitionCurves, transitionCurves) &&
         mapEquals(other.animations, animations) &&

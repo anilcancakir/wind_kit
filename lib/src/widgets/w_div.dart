@@ -34,6 +34,7 @@ import 'w_switch.dart';
 import 'w_text.dart';
 import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
+import 'wind_backdrop_filter.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_flex_child.dart';
 import 'wind_full_height.dart';
@@ -61,7 +62,8 @@ import 'wind_self_placement.dart';
 /// - **Sizing:** `w-full`, `h-12`, `min-h-screen`, `aspect-video`
 /// - **Backgrounds:** `bg-red-500`, `bg-gradient-to-r`
 /// - **Borders:** `border`, `border-red-500`, `rounded-lg`
-/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`, `grayscale`
+/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`, `grayscale`,
+///   `backdrop-blur-md`, `backdrop-saturate-150`
 /// - **Text:** `text-red-500`, `text-center`, `text-2xl`
 /// - **Animation:** `animate-pulse`, `animate-bounce`, `animate-spin`
 /// - **States:** `hover:bg-red-600`, `dark:bg-slate-900`
@@ -3420,6 +3422,16 @@ class WDiv extends StatelessWidget {
       widgetToBuild = Padding(
         padding: styles.padding ?? EdgeInsets.zero,
         child: widgetToBuild,
+      );
+    }
+
+    // Apply `backdrop-*` around the finished box: a scrolling box filters
+    // behind its viewport, and the margin stays out.
+    if (styles.backdropBlur != null || styles.backdropSaturate != null) {
+      logger.wrapWith("BackdropFilter", "blur: ${styles.backdropBlur}");
+      widgetToBuild = wrapWithBackdropFilter(
+        styles: styles,
+        child: widgetToBuild ?? const SizedBox.shrink(),
       );
     }
 

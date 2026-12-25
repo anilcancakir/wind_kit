@@ -1,0 +1,439 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/wind_kit.dart';
+
+const Key _boundary = Key('boundary');
+
+/// A 1 x 1 opaque red PNG.
+final Uint8List _redPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLv'
+  'AAAAAElFTkSuQmCC',
+);
+
+/// A child that keeps State, so a remount shows as a new instance.
+class _Probe extends StatefulWidget {
+  const _Probe();
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 40, height: 40);
+}
+
+/// The CSS `saturate()` matrix for [amount].
+List<double> _saturate(double amount) => <double>[
+  ...[0.213 + 0.787 * amount, 0.715 - 0.715 * amount],
+  ...[0.072 - 0.072 * amount, 0, 0],
+  ...[0.213 - 0.213 * amount, 0.715 + 0.285 * amount],
+  ...[0.072 - 0.072 * amount, 0, 0],
+  ...[0.213 - 0.213 * amount, 0.715 - 0.715 * amount],
+  ...[0.072 + 0.928 * amount, 0, 0],
+  ...[0, 0, 0, 1, 0],
+];
+
+ui.ImageFilter _blur(double sigma) =>
+    ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+
+void main() {
+  setUp(() {
+    WindParser.clearCache();
+    TestWidgetsFlutterBinding.ensureInitialized()
+            .platformDispatcher
+            .views
+            .first
+            .devicePixelRatio =
+        1;
+  });
+
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    WindThemeData? theme,
+    bool highContrast = false,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      builder: (context, navigator) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(highContrast: highContrast),
+        child: navigator!,
+      ),
+      home: WindTheme(
+        data: theme ?? WindThemeData(syncWithSystem: false),
+        child: Scaffold(body: Center(child: child)),
+      ),
+    ),
+  );
+
+  Finder backdrop() => find.byType(BackdropFilter);
+
+  ui.ImageFilter filterOf(WidgetTester tester) =>
+      tester.widget<BackdropFilter>(backdrop()).filter!;
+
+  BorderRadiusGeometry clipRadiusOf(WidgetTester tester) => tester
+      .widget<ClipRRect>(
+        find.ancestor(of: backdrop(), matching: find.byType(ClipRRect)).first,
+      )
+      .borderRadius;
+
+  group('the composed filter', () {
+    testWidgets('blurs first, then saturates', (tester) async {
+      await pump(
+        tester,
+        const WDiv(
+          className: 'w-20 h-20 backdrop-blur-md backdrop-saturate-150',
+        ),
+      );
+
+      expect(
+        filterOf(tester),
+        ui.ImageFilter.compose(
+          outer: ColorFilter.matrix(_saturate(1.5)),
+          inner: _blur(12),
+        ),
+      );
+    });
+
+    testWidgets('is the blur alone without a saturation', (tester) async {
+      await pump(tester, const WDiv(className: 'w-20 h-20 backdrop-blur-lg'));
+
+      expect(filterOf(tester), _blur(16));
+    });
+
+    testWidgets('is the matrix alone without a blur', (tester) async {
+      await pump(
+        tester,
+        const WDiv(className: 'w-20 h-20 backdrop-saturate-[1.9]'),
+      );
+
+      expect(filterOf(tester), ColorFilter.matrix(_saturate(1.9)));
+    });
+
+    testWidgets('is not built by classes that change nothing', (tester) async {
+      await pump(
+        tester,
+        const WDiv(
+          className: 'w-20 h-20 backdrop-blur-none backdrop-saturate-100',
+        ),
+      );
+
+      expect(backdrop(), findsNothing);
+    });
+
+    testWidgets('is not built without a class', (tester) async {
+      await pump(
+        tester,
+        const WDiv(className: 'w-20 h-20 bg-white rounded-lg', child: _Probe()),
+      );
+
+      expect(backdrop(), findsNothing);
+      expect(
+        find.ancestor(of: find.byType(_Probe), matching: find.byType(Stack)),
+        findsNothing,
+      );
+    });
+  });
+
+  group('the clip', () {
+    testWidgets('follows rounded-*', (tester) async {
+      await pump(
+        tester,
+        const WDiv(className: 'w-20 h-20 rounded-lg backdrop-blur-md'),
+      );
+
+      expect(clipRadiusOf(tester), BorderRadius.circular(8));
+    });
+
+    testWidgets('follows a directional radius', (tester) async {
+      await pump(
+        tester,
+        const WDiv(className: 'w-20 h-20 rounded-t-2xl backdrop-blur-md'),
+      );
+
+      expect(
+        clipRadiusOf(tester),
+        const BorderRadius.vertical(top: Radius.circular(16)),
+      );
+    });
+
+    testWidgets('is square without a radius', (tester) async {
+      await pump(tester, const WDiv(className: 'w-20 h-20 backdrop-blur-md'));
+
+      expect(clipRadiusOf(tester), BorderRadius.zero);
+    });
+
+    testWidgets('leaves the box, its shadow and its ring outside it', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const WDiv(
+          className:
+              'w-20 h-20 rounded-lg bg-white/60 shadow-lg ring-2 '
+              'backdrop-blur-md',
+          child: _Probe(),
+        ),
+      );
+
+      final Finder clip = find.ancestor(
+        of: backdrop(),
+        matching: find.byType(ClipRRect),
+      );
+      expect(
+        find.descendant(of: clip, matching: find.byType(DecoratedBox)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: clip, matching: find.byType(_Probe)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('keeps the box size with or without the filter', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const WDiv(className: 'p-4 bg-white rounded-lg', child: _Probe()),
+      );
+      final Size plain = tester.getSize(find.byType(WDiv));
+
+      await pump(
+        tester,
+        const WDiv(
+          className: 'p-4 bg-white rounded-lg backdrop-blur-md',
+          child: _Probe(),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(WDiv)), plain);
+      expect(tester.getSize(backdrop()), plain);
+    });
+
+    testWidgets('covers the padding of a box without decoration', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const WDiv(className: 'p-4 backdrop-blur-md', child: _Probe()),
+      );
+
+      expect(tester.getSize(backdrop()), const Size(72, 72));
+    });
+
+    testWidgets('keeps the margin out', (tester) async {
+      await pump(
+        tester,
+        const WDiv(className: 'm-4 w-10 h-10 backdrop-blur-md'),
+      );
+
+      expect(tester.getSize(backdrop()), const Size(40, 40));
+    });
+  });
+
+  group('prefixes', () {
+    testWidgets('dark: switches it on without remounting the child', (
+      tester,
+    ) async {
+      const Widget box = WDiv(
+        className: 'w-20 h-20 dark:backdrop-blur-md',
+        child: _Probe(),
+      );
+
+      await pump(tester, box);
+      final State before = tester.state(find.byType(_Probe));
+      expect(backdrop(), findsNothing);
+
+      await pump(
+        tester,
+        box,
+        theme: WindThemeData(
+          brightness: Brightness.dark,
+          syncWithSystem: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(filterOf(tester), _blur(12));
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
+    testWidgets('a breakpoint switches it on', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      const Widget box = WDiv(
+        className: 'w-20 h-20 lg:backdrop-blur-md',
+        child: _Probe(),
+      );
+
+      await pump(tester, box);
+      final State before = tester.state(find.byType(_Probe));
+      expect(backdrop(), findsNothing);
+
+      tester.view.physicalSize = const Size(1200, 800);
+      await tester.pumpAndSettle();
+
+      expect(filterOf(tester), _blur(12));
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
+    testWidgets('hover: switches it on without remounting the child', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const WDiv(
+          className: 'w-20 h-20 hover:backdrop-blur-md',
+          child: _Probe(),
+        ),
+      );
+      final State before = tester.state(find.byType(_Probe));
+      expect(backdrop(), findsNothing);
+
+      final TestGesture mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.byType(_Probe)));
+      await tester.pump();
+
+      expect(filterOf(tester), _blur(12));
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
+    testWidgets('a custom state switches it on', (tester) async {
+      await pump(
+        tester,
+        const WDiv(
+          className: 'w-20 h-20 open:backdrop-saturate-200',
+          states: {'open'},
+        ),
+      );
+
+      expect(filterOf(tester), ColorFilter.matrix(_saturate(2)));
+    });
+  });
+
+  group('high contrast', () {
+    testWidgets('drops the filter and keeps the child', (tester) async {
+      const Widget box = WDiv(
+        className: 'w-20 h-20 bg-white/60 backdrop-blur-md',
+        child: _Probe(),
+      );
+
+      await pump(tester, box);
+      final State before = tester.state(find.byType(_Probe));
+      expect(backdrop(), findsOneWidget);
+
+      await pump(tester, box, highContrast: true);
+
+      expect(backdrop(), findsNothing);
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+  });
+
+  group('widgets with a box of their own', () {
+    const String glass = 'rounded-lg bg-white/60 backdrop-blur-md';
+
+    Future<void> expectGlass(WidgetTester tester, Widget widget) async {
+      await pump(tester, SizedBox(width: 200, child: widget));
+
+      expect(filterOf(tester), _blur(12));
+      expect(clipRadiusOf(tester), BorderRadius.circular(8));
+    }
+
+    testWidgets('WButton', (tester) async {
+      await expectGlass(
+        tester,
+        WButton(onTap: () {}, className: glass, child: const Text('Go')),
+      );
+    });
+
+    testWidgets('WInput', (tester) async {
+      await expectGlass(tester, const WInput(className: glass));
+    });
+
+    testWidgets('WText', (tester) async {
+      await expectGlass(tester, const WText('Hi', className: glass));
+    });
+
+    testWidgets('WImage', (tester) async {
+      await expectGlass(
+        tester,
+        WImage(image: MemoryImage(_redPng), className: 'w-10 h-10 $glass'),
+      );
+    });
+
+    testWidgets('the WSelect menu', (tester) async {
+      await pump(
+        tester,
+        SizedBox(
+          width: 200,
+          child: WSelect<String>(
+            options: const [SelectOption(value: 'a', label: 'Alpha')],
+            onChange: (_) {},
+            menuClassName: glass,
+          ),
+        ),
+      );
+      expect(backdrop(), findsNothing);
+
+      await tester.tap(find.byType(WSelect<String>));
+      await tester.pumpAndSettle();
+
+      expect(filterOf(tester), _blur(12));
+      expect(clipRadiusOf(tester), BorderRadius.circular(8));
+    });
+  });
+
+  group('painting', () {
+    testWidgets('filters what is behind, inside the rounded box only', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const RepaintBoundary(
+          key: _boundary,
+          child: ColoredBox(
+            color: Color(0xFFFF0000),
+            child: SizedBox(
+              width: 80,
+              height: 80,
+              child: Center(
+                child: WDiv(
+                  className: 'w-10 h-10 rounded-2xl backdrop-saturate-0',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final RenderRepaintBoundary boundary = tester.renderObject(
+        find.byKey(_boundary),
+      );
+      final ByteData pixels = (await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage();
+
+        return (await image.toByteData())!;
+      }))!;
+      List<int> rgb(int x, int y) => [
+        for (int i = 0; i < 3; i++) pixels.getUint8((y * 80 + x) * 4 + i),
+      ];
+
+      // The centre is the grey of pure red, the corner of the box and what is
+      // around it stay red.
+      expect(rgb(40, 40), [54, 54, 54]);
+      expect(rgb(21, 21), [255, 0, 0]);
+      expect(rgb(5, 5), [255, 0, 0]);
+    });
+  });
+}

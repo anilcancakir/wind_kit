@@ -151,7 +151,7 @@ wind_kit reads Tailwind's vocabulary (`flex`, `p-4`, `bg-blue-500`, `rounded-lg`
 | Press state | `active:` applies while a `WAnchor` or `WButton` is held. |
 | Caching | A parsed className is cached on `className + breakpoint + theme + platform + states` (`theme` covers every theme value), so rebuilds cost a map lookup. |
 
-wind_kit is not a literal Tailwind port: most classes paste between a web project and a Flutter one, and the gaps are listed. Transforms other than the uniform `scale-*`, filters other than `grayscale`, `group-*` / `peer-*`, container queries and `@apply` have no Flutter counterpart and are deliberately out of scope.
+wind_kit is not a literal Tailwind port: most classes paste between a web project and a Flutter one, and the gaps are listed. Transforms other than the uniform `scale-*`, filters other than `grayscale`, `backdrop-blur-*` and `backdrop-saturate-*`, `group-*` / `peer-*`, container queries and `@apply` have no Flutter counterpart and are deliberately out of scope.
 
 ## Theming
 

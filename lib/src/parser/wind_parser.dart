@@ -9,6 +9,7 @@ import 'class_tokens.dart';
 import 'wind_class_facts.dart';
 import 'parsers/animation_parser.dart';
 import 'parsers/aspectratio_parser.dart';
+import 'parsers/backdrop_parser.dart';
 import 'parsers/background_parser.dart';
 import 'parsers/border_parser.dart';
 import 'parsers/cursor_parser.dart';
@@ -178,6 +179,7 @@ class WindParser {
     'opacity': const OpacityParser(),
     'scale': const ScaleParser(),
     'grayscale': const GrayscaleParser(),
+    'backdrop': const BackdropParser(),
     'zindex': const ZIndexParser(),
     'overflow': const OverflowParser(),
     'aspectratio': const AspectRatioParser(),
@@ -781,6 +783,13 @@ class WindParser {
     // breakpoint and `dark:` included, does not remount the children.
     if (parsedStyle.grayscale == null && GrayscaleParser.isNamedIn(className)) {
       parsedStyle = parsedStyle.copyWith(grayscale: 0);
+    }
+
+    // The same for a backdrop filter, which the widget's wrapper holds.
+    if (parsedStyle.backdropBlur == null &&
+        parsedStyle.backdropSaturate == null &&
+        BackdropParser.isNamedIn(className)) {
+      parsedStyle = parsedStyle.copyWith(backdropBlur: 0);
     }
 
     return parsedStyle;

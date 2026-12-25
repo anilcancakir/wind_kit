@@ -85,7 +85,7 @@ const WSelect({
 | Prop | Type | Default | Description |
 |:-----|:-----|:--------|:------------|
 | `className` | `String?` | `null` | Utility classes for the trigger container; when null the trigger uses `bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-3` |
-| `menuClassName` | `String?` | `null` | Utility classes for the dropdown menu. A menu with no background class still gets the default surface `bg-white dark:bg-gray-800`; any background class you set, including `bg-transparent`, wins |
+| `menuClassName` | `String?` | `null` | Utility classes for the dropdown menu. A menu with no background class still gets the default surface `bg-white dark:bg-gray-800`; any background class you set, including `bg-transparent`, wins. A `shadow-*` class replaces the default shadow, and `shadow-none` removes it |
 | `options` | `List<SelectOption<T>>` | **Required** | List of items to display |
 | `value` | `T?` | `null` | Selected value in single-select mode |
 | `onChange` | `ValueChanged<T>?` | `null` | Callback for single selection changes |

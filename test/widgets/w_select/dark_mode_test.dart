@@ -319,6 +319,61 @@ void main() {
       );
     });
 
+    testWidgets('paints the shadow it names', (tester) async {
+      late List<BoxShadow> xl;
+      Future<BoxDecoration> menu(String menuClassName) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Builder(
+              builder: (context) {
+                xl = WindParser.parse('shadow-xl', context).boxShadow!;
+
+                return WSelect<String>(
+                  key: ValueKey(menuClassName),
+                  options: _options,
+                  onChange: (_) {},
+                  menuClassName: menuClassName,
+                );
+              },
+            ),
+          ),
+        );
+        await _open(tester, 'Select an option');
+
+        return _menuDecoration(tester, 'Apple');
+      }
+
+      expect((await menu('bg-white shadow-xl rounded-xl')).boxShadow, xl);
+
+      final BoxDecoration alone = await menu('shadow-xl');
+      expect(alone.boxShadow, xl);
+      expect(alone.border, isNotNull, reason: 'the rest of the default box');
+
+      expect((await menu('shadow-none')).boxShadow, isEmpty);
+      expect((await menu('bg-white')).boxShadow, isNull);
+    });
+
+    testWidgets('keeps the shadow outside a glass menu', (tester) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          Builder(
+            builder: (context) => WSelect<String>(
+              options: _options,
+              onChange: (_) {},
+              menuClassName: 'bg-white/80 shadow-xl backdrop-blur-md',
+            ),
+          ),
+        ),
+      );
+      await _open(tester, 'Select an option');
+
+      expect(
+        _menuDecoration(tester, 'Apple').runtimeType,
+        isNot(BoxDecoration),
+        reason: 'a plain BoxShadow shows through the translucent fill',
+      );
+    });
+
     testWidgets('gives a width-only class the full default decoration (#320)', (
       tester,
     ) async {

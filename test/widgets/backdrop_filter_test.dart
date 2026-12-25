@@ -29,6 +29,26 @@ class _ProbeState extends State<_Probe> {
   Widget build(BuildContext context) => const SizedBox(width: 40, height: 40);
 }
 
+/// The RGB at each of [points] in the 80 pixel wide [_boundary].
+Future<List<List<int>>> _pixels(
+  WidgetTester tester,
+  List<(int, int)> points,
+) async {
+  final RenderRepaintBoundary boundary = tester.renderObject(
+    find.byKey(_boundary),
+  );
+  final ByteData data = (await tester.runAsync(() async {
+    final ui.Image image = await boundary.toImage();
+
+    return (await image.toByteData())!;
+  }))!;
+
+  return [
+    for (final (int x, int y) in points)
+      [for (int i = 0; i < 3; i++) data.getUint8((y * 80 + x) * 4 + i)],
+  ];
+}
+
 /// The CSS `saturate()` matrix for [amount].
 List<double> _saturate(double amount) => <double>[
   ...[0.213 + 0.787 * amount, 0.715 - 0.715 * amount],
@@ -394,6 +414,126 @@ void main() {
     });
   });
 
+  group('the shadow', () {
+    const String glass = 'w-10 h-10 rounded-lg bg-white/56 backdrop-blur-md';
+
+    // Of a 40 x 40 box in the middle of an 80 x 80 white ground: its centre,
+    // just inside its top and bottom edges, the ring on three sides, and the
+    // ground just below the ring.
+    const List<(int, int)> inside = [(40, 40), (40, 21), (40, 58)];
+    const List<(int, int)> ring = [(19, 40), (40, 19), (40, 60)];
+    const (int, int) below = (40, 63);
+
+    Widget onWhite(Widget box) => RepaintBoundary(
+      key: _boundary,
+      child: ColoredBox(
+        color: const Color(0xFFFFFFFF),
+        child: SizedBox(width: 80, height: 80, child: Center(child: box)),
+      ),
+    );
+
+    /// A shadow changes the ground [below] the box and none of [unchanged].
+    Future<void> expectCutOut(
+      WidgetTester tester, {
+      required Widget Function(String className) box,
+      required String className,
+      required List<(int, int)> unchanged,
+    }) async {
+      await pump(tester, onWhite(box(className)));
+      final List<List<int>> flat = await _pixels(tester, [...unchanged, below]);
+      await pump(tester, onWhite(box('$className shadow-2xl')));
+      await tester.pumpAndSettle();
+      final List<List<int>> raised = await _pixels(tester, [
+        ...unchanged,
+        below,
+      ]);
+
+      expect(raised.take(unchanged.length), flat.take(unchanged.length));
+      expect(raised.last.first, lessThan(flat.last.first));
+    }
+
+    final Map<String, Widget Function(String className)> ringed = {
+      'WDiv': (className) => WDiv(className: className),
+      'WButton': (className) => WButton(
+        onTap: () {},
+        className: className,
+        child: const SizedBox.shrink(),
+      ),
+    };
+
+    for (final MapEntry(key: name, value: box) in ringed.entries) {
+      testWidgets('is cut out of a $name, its ring left whole', (tester) async {
+        await expectCutOut(
+          tester,
+          box: box,
+          className: '$glass ring-2 ring-red-500',
+          unchanged: [...inside, ...ring],
+        );
+      });
+    }
+
+    testWidgets('is cut out of a WInput', (tester) async {
+      await expectCutOut(
+        tester,
+        box: (className) => WInput(className: className),
+        className: glass,
+        unchanged: inside,
+      );
+    });
+
+    testWidgets('stays cut out while duration-* tweens it', (tester) async {
+      await pump(
+        tester,
+        onWhite(
+          const WDiv(
+            className: '$glass duration-300 hover:shadow-2xl',
+            child: _Probe(),
+          ),
+        ),
+      );
+      final State before = tester.state(find.byType(_Probe));
+      final List<List<int>> flat = await _pixels(tester, inside);
+
+      Future<void> expectCutOut() async {
+        final List<List<int>> now = await _pixels(tester, [...inside, below]);
+
+        expect(now.take(3), flat);
+        expect(now.last.first, lessThan(255));
+      }
+
+      final TestGesture mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.byType(_Probe)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      await expectCutOut();
+      await tester.pumpAndSettle();
+      await expectCutOut();
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      await expectCutOut();
+      expect(tester.state(find.byType(_Probe)), same(before));
+    });
+
+    testWidgets('is painted as before without a backdrop class', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        onWhite(const WDiv(className: 'w-10 h-10 bg-white/56 shadow-2xl')),
+      );
+
+      final List<List<int>> pixels = await _pixels(tester, [(40, 58)]);
+
+      expect(pixels.single.first, lessThan(255));
+    });
+  });
+
   group('painting', () {
     testWidgets('filters what is behind, inside the rounded box only', (
       tester,
@@ -417,23 +557,13 @@ void main() {
         ),
       );
 
-      final RenderRepaintBoundary boundary = tester.renderObject(
-        find.byKey(_boundary),
-      );
-      final ByteData pixels = (await tester.runAsync(() async {
-        final ui.Image image = await boundary.toImage();
-
-        return (await image.toByteData())!;
-      }))!;
-      List<int> rgb(int x, int y) => [
-        for (int i = 0; i < 3; i++) pixels.getUint8((y * 80 + x) * 4 + i),
-      ];
-
       // The centre is the grey of pure red, the corner of the box and what is
       // around it stay red.
-      expect(rgb(40, 40), [54, 54, 54]);
-      expect(rgb(21, 21), [255, 0, 0]);
-      expect(rgb(5, 5), [255, 0, 0]);
+      expect(await _pixels(tester, [(40, 40), (21, 21), (5, 5)]), [
+        [54, 54, 54],
+        [255, 0, 0],
+        [255, 0, 0],
+      ]);
     });
   });
 }

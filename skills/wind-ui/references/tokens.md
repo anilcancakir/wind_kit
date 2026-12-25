@@ -274,7 +274,7 @@ Backdrop filters (`WDiv` and every widget that hands it its className; `WButton`
 | `backdrop-blur-[14px]` | Arbitrary radius, `px` optional |
 | `backdrop-saturate-150` / `backdrop-saturate-[1.9]` | Any percentage / factor |
 
-One `BackdropFilter`, blur then saturate, behind the background colour (give a translucent one), clipped to the box's `rounded-*`; shadow and ring stay unclipped. Works behind any prefix and keeps the child's `State`. Not built under `MediaQuery.highContrast` (supply the solid colour through `states:`). Does not animate with `duration-*`. Inside `opacity-*` below 100 or `grayscale` it sees only that layer. Costs a buffer per frame: bars and menus, not every list row.
+One `BackdropFilter`, blur then saturate, behind the background colour (give a translucent one), clipped to the box's `rounded-*`; shadow and ring stay unclipped, and the shadow of such a box paints outside it only (CSS `box-shadow`). Works behind any prefix and keeps the child's `State`. Not built under `MediaQuery.highContrast` (supply the solid colour through `states:`). Does not animate with `duration-*`. Inside `opacity-*` below 100 or `grayscale` it sees only that layer. Costs a buffer per frame: bars and menus, not every list row.
 
 Scale (`WDiv` and `WButton` only; paint only, the layout size and a button's tap area stay):
 

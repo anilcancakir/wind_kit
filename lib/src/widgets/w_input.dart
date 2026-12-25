@@ -1081,7 +1081,10 @@ class _WInputState extends State<WInput>
       styles: styles,
       // The field's default radius applies when the className sets none.
       borderRadius: decoration.borderRadius,
-      child: DecoratedBox(decoration: decoration, child: field),
+      child: DecoratedBox(
+        decoration: backdropDecoration(decoration, styles)!,
+        child: field,
+      ),
     );
 
     // The ring outline while focused, on the field's own corner radius,

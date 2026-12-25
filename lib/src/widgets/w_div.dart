@@ -2843,6 +2843,7 @@ class WDiv extends StatelessWidget {
       if (finalDecoration == null && (shape?.decoration ?? false)) {
         finalDecoration = WindStateShape.idleDecoration;
       }
+      finalDecoration = backdropDecoration(finalDecoration, styles);
 
       // Padding should be INSIDE the container (Tailwind behavior)
       EdgeInsetsGeometry? containerPadding =

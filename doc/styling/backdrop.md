@@ -56,7 +56,7 @@ A blur value is the Gaussian standard deviation in logical pixels, as the CSS `b
 <a name="what-it-covers"></a>
 ## What It Covers
 
-The box of the element, after its padding and without its margin, clipped to its own `rounded-*` corners. The background, border, shadow, ring and children are painted over the filtered backdrop, and the clip does not cut the shadow or the ring.
+The box of the element, after its padding and without its margin, clipped to its own `rounded-*` corners. The background, border, shadow, ring and children are painted over the filtered backdrop, and the clip does not cut the shadow or the ring. As with a CSS `box-shadow`, the `shadow-*` of such a box is painted outside it only, so a translucent `bg-*` shows none of it through. A box without a backdrop class paints its shadow as Flutter does, over the whole box and under the background.
 
 It works on `WDiv`, every widget that hands its `className` to a `WDiv` (`WCard`, `WBadge`, the `WPopover` panel and the like), `WButton`, `WInput`, `WText`, `WImage` and the `menuClassName` of `WSelect`.
 

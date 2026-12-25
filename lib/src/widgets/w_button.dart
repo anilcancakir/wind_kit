@@ -342,7 +342,7 @@ class WButton extends StatelessWidget {
             padding: shape == null
                 ? styles.padding
                 : (shape.padding ? styles.padding ?? EdgeInsets.zero : null),
-            decoration: decoration,
+            decoration: backdropDecoration(decoration, styles),
             alignment: containerAlignment,
             child: DefaultTextStyle.merge(
               style: styles.toTextStyle(

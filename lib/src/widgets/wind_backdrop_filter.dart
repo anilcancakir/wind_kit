@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -11,7 +12,8 @@ import '../utils/wind_perf_counters.dart';
 ///
 /// The filter is clipped to [borderRadius], the radius of [styles] when null.
 /// The clip covers the filter alone, so the shadow and the ring of the box are
-/// painted outside it, over the filtered backdrop.
+/// painted outside it, over the filtered backdrop. A box with a shadow also
+/// takes [backdropDecoration], which keeps the shadow out of the box.
 ///
 /// The wrapper stays in the tree while a prefix is off and under high contrast,
 /// when no filter is built, so neither change remounts the child.
@@ -20,9 +22,7 @@ Widget wrapWithBackdropFilter({
   required WindStyle styles,
   BorderRadiusGeometry? borderRadius,
 }) {
-  if (styles.backdropBlur == null && styles.backdropSaturate == null) {
-    return child;
-  }
+  if (!_hasBackdrop(styles)) return child;
 
   WindPerfCounters.recordWrapperEmission('WindBackdropFilter');
 
@@ -33,6 +33,115 @@ Widget wrapWithBackdropFilter({
         borderRadius ?? styles.decoration?.borderRadius ?? BorderRadius.zero,
     child: child,
   );
+}
+
+/// [decoration], the decoration of a box [wrapWithBackdropFilter] wraps: with a
+/// backdrop class its shadow is painted outside the box only, as CSS paints an
+/// outer `box-shadow`, so a translucent background shows none of it through.
+/// Any other box keeps [decoration] itself.
+BoxDecoration? backdropDecoration(BoxDecoration? decoration, WindStyle styles) {
+  if (decoration == null || !_hasBackdrop(styles)) return decoration;
+
+  return _OutsideShadowDecoration.of(decoration);
+}
+
+/// Whether the className names a backdrop class, one whose prefix is off now
+/// included.
+bool _hasBackdrop(WindStyle styles) =>
+    styles.backdropBlur != null || styles.backdropSaturate != null;
+
+/// A [BoxDecoration] whose shadows stop at the edge of the box, on its own
+/// shape. Flutter paints a [BoxShadow] over the whole box, under the background.
+class _OutsideShadowDecoration extends BoxDecoration {
+  _OutsideShadowDecoration.of(BoxDecoration decoration)
+    : super(
+        color: decoration.color,
+        image: decoration.image,
+        border: decoration.border,
+        borderRadius: decoration.borderRadius,
+        boxShadow: decoration.boxShadow,
+        gradient: decoration.gradient,
+        backgroundBlendMode: decoration.backgroundBlendMode,
+        shape: decoration.shape,
+      );
+
+  // A `duration-*` tween from or to this box stays one, so the cut holds while
+  // the shadow animates.
+  @override
+  BoxDecoration? lerpFrom(Decoration? a, double t) =>
+      _cut(super.lerpFrom(a, t));
+
+  @override
+  BoxDecoration? lerpTo(Decoration? b, double t) => _cut(super.lerpTo(b, t));
+
+  static BoxDecoration? _cut(BoxDecoration? lerped) =>
+      lerped == null ? null : _OutsideShadowDecoration.of(lerped);
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _OutsideShadowPainter(this, onChanged);
+}
+
+/// Paints the shadows clipped to outside the box, then the box without them.
+class _OutsideShadowPainter extends BoxPainter {
+  _OutsideShadowPainter(this.decoration, VoidCallback? onChanged)
+    : _shadow = BoxDecoration(
+        borderRadius: decoration.borderRadius,
+        boxShadow: decoration.boxShadow,
+        shape: decoration.shape,
+      ).createBoxPainter(),
+      _surface = BoxDecoration(
+        color: decoration.color,
+        image: decoration.image,
+        border: decoration.border,
+        borderRadius: decoration.borderRadius,
+        gradient: decoration.gradient,
+        backgroundBlendMode: decoration.backgroundBlendMode,
+        shape: decoration.shape,
+      ).createBoxPainter(onChanged),
+      super(onChanged);
+
+  final BoxDecoration decoration;
+  final BoxPainter _shadow;
+  final BoxPainter _surface;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final List<BoxShadow> shadows = decoration.boxShadow ?? const [];
+    if (shadows.isNotEmpty) {
+      final Rect box = offset & configuration.size!;
+      // As far as any shadow paints.
+      final double reach = shadows
+          .map(
+            (s) => s.offset.distance + s.spreadRadius.abs() + s.blurSigma * 3,
+          )
+          .reduce(math.max);
+      final Path outside = Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(box.inflate(reach))
+        ..addPath(
+          decoration.getClipPath(
+            box,
+            configuration.textDirection ?? TextDirection.ltr,
+          ),
+          Offset.zero,
+        );
+
+      canvas.save();
+      canvas.clipPath(outside);
+      _shadow.paint(canvas, offset, configuration);
+      canvas.restore();
+    }
+
+    _surface.paint(canvas, offset, configuration);
+  }
+
+  @override
+  void dispose() {
+    _shadow.dispose();
+    _surface.dispose();
+    super.dispose();
+  }
 }
 
 class _WindBackdropFilter extends StatelessWidget {

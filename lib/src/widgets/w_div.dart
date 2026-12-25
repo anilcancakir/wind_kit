@@ -34,6 +34,7 @@ import 'w_switch.dart';
 import 'w_text.dart';
 import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
+import 'wind_backdrop_filter.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_flex_child.dart';
 import 'wind_full_height.dart';
@@ -61,7 +62,8 @@ import 'wind_self_placement.dart';
 /// - **Sizing:** `w-full`, `h-12`, `min-h-screen`, `aspect-video`
 /// - **Backgrounds:** `bg-red-500`, `bg-gradient-to-r`
 /// - **Borders:** `border`, `border-red-500`, `rounded-lg`
-/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`, `grayscale`
+/// - **Effects:** `shadow-lg`, `opacity-50`, `scale-95`, `grayscale`,
+///   `backdrop-blur-md`, `backdrop-saturate-150`
 /// - **Text:** `text-red-500`, `text-center`, `text-2xl`
 /// - **Animation:** `animate-pulse`, `animate-bounce`, `animate-spin`
 /// - **States:** `hover:bg-red-600`, `dark:bg-slate-900`
@@ -2841,6 +2843,7 @@ class WDiv extends StatelessWidget {
       if (finalDecoration == null && (shape?.decoration ?? false)) {
         finalDecoration = WindStateShape.idleDecoration;
       }
+      finalDecoration = backdropDecoration(finalDecoration, styles);
 
       // Padding should be INSIDE the container (Tailwind behavior)
       EdgeInsetsGeometry? containerPadding =
@@ -3206,6 +3209,30 @@ class WDiv extends StatelessWidget {
     // 2. MIDDLE LAYER: Sizing & Spacing
     // ---------------------------------------------------------
 
+    // Padding (p-*) - only if not already consumed by Container
+    bool padsOutside =
+        !paddingConsumedByContainer &&
+        (keepPadding ||
+            (styles.padding != null && styles.padding != EdgeInsets.zero));
+    Widget withPadding(Widget? box) {
+      logger.wrapWith("Padding", "${styles.padding}");
+      WindPerfCounters.recordWrapperEmission('Padding');
+
+      return Padding(padding: styles.padding ?? EdgeInsets.zero, child: box);
+    }
+
+    final bool hasBackdrop =
+        styles.backdropBlur != null || styles.backdropSaturate != null;
+    bool backdropApplied = false;
+    Widget withBackdrop(Widget? box) {
+      logger.wrapWith("BackdropFilter", "blur: ${styles.backdropBlur}");
+
+      return wrapWithBackdropFilter(
+        styles: styles,
+        child: box ?? const SizedBox.shrink(),
+      );
+    }
+
     // Apply Fractional Sizing (e.g., w-1/2, w-full, h-full)
     //
     // IMPORTANT: LayoutBuilder must be avoided when child widgets contain
@@ -3230,6 +3257,19 @@ class WDiv extends StatelessWidget {
     if (styles.widthFactor != null ||
         styles.heightFactor != null ||
         (shape?.fraction ?? false)) {
+      // A partial fraction (`w-1/2`) under a tight parent is a wrapper wider
+      // than the box, so `backdrop-*` goes around the box here. The padding
+      // no Container took goes inside with it, as a Container would hold it.
+      // A full or an absent fraction takes the same order, so a prefix that
+      // changes the fraction does not remount the child.
+      if (hasBackdrop) {
+        if (padsOutside) {
+          widgetToBuild = withPadding(widgetToBuild);
+          padsOutside = false;
+        }
+        widgetToBuild = withBackdrop(widgetToBuild);
+        backdropApplied = true;
+      }
       final innerChild = widgetToBuild;
 
       final hasMaxWidthConstraint =
@@ -3411,16 +3451,12 @@ class WDiv extends StatelessWidget {
       }
     }
 
-    // Apply Padding (p-*) - only if not already consumed by Container
-    if (!paddingConsumedByContainer &&
-        (keepPadding ||
-            (styles.padding != null && styles.padding != EdgeInsets.zero))) {
-      logger.wrapWith("Padding", "${styles.padding}");
-      WindPerfCounters.recordWrapperEmission('Padding');
-      widgetToBuild = Padding(
-        padding: styles.padding ?? EdgeInsets.zero,
-        child: widgetToBuild,
-      );
+    if (padsOutside) widgetToBuild = withPadding(widgetToBuild);
+
+    // Apply `backdrop-*` around the finished box: a scrolling box filters
+    // behind its viewport, and the margin stays out.
+    if (hasBackdrop && !backdropApplied) {
+      widgetToBuild = withBackdrop(widgetToBuild);
     }
 
     // Apply semantics (`semanticLabel` / `excludeSemantics`).

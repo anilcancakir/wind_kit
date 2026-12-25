@@ -21,7 +21,7 @@ A className resolves to the widget tree its tokens describe, in light and dark m
 
 ### Out of scope
 
-- CSS filters and transforms (`blur-*`, `backdrop-blur-*`, `rotate-*`, `translate-*`): unsupported apart from `grayscale` and the uniform `scale-*`; `skills/wind-ui/references/tailwind-divergence.md` lists what is absent.
+- CSS filters and transforms (`blur-*`, `rotate-*`, `translate-*`): unsupported apart from `grayscale`, `backdrop-blur-*`, `backdrop-saturate-*` and the uniform `scale-*`; `skills/wind-ui/references/tailwind-divergence.md` lists what is absent.
 - `!important`, container queries, `group-*` and `peer-*`, `@apply`: unsupported, because Flutter's layout model does not allow the same thing (`ARCHITECTURE.md`, Where Wind differs from Tailwind; `!important` is listed in `skills/wind-ui/references/tailwind-divergence.md`). That catalogue names the substitutes: `states:` for `group-*` and `peer-*`, viewport breakpoints for container queries, `WindThemeData.aliases` for reusable class sets.
 - Tailwind v4 renames (`shadow-xs`, `rounded-xs`, `bg-linear-to-*`): unsupported; Wind keeps the v3 names (`skills/wind-ui/references/tailwind-divergence.md`, section 5). A v4 class that renames nothing, such as `bg-linear-[105deg]` or `bg-radial`, is in scope.
 - State management, routing and mocking: the runtime surface is `flutter_svg`, `material_ui` and `wind_kit_diagnostics_contracts`, and nothing else is added for them (`pubspec.yaml`; the README's Dependencies section).

@@ -7,6 +7,7 @@ import '../parser/wind_style.dart';
 import '../state/wind_motion_scope.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
+import 'wind_backdrop_filter.dart';
 import 'wind_grayscale.dart';
 
 /// Signature for building a custom error widget.
@@ -190,6 +191,7 @@ class WImage extends StatelessWidget {
         child: imageWidget,
       );
     }
+    imageWidget = wrapWithBackdropFilter(styles: styles, child: imageWidget);
 
     // Apply aspect ratio (must be inside sized container)
     if (styles.aspectRatio != null) {

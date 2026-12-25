@@ -92,8 +92,8 @@ When a className inherited from a web project includes any of these, expect sile
 - `border-dashed` / `border-dotted` with differing side widths (`border-t border-b-4`): each side is a straight run, so the rounded corners of such a border are not drawn. Equal sides follow the rounded outline as in CSS.
 - `divide-x-N` / `divide-y-N` (use explicit borders)
 
-### Effects (absent except `grayscale` / `grayscale-0` / `grayscale-[0.5]`)
-- `blur-*` / `backdrop-blur-*`
+### Effects (absent except `grayscale` / `grayscale-0` / `grayscale-[0.5]` and `backdrop-blur-*` / `backdrop-saturate-*`)
+- `blur-*` and the other `backdrop-*` (`backdrop-brightness-*`, `backdrop-contrast-*`)
 - `brightness-*` / `contrast-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*`
 - `grayscale-N` steps (`grayscale-50`) and percentages (`grayscale-[50%]`): write `grayscale-[0.5]`
 - `drop-shadow-*`
@@ -253,9 +253,10 @@ will-change-*          → drop
 list-disc / list-none  → drop (use explicit bullet widgets if needed)
 align-baseline etc.    → drop (use crossAxisAlignment)
 hyphens-* / indent-*   → drop
-filter / backdrop-* /  → drop (Flutter Compositing or BackdropFilter for blur)
-  blur-* / brightness-*
-  / contrast-* / etc.
+filter / blur-* /      → drop
+  brightness-* / contrast-* / etc.
+backdrop-blur-* /      → same names (other backdrop-* drop)
+  backdrop-saturate-*
 grayscale / -0         → same name on WDiv, WButton, WImage, WSvg (grayscale-50 → grayscale-[0.5])
 scale-N                → same name on WDiv and WButton (no scale-x-* / scale-y-*)
 rotate-* /             → drop (use Transform.rotate / Transform.translate)

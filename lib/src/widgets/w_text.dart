@@ -13,6 +13,7 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_span.dart';
+import 'wind_backdrop_filter.dart';
 import 'wind_flex_child.dart';
 import 'wind_fraction_width.dart';
 import 'wind_paint_order.dart';
@@ -641,6 +642,10 @@ class WText extends StatelessWidget {
         child: widgetToBuild,
       );
     }
+    widgetToBuild = wrapWithBackdropFilter(
+      styles: styles,
+      child: widgetToBuild,
+    );
 
     // A fraction of the parent (`w-full`, `w-1/2`), inside the padding and the
     // margin, which take their room from it. Without it a `w-full text-center`

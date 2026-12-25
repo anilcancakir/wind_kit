@@ -277,6 +277,15 @@ class WindStyle {
   /// null, while the prefix of a grayscale class is off.
   final double? grayscale;
 
+  /// The Gaussian standard deviation the backdrop is blurred with, e.g.,
+  /// `backdrop-blur-md`. It is 0, not null, while the prefix of a backdrop
+  /// class is off.
+  final double? backdropBlur;
+
+  /// The CSS `saturate()` factor of the backdrop, 1 being its own colours,
+  /// e.g., `backdrop-saturate-150`.
+  final double? backdropSaturate;
+
   /// Z-index for Stack ordering e.g., z-10, z-[100]
   final int? zIndex;
 
@@ -430,6 +439,8 @@ class WindStyle {
     this.opacity,
     this.scale,
     this.grayscale,
+    this.backdropBlur,
+    this.backdropSaturate,
     this.zIndex,
     this.overflow,
     this.overflowX,
@@ -525,6 +536,8 @@ class WindStyle {
     double? opacity,
     double? scale,
     double? grayscale,
+    double? backdropBlur,
+    double? backdropSaturate,
     int? zIndex,
     WindOverflow? overflow,
     WindOverflow? overflowX,
@@ -647,6 +660,8 @@ class WindStyle {
       opacity: opacity ?? this.opacity,
       scale: scale ?? this.scale,
       grayscale: grayscale ?? this.grayscale,
+      backdropBlur: backdropBlur ?? this.backdropBlur,
+      backdropSaturate: backdropSaturate ?? this.backdropSaturate,
       zIndex: zIndex ?? this.zIndex,
       overflow: overflow ?? this.overflow,
       overflowX: overflowX ?? this.overflowX,
@@ -764,6 +779,8 @@ class WindStyle {
           opacity == other.opacity &&
           scale == other.scale &&
           grayscale == other.grayscale &&
+          backdropBlur == other.backdropBlur &&
+          backdropSaturate == other.backdropSaturate &&
           zIndex == other.zIndex &&
           overflow == other.overflow &&
           overflowX == other.overflowX &&
@@ -855,6 +872,8 @@ class WindStyle {
       opacity.hashCode ^
       scale.hashCode ^
       grayscale.hashCode ^
+      backdropBlur.hashCode ^
+      backdropSaturate.hashCode ^
       zIndex.hashCode ^
       overflow.hashCode ^
       overflowX.hashCode ^
@@ -1092,6 +1111,8 @@ class WindStyle {
         'opacity: $opacity, '
         'scale: $scale, '
         'grayscale: $grayscale, '
+        'backdropBlur: $backdropBlur, '
+        'backdropSaturate: $backdropSaturate, '
         'zIndex: $zIndex, '
         'overflow: $overflow, '
         'overflowX: $overflowX, '

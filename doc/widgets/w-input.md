@@ -271,7 +271,7 @@ WInput(
 | Typography | `text-{size}`, `font-{weight}`, `italic`, `text-left`, `text-center`, `text-right`, `text-start`, `text-end` (aligns the typed text and the placeholder) |
 | Colours | `bg-{color}`, `text-{color}` |
 | Borders | `border`, `border-{n}`, `rounded-{size}`, `border-{color}` |
-| Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}` |
+| Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}`, `backdrop-blur-{size}`, `backdrop-saturate-{n}` |
 
 A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one.
 

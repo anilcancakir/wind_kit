@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-25
+
 ### Added
 
 - **`WDatePicker` and `WFormDatePicker` take a `menuClassName` for the calendar panel.** ([#479](https://github.com/anilcancakir/wind_kit/pull/479)) The panel was always `bg-white dark:bg-gray-800` with a gray border, so an app whose other popups wear a look of their own had one that did not match. The classes are appended to the stock ones, as in `WSelect`; without them nothing changes. A theme-wide setting was left out: no other popup in the package has one. (`lib/src/widgets/w_date_picker.dart`, `lib/src/widgets/w_form_date_picker.dart`, `test/widgets/w_date_picker_test.dart`, `doc/widgets/w-date-picker.md`, `doc/widgets/w-form-date-picker.md`, `skills/wind-ui/SKILL.md`, `skills/wind-ui/references/widgets.md`)
@@ -395,7 +397,11 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.25.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.28.0...HEAD
+[1.28.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.0
+[1.27.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.27.1
+[1.27.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.27.0
+[1.26.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.26.0
 [1.25.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.25.0
 [1.24.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.24.0
 [1.23.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.23.0

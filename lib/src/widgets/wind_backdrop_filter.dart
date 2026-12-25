@@ -54,7 +54,10 @@ bool _hasBackdrop(WindStyle styles) =>
 /// shape. Flutter paints a [BoxShadow] over the whole box, under the background.
 class _OutsideShadowDecoration extends BoxDecoration {
   _OutsideShadowDecoration.of(BoxDecoration decoration)
-    : super(
+    : _source = decoration is _OutsideShadowDecoration
+          ? decoration._source
+          : decoration,
+      super(
         color: decoration.color,
         image: decoration.image,
         border: decoration.border,
@@ -64,6 +67,13 @@ class _OutsideShadowDecoration extends BoxDecoration {
         backgroundBlendMode: decoration.backgroundBlendMode,
         shape: decoration.shape,
       );
+
+  final BoxDecoration _source;
+
+  // The idle decoration of a box whose state is off takes no pointer.
+  @override
+  bool hitTest(Size size, Offset position, {TextDirection? textDirection}) =>
+      _source.hitTest(size, position, textDirection: textDirection);
 
   // A `duration-*` tween from or to this box stays one, so the cut holds while
   // the shadow animates.
@@ -196,7 +206,13 @@ class _WindBackdropFilter extends StatelessWidget {
   /// Blur first, then saturation, the order CSS applies them in.
   ui.ImageFilter? _filter() {
     final ui.ImageFilter? blurred = blur > 0
-        ? ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur)
+        ? ui.ImageFilter.blur(
+            sigmaX: blur,
+            sigmaY: blur,
+            // What the engine picks for a lone backdrop blur; named, so the
+            // edge of the screen is sampled alike under a saturation.
+            tileMode: TileMode.mirror,
+          )
         : null;
     if (saturate == 1) return blurred;
 

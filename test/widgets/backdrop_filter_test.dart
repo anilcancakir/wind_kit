@@ -60,8 +60,11 @@ List<double> _saturate(double amount) => <double>[
   ...[0, 0, 0, 1, 0],
 ];
 
-ui.ImageFilter _blur(double sigma) =>
-    ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+ui.ImageFilter _blur(double sigma) => ui.ImageFilter.blur(
+  sigmaX: sigma,
+  sigmaY: sigma,
+  tileMode: TileMode.mirror,
+);
 
 void main() {
   setUp(() {
@@ -255,6 +258,88 @@ void main() {
       );
 
       expect(tester.getSize(backdrop()), const Size(40, 40));
+    });
+  });
+
+  group('a fraction of a tight parent', () {
+    const Map<String, Size> boxes = {
+      'w-1/2 h-10': Size(32, 64),
+      'h-1/2': Size(64, 32),
+      'w-1/2 h-1/2': Size(32, 32),
+      'w-1/2 h-full': Size(32, 64),
+    };
+
+    for (final MapEntry(key: size, value: box) in boxes.entries) {
+      testWidgets('is filtered behind the box alone ($size)', (tester) async {
+        await pump(
+          tester,
+          WDiv(
+            className: 'w-16 h-16',
+            child: WDiv(
+              className: '$size bg-white/60 backdrop-blur-md',
+              child: const _Probe(),
+            ),
+          ),
+        );
+
+        expect(tester.getSize(backdrop()), box);
+        expect(
+          tester.getRect(backdrop()),
+          tester.getRect(
+            find
+                .ancestor(
+                  of: find.byType(_Probe),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          ),
+        );
+      });
+    }
+
+    testWidgets('takes the padding inside, with a background or without', (
+      tester,
+    ) async {
+      for (final String fill in ['', 'bg-white/60 ']) {
+        await pump(
+          tester,
+          WDiv(
+            className: 'w-16 h-16',
+            child: WDiv(
+              className: 'w-1/2 p-2 ${fill}backdrop-blur-md',
+              child: const _Probe(),
+            ),
+          ),
+        );
+
+        expect(tester.getSize(backdrop()), const Size(32, 64));
+        expect(tester.getSize(find.byType(_Probe)), const Size(16, 48));
+      }
+    });
+  });
+
+  group('taps', () {
+    testWidgets('pass through a box whose background is off', (tester) async {
+      int taps = 0;
+      Widget overlay(Set<String> states) => Stack(
+        children: [
+          Positioned.fill(child: GestureDetector(onTap: () => taps++)),
+          Positioned.fill(
+            child: WDiv(
+              className: 'open:bg-black/30 open:backdrop-blur-md',
+              states: states,
+            ),
+          ),
+        ],
+      );
+
+      await pump(tester, overlay(const {}));
+      await tester.tapAt(const Offset(200, 200));
+      expect(taps, 1);
+
+      await pump(tester, overlay(const {'open'}));
+      await tester.tapAt(const Offset(200, 200));
+      expect(taps, 1);
     });
   });
 

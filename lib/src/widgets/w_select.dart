@@ -1426,17 +1426,20 @@ class _WSelectState<T> extends State<WSelect<T>> {
 
   /// The decoration of the open menu.
   ///
-  /// A user [parsed] decoration with a background (colour or gradient) wins
-  /// untouched. One without (radius or shadow only) gets the default surface,
-  /// and none at all gets the full default box.
-  BoxDecoration _menuDecoration(
-    BoxDecoration? parsed,
-    BorderRadius borderRadius,
-  ) {
+  /// A user decoration with a background (colour or gradient) keeps it. One
+  /// without (a radius) gets the default surface, and none at all gets the full
+  /// default box. A `shadow-*` class replaces the default shadow in each case.
+  BoxDecoration _menuDecoration(WindStyle styles, BorderRadius borderRadius) {
+    final BoxDecoration? parsed = styles.decoration;
+    final List<BoxShadow>? shadow = styles.boxShadow;
+
     if (parsed != null) {
-      return parsed.color == null && parsed.gradient == null
-          ? parsed.copyWith(color: _menuSurface)
-          : parsed;
+      return parsed.copyWith(
+        color: parsed.color == null && parsed.gradient == null
+            ? _menuSurface
+            : null,
+        boxShadow: shadow,
+      );
     }
 
     return BoxDecoration(
@@ -1448,13 +1451,17 @@ class _WSelectState<T> extends State<WSelect<T>> {
         ),
       ),
       borderRadius: borderRadius,
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: context.windIsDark ? 0.4 : 0.1),
-          blurRadius: 8,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      boxShadow:
+          shadow ??
+          [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: context.windIsDark ? 0.4 : 0.1,
+              ),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
     );
   }
 
@@ -1546,9 +1553,9 @@ class _WSelectState<T> extends State<WSelect<T>> {
                 child: Container(
                   width: menuWidth,
                   constraints: BoxConstraints(maxHeight: maxHeight),
-                  decoration: _menuDecoration(
-                    menuStyles.decoration,
-                    borderRadius,
+                  decoration: backdropDecoration(
+                    _menuDecoration(menuStyles, borderRadius),
+                    menuStyles,
                   ),
                   child: ClipRRect(
                     borderRadius: borderRadius,

@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `shadow-*` class in the `menuClassName` of a `WSelect` is painted.** The menu took its fill, border and radius from the class and dropped the shadow without a word, so a menu that names a background had none; `shadow-xl` alone kept the default one. `shadow-none` removes it. Over a `backdrop-*` class the shadow stays outside the translucent menu, as on a `WDiv`. Look for this when you upgrade: a menu that already names a shadow now shows it. `lib/src/widgets/w_select.dart`, `test/widgets/w_select/dark_mode_test.dart`, `doc/widgets/w-select.md`, `skills/wind-ui/references/widgets.md`
+
 ## [1.27.0] - 2026-12-25
 
 ### Added

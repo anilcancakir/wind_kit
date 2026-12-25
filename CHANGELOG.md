@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`WDatePicker` and `WFormDatePicker` take a `menuClassName` for the calendar panel.** The panel was always `bg-white dark:bg-gray-800` with a gray border, so an app whose other popups wear a look of their own had one that did not match. The classes are appended to the stock ones, as in `WSelect`; without them nothing changes. A theme-wide setting was left out: no other popup in the package has one.
+
 ### Fixed
 
 - **A `shadow-*` class in the `menuClassName` of a `WSelect` is painted.** ([#477](https://github.com/anilcancakir/wind_kit/pull/477)) The menu took its fill, border and radius from the class and dropped the shadow without a word, so a menu that names a background had none; `shadow-xl` alone kept the default one. `shadow-none` removes it. Over a `backdrop-*` class the shadow stays outside the translucent menu, as on a `WDiv`. Building the menu as a `WDiv` would read every class, but its padding would then move the rows of menus that carry a `p-*` today, so the menu keeps its own box. Look for this when you upgrade: a menu that already names a shadow now shows it. `lib/src/widgets/w_select.dart`, `test/widgets/w_select/dark_mode_test.dart`, `doc/widgets/w-select.md`, `skills/wind-ui/references/widgets.md`

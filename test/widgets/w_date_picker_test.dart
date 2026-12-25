@@ -67,6 +67,56 @@ void main() {
         expect(find.text('Pick a birthday'), findsOneWidget);
       });
 
+      for (final MapEntry(key: name, value: build)
+          in <String, Widget Function(String?)>{
+            'WDatePicker': (menu) => WDatePicker(menuClassName: menu),
+            'WFormDatePicker': (menu) => WFormDatePicker(menuClassName: menu),
+          }.entries) {
+        /// The decoration of the open calendar panel.
+        Future<BoxDecoration> openPanel(
+          WidgetTester tester,
+          String? menu,
+        ) async {
+          await tester.pumpWidget(wrapWithTheme(build(menu)));
+          await tester.tap(find.text('Select date'));
+          await tester.pumpAndSettle();
+
+          return tester
+              .widgetList<DecoratedBox>(
+                find.ancestor(
+                  of: find.byIcon(Icons.chevron_left),
+                  matching: find.byType(DecoratedBox),
+                ),
+              )
+              .map((box) => box.decoration)
+              .whereType<BoxDecoration>()
+              .firstWhere(
+                (box) => box.borderRadius != null && box.color != null,
+              );
+        }
+
+        testWidgets('$name keeps the stock panel without menuClassName', (
+          tester,
+        ) async {
+          final BoxDecoration panel = await openPanel(tester, null);
+
+          expect(panel.color, const Color(0xFFFFFFFF));
+          expect(panel.borderRadius, BorderRadius.circular(12));
+        });
+
+        testWidgets('$name paints menuClassName over the stock panel', (
+          tester,
+        ) async {
+          final BoxDecoration panel = await openPanel(
+            tester,
+            'bg-[#80123456] rounded-3xl',
+          );
+
+          expect(panel.color, const Color(0x80123456));
+          expect(panel.borderRadius, BorderRadius.circular(24));
+        });
+      }
+
       testWidgets('applies className to trigger', (tester) async {
         await tester.pumpWidget(
           wrapWithTheme(const WDatePicker(className: 'bg-red-500 p-4')),

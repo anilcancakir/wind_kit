@@ -53,6 +53,7 @@ class WFormDatePicker extends FormField<DateTime> {
     this.minDate,
     this.maxDate,
     this.className,
+    this.menuClassName,
     this.placeholder,
     this.states,
     this.displayFormat,
@@ -82,6 +83,7 @@ class WFormDatePicker extends FormField<DateTime> {
              minDate: minDate,
              maxDate: maxDate,
              className: className,
+             menuClassName: menuClassName,
              placeholder: placeholder,
              enabled: enabled,
              states: states,
@@ -127,6 +129,10 @@ class WFormDatePicker extends FormField<DateTime> {
 
   /// Wind utility classes for the trigger container.
   final String? className;
+
+  /// Wind utility classes for the calendar panel. See
+  /// [WDatePicker.menuClassName].
+  final String? menuClassName;
 
   /// Placeholder text when no date is selected.
   final String? placeholder;
@@ -180,6 +186,7 @@ class _WFormDatePickerContent extends StatefulWidget {
     this.minDate,
     this.maxDate,
     this.className,
+    this.menuClassName,
     this.placeholder,
     required this.enabled,
     this.states,
@@ -203,6 +210,7 @@ class _WFormDatePickerContent extends StatefulWidget {
   final DateTime? minDate;
   final DateTime? maxDate;
   final String? className;
+  final String? menuClassName;
   final String? placeholder;
   final bool enabled;
   final Set<String>? states;
@@ -276,6 +284,7 @@ class _WFormDatePickerContentState extends State<_WFormDatePickerContent> {
       minDate: widget.minDate,
       maxDate: widget.maxDate,
       className: widget.className,
+      menuClassName: widget.menuClassName,
       placeholder: widget.placeholder ?? 'Select date',
       disabled: !widget.enabled,
       states: effectiveStates,

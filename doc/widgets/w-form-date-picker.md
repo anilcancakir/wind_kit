@@ -81,6 +81,7 @@ WFormDatePicker({
   DateTime? minDate,
   DateTime? maxDate,
   String? className,
+  String? menuClassName,
   String? placeholder,
   Set<String>? states,
   DateDisplayFormat? displayFormat,
@@ -122,6 +123,7 @@ WFormDatePicker({
 | `minDate` | `DateTime?` | `null` | Earliest selectable date |
 | `maxDate` | `DateTime?` | `null` | Latest selectable date |
 | `className` | `String?` | `null` | Wind utility classes for the trigger |
+| `menuClassName` | `String?` | `null` | Wind utility classes for the calendar panel, appended to the stock ones |
 | `placeholder` | `String?` | `null` | Placeholder text (defaults to `'Select date'`) |
 | `states` | `Set<String>?` | `null` | Custom states for dynamic styling |
 | `displayFormat` | `DateDisplayFormat?` | `null` | Custom date display format function |

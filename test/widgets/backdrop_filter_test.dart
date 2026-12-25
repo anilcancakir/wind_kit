@@ -297,6 +297,29 @@ void main() {
       });
     }
 
+    testWidgets('keeps the child when a prefix changes the fraction', (
+      tester,
+    ) async {
+      for (final String width in ['w-full', '']) {
+        Widget box(Set<String> states) => WDiv(
+          className: 'w-16 h-16',
+          child: WDiv(
+            className: '$width h-full p-2 selected:w-1/2 backdrop-blur-md',
+            states: states,
+            child: const _Probe(),
+          ),
+        );
+
+        await pump(tester, box(const {}));
+        final State before = tester.state(find.byType(_Probe));
+        expect(tester.getSize(backdrop()), const Size(64, 64));
+
+        await pump(tester, box(const {'selected'}));
+        expect(tester.state(find.byType(_Probe)), same(before));
+        expect(tester.getSize(backdrop()), const Size(32, 64));
+      }
+    });
+
     testWidgets('takes the padding inside, with a background or without', (
       tester,
     ) async {

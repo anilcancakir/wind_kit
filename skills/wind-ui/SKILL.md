@@ -419,7 +419,7 @@ Compact catalogue of consistent footguns. Each entry: what's wrong, why, the cor
 | `BoxDecoration(color: ...)` / `TextStyle(fontSize: ...)` / `EdgeInsets.all(...)` inline | Wind has tokens for these | use the className tokens |
 | `Container(child: ...)` instead of `WDiv` | Loses className surface | use `WDiv` |
 | A sub-barrel import such as `package:wind_kit/widgets.dart` | Only the main barrel exists | `import 'package:wind_kit/wind_kit.dart'` |
-| `group-hover:` / `peer-focus:` / `@container` / `@apply` / `!important` / `divide-*` / `filter` / `backdrop-blur` / `place-content-*` / `place-items-stretch` / `ps-*` / `pe-*` / `ms-*` / `me-*` / `-m-N` / `w-auto` | Not implemented in Wind | see `tailwind-divergence.md` for substitutes |
+| `group-hover:` / `peer-focus:` / `@container` / `@apply` / `!important` / `divide-*` / `filter` / `place-content-*` / `place-items-stretch` / `ps-*` / `pe-*` / `ms-*` / `me-*` / `-m-N` / `w-auto` | Not implemented in Wind | see `tailwind-divergence.md` for substitutes |
 | `className: 'absolute top-0'` without `relative` ancestor | `Stack` requires sibling `relative` to anchor | wrap parent in `relative` |
 | `absolute` close button listed before a `relative` component | list order: the component covers it and takes its tap | list the overlay last or give it `z-10` |
 | Popover trigger shown only on hover | an unpainted trigger hides its menu | keep it visible while `isOpen` |

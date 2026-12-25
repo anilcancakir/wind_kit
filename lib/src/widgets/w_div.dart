@@ -3260,8 +3260,9 @@ class WDiv extends StatelessWidget {
       // A partial fraction (`w-1/2`) under a tight parent is a wrapper wider
       // than the box, so `backdrop-*` goes around the box here. The padding
       // no Container took goes inside with it, as a Container would hold it.
-      if (hasBackdrop &&
-          ((styles.widthFactor ?? 1) != 1 || (styles.heightFactor ?? 1) != 1)) {
+      // A full or an absent fraction takes the same order, so a prefix that
+      // changes the fraction does not remount the child.
+      if (hasBackdrop) {
         if (padsOutside) {
           widgetToBuild = withPadding(widgetToBuild);
           padsOutside = false;

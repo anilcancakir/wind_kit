@@ -14,7 +14,7 @@ Utilities for blurring and saturating what is painted behind an element.
 <x-preview path="effects/backdrop" size="lg" source="example/lib/pages/effects/backdrop.dart"></x-preview>
 
 ```dart
-WDiv(className: 'rounded-full bg-white/60 backdrop-blur-md', child: bar)
+WDiv(className: 'rounded-full bg-white/60 dark:bg-slate-900/60 backdrop-blur-md', child: bar)
 WDiv(className: 'backdrop-blur-xl backdrop-saturate-[1.9]', child: menu)
 ```
 
@@ -66,7 +66,11 @@ It works on `WDiv`, every widget that hands its `className` to a `WDiv` (`WCard`
 Every prefix works: states, breakpoints, `dark:` and platforms. A prefix that switches the filter on or off keeps the state of the children, as long as the class stays in the `className`.
 
 ```dart
-WDiv(className: 'bg-white md:bg-white/60 md:backdrop-blur-md', child: bar)
+WDiv(
+  className: 'bg-white dark:bg-slate-900 md:bg-white/60 md:dark:bg-slate-900/60 '
+      'md:backdrop-blur-md',
+  child: bar,
+)
 WDiv(className: 'hover:backdrop-saturate-200', child: tile)
 ```
 
@@ -77,7 +81,8 @@ While `MediaQuery.highContrast` is on, no filter is built. The translucent backg
 
 ```dart
 WDiv(
-  className: 'bg-white/60 solid:bg-white backdrop-blur-md',
+  className: 'bg-white/60 dark:bg-slate-900/60 solid:bg-white '
+      'dark:solid:bg-slate-900 backdrop-blur-md',
   states: {if (MediaQuery.highContrastOf(context)) 'solid'},
   child: bar,
 )

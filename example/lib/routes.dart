@@ -101,6 +101,7 @@ import 'pages/layout/flex_justify.dart';
 import 'pages/layout/grid_cols.dart';
 import 'pages/layout/grid_gap.dart';
 import 'pages/layout/grid_responsive.dart';
+import 'pages/layout/overlap.dart';
 import 'pages/layout/responsive.dart';
 import 'pages/layout/responsive_table.dart';
 import 'pages/layout/responsive_display.dart';
@@ -329,6 +330,7 @@ final Map<String, Widget> appRoutes = {
   '/layout/grid_cols': const GridColsExamplePage(),
   '/layout/grid_gap': const GridGapExamplePage(),
   '/layout/grid_responsive': const GridResponsiveExamplePage(),
+  '/layout/overlap': const OverlapExamplePage(),
   '/layout/responsive': const ResponsiveExamplePage(),
   '/layout/responsive_table': const ResponsiveTableExamplePage(),
   '/layout/responsive_display': const ResponsiveDisplayExamplePage(),

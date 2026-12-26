@@ -77,6 +77,7 @@ const WDatePicker({
   int minuteStep = 5,
   String timeLabel = 'Time',
   String doneLabel = 'Done',
+  String? semanticLabel,
 })
 ```
 
@@ -101,6 +102,9 @@ const WDatePicker({
 | `minuteStep` | `int` | `5` | Minutes each step control moves (`dateTime` mode only) |
 | `timeLabel` | `String` | `'Time'` | Label above the time row (`dateTime` mode only) |
 | `doneLabel` | `String` | `'Done'` | Confirm control text that closes the popover (`dateTime` mode only) |
+| `semanticLabel` | `String?` | `null` | Accessible name of the closed trigger; `placeholder` when null |
+
+The closed trigger is one `button` semantics node with the tap and `expanded`. Its name is `semanticLabel` or the placeholder, its value the text it shows (formatted by `displayFormat`), so a test finds it by name (`getByRole('button', { name: /select date/i })`, `find.bySemanticsLabel`).
 
 <a name="types"></a>
 ## Types

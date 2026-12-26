@@ -8,6 +8,20 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`-space-x-*` and `-space-y-*` overlap the children of a flex, for a row of faces.** ([#485](https://github.com/anilcancakir/wind_kit/pull/485)) Each child after the first is drawn over the one before it, later ones on top, by a theme step or `-space-x-[6px]`, under any prefix; a block `WDiv` overlaps under `-space-y-*` too. The flex is as long as its children less the overlaps, a tap in an overlap goes to the child on top, right to left mirrors, and a `hidden` child takes no overlap. `Flex` refuses a negative `spacing`, so its render object answers a negative one; negative margins stay unsupported. `wrap` and `grid` ignore the class with a debug hint, and there is no `-gap-*`. Files: `flexbox_grid_parser.dart`, `w_div.dart`, `wind_overlap_flex.dart`, `wind_equal_height_row.dart`. Closes #476.
+- **`WDatePicker` takes a `semanticLabel` that names its trigger.** ([#485](https://github.com/anilcancakir/wind_kit/pull/485)) `WFormDatePicker` passes its `label`. Files: `w_date_picker.dart`, `w_form_date_picker.dart`.
+
+### Changed
+
+- **The trigger of a date picker is a button to assistive technology and to tests, no longer a text field.** ([#485](https://github.com/anilcancakir/wind_kit/pull/485)) A test that looked for a `textbox` or a text field by its label has to look for a `button`; the label is still the placeholder (or the form label). Its value is the text it shows, formatted by `displayFormat`, instead of an ISO 8601 string. Files: `w_date_picker.dart`.
+
+### Fixed
+
+- **A date picker is announced once.** ([#485](https://github.com/anilcancakir/wind_kit/pull/485)) It published two nodes at one place: a field with no tap action and a button inside it. Files: `w_date_picker.dart`. Closes #481.
+- **More fields keep their text when a sibling comes or goes in a `justify-*` row.** ([#485](https://github.com/anilcancakir/wind_kit/pull/485)) A row that spreads its children now keeps a zero-flex wrapper on those that share nothing, typed by the kind of widget, so neither the claim of a sibling nor the wrapper changes which element a child matches; a column keeps the stretch slot of a box that cancels its own share (`flex-1 grow-0 md:hidden`). Fixes shapes 1 to 4 and 8 of #470 and the field beside the pane in shape 5; a field inside that pane, and shapes 6 and 7, still remount, because one slot for every class would make a removed sibling hand its element to another. Files: `w_div.dart`, `wind_class_facts.dart`. Refs #470.
+
 ## [1.28.1] - 2026-12-26
 
 ### Fixed

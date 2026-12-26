@@ -600,6 +600,7 @@ const WDatePicker({
   int minuteStep = 5,                // asserted 1..59, clamped in release
   String timeLabel = 'Time',
   String doneLabel = 'Done',
+  String? semanticLabel, // trigger name, placeholder when null
 })
 ```
 
@@ -612,6 +613,8 @@ Behaviour:
 - The emitted `DateTime` is local and carries no offset (`DateTime` cannot hold an arbitrary one), so a value crossing the wire is the caller's `toUtc()` to make.
 - Calendar grid: 42 cells (6 weeks starting Monday); current month + adjacent days; state styling for selected / today / inactive / hover preview.
 - `displayFormat: (DateTime) => String` overrides the default "Jan 15, 2025" pattern.
+
+The closed trigger is one `button` semantics node (tap, `expanded`): named by `semanticLabel` or the placeholder, its value the text shown. It is not a text field.
 
 ### `WWheelPicker<T>`
 

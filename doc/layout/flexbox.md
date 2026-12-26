@@ -16,6 +16,7 @@ Utilities for controlling flex containers, direction, alignment, wrapping, and s
 - [Placing the Content of a Box](#placing-the-content-of-a-box)
 - [Flex, Grow & Shrink](#flex-grow--shrink)
 - [Gap & Spacing](#gap--spacing)
+- [Overlapping Children](#overlapping-children)
 - [Responsive Design](#responsive-design)
 - [Arbitrary Values](#arbitrary-values)
 - [Customizing Theme](#customizing-theme)
@@ -438,6 +439,33 @@ WDiv(className: 'flex gap-4')
 // 8px horizontal, 16px vertical
 WDiv(className: 'flex flex-col gap-x-2 gap-y-4')
 ```
+
+<a name="overlapping-children"></a>
+## Overlapping Children
+
+`-space-x-{n}` in a row and `-space-y-{n}` in a column draw each child after the first over the one before it, later children on top. They take the spacing scale and the arbitrary form (`-space-x-[6px]`), and any prefix (`md:-space-x-2`). This is the way to overlap faces: negative margins are not supported.
+
+<x-preview path="layout/overlap" size="md" source="example/lib/pages/layout/overlap.dart"></x-preview>
+
+```dart
+WDiv(
+  className: 'flex -space-x-2',
+  children: [
+    for (final String url in faces)
+      WImage(
+        src: url,
+        className: 'w-10 h-10 rounded-full ring-2 ring-white dark:ring-gray-900',
+      ),
+  ],
+)
+```
+
+- The flex is as long as its children less the overlaps, so `justify-*`, a parent that shrinks to it and a sibling after it are right. A tap in an overlap goes to the child on top.
+- A right to left row mirrors. `flex-row-reverse` and `order-*` overlap in the order drawn, the later child in that order on top.
+- A `hidden` child takes no overlap.
+- A block `WDiv` overlaps under `-space-y-*` as a `flex-col` does.
+- `wrap` and `grid` take no negative spacing: the class is ignored there, with a hint in debug builds.
+- There is no `-gap-*`, as in Tailwind.
 
 <a name="responsive-design"></a>
 ## Responsive Design

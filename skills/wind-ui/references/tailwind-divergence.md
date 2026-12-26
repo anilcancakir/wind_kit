@@ -76,7 +76,7 @@ When a className inherited from a web project includes any of these, expect sile
 
 ### Spacing
 - `ps-N` / `pe-N` / `ms-N` / `me-N` (logical inline-start/end); use `pl-` / `pr-` / `ml-` / `mr-` (physical) instead
-- `-m-N` / `-mt-N` etc. (negative margins); restructure layout
+- `-m-N` / `-mt-N` etc. (negative margins); overlap siblings with `-space-x-N` / `-space-y-N`, else restructure layout
 - `m-[10%]` or any `%` arbitrary for margin (padding takes `%` on `WDiv` and `WText`, not on `WButton` or `WInput`)
 
 ### Sizing
@@ -268,7 +268,7 @@ flex-nowrap            → drop (omit `wrap`)
 ps-*                   → pl-* (or skip if RTL-aware text-start / text-end suffices)
 pe-*                   → pr-*
 ms-* / me-*            → ml-* / mr-*
--m-N (negative margin) → restructure (Wind does not support)
+-m-N (negative margin) → -space-x-N / -space-y-N on the parent flex, else restructure
 w-auto / h-auto        → drop
 fixed / sticky         → drop (use Material SliverAppBar / FAB / Drawer)
 shadow-2xl / -xl /     → same name, same semantics (v3 scale)
@@ -349,7 +349,7 @@ These canonical Tailwind classes are silently ignored by wind (unknown tokens ar
 | `rounded-s-*` / `rounded-e-*` | unsupported (logical start/end radius) | `rounded-l-*` / `rounded-r-*` |
 | `ms-*` / `me-*` | unsupported (logical inline margin) | `ml-*` / `mr-*` |
 | `start-*` / `end-*` | unsupported (logical inset) | `left-*` / `right-*` |
-| `-space-x-*` / `-space-y-*` | unsupported (negative gap; no overlap primitive) | none |
+| `-space-x-*` / `-space-y-*` in `wrap` / `grid`; `-gap-*` | ignored (overlap works in a flex and a block only) | a `flex` or `flex-col` |
 | `text-7xl` / `8xl` / `9xl` | silently dropped (max is `text-6xl`) | `text-6xl` or arbitrary `text-[96px]` |
 
 The supported flex-child tokens (`shrink-0`, `flex-none`, `basis-*`) are listed in `tokens.md` §2.

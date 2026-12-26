@@ -135,7 +135,7 @@ WFormDatePicker({
 
 | Prop | Type | Default | Description |
 |:-----|:-----|:--------|:------------|
-| `label` | `String?` | `null` | Label text displayed above the picker |
+| `label` | `String?` | `null` | Label text displayed above the picker; also the accessible name of the trigger |
 | `labelClassName` | `String` | `'text-sm font-medium text-gray-700 dark:text-gray-300 mb-1'` | Wind classes for the label |
 | `showError` | `bool` | `true` | Whether to display validation error text |
 | `errorClassName` | `String` | `'text-red-500 dark:text-red-400 text-xs mt-1'` | Wind classes for error message |

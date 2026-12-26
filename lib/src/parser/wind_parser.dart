@@ -692,11 +692,9 @@ class WindParser {
   /// Emits a debug-only warning for any alias key that shadows a built-in
   /// token, deduped per session.
   ///
-  /// A key with a dash hides a token only when it styles something by itself in
-  /// [theme]. `canParse` alone does not say so: it matches the family prefix,
-  /// and would call every semantic name (`bg-surface`, `text-fg`) a hidden
-  /// token. A single word (`block`) is claimed by its exact name. Gated behind
-  /// `kDebugMode` at the call site, so release builds never run it.
+  /// Gated behind `kDebugMode` at the call site, so release builds never run
+  /// it. A key is marked only when it was warned about: another theme may define
+  /// the token this one lacks.
   static void _warnOnShadowedAliases(WindThemeData theme) {
     final platformService = WindPlatformService();
     final windContext = WindContext(
@@ -708,22 +706,60 @@ class WindParser {
       isMobile: platformService.isMobile,
     );
 
-    for (final key in theme.aliases.keys) {
-      if (!_warnedAliases.add('shadow:$key')) continue;
+    for (final MapEntry(:key, :value) in theme.aliases.entries) {
+      if (_warnedAliases.contains('shadow:$key')) continue;
+      if (_namesAThemeColor(key, value, theme)) continue;
+      if (!_hidesToken(key, windContext)) continue;
 
-      final parser = _parserMap[_ownerOf(key)];
-      final shadowsBuiltIn =
-          parser != null &&
-          (!key.contains('-') ||
-              parser.parse(const WindStyle(), [key], windContext) !=
-                  const WindStyle());
-      if (shadowsBuiltIn) {
-        debugPrint(
-          "Wind alias '$key' shadows a built-in token; "
-          'the built-in is now unreachable.',
-        );
-      }
+      _warnedAliases.add('shadow:$key');
+      debugPrint(
+        "Wind alias '$key' shadows a built-in token; "
+        'the built-in is now unreachable.',
+      );
     }
+  }
+
+  /// Tokens that mean the default, so parsing one leaves the style unchanged.
+  static const Set<String> _defaultTokens = {'block', 'fixed', 'sticky'};
+
+  /// Whether [key] is a token by itself, which it is when it styles something.
+  ///
+  /// `canParse` alone does not say so: it matches the family prefix, and would
+  /// call every semantic name (`bg-surface`, `text-fg`) a hidden token.
+  static bool _hidesToken(String key, WindContext windContext) {
+    if (_defaultTokens.contains(key)) return true;
+
+    final parser = _parserMap[_ownerOf(key)];
+    if (parser == null) return false;
+
+    final style = parser.parse(const WindStyle(), [key], windContext);
+
+    // Any `font-<word>` parses as a family of that name; only the theme's own
+    // families are tokens.
+    final family = style.fontFamily;
+    if (family != null && key == 'font-$family') {
+      return windContext.theme.fontFamilies.containsKey(family);
+    }
+
+    return style != const WindStyle();
+  }
+
+  /// Whether [key] gives a colour of the theme its light and dark shades
+  /// (`bg-primary: bg-primary-600 dark:bg-primary-400`).
+  ///
+  /// A design system does this on purpose, and Wind's own `primary` would make
+  /// every one of them warn.
+  static bool _namesAThemeColor(String key, String value, WindThemeData theme) {
+    final int dash = key.indexOf('-');
+    if (dash < 1 || !theme.colors.containsKey(key.substring(dash + 1))) {
+      return false;
+    }
+
+    final String prefix = key.substring(0, dash + 1);
+
+    return value
+        .split(' ')
+        .any((token) => token.split(':').last.startsWith(prefix));
   }
 
   /// Internal method to parse and cache the style.

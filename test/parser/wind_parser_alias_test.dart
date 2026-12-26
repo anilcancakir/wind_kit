@@ -227,6 +227,10 @@ void main() {
         'p-page': 'p-4',
         'w-sidebar': 'w-64',
         'gap-stack': 'gap-2',
+        'font-heading': 'font-sans font-bold',
+        'bordered': 'border border-gray-200',
+        'bg-primary': 'bg-[#4F46E5] dark:bg-[#818CF8]',
+        'text-primary': 'text-primary-600 dark:text-primary-400',
       });
 
       expect(names, isEmpty);
@@ -269,6 +273,8 @@ void main() {
         'grayscale': 'p-1',
         'order-2': 'p-1',
         'font-bold': 'p-1',
+        'font-sans': 'p-1',
+        'fixed': 'p-1',
         'underline': 'p-1',
         'bg-brand': 'p-1',
         'shadow-panel': 'p-1',
@@ -284,6 +290,16 @@ void main() {
       );
 
       expect(names, unorderedEquals(aliases.keys));
+    });
+
+    testWidgets('warns once a later theme defines the token', (tester) async {
+      const aliases = {'bg-brand': 'p-1'};
+
+      expect(await shadowed(tester, aliases), isEmpty);
+      expect(
+        await shadowed(tester, aliases, colors: const {'brand': Colors.teal}),
+        ['bg-brand'],
+      );
     });
 
     testWidgets('warns when a cyclic alias is expanded through parse', (

@@ -120,6 +120,13 @@ class WindClassFacts {
   /// Whether the text names a `basis-*`.
   late final bool mentionsBasis = _className.contains('basis-');
 
+  /// Whether the text names a `-space-x-*` or `-space-y-*`.
+  late final bool mentionsOverlap = _className.contains('-space-');
+
+  /// Whether the text names `hidden`, under any prefix or in another class
+  /// (`overflow-hidden`): the parse decides.
+  late final bool mentionsHidden = _className.contains('hidden');
+
   /// Whether the text names `mt-auto`.
   late final bool mentionsAutoTopMargin = _className.contains('mt-auto');
 

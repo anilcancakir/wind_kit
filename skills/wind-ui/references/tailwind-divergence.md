@@ -349,7 +349,8 @@ These canonical Tailwind classes are silently ignored by wind (unknown tokens ar
 | `rounded-s-*` / `rounded-e-*` | unsupported (logical start/end radius) | `rounded-l-*` / `rounded-r-*` |
 | `ms-*` / `me-*` | unsupported (logical inline margin) | `ml-*` / `mr-*` |
 | `start-*` / `end-*` | unsupported (logical inset) | `left-*` / `right-*` |
-| `-space-x-*` / `-space-y-*` in `wrap` / `grid`; `-gap-*` | ignored (overlap works in a flex and a block only) | a `flex` or `flex-col` |
+| `-gap-*` | ignored everywhere, a flex included | `-space-x-*` / `-space-y-*` |
+| `-space-x-*` / `-space-y-*` in `wrap` / `grid` | ignored (overlap works in a flex and a block only) | a `flex` or `flex-col` |
 | `text-7xl` / `8xl` / `9xl` | silently dropped (max is `text-6xl`) | `text-6xl` or arbitrary `text-[96px]` |
 
 The supported flex-child tokens (`shrink-0`, `flex-none`, `basis-*`) are listed in `tokens.md` §2.

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -37,6 +39,24 @@ mixin WindOverlaps on RenderFlex {
 
     return shown < 2 ? 0 : -_overlap * (shown - 1) / (childCount - 1);
   }
+
+  // Overlaps longer than the children sum below nothing, which an intrinsic
+  // size may not be: the parent would take it off a sibling.
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      math.max(0, super.computeMinIntrinsicWidth(height));
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(0, super.computeMaxIntrinsicWidth(height));
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      math.max(0, super.computeMinIntrinsicHeight(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      math.max(0, super.computeMaxIntrinsicHeight(width));
 
   @override
   void performLayout() {

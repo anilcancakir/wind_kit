@@ -206,6 +206,55 @@ void main() {
       expect(_size(tester).width, 104);
     });
 
+    for (final (String classes, Axis axis) in const <(String, Axis)>[
+      ('flex -space-x-20', Axis.horizontal),
+      ('flex flex-col -space-y-20', Axis.vertical),
+    ]) {
+      testWidgets('answers no negative intrinsic for "$classes"', (
+        tester,
+      ) async {
+        await pump(tester, classes);
+        final RenderBox flex = tester.renderObject<RenderBox>(
+          find.byWidgetPredicate((Widget widget) => widget is Flex),
+        );
+        final bool horizontal = axis == Axis.horizontal;
+
+        expect(
+          horizontal
+              ? flex.getMinIntrinsicWidth(double.infinity)
+              : flex.getMinIntrinsicHeight(double.infinity),
+          0,
+        );
+        expect(
+          horizontal
+              ? flex.getMaxIntrinsicWidth(double.infinity)
+              : flex.getMaxIntrinsicHeight(double.infinity),
+          0,
+        );
+      });
+    }
+
+    testWidgets('leaves room for a sibling of a flex pulled past nothing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          IntrinsicWidth(
+            child: Row(
+              key: _row,
+              children: [
+                WDiv(className: 'flex -space-x-20', children: _faces()),
+                const SizedBox(width: 100, height: 40),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(_size(tester).width, 100);
+    });
+
     testWidgets('justifies with the width the overlaps free', (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(

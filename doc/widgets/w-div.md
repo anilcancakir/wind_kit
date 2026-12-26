@@ -205,7 +205,7 @@ WDiv(className: 'w-full md:w-1/2 lg:w-1/3')
 | **Flexbox** | `flex-row`, `flex-col`, `justify-*`, `items-*`, `gap-*`, `flex-1`, `flex-2`, etc. |
 | **Grid** | `grid-cols-*`, `col-span-*`, `col-span-full`, `gap-x-*`, `gap-y-*` |
 | **Sizing** | `w-*`, `h-*`, `min-w-*`, `max-w-*`, `aspect-*` |
-| **Spacing** | `p-*`, `px-*`, `py-*`, `m-*`, `mx-*`, `my-*`, `space-x-*`, `space-y-*` |
+| **Spacing** | `p-*`, `px-*`, `py-*`, `m-*`, `mx-*`, `my-*`, `space-x-*`, `space-y-*`, `-space-x-*`, `-space-y-*` ([overlap](../layout/flexbox.md#overlapping-children)) |
 | **Background** | `bg-*`, `bg-gradient-*` |
 | **Borders** | `border-*`, `rounded-*` |
 | **Effects** | `shadow-*`, `opacity-*`, `scale-*`, `grayscale`, `ring-*`, `ring-offset-*`, `backdrop-blur-*`, `backdrop-saturate-*` |

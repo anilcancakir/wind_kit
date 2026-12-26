@@ -289,6 +289,65 @@ void main() {
       expect(_left(tester, 'b'), 32);
     });
 
+    testWidgets('takes no overlap for a child hidden by its style', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        'flex -space-x-2',
+        children: [
+          const WDiv(style: WindStyle(isHidden: true), child: Text('x')),
+          _face('a'),
+          _face('b'),
+        ],
+      );
+
+      expect(_size(tester).width, 72);
+      expect(_left(tester, 'a'), 0);
+    });
+
+    testWidgets('takes no overlap for a child the anchor around hides', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            states: const {'selected'},
+            child: WDiv(
+              key: _row,
+              className: 'flex -space-x-2',
+              children: [
+                const WDiv(className: 'selected:hidden', child: Text('x')),
+                _face('a'),
+                _face('b'),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(_size(tester).width, 72);
+      expect(_left(tester, 'a'), 0);
+    });
+
+    testWidgets('takes no overlap for a hidden child of a reversed column', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        'flex flex-col-reverse -space-y-2',
+        children: [
+          _face('a'),
+          const WDiv(className: 'hidden', child: Text('x')),
+          _face('b'),
+        ],
+      );
+
+      expect(_size(tester).height, 72);
+      expect(_top(tester, 'b'), 0);
+      expect(_top(tester, 'a'), 32);
+    });
+
     testWidgets('follows dark: and md: prefixes, keeping each State', (
       tester,
     ) async {

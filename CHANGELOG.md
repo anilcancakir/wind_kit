@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A semantic alias no longer logs that it shadows a built-in token.** The debug check asked only whether a parser claims the key, and a parser claims a whole prefix, so `bg-surface`, `text-fg` and every other name of a design system was called a hidden token, once per key and test. In one app's CI run that was 88,223 of 93,689 log lines. The check now parses the key against the theme and warns only when it styles something by itself, so an alias over `flex`, `text-lg` or a colour of the theme still warns. Turning the message into one line per theme was rejected: it would have shortened a warning that was wrong. (`lib/src/parser/wind_parser.dart`, `test/parser/wind_parser_alias_test.dart`, `doc/core-concepts/theming.md`)
+
 ## [1.28.0] - 2026-12-25
 
 ### Added

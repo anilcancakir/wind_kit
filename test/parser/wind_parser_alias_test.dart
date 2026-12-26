@@ -176,6 +176,116 @@ void main() {
       );
     });
 
+    /// The alias keys the shadow warning names for a theme of [aliases].
+    Future<List<String>> shadowed(
+      WidgetTester tester,
+      Map<String, String> aliases, {
+      Map<String, MaterialColor>? colors,
+      Map<String, List<BoxShadow>>? shadows,
+    }) async {
+      final logs = <String>[];
+      final original = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
+
+      try {
+        await tester.pumpWidget(
+          wrapWithAliases(
+            aliases,
+            colors: colors,
+            shadows: shadows,
+            Builder(
+              builder: (context) {
+                WindParser.parse('p-4', context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+      } finally {
+        debugPrint = original;
+      }
+
+      return [
+        for (final log in logs)
+          if (log.contains('shadows a built-in token')) log.split("'")[1],
+      ];
+    }
+
+    testWidgets('stays quiet for a semantic name that is no token', (
+      tester,
+    ) async {
+      final names = await shadowed(tester, const {
+        'bg-surface': 'bg-white dark:bg-gray-900',
+        'bg-surface-container-high': 'bg-gray-100 dark:bg-gray-800',
+        'text-fg': 'text-gray-900 dark:text-white',
+        'text-fg-muted': 'text-gray-500 dark:text-gray-400',
+        'text-title-lg': 'text-lg font-semibold',
+        'border-color-border': 'border-gray-200 dark:border-gray-700',
+        'ring-toast': 'ring-gray-200',
+        'shadow-sheet': 'shadow-lg',
+        'rounded-card': 'rounded-lg',
+        'p-page': 'p-4',
+        'w-sidebar': 'w-64',
+        'gap-stack': 'gap-2',
+      });
+
+      expect(names, isEmpty);
+    });
+
+    testWidgets('names every alias that hides a token of the theme', (
+      tester,
+    ) async {
+      const aliases = {
+        'flex': 'flex-row',
+        'block': 'p-1',
+        'hidden': 'p-1',
+        'bg-red-500': 'bg-white',
+        'text-lg': 'text-sm',
+        'text-center': 'p-1',
+        'border': 'p-1',
+        'border-red-500': 'p-1',
+        'rounded-lg': 'p-1',
+        'shadow-lg': 'p-1',
+        'ring-2': 'p-1',
+        'p-4': 'p-2',
+        'm-4': 'm-2',
+        'gap-2': 'gap-4',
+        'w-full': 'p-1',
+        'opacity-50': 'p-1',
+        'z-10': 'p-1',
+        'truncate': 'p-1',
+        'items-center': 'p-1',
+        'flex-row': 'p-1',
+        'absolute': 'p-1',
+        'top-4': 'p-1',
+        'overflow-hidden': 'p-1',
+        'aspect-square': 'p-1',
+        'duration-300': 'p-1',
+        'ease-in': 'p-1',
+        'animate-spin': 'p-1',
+        'cursor-pointer': 'p-1',
+        'fill-red-500': 'p-1',
+        'scale-50': 'p-1',
+        'grayscale': 'p-1',
+        'order-2': 'p-1',
+        'font-bold': 'p-1',
+        'underline': 'p-1',
+        'bg-brand': 'p-1',
+        'shadow-panel': 'p-1',
+      };
+
+      final names = await shadowed(
+        tester,
+        aliases,
+        colors: const {'brand': Colors.teal},
+        shadows: const {
+          'panel': [BoxShadow(blurRadius: 4)],
+        },
+      );
+
+      expect(names, unorderedEquals(aliases.keys));
+    });
+
     testWidgets('warns when a cyclic alias is expanded through parse', (
       tester,
     ) async {

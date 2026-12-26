@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform_service.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
@@ -240,7 +241,7 @@ class WindParser {
   }
 
   static Map<String, String> _newTheme(WindThemeData theme) {
-    if (kDebugMode) _warnOnShadowedAliases(theme.aliases);
+    if (kDebugMode) _warnOnShadowedAliases(theme);
     // A parse on a base style takes no key, so [_keyFor] never sees its theme.
     if (_expandedByTheme.length >= WindContext.maxThemes) {
       _expandedByTheme.clear();
@@ -691,17 +692,31 @@ class WindParser {
   /// Emits a debug-only warning for any alias key that shadows a built-in
   /// token, deduped per session.
   ///
-  /// An alias whose key a real parser would `canParse` makes that built-in
-  /// token unreachable, so the developer is told once. This walks the alias map
-  /// against every parser and is gated behind `kDebugMode` at the call site, so
-  /// release builds never run it.
-  static void _warnOnShadowedAliases(Map<String, String> aliases) {
-    for (final key in aliases.keys) {
+  /// A key with a dash hides a token only when it styles something by itself in
+  /// [theme]. `canParse` alone does not say so: it matches the family prefix,
+  /// and would call every semantic name (`bg-surface`, `text-fg`) a hidden
+  /// token. A single word (`block`) is claimed by its exact name. Gated behind
+  /// `kDebugMode` at the call site, so release builds never run it.
+  static void _warnOnShadowedAliases(WindThemeData theme) {
+    final platformService = WindPlatformService();
+    final windContext = WindContext(
+      theme: theme,
+      activeBreakpoint: 'base',
+      screenWidth: 0,
+      screenHeight: 0,
+      platform: platformService.platform,
+      isMobile: platformService.isMobile,
+    );
+
+    for (final key in theme.aliases.keys) {
       if (!_warnedAliases.add('shadow:$key')) continue;
 
-      final shadowsBuiltIn = _parserMap.values.any(
-        (parser) => parser.canParse(key),
-      );
+      final parser = _parserMap[_ownerOf(key)];
+      final shadowsBuiltIn =
+          parser != null &&
+          (!key.contains('-') ||
+              parser.parse(const WindStyle(), [key], windContext) !=
+                  const WindStyle());
       if (shadowsBuiltIn) {
         debugPrint(
           "Wind alias '$key' shadows a built-in token; "

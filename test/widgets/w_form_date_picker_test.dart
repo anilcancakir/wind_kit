@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
@@ -365,6 +366,29 @@ void main() {
         expect(() => WFormDatePicker(minuteStep: 60), throwsAssertionError);
         expect(() => WFormDatePicker(minuteStep: 59), returnsNormally);
       });
+    });
+
+    testWidgets('names the trigger by the form label', (tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WFormDatePicker(
+              label: 'Birth date',
+              initialValue: DateTime(2027, 1, 15),
+            ),
+          ),
+        );
+
+        final SemanticsData data = tester
+            .getSemantics(find.text('Jan 15, 2027'))
+            .getSemanticsData();
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(data.label, 'Birth date');
+        expect(data.value, 'Jan 15, 2027');
+      } finally {
+        handle.dispose();
+      }
     });
   });
 }

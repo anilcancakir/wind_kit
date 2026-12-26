@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-26
+
 ### Added
 
 - **`-space-x-*` and `-space-y-*` overlap the children of a flex, for a row of faces.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) Each child after the first is drawn over the one before it, later ones on top, by a theme step or `-space-x-[6px]`, under any prefix; a block `WDiv` overlaps under `-space-y-*` too. The flex is as long as its children less the overlaps, a tap in an overlap goes to the child on top, right to left mirrors, and a `hidden` `WDiv`, `WText`, `WCard`, `WBadge` or `WSpacer` takes no overlap, except a `WSpacer` with its size class before `hidden` (`w-4 hidden`), which keeps that size. `Flex` refuses a negative `spacing`, so its render object answers a negative one; negative margins stay unsupported. `wrap` and `grid` ignore the class with a debug hint, and there is no `-gap-*`. Files: `flexbox_grid_parser.dart`, `w_div.dart`, `wind_flex_child.dart`, `wind_overlap_flex.dart`, `wind_equal_height_row.dart`. Closes #476.
@@ -416,7 +418,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.28.1...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.29.0...HEAD
+[1.29.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.29.0
 [1.28.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.1
 [1.28.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.0
 [1.27.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.27.1

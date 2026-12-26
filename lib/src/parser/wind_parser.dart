@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform_service.dart';
 import '../theme/wind_theme.dart';
 import '../theme/wind_theme_data.dart';
 import '../utils/wind_perf_counters.dart';
@@ -240,7 +241,7 @@ class WindParser {
   }
 
   static Map<String, String> _newTheme(WindThemeData theme) {
-    if (kDebugMode) _warnOnShadowedAliases(theme.aliases);
+    if (kDebugMode) _warnOnShadowedAliases(theme);
     // A parse on a base style takes no key, so [_keyFor] never sees its theme.
     if (_expandedByTheme.length >= WindContext.maxThemes) {
       _expandedByTheme.clear();
@@ -691,24 +692,93 @@ class WindParser {
   /// Emits a debug-only warning for any alias key that shadows a built-in
   /// token, deduped per session.
   ///
-  /// An alias whose key a real parser would `canParse` makes that built-in
-  /// token unreachable, so the developer is told once. This walks the alias map
-  /// against every parser and is gated behind `kDebugMode` at the call site, so
-  /// release builds never run it.
-  static void _warnOnShadowedAliases(Map<String, String> aliases) {
-    for (final key in aliases.keys) {
-      if (!_warnedAliases.add('shadow:$key')) continue;
+  /// Gated behind `kDebugMode` at the call site, so release builds never run
+  /// it. A key is marked only when it was warned about: another theme may define
+  /// the token this one lacks.
+  static void _warnOnShadowedAliases(WindThemeData theme) {
+    final platformService = WindPlatformService();
+    final windContext = WindContext(
+      theme: theme,
+      activeBreakpoint: 'base',
+      screenWidth: 0,
+      screenHeight: 0,
+      platform: platformService.platform,
+      isMobile: platformService.isMobile,
+    );
 
-      final shadowsBuiltIn = _parserMap.values.any(
-        (parser) => parser.canParse(key),
+    for (final MapEntry(:key, :value) in theme.aliases.entries) {
+      if (_warnedAliases.contains('shadow:$key')) continue;
+      if (_namesAThemeColor(key, value, theme)) continue;
+      if (!_hidesToken(key, windContext)) continue;
+
+      _warnedAliases.add('shadow:$key');
+      debugPrint(
+        "Wind alias '$key' shadows a built-in token; "
+        'the built-in is now unreachable.',
       );
-      if (shadowsBuiltIn) {
-        debugPrint(
-          "Wind alias '$key' shadows a built-in token; "
-          'the built-in is now unreachable.',
-        );
-      }
     }
+  }
+
+  /// Tokens that leave a style unchanged when parsed alone: they mean the
+  /// default, or only cancel an earlier class.
+  static const Set<String> _defaultTokens = {
+    'block',
+    'fixed',
+    'sticky',
+    'grow-0',
+    'shrink-0',
+    'flex-none',
+    'border-none',
+    'border-solid',
+  };
+
+  /// Whether [key] is a token by itself, which it is when it styles something.
+  ///
+  /// `canParse` alone does not say so: it matches the family prefix, and would
+  /// call every semantic name (`bg-surface`, `text-fg`) a hidden token. A key
+  /// with an arbitrary value (`border-[-1px]`) is no name a theme or Wind gives,
+  /// and Flutter may assert on the value, so it is not parsed.
+  static bool _hidesToken(String key, WindContext windContext) {
+    if (key.contains('[')) return false;
+    if (_defaultTokens.contains(key)) return true;
+
+    final parser = _parserMap[_ownerOf(key)];
+    if (parser == null) return false;
+
+    final style = parser.parse(const WindStyle(), [key], windContext);
+
+    // Any `font-<word>` parses as a family of that name; only the theme's own
+    // families are tokens.
+    final family = style.fontFamily;
+    if (family != null && key == 'font-$family') {
+      return windContext.theme.fontFamilies.containsKey(family);
+    }
+
+    // A shadow colour paints nothing until a second class adds a shadow.
+    return style != WindStyle(shadowColor: style.shadowColor);
+  }
+
+  /// Whether [key] gives a colour of the theme its light and dark shades
+  /// (`bg-primary: bg-primary-600 dark:bg-primary-400`).
+  ///
+  /// A design system does this on purpose, and Wind's own `primary` would make
+  /// every one of them warn.
+  static bool _namesAThemeColor(String key, String value, WindThemeData theme) {
+    final int dash = key.indexOf('-');
+    // The second check leaves out a shadow preset or ring width of that name.
+    if (dash < 1 ||
+        !theme.colors.containsKey(key.substring(dash + 1)) ||
+        !_isColorClass(key, theme)) {
+      return false;
+    }
+
+    final String prefix = key.substring(0, dash + 1);
+
+    return classTokens(expandThemeAliases(value, theme)).any((token) {
+      final String bareClass = token.split(':').last.split('/').first;
+
+      return bareClass.startsWith(prefix) && _isColorClass(bareClass, theme);
+    });
   }
 
   /// Internal method to parse and cache the style.

@@ -310,7 +310,7 @@ WindThemeData(
 )
 ```
 
-The alias recolours every `text-primary` in the app, not only the select, and debug builds print a one-time notice that it shadows the built-in token.
+The alias recolours every `text-primary` in the app, not only the select. Debug builds print no shadow notice for it, because it gives a theme colour its shades.
 
 <a name="related-documentation"></a>
 ## Related Documentation

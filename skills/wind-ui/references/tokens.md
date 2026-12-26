@@ -95,6 +95,7 @@ Gap tokens (inside `flex` / `wrap` / `grid`):
 | `gap-N` | Both-axis gap |
 | `gap-x-N` / `gap-y-N` | Axis-specific |
 | `space-x-N` / `space-y-N` | Same as `gap-x-N` / `gap-y-N` (they parse to the same gap) |
+| `-space-x-N` / `-space-y-N` | Overlap: each child over the one before it, later on top; flex and block only, ignored in `wrap` / `grid`; `-space-x-[6px]` too |
 
 Arbitrary: `gap-[10px]`, `gap-x-[3.5]`, `space-y-[12px]`. The `px` suffix is optional.
 

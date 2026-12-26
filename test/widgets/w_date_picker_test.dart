@@ -769,41 +769,152 @@ void main() {
     // -----------------------------------------------------------------------
     // Accessibility / Semantics
     //
-    // Step 1 of plan ai-test-v2 contract: WDatePicker must surface a
-    // textField SemanticsNode labelled with its `placeholder`, with the
-    // current ISO-formatted value as the Semantics value. Playwright
-    // `getByLabel(/select date/i)` resolves the trigger on the closed
-    // popover.
+    // The closed trigger is ONE button node at the trigger's rect: named by the
+    // placeholder or the form label, its value the text it shows. Playwright
+    // `getByLabel(/select date/i)` resolves it by that name.
     // -----------------------------------------------------------------------
     group('Semantics', () {
-      testWidgets('emits textField role with placeholder as label', (
+      /// Every node that says or does something.
+      List<SemanticsNode> spokenNodes(WidgetTester tester) {
+        final List<SemanticsNode> found = [];
+        void visit(SemanticsNode node) {
+          final SemanticsData data = node.getSemanticsData();
+          if (data.label.isNotEmpty ||
+              data.value.isNotEmpty ||
+              data.hasAction(SemanticsAction.tap) ||
+              data.flagsCollection.isButton ||
+              data.flagsCollection.isTextField) {
+            found.add(node);
+          }
+          node.visitChildren((SemanticsNode child) {
+            visit(child);
+
+            return true;
+          });
+        }
+
+        visit(tester.getSemantics(find.byType(MaterialApp)));
+
+        return found;
+      }
+
+      SemanticsData onlyNode(WidgetTester tester) {
+        final SemanticsNode node = spokenNodes(tester).single;
+        expect(node.rect.size, tester.getSize(find.byType(WPopover)));
+
+        return node.getSemanticsData();
+      }
+
+      final Map<String, (WDatePicker, String)> modes = {
+        'single': (
+          WDatePicker(value: DateTime(2027, 1, 15), onChanged: (_) {}),
+          'Jan 15, 2027',
+        ),
+        'range': (
+          WDatePicker(
+            mode: WDatePickerMode.range,
+            range: DateRange(
+              start: DateTime(2027, 1, 15),
+              end: DateTime(2027, 1, 20),
+            ),
+          ),
+          'Jan 15, 2027 - Jan 20, 2027',
+        ),
+        'dateTime': (
+          WDatePicker(
+            mode: WDatePickerMode.dateTime,
+            value: DateTime(2027, 1, 15, 9, 30),
+          ),
+          'Jan 15, 2027 09:30',
+        ),
+      };
+
+      for (final MapEntry(key: mode, value: (picker, shown)) in modes.entries) {
+        testWidgetsWithSemantics('publishes one button in $mode mode', (
+          tester,
+        ) async {
+          await tester.pumpWidget(wrapWithTheme(picker));
+
+          final SemanticsData data = onlyNode(tester);
+          expect(data.flagsCollection.isButton, isTrue);
+          expect(data.flagsCollection.isTextField, isFalse);
+          expect(data.flagsCollection.isExpanded, Tristate.isFalse);
+          expect(data.hasAction(SemanticsAction.tap), isTrue);
+          expect(data.label, 'Select date');
+          expect(data.value, shown);
+          expect(find.text(shown), findsOneWidget);
+          expect(
+            find.bySemanticsLabel(RegExp('select date', caseSensitive: false)),
+            findsOneWidget,
+          );
+        });
+      }
+
+      testWidgetsWithSemantics('publishes the displayFormat text', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WDatePicker(
+              value: DateTime(2027, 1, 15),
+              displayFormat: (date) => 'day ${date.day}',
+            ),
+          ),
+        );
+
+        expect(onlyNode(tester).value, 'day 15');
+      });
+
+      testWidgetsWithSemantics('says the placeholder once while empty', (
         tester,
       ) async {
         await tester.pumpWidget(
           wrapWithTheme(const WDatePicker(placeholder: 'Pick a date')),
         );
 
-        final SemanticsNode node = tester.getSemantics(
-          find.byType(WDatePicker),
-        );
-        expect(node.flagsCollection.isTextField, isTrue);
-        expect(node.label, 'Pick a date');
+        final SemanticsData data = onlyNode(tester);
+        expect(data.label, 'Pick a date');
+        expect(data.value, isEmpty);
       });
 
-      testWidgets('emits ISO-formatted value when a date is selected', (
+      testWidgetsWithSemantics('opens from the node and reports expanded', (
+        tester,
+      ) async {
+        await tester.pumpWidget(wrapWithTheme(const WDatePicker()));
+
+        final SemanticsNode node = spokenNodes(tester).single;
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('Select date'))
+              .flagsCollection
+              .isExpanded,
+          Tristate.isTrue,
+        );
+      });
+
+      testWidgetsWithSemantics('reports a disabled trigger', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(const WDatePicker(disabled: true)),
+        );
+
+        final SemanticsData data = onlyNode(tester);
+        expect(data.flagsCollection.isEnabled, Tristate.isFalse);
+        expect(data.hasAction(SemanticsAction.tap), isFalse);
+      });
+
+      testWidgetsWithSemantics('is named by semanticLabel when it has one', (
         tester,
       ) async {
         await tester.pumpWidget(
-          wrapWithTheme(
-            WDatePicker(value: testDate, placeholder: 'Pick a date'),
-          ),
+          wrapWithTheme(const WDatePicker(semanticLabel: 'Birth date')),
         );
 
-        final SemanticsNode node = tester.getSemantics(
-          find.byType(WDatePicker),
-        );
-        expect(node.flagsCollection.isTextField, isTrue);
-        expect(node.value, contains(testDate.toIso8601String()));
+        final SemanticsData data = onlyNode(tester);
+        expect(data.label, 'Birth date');
+        expect(data.value, 'Select date');
       });
     });
 

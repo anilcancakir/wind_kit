@@ -18,6 +18,7 @@ import 'wind_parser_interface.dart';
 /// - **Align Items:** `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`
 /// - **Align Content (Wrap only):** `align-content-start`, `align-content-end`, `align-content-center`, `align-content-between`, `align-content-around`, `align-content-evenly`, `align-content-stretch`
 /// - **Gap & Spacing:** `gap-*`, `gap-x-*`, `gap-y-*`, `space-x-*`, `space-y-*` (Supports theme values and arbitrary `-[...]`)
+/// - **Overlap:** `-space-x-*`, `-space-y-*` set a negative gap, which a flex and a block draw as each child over the one before it; a wrap or a grid drops them
 /// - **Flex:** `flex-*` (numeric), `flex-1`, `flex-grow`, `grow`, `grow-0`, `flex-auto`, `flex-initial`, `flex-none`
 /// - **Flex Basis:** `basis-1/2`, `basis-1/3`, `basis-1/4`, `basis-full`, `basis-[Npx]` (approximates CSS `flex-basis`: initial MAIN-axis size, ignores grow/shrink interplay)
 /// - **Loose Flex:** `flex-loose-*` (numeric): a share of that weight the child may leave partly unused
@@ -52,7 +53,17 @@ class FlexboxGridParser implements WindParserInterface {
     );
   }
 
-  /// Resets the one-time `flex-wrap` alias hint (test-only).
+  /// The negative space classes already hinted about this session.
+  static final Set<String> _warnedOverlaps = {};
+
+  static void _warnOverlap(String className) {
+    if (!_warnedOverlaps.add(className)) return;
+    debugPrint(
+      "Wind: '$className' does nothing in a wrap or a grid and was ignored.",
+    );
+  }
+
+  /// Resets the one-time debug hints (test-only).
   ///
   /// Mirrors `WindParser.clearCache()` resetting `_warnedAliases`, so a test
   /// asserting the hint fires is not order-dependent on earlier tests that
@@ -60,6 +71,7 @@ class FlexboxGridParser implements WindParserInterface {
   @visibleForTesting
   static void resetWarnings() {
     _warnedFlexWrapAlias = false;
+    _warnedOverlaps.clear();
   }
 
   /// Matches theme-based gap classes (e.g., `gap-4`, `gap-x-2`, `gap-y-1/2`)
@@ -71,6 +83,12 @@ class FlexboxGridParser implements WindParserInterface {
   /// Matches arbitrary gap classes (e.g., `gap-[10px]`)
   static final RegExp _arbitraryGapRegex = RegExp(
     r'^(?<root>gap|gap-x|gap-y|space-x|space-y)-\[(?<value>[0-9.]+(?:px)?)\]$',
+  );
+
+  /// Matches the negative space classes (e.g., `-space-x-2`,
+  /// `-space-y-[6px]`). Tailwind has no negative `gap-*`, so neither is there.
+  static final RegExp _negativeSpaceRegex = RegExp(
+    r'^-space-(?<axis>[xy])-(?:\[(?<arbitrary>[0-9.]+)(?:px)?\]|(?<value>[a-zA-Z0-9./]+))$',
   );
 
   /// Matches theme-based flex classes (e.g., `flex-1`, `flex-2`)
@@ -240,6 +258,16 @@ class FlexboxGridParser implements WindParserInterface {
 
     // "Last Class Wins" (reverse iteration) requires us to track
     // which values have been set.
+
+    // A wrap and a grid place their children themselves and cannot overlap
+    // them, so the display is read before any space class is.
+    final String? display = classes.reversed.where(isDisplay).firstOrNull;
+    final WindDisplayType? resolvedDisplay = display == null
+        ? styles.displayType
+        : _displayMap[display] ?? WindDisplayType.wrap;
+    final bool overlaps =
+        resolvedDisplay != WindDisplayType.wrap &&
+        resolvedDisplay != WindDisplayType.grid;
     WindDisplayType? displayType;
     Axis? flexDirection;
     bool? flexReverse;
@@ -365,6 +393,25 @@ class FlexboxGridParser implements WindParserInterface {
         // No match or skipped.
       }
       // 2. RegEx Lookups (Slower)
+      // `-space-x-*`, `-space-y-*`
+      final negative = className.startsWith('-')
+          ? _negativeSpaceRegex.firstMatch(className)
+          : null;
+      if (negative != null) {
+        final String? arbitrary = negative.namedGroup('arbitrary');
+        final double? value = arbitrary != null
+            ? double.tryParse(arbitrary)
+            : theme.tryGetSpacing(negative.namedGroup('value')!);
+        if (value == null) continue;
+        if (!overlaps) {
+          if (kDebugMode) _warnOverlap(className);
+        } else if (negative.namedGroup('axis') == 'x') {
+          gapX ??= -value;
+        } else {
+          gapY ??= -value;
+        }
+        continue;
+      }
       // `gap-` (Theme or Arbitrary)
       if (gapX == null || gapY == null) {
         double? value;
@@ -525,6 +572,8 @@ class FlexboxGridParser implements WindParserInterface {
         className.startsWith('gap-') ||
         className.startsWith('space-x-') ||
         className.startsWith('space-y-') ||
+        className.startsWith('-space-x-') ||
+        className.startsWith('-space-y-') ||
         className.startsWith('axis-') ||
         _placeItemsMap.containsKey(className) ||
         (className.startsWith('place-self-') &&

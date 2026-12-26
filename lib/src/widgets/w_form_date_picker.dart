@@ -292,6 +292,7 @@ class _WFormDatePickerContentState extends State<_WFormDatePickerContent> {
       minuteStep: widget.minuteStep,
       timeLabel: widget.timeLabel,
       doneLabel: widget.doneLabel,
+      semanticLabel: widget.label,
     );
 
     // Determine bottom text: error takes priority over hint

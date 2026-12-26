@@ -121,6 +121,9 @@ WDiv(
 > [!NOTE]
 > A column that scrolls (`overflow-y-auto`, `overflow-y-scroll`) has no free height, so `mt-auto` does nothing in it. Scroll the body alone and keep the footer beside it: a `flex flex-col` with a height, a `flex-1 overflow-y-auto` child and the footer after it.
 
+> [!NOTE]
+> Negative margins (`-ml-2`, `-mt-4`) are not supported. To overlap faces or cards in a row or a column, use [`-space-x-*` / `-space-y-*`](flexbox.md#overlapping-children).
+
 <a name="responsive-design"></a>
 ## Responsive Design
 

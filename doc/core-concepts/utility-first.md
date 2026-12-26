@@ -122,7 +122,7 @@ Wind uses a syntax that matches Tailwind CSS, supporting standard values, arbitr
 | Pattern | Example | Description |
 |:--------|:--------|:------------|
 | **Standard** | `p-4` | A predefined value from your theme scale. |
-| **Negative** | `-top-2` | Negative offset (positioning only; negative margins are not supported). |
+| **Negative** | `-top-2` | Negative offset (positioning) or [overlap](../layout/flexbox.md#overlapping-children) (`-space-x-2`); negative margins are not supported. |
 | **Arbitrary** | `w-[350px]` | Uses exact values inside square brackets for one-off styles. |
 | **Opacity** | `bg-blue-500/50` | Appends a percentage to a colour to set alpha transparency. |
 | **Modifiers** | `md:flex-row` | Conditionally applies styles based on screen size or state. |

@@ -194,6 +194,9 @@ class WDatePicker extends StatefulWidget {
   /// popover ([WDatePickerMode.dateTime]).
   final String doneLabel;
 
+  /// The accessible name of the closed trigger, [placeholder] when null.
+  final String? semanticLabel;
+
   /// Creates a new [WDatePicker] instance.
   const WDatePicker({
     super.key,
@@ -213,6 +216,7 @@ class WDatePicker extends StatefulWidget {
     this.minuteStep = 5,
     this.timeLabel = 'Time',
     this.doneLabel = 'Done',
+    this.semanticLabel,
   }) : assert(
          minuteStep > 0 && minuteStep < 60,
          'WDatePicker: minuteStep must be between 1 and 59.',
@@ -559,37 +563,24 @@ class _WDatePickerState extends State<WDatePicker> {
       states: activeStates,
     );
 
-    // Accessibility: surface the closed trigger as a `textField` SemanticsNode
-    // labelled with the placeholder (so Playwright `getByLabel(/select date/i)`
-    // resolves) and carrying the ISO-formatted selected date as its
-    // Semantics value. Wrapping at this level lets the existing WPopover +
-    // trigger sub-tree render its visual content while still surfacing a
-    // single, predictable Semantics node to the accessibility tree.
-    return Semantics(
-      container: true,
-      textField: true,
-      enabled: !widget.disabled,
-      label: widget.placeholder,
-      value:
-          widget.value?.toIso8601String() ??
-          (widget.mode == WDatePickerMode.range && widget.range != null
-              ? widget.range!.start.toIso8601String()
-              : null),
-      child: MergeSemantics(
-        child: _buildPopover(activeStates, styles, triggerClassName),
-      ),
-    );
+    return _buildPopover(activeStates, styles, triggerClassName);
   }
 
-  /// Builds the WPopover trigger + content. Extracted so the build method
-  /// can wrap the entire interactive surface with a single Semantics node
-  /// without changing the existing popover/trigger composition.
+  /// Builds the WPopover trigger + content.
+  ///
+  /// The closed trigger is one `button` node, the popover's own: named by
+  /// [WDatePicker.semanticLabel] or the placeholder, so Playwright
+  /// `getByLabel(/select date/i)` resolves it, its value the text it shows.
   Widget _buildPopover(
     Set<String> activeStates,
     WindStyle styles,
     String triggerClassName,
   ) {
+    final String name = widget.semanticLabel ?? widget.placeholder;
+    final String shown = _getDisplayText();
+
     return WPopover(
+      semanticLabel: name,
       controller: _popoverController,
       // WPopover handles autoFlip automatically - /no manual direction needed
       alignment: PopoverAlignment.bottomLeft,
@@ -626,29 +617,36 @@ class _WDatePickerState extends State<WDatePicker> {
           }
         });
 
-        return MouseRegion(
-          cursor: widget.disabled
-              ? SystemMouseCursors.forbidden
-              : SystemMouseCursors.click,
-          child: WDiv(
-            className: triggerClassName,
-            states: activeStates,
-            child: Row(
-              children: [
-                Expanded(
-                  child: WText(
-                    _getDisplayText(),
-                    className: _hasValue
-                        ? 'text-gray-800 dark:text-gray-100'
-                        : 'text-gray-400 dark:text-gray-500',
-                  ),
+        // Merged into the popover's button node, with the text it draws left
+        // out so it is not read as a second name.
+        return Semantics(
+          value: shown == name ? null : shown,
+          child: ExcludeSemantics(
+            child: MouseRegion(
+              cursor: widget.disabled
+                  ? SystemMouseCursors.forbidden
+                  : SystemMouseCursors.click,
+              child: WDiv(
+                className: triggerClassName,
+                states: activeStates,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: WText(
+                        shown,
+                        className: _hasValue
+                            ? 'text-gray-800 dark:text-gray-100'
+                            : 'text-gray-400 dark:text-gray-500',
+                      ),
+                    ),
+                    Icon(
+                      Icons.calendar_today,
+                      size: 18,
+                      color: styles.color ?? Colors.grey.shade600,
+                    ),
+                  ],
                 ),
-                Icon(
-                  Icons.calendar_today,
-                  size: 18,
-                  color: styles.color ?? Colors.grey.shade600,
-                ),
-              ],
+              ),
             ),
           ),
         );

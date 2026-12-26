@@ -40,6 +40,7 @@ import 'wind_flex_child.dart';
 import 'wind_full_height.dart';
 import 'wind_grayscale.dart';
 import 'wind_min_width_scroll.dart';
+import 'wind_overlap_flex.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
@@ -809,7 +810,11 @@ class WDiv extends StatelessWidget {
             case WindDisplayType.wrap:
               normalLayout = tempDiv._buildWrapStructure(styles, logger);
             default:
-              normalLayout = tempDiv._buildBlockStructure(styles, logger);
+              normalLayout = tempDiv._buildBlockStructure(
+                styles,
+                logger,
+                context,
+              );
           }
         }
 
@@ -848,7 +853,7 @@ class WDiv extends StatelessWidget {
         case WindDisplayType.wrap:
           return _buildWrapStructure(styles, logger);
         default:
-          return _buildBlockStructure(styles, logger);
+          return _buildBlockStructure(styles, logger, context);
       }
     }
 
@@ -890,13 +895,23 @@ class WDiv extends StatelessWidget {
     // `_gapGoesToRenderLayer`.
     final double gapOnMainAxis =
         ((direction == Axis.horizontal) ? styles.gapX : styles.gapY) ?? 0;
+    // A flex that can overlap hands every gap to the render layer: injected
+    // boxes would come and go with the breakpoint that switches the class.
+    final bool mayOverlap = _mayOverlap(styles, context);
     final bool renderLayerGap =
+        mayOverlap ||
         gapOnMainAxis > 0 && _gapGoesToRenderLayer(styles.mainAxisAlignment);
     // No `children.isEmpty` guard, unlike `_buildGappedChildren`: that helper
     // needs one because it would build a spacer list from nothing, while
     // `Flex.spacing` only ever applies BETWEEN children. Measured on a 0- and a
     // 1-child flex, with and without a gap: identical sizes, no exception.
-    final double flexSpacing = renderLayerGap ? gapOnMainAxis : 0;
+    final double flexSpacing = renderLayerGap ? math.max(gapOnMainAxis, 0) : 0;
+    final _Overlap? overlap = mayOverlap
+        ? (
+            size: math.max(-gapOnMainAxis, 0),
+            hidden: _hiddenIndices(orderedChildren, context),
+          )
+        : null;
 
     final gappedChildren = renderLayerGap
         ? orderedChildren
@@ -961,6 +976,7 @@ class WDiv extends StatelessWidget {
         unsizedChildren: gappedChildren,
         basisChildren: resolvedChildren,
         flexSpacing: flexSpacing,
+        overlap: overlap,
         effectiveMainAxisSize: effectiveMainAxisSize,
         isMainAxisScrollable: isMainAxisScrollable,
         hasOverflowClip: hasOverflowClip,
@@ -984,12 +1000,29 @@ class WDiv extends StatelessWidget {
       unsizedChildren: gappedChildren,
       basisChildren: gappedChildren,
       flexSpacing: flexSpacing,
+      overlap: overlap,
       effectiveMainAxisSize: effectiveMainAxisSize,
       isMainAxisScrollable: isMainAxisScrollable,
       hasOverflowClip: hasOverflowClip,
       needsSpaceDistribution: needsSpaceDistribution,
       context: context,
     );
+  }
+
+  /// Whether this div names a negative space class under any prefix, or has a
+  /// negative gap. By the text too, so a breakpoint that switches it keeps the
+  /// widget of the flex, and with it the State of every child.
+  bool _mayOverlap(WindStyle styles, BuildContext context) =>
+      (styles.gapX ?? 0) < 0 ||
+      (styles.gapY ?? 0) < 0 ||
+      (_factsOf(className, context)?.mentionsOverlap ?? false);
+
+  /// The indices of the children that are `hidden` now.
+  static Set<int> _hiddenIndices(List<Widget> children, BuildContext context) {
+    return {
+      for (final (int i, Widget child) in children.indexed)
+        if (wDrawsNothing(context, child)) i,
+    };
   }
 
   /// Builds the final `Row`/`Column` from `basis-*`-resolved children, applying
@@ -1002,6 +1035,7 @@ class WDiv extends StatelessWidget {
     required List<Widget> unsizedChildren,
     required List<Widget> basisChildren,
     required double flexSpacing,
+    required _Overlap? overlap,
     required MainAxisSize effectiveMainAxisSize,
     required bool isMainAxisScrollable,
     required bool hasOverflowClip,
@@ -1096,6 +1130,7 @@ class WDiv extends StatelessWidget {
               ? VerticalDirection.up
               : VerticalDirection.down,
           spacing: flexSpacing,
+          overlap: overlap,
           children: _keepPlaces(
             basisChildren,
             columnChildren,
@@ -1311,29 +1346,45 @@ class WDiv extends StatelessWidget {
             : TextDirection.rtl;
       }
 
+      final MainAxisAlignment rowAlignment =
+          styles.mainAxisAlignment ?? MainAxisAlignment.start;
+      final CrossAxisAlignment rowCrossAlignment =
+          styles.crossAxisAlignment ?? CrossAxisAlignment.start;
+      final List<Widget> placedChildren = _keepPlaces(
+        basisChildren,
+        rowChildren,
+        context,
+        slots: (Widget child, WindClassFacts facts) =>
+            needsFlexible ||
+            mayDistribute ||
+            facts.hasBareFullWidth ||
+            (child is WText && facts.isAbsolute),
+      );
+
       return _flexOverflowScope(
         context: context,
         skipExpanded: isMainAxisScrollable,
-        child: Row(
-          mainAxisAlignment:
-              styles.mainAxisAlignment ?? MainAxisAlignment.start,
-          crossAxisAlignment:
-              styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-          mainAxisSize: rowMainAxisSize,
-          textBaseline: styles.textBaseline,
-          textDirection: rowTextDirection,
-          spacing: flexSpacing,
-          children: _keepPlaces(
-            basisChildren,
-            rowChildren,
-            context,
-            slots: (Widget child, WindClassFacts facts) =>
-                needsFlexible ||
-                mayDistribute ||
-                facts.hasBareFullWidth ||
-                (child is WText && facts.isAbsolute),
-          ),
-        ),
+        child: overlap == null
+            ? Row(
+                mainAxisAlignment: rowAlignment,
+                crossAxisAlignment: rowCrossAlignment,
+                mainAxisSize: rowMainAxisSize,
+                textBaseline: styles.textBaseline,
+                textDirection: rowTextDirection,
+                spacing: flexSpacing,
+                children: placedChildren,
+              )
+            : WindOverlapRow(
+                mainAxisAlignment: rowAlignment,
+                crossAxisAlignment: rowCrossAlignment,
+                mainAxisSize: rowMainAxisSize,
+                textBaseline: styles.textBaseline,
+                textDirection: rowTextDirection,
+                spacing: flexSpacing,
+                overlap: overlap.size,
+                hidden: overlap.hidden,
+                children: placedChildren,
+              ),
       );
     }
   }
@@ -1353,6 +1404,7 @@ class WDiv extends StatelessWidget {
     TextBaseline? textBaseline,
     VerticalDirection verticalDirection = VerticalDirection.down,
     double spacing = 0,
+    _Overlap? overlap,
   }) {
     final bool inStretchGrid = WindStretchGridScope.covers(context);
     final bool mayPush = ordered.any(
@@ -1361,7 +1413,7 @@ class WDiv extends StatelessWidget {
     final Set<String>? inheritedStates = mayPush
         ? WindAnchorStateProvider.restingOf(context)?.customStates
         : null;
-    if (!inStretchGrid && !mayPush) {
+    if (!inStretchGrid && !mayPush && overlap == null) {
       return Column(
         mainAxisAlignment: mainAxisAlignment,
         crossAxisAlignment: crossAxisAlignment,
@@ -1380,6 +1432,8 @@ class WDiv extends StatelessWidget {
             if (_hasAutoTopMargin(child, context, inheritedStates)) i,
       },
       growsNaturally: inStretchGrid,
+      overlap: overlap?.size ?? 0,
+      hidden: overlap?.hidden ?? const {},
       mainAxisAlignment: mainAxisAlignment,
       crossAxisAlignment: crossAxisAlignment,
       mainAxisSize: mainAxisSize,
@@ -2188,8 +2242,10 @@ class WDiv extends StatelessWidget {
         styles.gridCols ??
         (placeItems != null && children!.length == 1 ? 1 : 2);
     final cols = rawCols < 1 ? 1 : rawCols;
-    final gapX = styles.gapX ?? 0;
-    final gapY = styles.gapY ?? 0;
+    // The parser drops a negative space class here; only a `style` can still
+    // bring a negative gap, which a grid cannot draw.
+    final gapX = math.max<double>(styles.gapX ?? 0, 0);
+    final gapY = math.max<double>(styles.gapY ?? 0, 0);
 
     // Check if horizontal scroll is enabled - use Row for horizontal layout
     final hasHorizontalScroll =
@@ -2484,14 +2540,18 @@ class WDiv extends StatelessWidget {
       alignment: _translateMainAxisToWrap(styles.mainAxisAlignment),
       crossAxisAlignment: _translateCrossAxisToWrap(styles.crossAxisAlignment),
       runAlignment: styles.runAlignment ?? WrapAlignment.start,
-      spacing: styles.gapX ?? 0,
-      runSpacing: styles.gapY ?? 0,
+      spacing: math.max<double>(styles.gapX ?? 0, 0),
+      runSpacing: math.max<double>(styles.gapY ?? 0, 0),
       children: children!,
     );
   }
 
   /// Builds a standard Block layout (`Column` or Single Widget).
-  Widget _buildBlockStructure(WindStyle styles, WindLogger logger) {
+  Widget _buildBlockStructure(
+    WindStyle styles,
+    WindLogger logger,
+    BuildContext context,
+  ) {
     // Optimization: Don't wrap a single unkeyed child at all.
     if (children!.length == 1 && children!.first.key == null) {
       logger.setCoreWidget("child: ${children!.first}");
@@ -2503,20 +2563,39 @@ class WDiv extends StatelessWidget {
           ? "child: ${children!.first}"
           : "Column(children: [${children!.length}])",
     );
+    final MainAxisSize mainAxisSize = styles.mainAxisSize ?? MainAxisSize.min;
+    final CrossAxisAlignment crossAxisAlignment =
+        styles.crossAxisAlignment ?? CrossAxisAlignment.start;
+    final double gapY = styles.gapY ?? 0;
+    final _Overlap? overlap = _mayOverlap(styles, context)
+        ? (size: math.max(-gapY, 0), hidden: _hiddenIndices(children!, context))
+        : null;
+
     return _BlockChildren(
       children: children!,
-      column: (List<Widget> items) => Column(
-        mainAxisSize: styles.mainAxisSize ?? MainAxisSize.min,
-        crossAxisAlignment:
-            styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-        // Gaps for space-y-* classes
-        children: _buildGappedChildren(
-          children: items,
-          direction: Axis.vertical,
-          gapX: null,
-          gapY: styles.gapY,
-        ),
-      ),
+      column: (List<Widget> items) => overlap == null
+          ? Column(
+              mainAxisSize: mainAxisSize,
+              crossAxisAlignment: crossAxisAlignment,
+              // Gaps for space-y-* classes
+              children: _buildGappedChildren(
+                children: items,
+                direction: Axis.vertical,
+                gapX: null,
+                gapY: styles.gapY,
+              ),
+            )
+          : WindFlexColumn(
+              autoTopMargins: const {},
+              growsNaturally: false,
+              mainAxisAlignment: MainAxisAlignment.start,
+              mainAxisSize: mainAxisSize,
+              crossAxisAlignment: crossAxisAlignment,
+              spacing: math.max(gapY, 0),
+              overlap: overlap.size,
+              hidden: overlap.hidden,
+              children: items,
+            ),
     );
   }
 
@@ -3664,6 +3743,10 @@ class WDiv extends StatelessWidget {
     };
   }
 }
+
+/// How far the children of a flex cover each other, and which of them are
+/// `hidden`.
+typedef _Overlap = ({double size, Set<int> hidden});
 
 /// The children of a block `WDiv` with several of them, or with a keyed only
 /// one.

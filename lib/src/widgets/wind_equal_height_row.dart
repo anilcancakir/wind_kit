@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'wind_overlap_flex.dart';
+
 /// A row that sizes every child to the height of the tallest, measured by a
 /// REAL two-pass layout rather than the intrinsic-sizing protocol.
 ///
@@ -308,7 +310,15 @@ class WindFlexColumn extends Column {
     super.children,
     required this.autoTopMargins,
     required this.growsNaturally,
+    this.overlap = 0,
+    this.hidden = const {},
   });
+
+  /// How far each child covers the one before it (`-space-y-*`).
+  final double overlap;
+
+  /// Indices into [children] of the `hidden` ones, which pull nothing over.
+  final Set<int> hidden;
 
   /// Indices into [children] of the children with an auto top margin.
   final Set<int> autoTopMargins;
@@ -318,17 +328,20 @@ class WindFlexColumn extends Column {
   final bool growsNaturally;
 
   @override
-  RenderFlex createRenderObject(BuildContext context) => _RenderFlexColumn(
-    autoTopMargins: autoTopMargins,
-    growsNaturally: growsNaturally,
-    mainAxisAlignment: mainAxisAlignment,
-    mainAxisSize: mainAxisSize,
-    crossAxisAlignment: crossAxisAlignment,
-    textDirection: getEffectiveTextDirection(context),
-    verticalDirection: verticalDirection,
-    textBaseline: textBaseline,
-    spacing: spacing,
-  );
+  RenderFlex createRenderObject(BuildContext context) =>
+      _RenderFlexColumn(
+          autoTopMargins: autoTopMargins,
+          growsNaturally: growsNaturally,
+          mainAxisAlignment: mainAxisAlignment,
+          mainAxisSize: mainAxisSize,
+          crossAxisAlignment: crossAxisAlignment,
+          textDirection: getEffectiveTextDirection(context),
+          verticalDirection: verticalDirection,
+          textBaseline: textBaseline,
+          spacing: spacing,
+        )
+        ..overlap = overlap
+        ..hidden = hidden;
 
   @override
   void updateRenderObject(
@@ -338,11 +351,13 @@ class WindFlexColumn extends Column {
     super.updateRenderObject(context, renderObject);
     (renderObject as _RenderFlexColumn)
       ..autoTopMargins = autoTopMargins
-      ..growsNaturally = growsNaturally;
+      ..growsNaturally = growsNaturally
+      ..overlap = overlap
+      ..hidden = hidden;
   }
 }
 
-class _RenderFlexColumn extends RenderFlex {
+class _RenderFlexColumn extends RenderFlex with WindOverlaps {
   _RenderFlexColumn({
     required this._autoTopMargins,
     required this._growsNaturally,
@@ -512,6 +527,7 @@ class _RenderFlexColumn extends RenderFlex {
       data.offset = Offset(data.offset.dx, y);
       y += child.size.height + spacing;
     }
+    placeAroundHidden();
   }
 
   double _contentHeight(Size Function(RenderBox child) sizeOf) =>

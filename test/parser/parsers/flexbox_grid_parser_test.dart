@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/parser/parsers/flexbox_grid_parser.dart';
@@ -51,6 +52,62 @@ void main() {
       test('parses flex-wrap as an alias for wrap display', () {
         final styles = parser.parse(WindStyle(), ['flex-wrap'], context);
         expect(styles.displayType, WindDisplayType.wrap);
+      });
+
+      test('parses a negative space class as a negative gap', () {
+        final styles = parser.parse(WindStyle(), [
+          '-space-x-2',
+          '-space-y-[6px]',
+        ], context);
+
+        expect(styles.gapX, -8);
+        expect(styles.gapY, -6);
+      });
+
+      test('lets the last of a positive and a negative space class win', () {
+        expect(
+          parser.parse(WindStyle(), ['space-x-4', '-space-x-2'], context).gapX,
+          -8,
+        );
+        expect(
+          parser.parse(WindStyle(), ['-space-x-2', 'space-x-4'], context).gapX,
+          16,
+        );
+      });
+
+      test('leaves a negative gap class unknown', () {
+        final styles = parser.parse(WindStyle(), [
+          '-gap-2',
+          '-gap-x-2',
+        ], context);
+
+        expect(parser.canParse('-gap-2'), isFalse);
+        expect(styles.gapX, isNull);
+      });
+
+      test('drops a negative space class in a wrap or a grid with a hint', () {
+        final List<String> log = [];
+        final DebugPrintCallback print = debugPrint;
+        debugPrint = (String? message, {int? wrapWidth}) => log.add(message!);
+        addTearDown(() => debugPrint = print);
+
+        for (final String display in ['wrap', 'grid']) {
+          final styles = parser.parse(WindStyle(), [
+            'space-x-4',
+            display,
+            '-space-x-2',
+            '-space-y-2',
+          ], context);
+
+          expect(styles.gapX, 16, reason: display);
+          expect(styles.gapY, isNull, reason: display);
+        }
+        debugPrint = print;
+
+        expect(log, [
+          contains("'-space-y-2' does nothing in a wrap or a grid"),
+          contains("'-space-x-2' does nothing in a wrap or a grid"),
+        ]);
       });
 
       test('parses grid-cols class', () {

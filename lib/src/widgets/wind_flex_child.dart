@@ -92,15 +92,16 @@ Widget wFlexOutside(
 }
 
 /// What [anchor] hands [wFlexOutside]: the `WDiv` or `WText` under it, whose
-/// flex classes it puts around itself; null for any other child.
+/// flex classes it puts around itself; null for any other child. [drawn] is the
+/// box asked about where it is not the child itself.
 ({
   Widget owner,
   String? className,
   WindStyle? style,
   Set<String> Function() states,
 })?
-wAnchorFlexSource(BuildContext context, WAnchor anchor) {
-  final Widget child = anchor.child;
+wAnchorFlexSource(BuildContext context, WAnchor anchor, [Widget? drawn]) {
+  final Widget child = drawn ?? anchor.child;
   final (String?, WindStyle?, Set<String>?)? box = switch (child) {
     WDiv() => (
       child.className,
@@ -120,13 +121,87 @@ wAnchorFlexSource(BuildContext context, WAnchor anchor) {
     style: style,
     states: () => {
       ...?states,
-      if (anchor.isDisabled ||
-          (!anchor.hasGestures &&
-              (WindAnchorStateProvider.restingOf(context)?.isDisabled ??
-                  false)))
-        'disabled',
+      if (_anchorDisables(context, anchor)) 'disabled',
     },
   );
+}
+
+/// Whether what [anchor] draws reads `disabled`, from it or through it.
+bool _anchorDisables(BuildContext context, WAnchor anchor) =>
+    anchor.isDisabled ||
+    (!anchor.hasGestures &&
+        (WindAnchorStateProvider.restingOf(context)?.isDisabled ?? false));
+
+/// Whether `hidden` leaves [child] without a box of any size now, alone or
+/// under a `WAnchor`, under the states the child itself reads. A `WDiv`,
+/// `WText`, `WCard`, `WBadge` or `WSpacer` does that; a button or an input draws
+/// itself under `hidden` too, and a widget of the app cannot be asked.
+bool wDrawsNothing(BuildContext context, Widget child) {
+  final WAnchor? anchor = child is WAnchor ? child : null;
+  final Widget box = switch (anchor?.child ?? child) {
+    // Each draws one div from its className.
+    WCard(:final className) ||
+    WBadge(:final className) => WDiv(className: className),
+    final Widget other => other,
+  };
+  final (String? className, WindStyle? style) = switch (box) {
+    WDiv(:final className, :final style) ||
+    WText(:final className, :final style) => (className, style),
+    WSpacer(:final className) => (className, null),
+    _ => (null, null),
+  };
+  // First, so a child that never names `hidden` costs no parse.
+  if (!(style?.isHidden ?? false) &&
+      !(className != null &&
+          WindClassFacts.of(wExpandThemeAliases(context, className)!)
+              .mentionsHidden)) {
+    return false;
+  }
+
+  Set<String>? blind = anchor != null
+      ? wAnchorFlexSource(context, anchor, box)?.states() ??
+            {if (_anchorDisables(context, anchor)) 'disabled'}
+      : box is WDiv
+      ? box.anchoredFlexStates(context)?.call()
+      : null;
+  // An anchor without gestures takes over the primary focus of the one around
+  // it, and its press unless it is disabled. A flex class is read under
+  // neither, so only this asks.
+  if (blind != null && !(anchor?.hasGestures ?? false)) {
+    if (WindAnchorStateProvider.restingOf(context)?.hasPrimaryFocus ?? false) {
+      blind = {...blind, 'focus'};
+    }
+    // Only a child that names `active:` is rebuilt for a press, which comes
+    // with every tap and scroll.
+    if (!(anchor?.isDisabled ?? false) &&
+        className != null &&
+        WindClassFacts.of(wExpandThemeAliases(context, className)!)
+            .mentionsActive &&
+        (WindAnchorStateProvider.of(context)?.isPressed ?? false)) {
+      blind = {...blind, 'active'};
+    }
+  }
+  final WindStyle styles = blind != null
+      ? _blindStyle(context, className, style, blind)
+      : className == null
+      ? style!
+      : WindParser.parse(
+          className,
+          context,
+          baseStyle: style,
+          states: switch (box) {
+            WDiv(:final states) => {
+              ...?states,
+              ...?WindAnchorStateProvider.restingOf(context)?.customStates,
+            },
+            WText(:final states) => {...?states},
+            _ => null,
+          },
+        );
+
+  // A spacer keeps the size its classes give it, hidden or not.
+  return styles.isHidden &&
+      (box is! WSpacer || (styles.width == null && styles.height == null));
 }
 
 /// Whether the flex class of [child], a direct child of the flex built in

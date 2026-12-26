@@ -719,8 +719,16 @@ class WindParser {
     }
   }
 
-  /// Tokens that mean the default, so parsing one leaves the style unchanged.
-  static const Set<String> _defaultTokens = {'block', 'fixed', 'sticky'};
+  /// Tokens that leave a style unchanged when parsed alone: they mean the
+  /// default, or only cancel an earlier flex class.
+  static const Set<String> _defaultTokens = {
+    'block',
+    'fixed',
+    'sticky',
+    'grow-0',
+    'shrink-0',
+    'flex-none',
+  };
 
   /// Whether [key] is a token by itself, which it is when it styles something.
   ///
@@ -757,9 +765,11 @@ class WindParser {
 
     final String prefix = key.substring(0, dash + 1);
 
-    return value
-        .split(' ')
-        .any((token) => token.split(':').last.startsWith(prefix));
+    return value.split(' ').any((token) {
+      final String bareClass = token.split(':').last.split('/').first;
+
+      return bareClass.startsWith(prefix) && _isColorClass(bareClass, theme);
+    });
   }
 
   /// Internal method to parse and cache the style.

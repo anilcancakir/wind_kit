@@ -231,6 +231,7 @@ void main() {
         'bordered': 'border border-gray-200',
         'bg-primary': 'bg-[#4F46E5] dark:bg-[#818CF8]',
         'text-primary': 'text-primary-600 dark:text-primary-400',
+        'border-primary': 'dark:border-primary-400/50',
       });
 
       expect(names, isEmpty);
@@ -278,6 +279,11 @@ void main() {
         'underline': 'p-1',
         'bg-brand': 'p-1',
         'shadow-panel': 'p-1',
+        'grow-0': 'p-1',
+        'shrink-0': 'p-1',
+        'flex-none': 'p-1',
+        'text-red': 'text-sm',
+        'text-primary': 'text-lg dark:text-xl',
       };
 
       final names = await shadowed(

@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.64.0
+version: 2.64.1
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.28.x | Skill v2.64.0 (2026-12-25) -->
+<!-- wind_kit 1.28.x | Skill v2.64.1 (2026-12-26) -->
 
 # Wind UI
 
@@ -472,7 +472,7 @@ class MyApp extends StatelessWidget {
 
 Brightness syncs with the OS by default. Toggle manually via `context.windTheme.toggleTheme()` (disables auto-sync). Reset to OS via `context.windTheme.resetToSystem()`. Read brightness from `context.windIsDark`. Full theme customisation (custom colour palettes, custom breakpoints, custom font families, `baseSpacingUnit` for non-4 px spacing scale): `${CLAUDE_SKILL_DIR}/references/theme.md`.
 
-`WindThemeData.aliases` (`Map<String, String>`, empty by default) maps bare-token shorthand keys to full className strings (for example `{'btn-primary': 'bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg'}`). Keys are bare tokens (no prefix, no colon), and a prefixed use still resolves: `hover:btn-primary` expands with `hover:` re-applied to every produced token. Expansion is recursive, an alias wins over a real token of the same name (with a debug warning), and it runs in `WindParser.parse`, so aliases work in every widget and in `WDynamic`. An opacity suffix such as `bg-brand/50` expands the alias and appends `/50` to the colour classes of the expansion (`dark:` peers, decoration colours and gradient stops included), leaving non-colour classes untouched.
+`WindThemeData.aliases` (`Map<String, String>`, empty by default) maps bare-token shorthand keys to full className strings (for example `{'btn-primary': 'bg-blue-600 dark:bg-blue-500 text-white px-4 py-2 rounded-lg'}`). Keys are bare tokens (no prefix, no colon), and a prefixed use still resolves: `hover:btn-primary` expands with `hover:` re-applied to every produced token. Expansion is recursive, an alias wins over a real token of the same name (with a debug warning, unless it only gives a theme colour its shades), and it runs in `WindParser.parse`, so aliases work in every widget and in `WDynamic`. An opacity suffix such as `bg-brand/50` expands the alias and appends `/50` to the colour classes of the expansion (`dark:` peers, decoration colours and gradient stops included), leaving non-colour classes untouched.
 
 `Wind.installDebugResolver()` is one-time setup behind `!kReleaseMode`. Idempotent; a no-op in release builds. Do not add it on every UI change: it belongs in `main.dart` only.
 

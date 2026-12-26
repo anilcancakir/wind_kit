@@ -720,7 +720,7 @@ class WindParser {
   }
 
   /// Tokens that leave a style unchanged when parsed alone: they mean the
-  /// default, or only cancel an earlier flex class.
+  /// default, or only cancel an earlier class.
   static const Set<String> _defaultTokens = {
     'block',
     'fixed',
@@ -728,6 +728,8 @@ class WindParser {
     'grow-0',
     'shrink-0',
     'flex-none',
+    'border-none',
+    'border-solid',
   };
 
   /// Whether [key] is a token by itself, which it is when it styles something.

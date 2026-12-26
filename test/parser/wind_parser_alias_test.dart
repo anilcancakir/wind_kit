@@ -287,6 +287,8 @@ void main() {
         'grow-0': 'p-1',
         'shrink-0': 'p-1',
         'flex-none': 'p-1',
+        'border-none': 'p-1',
+        'border-solid': 'p-1',
         'text-red': 'text-sm',
         'text-primary': 'text-lg dark:text-xl',
         'shadow-red': 'shadow-blue-500 shadow-red-600',

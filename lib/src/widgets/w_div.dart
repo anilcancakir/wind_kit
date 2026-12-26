@@ -31,16 +31,6 @@ import 'w_radio.dart';
 import 'w_spacer.dart';
 import 'w_svg.dart';
 import 'w_switch.dart';
-import 'w_image.dart';
-import 'w_tabs.dart';
-import 'w_tooltip.dart';
-import 'w_popover.dart';
-import 'w_select.dart';
-import 'w_date_picker.dart';
-import 'w_form_input.dart';
-import 'w_form_select.dart';
-import 'w_form_checkbox.dart';
-import 'w_form_date_picker.dart';
 import 'w_text.dart';
 import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
@@ -1039,31 +1029,41 @@ class WDiv extends StatelessWidget {
     };
   }
 
-  /// Whether `hidden` leaves [child] without a box of any size now. Only the
-  /// widgets that draw a div or a text from their classes do that; a button or
-  /// an input draws itself under `hidden` too.
+  /// Whether `hidden` leaves [child] without a box of any size now, alone or
+  /// under a `WAnchor`. A `WDiv`, `WText`, `WCard`, `WBadge` or `WSpacer`
+  /// does that; a button or an input draws itself under `hidden` too, and a
+  /// widget of the app cannot be asked.
   static bool _drawsNothing(
     Widget child,
     BuildContext context,
     Set<String>? inheritedStates,
   ) {
-    final bool mayHide = switch (child) {
-      WDiv() || WText() || WCard() || WBadge() => true,
-      WAnchor(child: WDiv() || WText()) => true,
+    final Widget box = child is WAnchor ? child.child : child;
+    final bool mayHide = switch (box) {
+      WDiv() || WText() || WCard() || WBadge() || WSpacer() => true,
       _ => false,
     };
     if (!mayHide) return false;
-    final WindStyle? baseStyle = _claimStyle(child);
-    final String? className = _claimClassName(child);
-    final bool mentions = _factsOf(className, context)?.mentionsHidden ?? false;
-    if (!mentions) return baseStyle?.isHidden ?? false;
+    final WindStyle? baseStyle = _extractChildStyle(box);
+    final String? className = _extractChildClassName(box);
+    final bool styled = baseStyle?.isHidden ?? false;
+    if (className == null) return styled;
+    if (!styled && !_factsOf(className, context)!.mentionsHidden) return false;
 
-    return WindParser.parse(
-      className!,
+    final WindStyle style = WindParser.parse(
+      className,
       context,
       baseStyle: baseStyle,
-      states: {...?_claimStates(child), ...?inheritedStates},
-    ).isHidden;
+      states: {
+        ...?_extractChildStates(box),
+        ...?inheritedStates,
+        if (child is WAnchor) ...?child.states,
+        if (child is WAnchor && child.isDisabled) 'disabled',
+      },
+    );
+    // A spacer reads its size whatever hides it.
+    return style.isHidden &&
+        (box is! WSpacer || (style.width == null && style.height == null));
   }
 
   /// Builds the final `Row`/`Column` from `basis-*`-resolved children, applying
@@ -1302,7 +1302,11 @@ class WDiv extends StatelessWidget {
           // The same widget as the shrink wrap below, so `flex-1 w-full
           // md:w-10` does not mount the button again.
           return child is WButton && _namesFlexClass(child, context)
-              ? _flexibleFor(child, fit: FlexFit.tight)
+              ? Flexible(
+                  key: _wrapperKey(child),
+                  fit: FlexFit.tight,
+                  child: child,
+                )
               : Expanded(key: _wrapperKey(child), child: child);
         }
         // An `absolute` text leaves its own flex wrapper off. Outside a
@@ -1311,7 +1315,7 @@ class WDiv extends StatelessWidget {
         if (child is WText &&
             !isMainAxisScrollable &&
             status == WindFlexStatus.absolute) {
-          return _flexibleFor(child);
+          return Flexible(key: _wrapperKey(child), child: child);
         }
         // An input is told in every such row: its scope hides no type, and a
         // claim that leaves with its child would add one.
@@ -1364,7 +1368,11 @@ class WDiv extends StatelessWidget {
                 claimEnded) &&
             !_leavesTheShare(child, status, context, clips: hasOverflowClip);
 
-        return _flexibleFor(child, flex: shares ? 1 : 0);
+        return Flexible(
+          key: _wrapperKey(child),
+          flex: shares ? 1 : 0,
+          child: child,
+        );
       }).toList();
 
       // An Expanded child needs the Row to claim its bounded main extent;
@@ -1567,58 +1575,6 @@ class WDiv extends StatelessWidget {
       WSwitch() => _FlexPlace<WSwitch>(key: key, child: built),
       WWheelPicker() => _FlexPlace<WWheelPicker>(key: key, child: built),
       _ => built,
-    };
-  }
-
-  /// The `Flexible` a row puts around [child], of a type of its own for each
-  /// kind of Wind widget: Flutter matches siblings by the outermost type, so a
-  /// plain one would hand a sibling that arrives the element of another kind,
-  /// and mount that child again (#470).
-  static Flexible _flexibleFor(
-    Widget child, {
-    int flex = 1,
-    FlexFit fit = FlexFit.loose,
-  }) {
-    Flexible typed<T extends Widget>() => _KindFlexible<T>(
-      key: _wrapperKey(child),
-      flex: flex,
-      fit: fit,
-      child: child,
-    );
-
-    return switch (child) {
-      WDiv() => typed<WDiv>(),
-      WText() => typed<WText>(),
-      WInput() => typed<WInput>(),
-      WCodeInput() => typed<WCodeInput>(),
-      WButton() => typed<WButton>(),
-      WAnchor() => typed<WAnchor>(),
-      WCard() => typed<WCard>(),
-      WBadge() => typed<WBadge>(),
-      WCheckbox() => typed<WCheckbox>(),
-      WRadio() => typed<WRadio>(),
-      WSwitch() => typed<WSwitch>(),
-      WWheelPicker() => typed<WWheelPicker>(),
-      WIcon() => typed<WIcon>(),
-      WImage() => typed<WImage>(),
-      WSvg() => typed<WSvg>(),
-      WSpacer() => typed<WSpacer>(),
-      WTabs() => typed<WTabs>(),
-      WTooltip() => typed<WTooltip>(),
-      WPopover() => typed<WPopover>(),
-      WSelect() => typed<WSelect>(),
-      WDatePicker() => typed<WDatePicker>(),
-      WFormInput() => typed<WFormInput>(),
-      WFormSelect() => typed<WFormSelect>(),
-      WFormMultiSelect() => typed<WFormMultiSelect>(),
-      WFormCheckbox() => typed<WFormCheckbox>(),
-      WFormDatePicker() => typed<WFormDatePicker>(),
-      _ => Flexible(
-        key: _wrapperKey(child),
-        flex: flex,
-        fit: fit,
-        child: child,
-      ),
     };
   }
 
@@ -1876,9 +1832,19 @@ class WDiv extends StatelessWidget {
       _ => null,
     };
 
-    return (_factsOf(className, context)?.cancelsShare ?? false) &&
-        _leavesTheWidthToItsParent(className, context) &&
-        wFlexStatus(context, child) == WindFlexStatus.hidden;
+    if (!(_factsOf(className, context)?.cancelsShare ?? false) ||
+        !_leavesTheWidthToItsParent(className, context) ||
+        wFlexStatus(context, child) != WindFlexStatus.hidden) {
+      return false;
+    }
+    // `grow-0` leaves a `shrink` share standing.
+    final WindStyle style = WindParser.parse(
+      className!,
+      context,
+      states: _claimStates(child),
+    );
+
+    return style.flex == null && style.flexFit == null;
   }
 
   /// Whether [className] sets no cross-axis width and does not leave the flow.
@@ -4014,9 +3980,4 @@ class _FlexPlace<T extends Widget> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => child;
-}
-
-/// The `Flexible` around a child of type [T] in a row.
-class _KindFlexible<T extends Widget> extends Flexible {
-  const _KindFlexible({super.key, super.flex, super.fit, required super.child});
 }

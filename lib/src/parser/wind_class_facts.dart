@@ -127,9 +127,9 @@ class WindClassFacts {
   /// (`overflow-hidden`): the parse decides.
   late final bool mentionsHidden = _className.contains('hidden');
 
-  /// Whether the text names a class that takes a share back.
-  late final bool cancelsShare =
-      _className.contains('grow-0') || _className.contains('flex-none');
+  /// Whether an unprefixed `grow-0` or `flex-none` comes after the last class
+  /// that gives a share.
+  bool get cancelsShare => _tokens.cancelsShare;
 
   /// Whether the text names `mt-auto`.
   late final bool mentionsAutoTopMargin = _className.contains('mt-auto');
@@ -207,8 +207,12 @@ class _TokenFacts {
           token == 'flex-shrink' ||
           token == 'flex-initial') {
         selfWrapsInFlex = true;
+        cancelsShare = false;
         if (!_interaction.hasMatch(raw)) flexesAtRest = true;
         if (!bare) switchesFlexInFlow = true;
+      }
+      if (bare && (token == 'grow-0' || token == 'flex-none')) {
+        cancelsShare = true;
       }
       if (grows && bare) growsUnprefixed = true;
       if (!bare && _leaves.contains(token)) switchesFlex = true;
@@ -303,6 +307,7 @@ class _TokenFacts {
   bool flexesAtRest = false;
   bool switchesFlex = false;
   bool switchesFlexInFlow = false;
+  bool cancelsShare = false;
   bool hasBareHidden = false;
   bool showsUnderPrefix = false;
   bool returnsUnderPrefix = false;

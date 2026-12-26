@@ -46,6 +46,10 @@ mixin WindOverlaps on RenderFlex {
 
   /// Moves each child from where the shared [spacing] put it to where only the
   /// children on screen pull it.
+  ///
+  /// The dry baseline is not corrected: an `items-baseline` row around a
+  /// `-space-y-*` column with a `hidden` child above its first text reads a
+  /// dry baseline that differs from the laid out one.
   @protected
   void placeAroundHidden() {
     if (_overlap == 0 || _hidden.isEmpty) return;

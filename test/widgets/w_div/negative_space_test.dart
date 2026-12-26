@@ -348,6 +348,58 @@ void main() {
       expect(_top(tester, 'a'), 32);
     });
 
+    for (final (String name, Widget hidden) in <(String, Widget)>[
+      ('a WCard', const WCard(className: 'hidden', child: Text('x'))),
+      (
+        'a WCard under a WAnchor',
+        const WAnchor(
+          child: WCard(className: 'hidden', child: Text('x')),
+        ),
+      ),
+      (
+        'a WBadge under a WAnchor',
+        const WAnchor(child: WBadge('x', className: 'hidden')),
+      ),
+      ('a WSpacer', const WSpacer(className: 'hidden w-4')),
+      (
+        'a WDiv under a disabled WAnchor',
+        const WAnchor(
+          isDisabled: true,
+          child: WDiv(className: 'disabled:hidden', child: Text('x')),
+        ),
+      ),
+    ]) {
+      testWidgets('takes no overlap for $name that is hidden', (tester) async {
+        await pump(
+          tester,
+          'flex -space-x-2',
+          children: [hidden, _face('a'), _face('b')],
+        );
+
+        expect(_size(tester).width, 72);
+        expect(_left(tester, 'a'), 0);
+      });
+    }
+
+    testWidgets('takes the overlap of a child whose block shows it again', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        'flex -space-x-2',
+        children: [
+          const WDiv(
+            className: 'block w-10 h-10',
+            style: WindStyle(isHidden: true),
+          ),
+          _face('a'),
+          _face('b'),
+        ],
+      );
+
+      expect(_size(tester).width, 104);
+    });
+
     testWidgets('follows dark: and md: prefixes, keeping each State', (
       tester,
     ) async {

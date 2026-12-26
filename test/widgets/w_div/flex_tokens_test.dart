@@ -2567,7 +2567,7 @@ void main() {
       }
     }
 
-    // Shapes 4 and 8 of #470: a sibling or the window changes, and no child
+    // Shape 8 of #470: a class or the window changes, and no child
     // that stays is mounted again.
     Future<void> expectKept(
       WidgetTester tester,
@@ -2595,18 +2595,6 @@ void main() {
       }
     }
 
-    testWidgets('a field keeps its State when a text arrives before it beside '
-        'a claim a prefix can end (#470)', (tester) async {
-      useViewport(tester, 900);
-      Widget tree({required bool hasText}) => row('justify-between', [
-        if (hasText) const WText('t'),
-        const WDiv(className: 'w-24', child: WInput()),
-        const WDiv(className: 'flex-1 md:hidden'),
-      ]);
-
-      await expectKept(tester, tree(hasText: false), tree(hasText: true));
-    });
-
     testWidgets('a field keeps its State when a box that cancels its share '
         'gains lg:hidden (#470)', (tester) async {
       Widget tree({required bool hides}) => row('flex-col', [
@@ -2618,6 +2606,70 @@ void main() {
 
       await expectKept(tester, tree(hides: false), tree(hides: true));
     });
+
+    for (final String classes in const [
+      'flex-none flex-1 md:hidden',
+      'shrink grow-0 md:hidden',
+    ]) {
+      testWidgets('a field keeps its State at md between two "$classes" boxes, '
+          'whose share still wins', (tester) async {
+        final Widget tree = row('flex-col', [
+          WDiv(className: classes),
+          const WInput(),
+          WDiv(className: classes),
+        ]);
+        useViewport(tester, 390);
+        await tester.pumpWidget(tree);
+        final State field = tester.state(find.byType(EditableText));
+
+        for (final double window in const [900, 390]) {
+          useViewport(tester, window);
+          await tester.pumpWidget(tree);
+
+          expect(tester.takeException(), isNull, reason: '$window');
+          expect(tester.state(find.byType(EditableText)), same(field));
+        }
+      });
+    }
+
+    // A search row swaps its icon for a button and gains another in the same
+    // rebuild. Both neighbours of the field change their kind, so it stays only
+    // while the wrappers around them are of one type (#470, shape 4).
+    for (final String parent in const [
+      'items-center justify-between',
+      'justify-between gap-2',
+      'overflow-hidden',
+    ]) {
+      for (final (String name, Widget field) in const <(String, Widget)>[
+        ('a WInput', WInput()),
+        ('a WInput in a box', WDiv(className: 'w-40', child: WInput())),
+      ]) {
+        testWidgets('$name keeps its text and focus when a search row changes '
+            'both its neighbours, "$parent"', (tester) async {
+          await tester.pumpWidget(
+            row(parent, [const WIcon(Icons.search), field]),
+          );
+          await tester.enterText(find.byType(EditableText), 'ab');
+          await tester.pump();
+          final EditableTextState before = tester.state(
+            find.byType(EditableText),
+          );
+
+          await tester.pumpWidget(
+            row(parent, [
+              const WButton(child: WText('Back')),
+              field,
+              const WText('Cancel'),
+            ]),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(tester.state(find.byType(EditableText)), same(before));
+          expect(before.textEditingValue.text, 'ab');
+          expect(before.widget.focusNode.hasFocus, isTrue);
+        });
+      }
+    }
 
     testWidgets('a field keeps its State at md between two boxes that cancel '
         'their share and hide (#470)', (tester) async {

@@ -20,7 +20,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 ### Fixed
 
 - **A date picker is announced once.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) It published two nodes at one place: a field with no tap action and a button inside it. Files: `w_date_picker.dart`. Closes #481.
-- **A field keeps its text when a text arrives before it beside a claim a prefix can end, and between two hidden boxes at a breakpoint.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) Shapes 4 and 8 of #470. The `Flexible` a row puts around a Wind widget is now typed by the widget's kind, so a sibling that arrives no longer takes the element of another kind; a column keeps the stretch wrapper on a box that cancels its own share and is hidden (`flex-1 grow-0 md:hidden`). Shapes 1, 2, 3, 5, 6 and 7 stay: wrapping every child of a spreading row, or giving every class one slot, fixed them and remounted fields that keep their State today. Files: `w_div.dart`, `wind_class_facts.dart`. Refs #470.
+- **A field keeps its text between two hidden boxes at a breakpoint.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) Shape 8 of #470: a column keeps the stretch wrapper on a box that cancels its own share and is hidden (`flex-1 grow-0 md:hidden`). The other shapes stay: every change tried for them remounted fields that keep their State today. Files: `w_div.dart`, `wind_class_facts.dart`. Refs #470.
 
 ## [1.28.1] - 2026-12-26
 

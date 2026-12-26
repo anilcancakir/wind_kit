@@ -462,7 +462,7 @@ WDiv(
 
 - The flex is as long as its children less the overlaps, so `justify-*`, a parent that shrinks to it and a sibling after it are right. A tap in an overlap goes to the child on top.
 - A right to left row mirrors. `flex-row-reverse` and `order-*` overlap in the order drawn, the later child in that order on top.
-- A `hidden` child takes no overlap.
+- A `hidden` `WDiv`, `WText`, `WCard`, `WBadge` or `WSpacer` takes no overlap, under a `WAnchor` too. A widget of your own that hides what it draws still takes one.
 - A block `WDiv` overlaps under `-space-y-*` as a `flex-col` does.
 - `wrap` and `grid` take no negative spacing: the class is ignored there, with a hint in debug builds.
 - There is no `-gap-*`, as in Tailwind.

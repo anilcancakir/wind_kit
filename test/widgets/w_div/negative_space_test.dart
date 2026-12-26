@@ -498,6 +498,43 @@ void main() {
       expect(_size(tester).width, 104);
     });
 
+    testWidgets('takes no overlap for a child a press on its anchor hides', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            onTap: () {},
+            child: WDiv(
+              key: _row,
+              className: 'flex -space-x-2',
+              children: [
+                const WDiv(
+                  className: 'active:hidden w-10 h-10',
+                  child: SizedBox(),
+                ),
+                _face('a'),
+                _face('b'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(_size(tester).width, 104);
+
+      final TestGesture press = await tester.startGesture(
+        tester.getCenter(_byId('b')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_size(tester).width, 72);
+
+      await press.up();
+      await tester.pumpAndSettle();
+
+      expect(_size(tester).width, 104);
+    });
+
     testWidgets('takes no overlap for a child its focused anchor hides', (
       tester,
     ) async {

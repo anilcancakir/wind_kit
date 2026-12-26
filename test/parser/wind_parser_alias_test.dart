@@ -232,6 +232,11 @@ void main() {
         'bg-primary': 'bg-[#4F46E5] dark:bg-[#818CF8]',
         'text-primary': 'text-primary-600 dark:text-primary-400',
         'border-primary': 'dark:border-primary-400/50',
+        'ring-primary': 'ring-primary-600\tdark:ring-primary-400',
+        'fill-primary': 'fill-brand',
+        'fill-brand': 'fill-primary-600 dark:fill-primary-400',
+        'shadow-red-500': 'shadow-lg shadow-red-600',
+        'border-[-1px]': 'border-0',
       });
 
       expect(names, isEmpty);
@@ -284,6 +289,7 @@ void main() {
         'flex-none': 'p-1',
         'text-red': 'text-sm',
         'text-primary': 'text-lg dark:text-xl',
+        'shadow-red': 'shadow-blue-500 shadow-red-600',
       };
 
       final names = await shadowed(
@@ -292,6 +298,7 @@ void main() {
         colors: const {'brand': Colors.teal},
         shadows: const {
           'panel': [BoxShadow(blurRadius: 4)],
+          'red': [BoxShadow(blurRadius: 4)],
         },
       );
 

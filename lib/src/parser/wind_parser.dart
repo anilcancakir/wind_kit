@@ -733,8 +733,11 @@ class WindParser {
   /// Whether [key] is a token by itself, which it is when it styles something.
   ///
   /// `canParse` alone does not say so: it matches the family prefix, and would
-  /// call every semantic name (`bg-surface`, `text-fg`) a hidden token.
+  /// call every semantic name (`bg-surface`, `text-fg`) a hidden token. A key
+  /// with an arbitrary value (`border-[-1px]`) is no name a theme or Wind gives,
+  /// and Flutter may assert on the value, so it is not parsed.
   static bool _hidesToken(String key, WindContext windContext) {
+    if (key.contains('[')) return false;
     if (_defaultTokens.contains(key)) return true;
 
     final parser = _parserMap[_ownerOf(key)];
@@ -749,7 +752,8 @@ class WindParser {
       return windContext.theme.fontFamilies.containsKey(family);
     }
 
-    return style != const WindStyle();
+    // A shadow colour paints nothing until a second class adds a shadow.
+    return style != WindStyle(shadowColor: style.shadowColor);
   }
 
   /// Whether [key] gives a colour of the theme its light and dark shades
@@ -759,13 +763,16 @@ class WindParser {
   /// every one of them warn.
   static bool _namesAThemeColor(String key, String value, WindThemeData theme) {
     final int dash = key.indexOf('-');
-    if (dash < 1 || !theme.colors.containsKey(key.substring(dash + 1))) {
+    // The second check leaves out a shadow preset or ring width of that name.
+    if (dash < 1 ||
+        !theme.colors.containsKey(key.substring(dash + 1)) ||
+        !_isColorClass(key, theme)) {
       return false;
     }
 
     final String prefix = key.substring(0, dash + 1);
 
-    return value.split(' ').any((token) {
+    return classTokens(expandThemeAliases(value, theme)).any((token) {
       final String bareClass = token.split(':').last.split('/').first;
 
       return bareClass.startsWith(prefix) && _isColorClass(bareClass, theme);

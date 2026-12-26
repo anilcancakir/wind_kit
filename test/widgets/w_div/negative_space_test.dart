@@ -381,6 +381,73 @@ void main() {
       });
     }
 
+    for (final (String name, Widget shown) in <(String, Widget)>[
+      (
+        'a WText that reads no state of the anchor around it',
+        const WAnchor(
+          states: {'selected'},
+          child: WText('', className: 'selected:hidden w-10'),
+        ),
+      ),
+      (
+        'a WSpacer that reads no state of the anchor around it',
+        const WAnchor(
+          states: {'selected'},
+          child: WSpacer(className: 'selected:hidden w-10 h-10'),
+        ),
+      ),
+      (
+        'a WDiv that draws its own anchor',
+        const WAnchor(
+          states: {'selected'},
+          child: WDiv(
+            className: 'selected:hidden hover:opacity-50 w-10 h-10',
+            child: SizedBox(),
+          ),
+        ),
+      ),
+    ]) {
+      testWidgets('takes the overlap of $name', (tester) async {
+        await pump(
+          tester,
+          'flex -space-x-2',
+          children: [shown, _face('a'), _face('b')],
+        );
+
+        final double width = tester.getSize(find.byWidget(shown)).width;
+        expect(_size(tester).width, width + 64);
+      });
+    }
+
+    testWidgets('takes the overlap under a disabled row of an enabled button', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            isDisabled: true,
+            child: WDiv(
+              key: _row,
+              className: 'flex -space-x-2',
+              children: [
+                WAnchor(
+                  onTap: () {},
+                  child: const WDiv(
+                    className: 'disabled:hidden w-10 h-10',
+                    child: SizedBox(),
+                  ),
+                ),
+                _face('a'),
+                _face('b'),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(_size(tester).width, 104);
+    });
+
     testWidgets('takes the overlap of a child whose block shows it again', (
       tester,
     ) async {

@@ -2567,8 +2567,8 @@ void main() {
       }
     }
 
-    // Shape 8 of #470: a class or the window changes, and no child
-    // that stays is mounted again.
+    // What the next attempt at #470 has to keep: a class, a sibling or the
+    // window changes, and no field that stays is mounted again.
     Future<void> expectKept(
       WidgetTester tester,
       Widget before,
@@ -2596,7 +2596,7 @@ void main() {
     }
 
     testWidgets('a field keeps its State when a box that cancels its share '
-        'gains lg:hidden (#470)', (tester) async {
+        'gains lg:hidden', (tester) async {
       Widget tree({required bool hides}) => row('flex-col', [
         WDiv(
           className: hides ? 'flex-1 grow-0 lg:hidden' : 'flex-1 grow-0',
@@ -2631,6 +2631,23 @@ void main() {
         }
       });
     }
+
+    testWidgets('a boxed field keeps its State when a hidden box that cancels '
+        'its share goes from before it', (tester) async {
+      const Widget field = WDiv(className: 'p-1', child: WInput());
+      Widget tree({required bool hasBox}) => row('flex-col', [
+        if (hasBox) const WDiv(className: 'flex-1 grow-0 md:hidden'),
+        field,
+      ]);
+      useViewport(tester, 900);
+      await tester.pumpWidget(tree(hasBox: true));
+      final State before = tester.state(find.byType(EditableText));
+
+      await tester.pumpWidget(tree(hasBox: false));
+
+      expect(tester.takeException(), isNull);
+      expect(tester.state(find.byType(EditableText)), same(before));
+    });
 
     // A search row swaps its icon for a button and gains another in the same
     // rebuild. Both neighbours of the field change their kind, so it stays only
@@ -2670,26 +2687,6 @@ void main() {
         });
       }
     }
-
-    testWidgets('a field keeps its State at md between two boxes that cancel '
-        'their share and hide (#470)', (tester) async {
-      final Widget tree = row('flex-col', const [
-        WDiv(className: 'flex-1 grow-0 md:hidden'),
-        WInput(),
-        WDiv(className: 'flex-1 grow-0 md:hidden'),
-      ]);
-      useViewport(tester, 390);
-      await tester.pumpWidget(tree);
-      final State field = tester.state(find.byType(EditableText));
-
-      for (final double window in const [900, 390]) {
-        useViewport(tester, window);
-        await tester.pumpWidget(tree);
-
-        expect(tester.takeException(), isNull, reason: '$window');
-        expect(tester.state(find.byType(EditableText)), same(field));
-      }
-    });
 
     const List<SelectOption<int>> options = [
       SelectOption(value: 1, label: 'One'),

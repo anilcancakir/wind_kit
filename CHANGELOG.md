@@ -10,7 +10,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Added
 
-- **`-space-x-*` and `-space-y-*` overlap the children of a flex, for a row of faces.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) Each child after the first is drawn over the one before it, later ones on top, by a theme step or `-space-x-[6px]`, under any prefix; a block `WDiv` overlaps under `-space-y-*` too. The flex is as long as its children less the overlaps, a tap in an overlap goes to the child on top, right to left mirrors, and a `hidden` child takes no overlap. `Flex` refuses a negative `spacing`, so its render object answers a negative one; negative margins stay unsupported. `wrap` and `grid` ignore the class with a debug hint, and there is no `-gap-*`. Files: `flexbox_grid_parser.dart`, `w_div.dart`, `wind_overlap_flex.dart`, `wind_equal_height_row.dart`. Closes #476.
+- **`-space-x-*` and `-space-y-*` overlap the children of a flex, for a row of faces.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) Each child after the first is drawn over the one before it, later ones on top, by a theme step or `-space-x-[6px]`, under any prefix; a block `WDiv` overlaps under `-space-y-*` too. The flex is as long as its children less the overlaps, a tap in an overlap goes to the child on top, right to left mirrors, and a `hidden` child takes no overlap. `Flex` refuses a negative `spacing`, so its render object answers a negative one; negative margins stay unsupported. `wrap` and `grid` ignore the class with a debug hint, and there is no `-gap-*`. Files: `flexbox_grid_parser.dart`, `w_div.dart`, `wind_flex_child.dart`, `wind_overlap_flex.dart`, `wind_equal_height_row.dart`. Closes #476.
 - **`WDatePicker` takes a `semanticLabel` that names its trigger.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) `WFormDatePicker` passes its `label`. Files: `w_date_picker.dart`, `w_form_date_picker.dart`.
 
 ### Changed
@@ -20,7 +20,6 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 ### Fixed
 
 - **A date picker is announced once.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) It published two nodes at one place: a field with no tap action and a button inside it. Files: `w_date_picker.dart`. Closes #481.
-- **A field keeps its text between two hidden boxes at a breakpoint.** ([#484](https://github.com/anilcancakir/wind_kit/pull/484)) Shape 8 of #470: a column keeps the stretch wrapper on a box that cancels its own share and is hidden (`flex-1 grow-0 md:hidden`). The other shapes stay: every change tried for them remounted fields that keep their State today. Files: `w_div.dart`, `wind_class_facts.dart`. Refs #470.
 
 ## [1.28.1] - 2026-12-26
 

@@ -1019,51 +1019,10 @@ class WDiv extends StatelessWidget {
 
   /// The indices of the children that are `hidden` now.
   static Set<int> _hiddenIndices(List<Widget> children, BuildContext context) {
-    final Set<String>? inheritedStates = WindAnchorStateProvider.restingOf(
-      context,
-    )?.customStates;
-
     return {
       for (final (int i, Widget child) in children.indexed)
-        if (_drawsNothing(child, context, inheritedStates)) i,
+        if (wDrawsNothing(context, child)) i,
     };
-  }
-
-  /// Whether `hidden` leaves [child] without a box of any size now, alone or
-  /// under a `WAnchor`. A `WDiv`, `WText`, `WCard`, `WBadge` or `WSpacer`
-  /// does that; a button or an input draws itself under `hidden` too, and a
-  /// widget of the app cannot be asked.
-  static bool _drawsNothing(
-    Widget child,
-    BuildContext context,
-    Set<String>? inheritedStates,
-  ) {
-    final Widget box = child is WAnchor ? child.child : child;
-    final bool mayHide = switch (box) {
-      WDiv() || WText() || WCard() || WBadge() || WSpacer() => true,
-      _ => false,
-    };
-    if (!mayHide) return false;
-    final WindStyle? baseStyle = _extractChildStyle(box);
-    final String? className = _extractChildClassName(box);
-    final bool styled = baseStyle?.isHidden ?? false;
-    if (className == null) return styled;
-    if (!styled && !_factsOf(className, context)!.mentionsHidden) return false;
-
-    final WindStyle style = WindParser.parse(
-      className,
-      context,
-      baseStyle: baseStyle,
-      states: {
-        ...?_extractChildStates(box),
-        ...?inheritedStates,
-        if (child is WAnchor) ...?child.states,
-        if (child is WAnchor && child.isDisabled) 'disabled',
-      },
-    );
-    // A spacer reads its size whatever hides it.
-    return style.isHidden &&
-        (box is! WSpacer || (style.width == null && style.height == null));
   }
 
   /// Builds the final `Row`/`Column` from `basis-*`-resolved children, applying
@@ -1141,11 +1100,7 @@ class WDiv extends StatelessWidget {
                 _leavesTheWidthToItsParent(className, context),
           _ => false,
         };
-        if (!isEligible &&
-            !holdsStretch &&
-            !_hidesAStretchedBox(child, context)) {
-          return child;
-        }
+        if (!isEligible && !holdsStretch) return child;
 
         return WindCrossStretch(
           key: _wrapperKey(child),
@@ -1819,32 +1774,6 @@ class WDiv extends StatelessWidget {
       WindFlexStatus.hidden => !_namesFlexClass(child, context),
       _ => true,
     };
-  }
-
-  /// Whether [child] is a box hidden now that a column stretches while it
-  /// shows, because it cancels its own share (`flex-1 grow-0 md:hidden`). The
-  /// stretch wrapper stays on it, or the breakpoint would take the wrapper off
-  /// and mount an unkeyed sibling between two such boxes again (#470).
-  static bool _hidesAStretchedBox(Widget child, BuildContext context) {
-    final String? className = switch (child) {
-      WDiv(:final className) ||
-      WAnchor(child: WDiv(:final className)) => className,
-      _ => null,
-    };
-
-    if (!(_factsOf(className, context)?.cancelsShare ?? false) ||
-        !_leavesTheWidthToItsParent(className, context) ||
-        wFlexStatus(context, child) != WindFlexStatus.hidden) {
-      return false;
-    }
-    // `grow-0` leaves a `shrink` share standing.
-    final WindStyle style = WindParser.parse(
-      className!,
-      context,
-      states: _claimStates(child),
-    );
-
-    return style.flex == null && style.flexFit == null;
   }
 
   /// Whether [className] sets no cross-axis width and does not leave the flow.

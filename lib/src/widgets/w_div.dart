@@ -1141,7 +1141,11 @@ class WDiv extends StatelessWidget {
                 _leavesTheWidthToItsParent(className, context),
           _ => false,
         };
-        if (!isEligible && !holdsStretch) return child;
+        if (!isEligible &&
+            !holdsStretch &&
+            !_hidesAStretchedBox(child, context)) {
+          return child;
+        }
 
         return WindCrossStretch(
           key: _wrapperKey(child),
@@ -1191,9 +1195,7 @@ class WDiv extends StatelessWidget {
                   WAnchor(child: WDiv(:final className)) =>
                     (stretchMaySwitch || !isMainAxisScrollable) &&
                         _leavesTheWidthToItsParent(className, context) &&
-                        // One that cancels its own share is stretched while it
-                        // shows, so hiding it takes the stretch off too.
-                        (facts.switchesFlexInFlow || facts.cancelsShare),
+                        facts.switchesFlexInFlow,
                   WAnchor() => stretchMaySwitch || !isMainAxisScrollable,
                   _ => false,
                 },
@@ -1239,11 +1241,18 @@ class WDiv extends StatelessWidget {
       final bool needsFlexible =
           !isMainAxisScrollable &&
           (hasOverflowClip || (needsSpaceDistribution && !hasGrowingChild));
-      // Where no child shares, a row that spreads still wraps them, with a zero
-      // flex that lays a child out as if bare: by the claim of a sibling, the
-      // wrap would come and go with that sibling or its class, and mount the
-      // others again (#470).
-      final bool holdsFlexible = mayDistribute && !needsFlexible;
+      // A claim that ends, or a prefixed `justify-*`, would take the wrap off
+      // the children and put it back, mounting each of them again. The wrap
+      // stays on with a zero flex, which lays a child out as if bare.
+      // A claim that nothing ends needs none of it, and a wrapper there would
+      // hide the type of a child from the match when a sibling comes or goes.
+      final bool holdsFlexible =
+          mayDistribute &&
+          !needsFlexible &&
+          (!hasGrowingChild ||
+              basisChildren.any(
+                (Widget child) => _claimMayEnd(child, context),
+              ));
       // An icon would halve the room of a text once it shares with it, where it
       // took only its own width beside the claim.
       late final bool claimEnded =
@@ -1337,19 +1346,20 @@ class WDiv extends StatelessWidget {
         // without us, and a WButton never wraps itself.
         if (child is! WButton && status == WindFlexStatus.on) return child;
         // A div whose every flex class waits for the pointer or the focus
-        // never takes a share, and a `shrink-0` child does not shrink: each
-        // keeps the width of its content under a zero flex. A share would let
-        // a small hover control take half the row from a long text.
-        final bool keepsWidth = switch (child) {
-          WDiv(:final className) =>
-            _flexesOnlyInteracting(className, context) ||
-                _hasShrinkZero(className, context),
-          WText(:final className) => _hasShrinkZero(className, context),
-          _ => false,
-        };
+        // never takes a share, and keeps the width of its content: wrapped,
+        // a small hover control would take half the row from a long text.
+        if (child is WDiv && _flexesOnlyInteracting(child.className, context)) {
+          return child;
+        }
+        // Skip shrink-0 children (should not shrink, keep intrinsic size)
+        if (child is WDiv && _hasShrinkZero(child.className, context)) {
+          return child;
+        }
+        if (child is WText && _hasShrinkZero(child.className, context)) {
+          return child;
+        }
         final bool shares =
             needsFlexible &&
-            !keepsWidth &&
             !((child is WIcon || child is WSvg || child is WSpacer) &&
                 claimEnded) &&
             !_leavesTheShare(child, status, context, clips: hasOverflowClip);
@@ -1855,6 +1865,22 @@ class WDiv extends StatelessWidget {
     };
   }
 
+  /// Whether [child] is a box hidden now that a column stretches while it
+  /// shows, because it cancels its own share (`flex-1 grow-0 md:hidden`). The
+  /// stretch wrapper stays on it, or the breakpoint would take the wrapper off
+  /// and mount an unkeyed sibling between two such boxes again (#470).
+  static bool _hidesAStretchedBox(Widget child, BuildContext context) {
+    final String? className = switch (child) {
+      WDiv(:final className) ||
+      WAnchor(child: WDiv(:final className)) => className,
+      _ => null,
+    };
+
+    return (_factsOf(className, context)?.cancelsShare ?? false) &&
+        _leavesTheWidthToItsParent(className, context) &&
+        wFlexStatus(context, child) == WindFlexStatus.hidden;
+  }
+
   /// Whether [className] sets no cross-axis width and does not leave the flow.
   static bool _leavesTheWidthToItsParent(
     String? className,
@@ -2066,6 +2092,16 @@ class WDiv extends StatelessWidget {
         !facts.selfWrapsInFlex &&
         child is! WAnchor &&
         !_setsFixedWidth(child, context);
+  }
+
+  /// Whether a prefix can end the claim of [child] ([_claimsGrowShare]).
+  static bool _claimMayEnd(Widget child, BuildContext context) {
+    final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
+    if (facts == null) return false;
+
+    return facts.selfWrapsInFlex
+        ? facts.growsUnprefixed && facts.switchesFlex
+        : facts.hasBareFullWidth && facts.hasFixedWidth;
   }
 
   /// The className by which [child] claims a share of its row.

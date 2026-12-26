@@ -273,15 +273,11 @@ void main() {
 
         final row = tester.widget<Row>(find.byType(Row).first);
 
-        // The shrink-0 child takes no share: at most a zero flex, which lays
-        // it out as if bare.
+        // The shrink-0 child should NOT be wrapped with Flexible.
         // Only non-flex, non-shrink-0 children may receive Flexible wrapping.
         // Count Flexible wrappers that are NOT Expanded (i.e. flex:1 children).
         final flexibleCount = row.children
-            .where(
-              (child) =>
-                  child is Flexible && child is! Expanded && child.flex > 0,
-            )
+            .where((child) => child is Flexible && child is! Expanded)
             .length;
 
         expect(

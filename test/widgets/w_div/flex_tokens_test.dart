@@ -2567,6 +2567,149 @@ void main() {
       }
     }
 
+    // The shapes of #470: a sibling or a class comes and goes, and no child
+    // that stays is mounted again.
+    Future<void> expectKept(
+      WidgetTester tester,
+      Widget before,
+      Widget after,
+    ) async {
+      List<State> states() => [
+        ...tester.stateList(find.byType(_Mounted)),
+        ...tester.stateList(find.byType(EditableText)),
+      ];
+
+      await tester.pumpWidget(before);
+      final List<State> first = states();
+      expect(first, isNotEmpty);
+
+      for (final Widget tree in [after, before]) {
+        await tester.pumpWidget(tree);
+
+        expect(tester.takeException(), isNull);
+        // Every one of the first that the tree still has room for is the same
+        // object: a remount would put a new State in its place.
+        final List<State> now = states();
+        expect(now, everyElement(isIn(first)));
+        expect(now, hasLength(first.length));
+      }
+    }
+
+    Widget rightToLeft(Widget child) =>
+        Directionality(textDirection: TextDirection.rtl, child: child);
+
+    for (final double window in const [390, 900]) {
+      testWidgets('a field keeps its State when the last child goes from a '
+          'right to left justify-between row at $window (#470)', (
+        tester,
+      ) async {
+        useViewport(tester, window);
+        const Widget last = WBadge(
+          'b',
+          className: 'flex-1 md:absolute order-first',
+        );
+        const Key probes = Key('probes');
+        Widget tree({required bool hasLast}) => row('justify-between', [
+          rightToLeft(
+            WDiv(
+              key: probes,
+              className: 'flex justify-between',
+              children: [
+                const WCard(className: 'flex-1', child: WInput()),
+                const WDiv(
+                  className: 'flex flex-col md:flex-1 w-20',
+                  child: WInput(),
+                ),
+                const Padding(padding: EdgeInsets.all(1), child: _Mounted()),
+                if (hasLast) last,
+              ],
+            ),
+          ),
+        ]);
+
+        await expectKept(tester, tree(hasLast: true), tree(hasLast: false));
+      });
+
+      testWidgets('a field keeps its State when the last child goes from a '
+          'right to left justify-around row at $window (#470)', (tester) async {
+        useViewport(tester, window);
+        Widget tree({required bool hasLast}) => rightToLeft(
+          row('justify-around', [
+            const WSpacer(className: 'w-full h-2'),
+            const WDiv(
+              className: 'max-w-xs',
+              child: WInput(className: 'w-20'),
+            ),
+            if (hasLast)
+              const WCard(className: 'flex-1 md:absolute', child: SizedBox()),
+          ]),
+        );
+
+        await expectKept(tester, tree(hasLast: true), tree(hasLast: false));
+      });
+
+      testWidgets('a child keeps its State when the last one goes from an '
+          'items-center row at $window (#470)', (tester) async {
+        useViewport(tester, window);
+        Widget tree({required bool hasLast}) =>
+            row('items-center justify-between gap-2', [
+              const WAnchor(
+                child: WDiv(className: 'md:hidden truncate', child: _Mounted()),
+              ),
+              const WButton(className: 'px-2 shrink-0', child: _Mounted()),
+              const WSpacer(className: 'w-full h-2'),
+              if (hasLast) const WText('x', className: 'w-full md:w-32'),
+            ]);
+
+        await expectKept(tester, tree(hasLast: true), tree(hasLast: false));
+      });
+    }
+
+    testWidgets('a field keeps its State when a text arrives before it beside '
+        'a claim a prefix can end (#470)', (tester) async {
+      useViewport(tester, 900);
+      Widget tree({required bool hasText}) => row('justify-between', [
+        if (hasText) const WText('t'),
+        const WDiv(className: 'w-24', child: WInput()),
+        const WDiv(className: 'flex-1 md:hidden'),
+      ]);
+
+      await expectKept(tester, tree(hasText: false), tree(hasText: true));
+    });
+
+    for (final String parent in const ['justify-between', 'overflow-hidden']) {
+      testWidgets('a field keeps its State when the pane beside it changes its '
+          'class in a "$parent" row (#470)', (tester) async {
+        useViewport(tester, 900);
+        Widget tree({required bool isOpen}) => row(parent, [
+          const WDiv(className: 'w-24', child: WInput()),
+          WDiv(className: isOpen ? 'flex-1' : 'hidden md:flex flex-1'),
+        ]);
+
+        await expectKept(tester, tree(isOpen: true), tree(isOpen: false));
+      });
+    }
+
+    testWidgets('a field keeps its State at md between two boxes that cancel '
+        'their share and hide (#470)', (tester) async {
+      final Widget tree = row('flex-col', const [
+        WDiv(className: 'flex-1 grow-0 md:hidden'),
+        WInput(),
+        WDiv(className: 'flex-1 grow-0 md:hidden'),
+      ]);
+      useViewport(tester, 390);
+      await tester.pumpWidget(tree);
+      final State field = tester.state(find.byType(EditableText));
+
+      for (final double window in const [900, 390]) {
+        useViewport(tester, window);
+        await tester.pumpWidget(tree);
+
+        expect(tester.takeException(), isNull, reason: '$window');
+        expect(tester.state(find.byType(EditableText)), same(field));
+      }
+    });
+
     const List<SelectOption<int>> options = [
       SelectOption(value: 1, label: 'One'),
     ];
@@ -3038,10 +3181,14 @@ void main() {
 
       expect(tester.takeException(), isNull);
 
-      // flex-none must not be wrapped in Flexible (which would let it shrink).
+      // flex-none takes no share: at most a zero flex, which lays it out as
+      // if bare.
       final row = tester.widget<Row>(find.byType(Row).first);
       final flexibleCount = row.children
-          .where((child) => child is Flexible && child is! Expanded)
+          .where(
+            (child) =>
+                child is Flexible && child is! Expanded && child.flex > 0,
+          )
           .length;
       expect(
         flexibleCount,

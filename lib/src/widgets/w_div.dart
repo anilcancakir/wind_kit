@@ -31,6 +31,16 @@ import 'w_radio.dart';
 import 'w_spacer.dart';
 import 'w_svg.dart';
 import 'w_switch.dart';
+import 'w_image.dart';
+import 'w_tabs.dart';
+import 'w_tooltip.dart';
+import 'w_popover.dart';
+import 'w_select.dart';
+import 'w_date_picker.dart';
+import 'w_form_input.dart';
+import 'w_form_select.dart';
+import 'w_form_checkbox.dart';
+import 'w_form_date_picker.dart';
 import 'w_text.dart';
 import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
@@ -1181,7 +1191,9 @@ class WDiv extends StatelessWidget {
                   WAnchor(child: WDiv(:final className)) =>
                     (stretchMaySwitch || !isMainAxisScrollable) &&
                         _leavesTheWidthToItsParent(className, context) &&
-                        facts.switchesFlexInFlow,
+                        // One that cancels its own share is stretched while it
+                        // shows, so hiding it takes the stretch off too.
+                        (facts.switchesFlexInFlow || facts.cancelsShare),
                   WAnchor() => stretchMaySwitch || !isMainAxisScrollable,
                   _ => false,
                 },
@@ -1227,18 +1239,11 @@ class WDiv extends StatelessWidget {
       final bool needsFlexible =
           !isMainAxisScrollable &&
           (hasOverflowClip || (needsSpaceDistribution && !hasGrowingChild));
-      // A claim that ends, or a prefixed `justify-*`, would take the wrap off
-      // the children and put it back, mounting each of them again. The wrap
-      // stays on with a zero flex, which lays a child out as if bare.
-      // A claim that nothing ends needs none of it, and a wrapper there would
-      // hide the type of a child from the match when a sibling comes or goes.
-      final bool holdsFlexible =
-          mayDistribute &&
-          !needsFlexible &&
-          (!hasGrowingChild ||
-              basisChildren.any(
-                (Widget child) => _claimMayEnd(child, context),
-              ));
+      // Where no child shares, a row that spreads still wraps them, with a zero
+      // flex that lays a child out as if bare: by the claim of a sibling, the
+      // wrap would come and go with that sibling or its class, and mount the
+      // others again (#470).
+      final bool holdsFlexible = mayDistribute && !needsFlexible;
       // An icon would halve the room of a text once it shares with it, where it
       // took only its own width beside the claim.
       late final bool claimEnded =
@@ -1288,11 +1293,7 @@ class WDiv extends StatelessWidget {
           // The same widget as the shrink wrap below, so `flex-1 w-full
           // md:w-10` does not mount the button again.
           return child is WButton && _namesFlexClass(child, context)
-              ? Flexible(
-                  key: _wrapperKey(child),
-                  fit: FlexFit.tight,
-                  child: child,
-                )
+              ? _flexibleFor(child, fit: FlexFit.tight)
               : Expanded(key: _wrapperKey(child), child: child);
         }
         // An `absolute` text leaves its own flex wrapper off. Outside a
@@ -1301,7 +1302,7 @@ class WDiv extends StatelessWidget {
         if (child is WText &&
             !isMainAxisScrollable &&
             status == WindFlexStatus.absolute) {
-          return Flexible(key: _wrapperKey(child), child: child);
+          return _flexibleFor(child);
         }
         // An input is told in every such row: its scope hides no type, and a
         // claim that leaves with its child would add one.
@@ -1336,29 +1337,24 @@ class WDiv extends StatelessWidget {
         // without us, and a WButton never wraps itself.
         if (child is! WButton && status == WindFlexStatus.on) return child;
         // A div whose every flex class waits for the pointer or the focus
-        // never takes a share, and keeps the width of its content: wrapped,
-        // a small hover control would take half the row from a long text.
-        if (child is WDiv && _flexesOnlyInteracting(child.className, context)) {
-          return child;
-        }
-        // Skip shrink-0 children (should not shrink, keep intrinsic size)
-        if (child is WDiv && _hasShrinkZero(child.className, context)) {
-          return child;
-        }
-        if (child is WText && _hasShrinkZero(child.className, context)) {
-          return child;
-        }
+        // never takes a share, and a `shrink-0` child does not shrink: each
+        // keeps the width of its content under a zero flex. A share would let
+        // a small hover control take half the row from a long text.
+        final bool keepsWidth = switch (child) {
+          WDiv(:final className) =>
+            _flexesOnlyInteracting(className, context) ||
+                _hasShrinkZero(className, context),
+          WText(:final className) => _hasShrinkZero(className, context),
+          _ => false,
+        };
         final bool shares =
             needsFlexible &&
+            !keepsWidth &&
             !((child is WIcon || child is WSvg || child is WSpacer) &&
                 claimEnded) &&
             !_leavesTheShare(child, status, context, clips: hasOverflowClip);
 
-        return Flexible(
-          key: _wrapperKey(child),
-          flex: shares ? 1 : 0,
-          child: child,
-        );
+        return _flexibleFor(child, flex: shares ? 1 : 0);
       }).toList();
 
       // An Expanded child needs the Row to claim its bounded main extent;
@@ -1561,6 +1557,58 @@ class WDiv extends StatelessWidget {
       WSwitch() => _FlexPlace<WSwitch>(key: key, child: built),
       WWheelPicker() => _FlexPlace<WWheelPicker>(key: key, child: built),
       _ => built,
+    };
+  }
+
+  /// The `Flexible` a row puts around [child], of a type of its own for each
+  /// kind of Wind widget: Flutter matches siblings by the outermost type, so a
+  /// plain one would hand a sibling that arrives the element of another kind,
+  /// and mount that child again (#470).
+  static Flexible _flexibleFor(
+    Widget child, {
+    int flex = 1,
+    FlexFit fit = FlexFit.loose,
+  }) {
+    Flexible typed<T extends Widget>() => _KindFlexible<T>(
+      key: _wrapperKey(child),
+      flex: flex,
+      fit: fit,
+      child: child,
+    );
+
+    return switch (child) {
+      WDiv() => typed<WDiv>(),
+      WText() => typed<WText>(),
+      WInput() => typed<WInput>(),
+      WCodeInput() => typed<WCodeInput>(),
+      WButton() => typed<WButton>(),
+      WAnchor() => typed<WAnchor>(),
+      WCard() => typed<WCard>(),
+      WBadge() => typed<WBadge>(),
+      WCheckbox() => typed<WCheckbox>(),
+      WRadio() => typed<WRadio>(),
+      WSwitch() => typed<WSwitch>(),
+      WWheelPicker() => typed<WWheelPicker>(),
+      WIcon() => typed<WIcon>(),
+      WImage() => typed<WImage>(),
+      WSvg() => typed<WSvg>(),
+      WSpacer() => typed<WSpacer>(),
+      WTabs() => typed<WTabs>(),
+      WTooltip() => typed<WTooltip>(),
+      WPopover() => typed<WPopover>(),
+      WSelect() => typed<WSelect>(),
+      WDatePicker() => typed<WDatePicker>(),
+      WFormInput() => typed<WFormInput>(),
+      WFormSelect() => typed<WFormSelect>(),
+      WFormMultiSelect() => typed<WFormMultiSelect>(),
+      WFormCheckbox() => typed<WFormCheckbox>(),
+      WFormDatePicker() => typed<WFormDatePicker>(),
+      _ => Flexible(
+        key: _wrapperKey(child),
+        flex: flex,
+        fit: fit,
+        child: child,
+      ),
     };
   }
 
@@ -2018,16 +2066,6 @@ class WDiv extends StatelessWidget {
         !facts.selfWrapsInFlex &&
         child is! WAnchor &&
         !_setsFixedWidth(child, context);
-  }
-
-  /// Whether a prefix can end the claim of [child] ([_claimsGrowShare]).
-  static bool _claimMayEnd(Widget child, BuildContext context) {
-    final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
-    if (facts == null) return false;
-
-    return facts.selfWrapsInFlex
-        ? facts.growsUnprefixed && facts.switchesFlex
-        : facts.hasBareFullWidth && facts.hasFixedWidth;
   }
 
   /// The className by which [child] claims a share of its row.
@@ -3940,4 +3978,9 @@ class _FlexPlace<T extends Widget> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => child;
+}
+
+/// The `Flexible` around a child of type [T] in a row.
+class _KindFlexible<T extends Widget> extends Flexible {
+  const _KindFlexible({super.key, super.flex, super.fit, required super.child});
 }

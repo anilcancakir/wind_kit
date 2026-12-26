@@ -127,6 +127,10 @@ class WindClassFacts {
   /// (`overflow-hidden`): the parse decides.
   late final bool mentionsHidden = _className.contains('hidden');
 
+  /// Whether the text names a class that takes a share back.
+  late final bool cancelsShare =
+      _className.contains('grow-0') || _className.contains('flex-none');
+
   /// Whether the text names `mt-auto`.
   late final bool mentionsAutoTopMargin = _className.contains('mt-auto');
 

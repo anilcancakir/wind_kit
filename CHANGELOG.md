@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.28.1] - 2026-12-26
+
 ### Fixed
 
 - **A semantic alias no longer logs that it shadows a built-in token.** ([#482](https://github.com/anilcancakir/wind_kit/pull/482)) The debug check asked only whether a parser claims the key, and a parser claims a whole prefix, so `bg-surface`, `text-fg` and every other name of a design system was called a hidden token, once per key and test. In one app's CI run that was 88,223 of 93,689 log lines. The check now parses the key against the theme and warns only when it styles something by itself, so an alias over `flex`, `text-lg` or `bg-red-500` still warns. An alias that gives a colour of the theme its shades (`bg-primary` to `bg-primary-600 dark:bg-primary-400`) is a design system at work and stays quiet too. A token that needs a second class to show (`ring-red-500`, `from-red-500`, `shadow-red-500`) no longer warns. Turning the message into one line per theme was rejected: it would have shortened a warning that was wrong. (`lib/src/parser/wind_parser.dart`, `test/parser/wind_parser_alias_test.dart`, `doc/core-concepts/theming.md`, `doc/widgets/w-select.md`, `skills/wind-ui/`)
@@ -401,7 +403,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.28.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.28.1...HEAD
+[1.28.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.1
 [1.28.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.0
 [1.27.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.27.1
 [1.27.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.27.0

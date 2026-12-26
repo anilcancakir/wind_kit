@@ -164,19 +164,19 @@ bool wDrawsNothing(BuildContext context, Widget child) {
       : box is WDiv
       ? box.anchoredFlexStates(context)?.call()
       : null;
-  // What an anchor passes on to the one below: the primary focus where that one
-  // has no gestures, the press where it is enabled. A flex class is read under
+  // An anchor without gestures takes over the primary focus of the one around
+  // it, and its press unless it is disabled. A flex class is read under
   // neither, so only this asks.
-  if (blind != null) {
-    if (!(anchor?.hasGestures ?? false) &&
-        (WindAnchorStateProvider.restingOf(context)?.hasPrimaryFocus ??
-            false)) {
+  if (blind != null && !(anchor?.hasGestures ?? false)) {
+    if (WindAnchorStateProvider.restingOf(context)?.hasPrimaryFocus ?? false) {
       blind = {...blind, 'focus'};
     }
     // Only a child that names `active:` is rebuilt for a press, which comes
     // with every tap and scroll.
     if (!(anchor?.isDisabled ?? false) &&
-        (className?.contains('active:') ?? false) &&
+        className != null &&
+        WindClassFacts.of(wExpandThemeAliases(context, className)!)
+            .mentionsActive &&
         (WindAnchorStateProvider.of(context)?.isPressed ?? false)) {
       blind = {...blind, 'active'};
     }

@@ -535,6 +535,85 @@ void main() {
       expect(_size(tester).width, 104);
     });
 
+    testWidgets(
+      'keeps the overlap of a tappable child while the card around it '
+      'is pressed',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WAnchor(
+              onTap: () {},
+              child: WDiv(
+                key: _row,
+                className: 'flex -space-x-2',
+                children: [
+                  WAnchor(
+                    onTap: () {},
+                    child: const WDiv(
+                      className: 'active:hidden w-10 h-10',
+                      child: SizedBox(),
+                    ),
+                  ),
+                  _face('a'),
+                  _face('b'),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final TestGesture press = await tester.startGesture(
+          tester.getCenter(_byId('b')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(_size(tester).width, 104);
+
+        await press.up();
+      },
+    );
+
+    testWidgets('takes no overlap for a child a theme alias hides on a press', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(aliases: const {'press-away': 'active:hidden'}),
+            child: Center(
+              child: WAnchor(
+                onTap: () {},
+                child: WDiv(
+                  key: _row,
+                  className: 'flex -space-x-2',
+                  children: [
+                    const WAnchor(
+                      child: WDiv(
+                        className: 'press-away w-10 h-10',
+                        child: SizedBox(),
+                      ),
+                    ),
+                    _face('a'),
+                    _face('b'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(_size(tester).width, 104);
+
+      final TestGesture press = await tester.startGesture(
+        tester.getCenter(_byId('b')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_size(tester).width, 72);
+
+      await press.up();
+    });
+
     testWidgets('takes no overlap for a child its focused anchor hides', (
       tester,
     ) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/wind_kit.dart';
@@ -448,6 +449,36 @@ void main() {
       expect(_size(tester).width, 104);
     });
 
+    testWidgets('takes no overlap for a child its focused anchor hides', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapWithTheme(
+          WAnchor(
+            onTap: () {},
+            child: WDiv(
+              key: _row,
+              className: 'flex -space-x-2',
+              children: [
+                const WDiv(
+                  className: 'focus:hidden w-10 h-10',
+                  child: SizedBox(),
+                ),
+                _face('a'),
+                _face('b'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(_size(tester).width, 104);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+
+      expect(_size(tester).width, 72);
+    });
+
     testWidgets('takes the overlap of a child whose block shows it again', (
       tester,
     ) async {
@@ -466,6 +497,48 @@ void main() {
 
       expect(_size(tester).width, 104);
     });
+
+    // A theme colour may be called `space`: `text-space-900` overlaps nothing.
+    for (final String direction in const ['flex-row', 'flex-col']) {
+      testWidgets('leaves a $direction field alone when a colour called space '
+          'arrives', (tester) async {
+        Widget tree(String colour) => wrapWithTheme(
+          WDiv(
+            className: 'flex $direction $colour',
+            children: const [
+              SizedBox(width: 200, child: WInput()),
+              Text('x'),
+            ],
+          ),
+        );
+        await tester.pumpWidget(tree(''));
+        final State field = tester.state(find.byType(EditableText));
+
+        await tester.pumpWidget(tree('text-space-900'));
+
+        expect(tester.state(find.byType(EditableText)), same(field));
+      });
+    }
+
+    for (final String justify in const ['justify-around', 'justify-evenly']) {
+      testWidgets('keeps $justify positions beside a colour called space', (
+        tester,
+      ) async {
+        Future<List<double>> lefts(String colour) async {
+          await pump(
+            tester,
+            'flex w-full gap-10 $justify $colour',
+            children: [_face('a'), _face('b')],
+          );
+
+          return [_left(tester, 'a'), _left(tester, 'b')];
+        }
+
+        final List<double> plain = await lefts('bg-red-500');
+
+        expect(await lefts('bg-space-900'), plain);
+      });
+    }
 
     testWidgets('follows dark: and md: prefixes, keeping each State', (
       tester,

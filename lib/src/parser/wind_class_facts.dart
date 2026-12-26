@@ -121,7 +121,11 @@ class WindClassFacts {
   late final bool mentionsBasis = _className.contains('basis-');
 
   /// Whether the text names a `-space-x-*` or `-space-y-*`.
-  late final bool mentionsOverlap = _className.contains('-space-');
+  late final bool mentionsOverlap =
+      _className.contains('-space-') && _overlapClass.hasMatch(_className);
+
+  /// At the start of a token only: `bg-space-900` is a colour called `space`.
+  static final RegExp _overlapClass = RegExp(r'(?<![^\s:])-space-[xy]-');
 
   /// Whether the text names `hidden`, under any prefix or in another class
   /// (`overflow-hidden`): the parse decides.

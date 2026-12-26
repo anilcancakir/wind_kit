@@ -158,12 +158,19 @@ bool wDrawsNothing(BuildContext context, Widget child) {
     return false;
   }
 
-  final Set<String>? blind = anchor != null
+  Set<String>? blind = anchor != null
       ? wAnchorFlexSource(context, anchor, box)?.states() ??
             {if (_anchorDisables(context, anchor)) 'disabled'}
       : box is WDiv
       ? box.anchoredFlexStates(context)?.call()
       : null;
+  // An anchor without gestures passes the primary focus on. A flex class is not
+  // read under it, so only this asks.
+  if (blind != null &&
+      !(anchor?.hasGestures ?? false) &&
+      (WindAnchorStateProvider.restingOf(context)?.hasPrimaryFocus ?? false)) {
+    blind = {...blind, 'focus'};
+  }
   final WindStyle styles = blind != null
       ? _blindStyle(context, className, style, blind)
       : className == null

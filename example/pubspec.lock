@@ -520,7 +520,7 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "1.29.0"
+    version: "1.30.0"
   wind_kit_diagnostics_contracts:
     dependency: transitive
     description:

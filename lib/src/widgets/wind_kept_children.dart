@@ -11,11 +11,11 @@ import 'package:flutter/widgets.dart';
 /// the unkeyed ones between it and the next that did not change. So each child
 /// is put under a [GlobalKey] of its own, and its element moves to wherever the
 /// wrappers put it. The key is handed from one build to the next by the child's
-/// key. Without one it stays at its position while as many children stand
-/// there and no key moves, as in any flex. Else it follows the two ends of the
-/// list while type and wrapper classes agree, and between those the order of the
-/// children of one type: a box that leaves from before an equal typed one does
-/// not hand it its State.
+/// key. Without one it passes from the two ends of the list, first between
+/// children that agree in type and wrapper classes, then in type alone, and what
+/// is left between is new. Only a row that wraps every child alike also pairs the
+/// middle ([WindKeptChildren.pairsMiddle]): a State that reaches another child
+/// can show what was typed there.
 ///
 /// One move cannot be made: an element is activated at its new place with the
 /// widgets it was last built with, so a child that wrapped itself in `Expanded`
@@ -27,6 +27,7 @@ class WindKeptChildren extends StatefulWidget {
     super.key,
     required this.children,
     required this.shapeOf,
+    required this.pairsMiddle,
     required this.builder,
   });
 
@@ -36,6 +37,10 @@ class WindKeptChildren extends StatefulWidget {
   /// What decides the wrapper of a child, which tells two of one type apart.
   final String Function(Widget child) shapeOf;
 
+  /// Whether a child between the two ends may be handed a State: only in a row
+  /// that clips, or spreads with no child growing, which wraps every child alike.
+  final bool pairsMiddle;
+
   /// Builds the flex out of what [WindKept] holds for each of [children].
   final Widget Function(BuildContext context, WindKept kept) builder;
 
@@ -44,15 +49,46 @@ class WindKeptChildren extends StatefulWidget {
 }
 
 class _WindKeptChildrenState extends State<WindKeptChildren> {
-  WindKept _kept = WindKept._(const [], const []);
+  WindKept _kept = WindKept._(const [], const [], pairsMiddle: false);
 
   @override
   Widget build(BuildContext context) {
-    // The flex cannot report two siblings with one key: it sees the keys below.
-    assert(!debugChildrenHaveDuplicateKeys(widget, widget.children));
-    _kept = _kept._next(widget.children, widget.shapeOf);
+    _kept = _kept._next(
+      widget.children,
+      widget.shapeOf,
+      pairsMiddle: widget.pairsMiddle,
+    );
 
-    return widget.builder(context, _kept);
+    final Widget flex = widget.builder(context, _kept);
+    assert(_reportDuplicateKeys());
+
+    return flex;
+  }
+
+  /// Reports two siblings with one key where the flex cannot: it sees the keys
+  /// below them, unless both went into a wrapper, which carries their key.
+  /// Reported and not thrown, so the flex still draws.
+  bool _reportDuplicateKeys() {
+    final Map<Key, int> seen = {};
+    for (final (int i, Widget child) in widget.children.indexed) {
+      final Key? key = child.key;
+      if (key == null) continue;
+      final int first = seen.putIfAbsent(key, () => i);
+      if (first == i || _kept._isWrapped[first] && _kept._isWrapped[i]) {
+        continue;
+      }
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: FlutterError(
+            'Duplicate keys found.\n'
+            'Two children of a flex have the key $key.',
+          ),
+          library: 'wind_kit',
+        ),
+      );
+    }
+
+    return true;
   }
 }
 
@@ -61,12 +97,15 @@ class _WindKeptChildrenState extends State<WindKeptChildren> {
 /// `Expanded`, a stretch or a `basis-*` box.
 @internal
 class WindKept {
-  WindKept._(this._children, this._keys)
+  WindKept._(this._children, this._keys, {required this._pairsMiddle})
     : _isWrapped = List<bool>.filled(_children.length, false),
       _wasWrapped = List<bool>.filled(_children.length, false);
 
   final List<Widget> _children;
   final List<GlobalKey?> _keys;
+
+  /// [WindKeptChildren.pairsMiddle] of this build.
+  final bool _pairsMiddle;
 
   /// Whether each child goes inside a wrapper, in this build and in the one
   /// before.
@@ -117,15 +156,24 @@ class WindKept {
   }
 
   /// The holder of [next], with the key of each child handed on.
-  WindKept _next(List<Widget> next, String Function(Widget child) shapeOf) {
-    final List<int?> from = _carriedOn(next, shapeOf);
+  WindKept _next(
+    List<Widget> next,
+    String Function(Widget child) shapeOf, {
+    required bool pairsMiddle,
+  }) {
+    // Both builds have to wrap alike for a child in the middle to stay put.
+    final List<int?> from = _carriedOn(
+      next,
+      shapeOf,
+      pairsMiddle: pairsMiddle && _pairsMiddle,
+    );
     final WindKept kept = WindKept._(List<Widget>.of(next), [
       for (final (int i, Widget child) in next.indexed)
         if (!_isKept(child))
           null
         else
           (from[i] == null ? null : _keys[from[i]!]) ?? GlobalKey(),
-    ]);
+    ], pairsMiddle: pairsMiddle);
     for (int i = 0; i < next.length; i++) {
       if (from[i] case final int old) {
         kept._wasWrapped[i] = _isWrapped[old];
@@ -136,12 +184,22 @@ class WindKept {
   }
 
   /// For each of [next], the index of the child before that it carries on, or
-  /// null for a new one.
+  /// null for a new one. Each child before is carried on once, so two children
+  /// never share a key.
   List<int?> _carriedOn(
     List<Widget> next,
-    String Function(Widget child) shapeOf,
-  ) {
+    String Function(Widget child) shapeOf, {
+    required bool pairsMiddle,
+  }) {
     final List<int?> from = List<int?>.filled(next.length, null);
+    final Set<int> taken = {};
+    bool claim(int old, int now) {
+      if (from[now] != null) return from[now] == old;
+      if (!taken.add(old)) return false;
+      from[now] = old;
+
+      return true;
+    }
 
     // 1. A keyed child is found by its key, wherever it stands.
     final Map<Key, int> keyed = {
@@ -151,45 +209,39 @@ class WindKept {
     for (final (int i, Widget child) in next.indexed) {
       final int? old = keyed[child.key];
       if (old != null && Widget.canUpdate(_children[old], child)) {
-        from[i] = old;
+        claim(old, i);
       }
     }
 
-    // 2. As many as before and no key moved: by position, as Flutter does, so a
-    // className that shifts onto a neighbour moves no State.
-    if (next.length == _children.length &&
-        next.indexed.every(
-          (entry) => entry.$2.key == _children[entry.$1].key,
-        )) {
-      for (int i = 0; i < next.length; i++) {
-        if (next[i].key == null && Widget.canUpdate(_children[i], next[i])) {
-          from[i] = i;
-        }
-      }
-
-      return from;
-    }
-
-    // 3. The ends that agree, which is the whole list in most of the rest.
+    // 2. From the two ends, as Flutter matches: first those that agree in type
+    // and wrapper classes, then in type alone, which finds a child whose own
+    // wrapper classes changed.
+    bool sameType(int old, int now) =>
+        Widget.canUpdate(_children[old], next[now]);
     bool agrees(int old, int now) =>
-        Widget.canUpdate(_children[old], next[now]) &&
-        shapeOf(_children[old]) == shapeOf(next[now]);
+        sameType(old, now) && shapeOf(_children[old]) == shapeOf(next[now]);
     int start = 0;
-    while (start < _children.length &&
-        start < next.length &&
-        agrees(start, start)) {
-      from[start] = start;
-      start++;
-    }
     int oldEnd = _children.length;
     int newEnd = next.length;
-    while (oldEnd > start && newEnd > start && agrees(oldEnd - 1, newEnd - 1)) {
-      from[--newEnd] = --oldEnd;
+    for (final bool Function(int, int) matches in [agrees, sameType]) {
+      while (start < oldEnd &&
+          start < newEnd &&
+          matches(start, start) &&
+          claim(start, start)) {
+        start++;
+      }
+      while (oldEnd > start &&
+          newEnd > start &&
+          matches(oldEnd - 1, newEnd - 1) &&
+          claim(oldEnd - 1, newEnd - 1)) {
+        oldEnd--;
+        newEnd--;
+      }
     }
+    if (!pairsMiddle) return from;
 
-    // 4. The best order-keeping pairing of what is left between them: 2 for the
-    // same type and flex classes, 1 for the same type, 0 for two that cannot
-    // carry each other on.
+    // 3. In such a row, the best order-keeping pairing of what is left between
+    // the ends: 2 for the same type and wrapper classes, 1 for the same type.
     final List<int> before = [
       for (int i = start; i < oldEnd; i++)
         if (_children[i].key == null && _isKept(_children[i])) i,
@@ -201,7 +253,7 @@ class WindKept {
     int score(int a, int b) {
       if (agrees(before[a], after[b])) return 2;
 
-      return Widget.canUpdate(_children[before[a]], next[after[b]]) ? 1 : 0;
+      return sameType(before[a], after[b]) ? 1 : 0;
     }
 
     // A middle that agrees one for one, as around two keys that traded places,
@@ -209,7 +261,7 @@ class WindKept {
     if (before.length == after.length &&
         Iterable<int>.generate(before.length).every((i) => score(i, i) == 2)) {
       for (int i = 0; i < before.length; i++) {
-        from[after[i]] = before[i];
+        claim(before[i], after[i]);
       }
 
       return from;
@@ -231,7 +283,7 @@ class WindKept {
     for (int a = 0, b = 0; a < before.length && b < after.length;) {
       final int pair = score(a, b);
       if (pair > 0 && best[a][b] == pair + best[a + 1][b + 1]) {
-        from[after[b++]] = before[a++];
+        claim(before[a++], after[b++]);
       } else if (best[a][b] == best[a + 1][b]) {
         a++;
       } else {

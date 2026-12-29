@@ -304,6 +304,9 @@ void main() {
     );
 
     expect(tester.takeException().toString(), contains('Duplicate keys'));
+    // Reported, and drawn as before: each of the two has a place of its own.
+    expect(find.text('a'), findsOneWidget);
+    expect(find.text('b'), findsOneWidget);
   });
 
   testWidgets('one widget instance can stand twice in a flex', (tester) async {
@@ -427,10 +430,11 @@ void main() {
       [box('p-2')],
       ['f0'],
     ),
+    // The two that stood in the middle are new, as they are in any flex.
     'a keyed field moves past two others': (
       [first, box('p-2'), box('p-2')],
       [box('p-2'), box('p-2'), first],
-      ['f1', 'f2', 'f0'],
+      ['', '', 'f0'],
     ),
     'the last row and the banner above it go at once': (
       [banner('p-2'), box('p-2'), box('p-2')],
@@ -482,6 +486,59 @@ void main() {
           field.controller.text,
       ], expected);
     });
+  }
+
+  // A step of a form swapped for another: the children in the middle are new,
+  // so what was typed, a password among it, stays with none of them.
+  const Widget go = WButton(child: WText('go'));
+  const Widget title = WText('step');
+  const Widget icon = WIcon(Icons.lock);
+  // With a width, so that a row can lay a field out.
+  const Widget code = WInput(className: 'w-20');
+  const Widget password = WInput(type: InputType.password, className: 'w-20');
+  final Map<String, (List<Widget>, List<Widget>)> swaps = {
+    'a password moves into the place of a code': (
+      const [title, code, password, go],
+      const [icon, title, code, title],
+    ),
+    'a password takes the place of an email': (
+      const [title, code, go],
+      const [icon, password, title],
+    ),
+    'a shorter step keeps a native field in the middle': (
+      const [title, TextField(), TextField(obscureText: true), go],
+      const [icon, TextField(), title],
+    ),
+  };
+  for (final String parent in const [
+    'flex-col',
+    'flex-col gap-4',
+    'flex-col items-center',
+    'flex-row',
+    'flex-row gap-4',
+  ]) {
+    for (final MapEntry(key: name, value: swap) in swaps.entries) {
+      // A native field takes no unbounded width, which a row would give it.
+      if (name.contains('native') && parent.startsWith('flex-row')) continue;
+
+      testWidgets('$name and shows nothing typed, in $parent', (tester) async {
+        final (List<Widget> from, List<Widget> to) = swap;
+        await tester.pumpWidget(wrap(flex(parent, from)));
+        final int fields = find.byType(EditableText).evaluate().length;
+        for (int i = 0; i < fields; i++) {
+          await tester.enterText(find.byType(EditableText).at(i), 'secret$i');
+        }
+        await tester.pumpWidget(wrap(flex(parent, to)));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .widgetList<EditableText>(find.byType(EditableText))
+              .map((EditableText field) => field.controller.text),
+          everyElement(isEmpty),
+        );
+      });
+    }
   }
 
   testWidgets('a widget of the app that flexes itself can start to shrink', (

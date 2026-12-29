@@ -982,6 +982,15 @@ class WDiv extends StatelessWidget {
 
         return '${facts.sizeShape}|${facts.flexShape}|$setsWidth';
       },
+      pairsMiddle:
+          !isColumn &&
+          !isMainAxisScrollable &&
+          (hasOverflowClip ||
+              (needsSpaceDistribution || _namesSpread(context)) &&
+                  !gappedChildren.any(
+                    (Widget child) =>
+                        _claimsGrowShare(child, context, readsText: false),
+                  )),
       children: gappedChildren,
       builder: (BuildContext context, WindKept kept) {
         // `basis-*` resolves a fraction/fixed size against the flex's own

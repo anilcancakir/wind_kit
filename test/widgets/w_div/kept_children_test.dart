@@ -366,6 +366,56 @@ void main() {
     });
   }
 
+  // Where no wrapper changes, a text stays where Flutter alone would leave it.
+  WDiv input(String classes) =>
+      WDiv(className: 'w-24 $classes', child: const WInput());
+  const Widget gone = SizedBox.shrink();
+  final Map<String, (List<Widget>, List<Widget>, List<String>)> moves = {
+    'a row is appended before the marked last one': (
+      [input('bg-white'), input('bg-black')],
+      [input('bg-white'), input('bg-white'), input('bg-black')],
+      ['f0', 'f1', ''],
+    ),
+    'the marked last row is removed': (
+      [input('bg-white'), input('bg-white'), input('bg-black')],
+      [input('bg-white'), input('bg-black')],
+      ['f0', 'f1'],
+    ),
+    'a placeholder turns into a box before two fields': (
+      [gone, input('p-1'), input('p-1')],
+      [input('p-1'), input('p-1'), input('p-1')],
+      ['', 'f0', 'f1'],
+    ),
+    'a field and a placeholder trade places': (
+      [input('p-1'), gone],
+      [gone, input('p-1')],
+      [''],
+    ),
+    'a text turns into a field as classNames shift': (
+      [const WText('a'), input('bg-red-500'), input('bg-black')],
+      [input('bg-white'), input('bg-white'), input('bg-red-500')],
+      ['', 'f0', 'f1'],
+    ),
+  };
+  for (final MapEntry(key: name, value: move) in moves.entries) {
+    testWidgets('keeps each text in place when $name', (tester) async {
+      final (List<Widget> from, List<Widget> to, List<String> expected) = move;
+      await tester.pumpWidget(wrap(flex('flex-col', from)));
+      final int fields = find.byType(EditableText).evaluate().length;
+      for (int i = 0; i < fields; i++) {
+        await tester.enterText(find.byType(EditableText).at(i), 'f$i');
+      }
+      await tester.pumpWidget(wrap(flex('flex-col', to)));
+
+      expect([
+        for (final EditableText field in tester.widgetList<EditableText>(
+          find.byType(EditableText),
+        ))
+          field.controller.text,
+      ], expected);
+    });
+  }
+
   testWidgets('a widget of the app that flexes itself can start to shrink', (
     tester,
   ) async {

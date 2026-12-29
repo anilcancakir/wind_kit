@@ -201,7 +201,7 @@ WDiv(
 
 - This is layout and not only paint: taps, semantics and `Scrollable.ensureVisible` follow the child to where it is drawn.
 - Only fractions of the child's own size are read. A length (`translate-x-4`) is not a class here, and `translate-*` does nothing on a child that is not `absolute`.
-- A child longer than the `relative` box under `keep-inside` starts where the box does, at the right in a right to left layout.
+- `keep-inside` never lets the child be wider than the `relative` box. A child taller than the box starts at its top.
 - Each child is placed on its own. Two that meet overlap; nothing moves one to another line.
 
 A value the app computes at run time goes in `leftFraction` or `topFraction` of the `WDiv`, not in the class: every new className stays in the parser cache.

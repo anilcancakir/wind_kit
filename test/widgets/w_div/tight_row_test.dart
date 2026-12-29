@@ -346,6 +346,65 @@ void main() {
     });
   });
 
+  group('flex-stack-tight on a rebuild', () {
+    testWidgets('follows a changed gap-y, side and alignment', (tester) async {
+      await pumpIn(tester, 150, row('gap-y-2'));
+      await pumpIn(tester, 150, row('gap-y-4 flex-stack-tight-start'));
+      expect(rectOf(tester, end), const Rect.fromLTWH(0, 36, 60, 40));
+
+      await pumpIn(tester, 300, row('items-start'));
+      await pumpIn(tester, 300, row('items-end'));
+      expect(rectOf(tester, start).top, 20);
+
+      await pumpIn(tester, 300, row('items-baseline'));
+      await pumpIn(tester, 300, row('items-start'));
+      expect(rectOf(tester, start).top, 0);
+
+      await pumpIn(tester, 300, row(''), direction: TextDirection.rtl);
+      expect(rectOf(tester, end).left, 0);
+    });
+
+    for (final (double width, String name) in [
+      (400, 'the lower of the two on one line'),
+      (150, 'the first once stacked'),
+    ]) {
+      testWidgets('gives an outer row its baseline, $name', (tester) async {
+        await pumpIn(
+          tester,
+          width + 40,
+          WDiv(
+            className: 'flex flex-row items-baseline',
+            children: [
+              const WText('o', key: Key('outer')),
+              SizedBox(
+                width: width,
+                child: row(
+                  'items-baseline',
+                  first: const WText('longword', key: start),
+                  second: const WText('b', key: end, className: 'text-4xl'),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        double baseline(Key key) {
+          final RenderBox text = tester.renderObject<RenderBox>(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(RichText),
+            ),
+          );
+
+          return rectOf(tester, key).top +
+              text.getDryBaseline(text.constraints, TextBaseline.alphabetic)!;
+        }
+
+        expect(baseline(const Key('outer')), moreOrLessEquals(baseline(start)));
+      });
+    }
+  });
+
   group('flex-stack-tight state', () {
     testWidgets('keeps both children between the two layouts', (tester) async {
       Widget build() => row(

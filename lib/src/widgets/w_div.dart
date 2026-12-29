@@ -3841,13 +3841,9 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
     y += (styles.translateYFraction ?? 0) * childSize.height;
 
     if (styles.keepInside) {
-      // A box longer than the parent starts where the parent does.
-      final double spareWidth = size.width - childSize.width;
-      final double spareHeight = size.height - childSize.height;
-      x = spareWidth >= 0
-          ? x.clamp(0, spareWidth)
-          : (textDirection == TextDirection.rtl ? spareWidth : 0);
-      y = spareHeight >= 0 ? y.clamp(0, spareHeight) : 0;
+      // The constraints hold the width; a taller box starts at the top.
+      x = x.clamp(0, size.width - childSize.width);
+      y = y.clamp(0, math.max(0, size.height - childSize.height));
     }
 
     return Offset(x, y);

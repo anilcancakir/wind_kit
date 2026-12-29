@@ -188,31 +188,20 @@ void main() {
       expect(drawn.height, greaterThan(30));
     });
 
-    testWidgets('pins a child wider than the parent to the start', (
-      tester,
-    ) async {
-      final Widget build = scale(
-        const WDiv(
-          className: 'absolute left-[50%] keep-inside',
-          child: SizedBox(
-            child: OverflowBox(
-              fit: OverflowBoxFit.deferToChild,
-              maxWidth: 300,
-              child: SizedBox(key: mark, width: 300, height: 20),
-            ),
+    testWidgets('holds a child longer than the parent', (tester) async {
+      await pumpAt(
+        tester,
+        scale(
+          const WDiv(
+            className: 'absolute left-[50%] top-[50%] keep-inside',
+            child: SizedBox(key: mark, width: 300, height: 150),
           ),
         ),
       );
-      final Finder outer = find.ancestor(
-        of: find.byKey(mark),
-        matching: find.byType(OverflowBox),
-      );
 
-      await pumpAt(tester, build);
-      expect(tester.getTopLeft(outer).dx, 0);
-
-      await pumpAt(tester, build, direction: TextDirection.rtl);
-      expect(tester.getTopRight(outer).dx, 200);
+      // Never wider than the parent; a taller one starts where the parent does.
+      expect(tester.getSize(find.byKey(mark)).width, 200);
+      expect(topLeft(tester), Offset.zero);
     });
   });
 

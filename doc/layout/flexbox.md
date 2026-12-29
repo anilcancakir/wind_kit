@@ -462,7 +462,7 @@ WDiv(
 
 - The flex is as long as its children less the overlaps, so `justify-*`, a parent that shrinks to it and a sibling after it are right. A tap in an overlap goes to the child on top.
 - A right to left row mirrors. `flex-row-reverse` and `order-*` overlap in the order drawn, the later child in that order on top.
-- A `hidden` `WDiv`, `WText`, `WCard`, `WBadge` or `WSpacer` takes no overlap, under a `WAnchor` too. A `WSpacer` with its size class before `hidden` (`w-4 hidden`) keeps that size, and so takes one. Any other child that hides what it draws, a widget of your own included, still takes one.
+- A `hidden` `WDiv`, `WText`, `WCard`, `WBadge`, `WImage`, `WIcon`, `WSvg` or `WSpacer` takes no overlap, under a `WAnchor` too. Any other child that hides what it draws, a widget of your own included, still takes one.
 - Keep the class in the string and switch it with a prefix (`md:-space-x-2`, `selected:-space-x-2`). Adding it to the string or taking it out at runtime changes the widget that lays the children out, and they lose their `State`.
 - A block `WDiv` overlaps under `-space-y-*` as a `flex-col` does.
 - `wrap` and `grid` take no negative spacing: the class is ignored there, with a hint in debug builds.

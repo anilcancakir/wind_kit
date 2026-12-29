@@ -23,6 +23,7 @@ import 'w_anchor.dart';
 import 'w_button.dart';
 import 'w_code_input.dart';
 import 'w_icon.dart';
+import 'w_image.dart';
 import 'w_input.dart';
 import 'w_spacer.dart';
 import 'w_svg.dart';
@@ -1246,7 +1247,13 @@ class WDiv extends StatelessWidget {
           return bare();
         }
         // A zero flex lays a child out as a bare one does.
+        final bool isLeaf =
+            child is WImage ||
+            child is WIcon ||
+            child is WSvg ||
+            child is WSpacer;
         final bool shares =
+            !(isLeaf && wDrawsNothing(context, child)) &&
             !((child is WIcon || child is WSvg || child is WSpacer) &&
                 claimEnded) &&
             !_leavesTheShare(child, status, context, clips: hasOverflowClip);

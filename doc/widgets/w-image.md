@@ -243,6 +243,12 @@ WImage(
 
 `WImage` does not apply `shadow-*` classes. To cast a shadow, put the image inside a `WDiv` that carries the shadow.
 
+`hidden`, behind any prefix too, takes the widget out: no room, nothing painted and nothing announced.
+
+```dart
+WImage(src: url, className: 'hidden md:block w-24 h-24');
+```
+
 <a name="customizing-theme"></a>
 ## Customizing Theme
 

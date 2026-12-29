@@ -133,8 +133,9 @@ bool _anchorDisables(BuildContext context, WAnchor anchor) =>
 
 /// Whether `hidden` leaves [child] without a box of any size now, alone or
 /// under a `WAnchor`, under the states the child itself reads. A `WDiv`,
-/// `WText`, `WCard`, `WBadge` or `WSpacer` does that; a button or an input draws
-/// itself under `hidden` too, and a widget of the app cannot be asked.
+/// `WText`, `WCard`, `WBadge`, `WImage`, `WIcon`, `WSvg` or `WSpacer` does that;
+/// a button or an input draws itself under `hidden` too, and a widget of the
+/// app cannot be asked.
 bool wDrawsNothing(BuildContext context, Widget child) {
   final WAnchor? anchor = child is WAnchor ? child : null;
   final Widget box = switch (anchor?.child ?? child) {
@@ -146,7 +147,10 @@ bool wDrawsNothing(BuildContext context, Widget child) {
   final (String? className, WindStyle? style) = switch (box) {
     WDiv(:final className, :final style) ||
     WText(:final className, :final style) => (className, style),
-    WSpacer(:final className) => (className, null),
+    WSpacer(:final className) ||
+    WImage(:final className) ||
+    WIcon(:final className) ||
+    WSvg(:final className) => (className, null),
     _ => (null, null),
   };
   // First, so a child that never names `hidden` costs no parse.
@@ -193,14 +197,15 @@ bool wDrawsNothing(BuildContext context, Widget child) {
               ...?states,
               ...?WindAnchorStateProvider.restingOf(context)?.customStates,
             },
-            WText(:final states) => {...?states},
+            WText(:final states) ||
+            WImage(:final states) ||
+            WIcon(:final states) ||
+            WSvg(:final states) => {...?states},
             _ => null,
           },
         );
 
-  // A spacer keeps the size its classes give it, hidden or not.
-  return styles.isHidden &&
-      (box is! WSpacer || (styles.width == null && styles.height == null));
+  return styles.isHidden;
 }
 
 /// Whether the flex class of [child], a direct child of the flex built in

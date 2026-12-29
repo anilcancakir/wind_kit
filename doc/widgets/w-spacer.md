@@ -94,6 +94,12 @@ While you could use `WDiv` with padding or margin, `WSpacer` is preferred for ex
 | Arbitrary | `h-[15px]`, `w-[2px]` | Custom pixel values |
 | Responsive | `md:h-*`, `lg:w-*` | Breakpoint-specific spacing |
 
+`hidden`, behind any prefix too, takes the spacer out whatever its size classes say.
+
+```dart
+const WSpacer(className: 'h-4 md:hidden');
+```
+
 <a name="customizing-theme"></a>
 ## Customizing Theme
 

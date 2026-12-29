@@ -86,6 +86,7 @@ class WSpacer extends StatelessWidget {
 
     // Parse className to extract sizing values
     final WindStyle styles = WindParser.parse(className!, context);
+    if (styles.isHidden) return const SizedBox();
 
     // Extract width and height from parsed styles
     final double? width = styles.width;

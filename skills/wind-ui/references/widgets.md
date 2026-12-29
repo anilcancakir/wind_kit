@@ -73,7 +73,7 @@ Behaviour:
 
 ### `WSpacer`
 
-Lightweight container that reads only `w-N` / `h-N`. Everything else is ignored.
+Lightweight container that reads only `w-N` / `h-N` and `hidden` (`h-4 md:hidden` is nothing from `md` on). Everything else is ignored.
 
 ```dart
 const WSpacer({
@@ -188,6 +188,7 @@ Resolution:
 - Colour: `foregroundColor ?? styles.color ?? inheritedColor` (the inherited colour also comes from `DefaultTextStyle`). `foregroundColor` overrides any `text-*` / `dark:text-*`; use it for a runtime value, not for a design token.
 - Animation: wraps in `WindAnimationWrapper` when className contains `animate-*`.
 - Opacity: `AnimatedOpacity` when both `opacity-*` and `duration-*` are present; otherwise plain `Opacity`.
+- `hidden` (with any prefix, `md:hidden`) draws nothing and takes no room.
 
 ### `WImage`
 
@@ -238,10 +239,11 @@ Tokens consumed:
 - `opacity-*` → `Opacity`
 - `grayscale` → one filter around the image, its placeholder and its error builder
 - `duration-*` / `ease-*` → the fade-in of the first frame
+- `hidden` (`hidden md:block`) → `SizedBox.shrink()`; the image is not loaded while hidden
 
 ### `WSvg`
 
-Two constructors: asset path or raw SVG string.
+Two constructors: asset path or raw SVG string. `hidden` (`hidden md:block`) draws nothing and takes no room.
 
 ```dart
 const WSvg({

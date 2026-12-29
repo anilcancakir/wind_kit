@@ -197,6 +197,12 @@ WSvg(
 
 `WSvg` does not apply `animate-*` classes. To animate an SVG, wrap it in a `WindAnimationWrapper`.
 
+`hidden`, behind any prefix too, takes the widget out: no room, nothing painted and nothing announced.
+
+```dart
+WSvg(src: 'assets/logo.svg', className: 'hidden md:block w-8 h-8');
+```
+
 <a name="customizing-theme"></a>
 ## Customizing Theme
 

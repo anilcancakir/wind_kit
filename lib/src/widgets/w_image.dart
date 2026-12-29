@@ -153,6 +153,10 @@ class WImage extends StatelessWidget {
         : (style: const WindStyle(), shape: null);
     final WindStyle styles = parsed.style;
 
+    // `hidden` takes no room and loads nothing, as a hidden `WDiv` builds none
+    // of its children.
+    if (styles.isHidden) return const SizedBox.shrink();
+
     // Parse object-fit from className
     final BoxFit fit = _parseObjectFit(className);
 

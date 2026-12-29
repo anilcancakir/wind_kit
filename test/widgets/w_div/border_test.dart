@@ -181,5 +181,73 @@ void main() {
       expect(border.bottom, BorderSide.none);
       expect(border.left, BorderSide.none);
     });
+
+    group('a border that goes', () {
+      setUp(WindParser.clearCache);
+
+      Widget field(String classes, {Set<String>? states, double width = 390}) =>
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(size: Size(width, 800)),
+              child: WindTheme(
+                data: WindThemeData(),
+                child: Scaffold(
+                  body: WDiv(
+                    className: classes,
+                    states: states,
+                    child: const WInput(),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+      Border borderOf(WidgetTester tester) {
+        final BoxDecoration decoration =
+            tester
+                    .widgetList<DecoratedBox>(
+                      find.descendant(
+                        of: find.byType(WDiv),
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .first
+                    .decoration
+                as BoxDecoration;
+
+        return decoration.border! as Border;
+      }
+
+      for (final (String classes, Set<String>? states, double width) in const [
+        ('border border-gray-200 md:border-0', null, 900.0),
+        ('border border-gray-200 selected:border-0', {'selected'}, 390.0),
+      ]) {
+        testWidgets('keeps the field as "$classes" takes it away and back', (
+          tester,
+        ) async {
+          await tester.pumpWidget(field(classes));
+          expect(borderOf(tester).top.width, 1);
+          await tester.enterText(find.byType(EditableText), 'ab');
+          final State before = tester.state(find.byType(EditableText));
+
+          await tester.pumpWidget(field(classes, states: states, width: width));
+          expect(borderOf(tester).top.style, BorderStyle.none);
+          expect(tester.state(find.byType(EditableText)), same(before));
+
+          await tester.pumpWidget(field(classes));
+          expect(borderOf(tester).top.width, 1);
+          expect(tester.state(find.byType(EditableText)), same(before));
+        });
+      }
+
+      testWidgets('gives its width back to the content', (tester) async {
+        await tester.pumpWidget(field('border-4 border-0'));
+
+        expect(
+          tester.getSize(find.byType(WInput)).width,
+          tester.getSize(find.byType(WDiv)).width,
+        );
+      });
+    });
   });
 }

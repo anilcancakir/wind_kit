@@ -37,7 +37,7 @@ WSwitch(
 | `value` | `bool` | **Required** | Whether the switch is on. Drives the `checked:` state prefix. |
 | `onChanged` | `ValueChanged<bool>?` | `null` | Called with the new value when the switch is tapped. Omit or pass `null` to make the switch non-interactive. |
 | `className` | `String?` | `null` | Utility classes for the track (the outer pill). Supports `checked:`, `disabled:`, `hover:`, and `focus:` prefixes. |
-| `thumbClassName` | `String?` | `null` | Utility classes for the thumb (the circular indicator), shape and colour only. The thumb is a flex child of the track; position it with `justify-start` / `checked:justify-end` on the track `className`, not with `translate-x-*` (Wind has no transform parser, so translate is a no-op). |
+| `thumbClassName` | `String?` | `null` | Utility classes for the thumb (the circular indicator), shape and colour only. The thumb is a flex child of the track; position it with `justify-start` / `checked:justify-end` on the track `className`, not with `translate-x-*` (which moves an `absolute` child only). |
 | `disabled` | `bool` | `false` | Blocks tap and activates the `disabled:` prefix. |
 | `states` | `Set<String>?` | `null` | Extra custom states merged with built-in `checked` and `disabled`. |
 | `semanticLabel` | `String?` | `null` | Accessible label, forwarded to the inner `WAnchor`. It names the inner button node, not the outer node that carries the toggled state. A `WText` beside the switch is a visible label only, not a semantic one, so either set this or wrap the pair in `MergeSemantics` to publish one node carrying the text and the toggled state, as [WCheckbox](./w-checkbox.md#accessibility) shows. |
@@ -92,7 +92,7 @@ className: 'w-11 h-6 rounded-full px-0.5 flex items-center justify-start checked
 thumbClassName: 'w-5 h-5 rounded-full bg-white dark:bg-gray-100 shadow',
 ```
 
-Do NOT use `translate-x-*`: Wind has no transform parser, so a translate-based thumb never moves.
+Do NOT use `translate-x-*`: it moves an `absolute` child only, so a translate-based thumb never moves.
 
 ### Disabled State
 

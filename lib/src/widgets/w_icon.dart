@@ -102,6 +102,7 @@ class WIcon extends StatelessWidget {
       context,
       states: states,
     );
+    if (styles.isHidden) return const SizedBox.shrink();
 
     // Determine size: width/height > fontSize (from text-{size}) > inherited
     final double? size =

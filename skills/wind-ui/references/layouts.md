@@ -101,6 +101,20 @@ WDiv(
 );
 ```
 
+### A name with an amount that moves under it when tight
+
+```dart
+WDiv(
+  className: 'flex flex-row flex-stack-tight items-center gap-x-4 gap-y-1',
+  children: [
+    WText('Double cream', className: 'text-gray-900 dark:text-white'),
+    WText('1.5 cups, 300 g', className: 'text-gray-500 dark:text-gray-400'),
+  ],
+);
+```
+
+Exactly two children. The first fills; the second keeps its width and drops under the first, at the far end (`flex-stack-tight-start`: at the start), only when the first's longest word no longer fits. `wrap` loses the fill, and `OverflowBar` stacks as soon as the whole first line does not fit. On one line a child's `self-*` works as in `flex-row` (`self-center` takes a bounded row to its maximum height); stacked, the two are laid out as in a `flex-col`: a list or a scroll view that needs a bound brings its own height (`h-40`).
+
 ### Responsive grid 1 → 2 → 3 columns
 
 ```dart
@@ -329,6 +343,21 @@ WDiv(
 ```
 
 Negative offsets work (`-top-2`, `-inset-1`). Percentage offsets work as in CSS: `top-[50%]` / `bottom-` of the `relative` box's height, `left-[50%]` / `right-` of its width, measured on the stack's laid-out size. An axis with no offset, pixel or percentage, follows the box's `place-items-*` (top-start without one).
+
+A label centred under a mark at a share of the width:
+
+```dart
+WDiv(
+  className: 'relative w-full h-6',
+  children: [
+    WDiv(
+      className: 'absolute -translate-x-1/2 keep-inside',
+      leftFraction: now / goal, // computed, so not a class
+      child: WText('now', className: 'text-gray-600 dark:text-gray-300'),
+    ),
+  ],
+);
+```
 
 Copy over a scrim, with the copy sizing the box: an in-flow child is painted under its `absolute` siblings unless it is `relative` (then list order counts) or has a `z-*`.
 

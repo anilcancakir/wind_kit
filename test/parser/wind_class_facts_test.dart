@@ -233,6 +233,14 @@ void main() {
     }
   });
 
+  test('the classes that decide no wrapper', () {
+    expect(
+      of('hidden md:flex w-24 md:flex-1 basis-1/4 bg-white p-2').unshaped,
+      'bg-white p-2',
+    );
+    expect(of('flex-1 w-full absolute').unshaped, isEmpty);
+  });
+
   test('reads the percentages, the screen size and absolute', () {
     expect(of('md:p-[5%]').hasPercentPadding, isTrue);
     expect(of('p-[5px]').hasPercentPadding, isFalse);

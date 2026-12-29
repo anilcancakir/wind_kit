@@ -11,8 +11,12 @@ class WindInputFlexScope extends InheritedWidget {
   const WindInputFlexScope({
     super.key,
     required this.shrinks,
+    required this.input,
     required super.child,
   });
+
+  /// The input this scope is about, which [child] is or holds.
+  final Widget input;
 
   /// Whether the input takes a loose share while its own flex class is off: the
   /// row shrinks its children now, or a `WCodeInput` fills it with `w-full`.
@@ -20,13 +24,13 @@ class WindInputFlexScope extends InheritedWidget {
   /// holds its `Flexible` then, with a zero flex.
   final bool shrinks;
 
-  /// The [shrinks] of the scope whose child is [input] itself, not an ancestor
+  /// The [shrinks] of the scope about [input] itself, not one about an ancestor
   /// of it, or null without one.
   static bool? shrinksOf(BuildContext context, Widget input) {
     final WindInputFlexScope? scope = context
         .dependOnInheritedWidgetOfExactType<WindInputFlexScope>();
 
-    return identical(scope?.child, input) ? scope?.shrinks : null;
+    return identical(scope?.input, input) ? scope?.shrinks : null;
   }
 
   /// A new [child] rebuilds anyway.

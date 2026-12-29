@@ -105,6 +105,7 @@ class WSvg extends StatelessWidget {
         : (style: const WindStyle(), shape: null);
     final WindStyle styles = parsed.style;
     final WindStateShape? shape = parsed.shape;
+    if (styles.isHidden) return const SizedBox.shrink();
 
     // Determine size: width/height > fontSize (from text-{size}) > inherited
     final double? size =

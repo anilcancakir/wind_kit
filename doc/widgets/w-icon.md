@@ -166,6 +166,12 @@ WIcon(Icons.notifications, className: 'text-amber-500 animate-pulse')
 | Animation | `animate-spin`, `animate-pulse`, `animate-bounce`, `animate-ping` |
 | Transitions | `duration-{ms}`, `ease-{curve}` |
 
+`hidden`, behind any prefix too, takes the widget out: no room, nothing painted and nothing announced.
+
+```dart
+WIcon(Icons.menu_outlined, className: 'md:hidden');
+```
+
 <a name="customizing-theme"></a>
 ## Customizing Theme
 

@@ -43,6 +43,16 @@ enum WindSelfPlacement {
   final double offset;
 }
 
+/// Where the second child of a `flex-stack-tight` row stands once it has moved
+/// under the first.
+enum WindTightStack {
+  /// At the far end of the row: `flex-stack-tight`.
+  end,
+
+  /// At the start of the row: `flex-stack-tight-start`.
+  start,
+}
+
 /// **The Immutable Style Object**
 ///
 /// `WindStyle` represents a resolved set of style properties derived from
@@ -183,6 +193,9 @@ class WindStyle {
   /// Whether the flex main axis should be mirrored (flex-row-reverse /
   /// flex-col-reverse). Applied by the parent at layout time.
   final bool flexReverse;
+
+  /// The `flex-stack-tight` class of a two-child row, or null without one.
+  final WindTightStack? tightStack;
 
   /// Text color e.g., text-red-500
   final Color? color;
@@ -379,6 +392,16 @@ class WindStyle {
   /// Left offset as a fraction of the `relative` box's width.
   final double? positionLeftFraction;
 
+  /// How far an `absolute` box is moved right, as a fraction of its own width:
+  /// `-translate-x-1/2` is -0.5.
+  final double? translateXFraction;
+
+  /// How far an `absolute` box is moved down, as a fraction of its own height.
+  final double? translateYFraction;
+
+  /// `keep-inside`: an `absolute` box never leaves its `relative` parent.
+  final bool keepInside;
+
   const WindStyle({
     this.isHidden = false,
     this.displayType = WindDisplayType.block,
@@ -413,6 +436,7 @@ class WindStyle {
     this.gridColSpan,
     this.order,
     this.flexReverse = false,
+    this.tightStack,
     this.color,
     this.fontSize,
     this.fontWeight,
@@ -468,6 +492,9 @@ class WindStyle {
     this.positionRightFraction,
     this.positionBottomFraction,
     this.positionLeftFraction,
+    this.translateXFraction,
+    this.translateYFraction,
+    this.keepInside = false,
   });
 
   /// Copies this style; a null argument keeps the current value.
@@ -510,6 +537,7 @@ class WindStyle {
     int? gridColSpan,
     int? order,
     bool? flexReverse,
+    WindTightStack? tightStack,
     Color? color,
     double? fontSize,
     FontWeight? fontWeight,
@@ -565,6 +593,9 @@ class WindStyle {
     double? positionRightFraction,
     double? positionBottomFraction,
     double? positionLeftFraction,
+    double? translateXFraction,
+    double? translateYFraction,
+    bool? keepInside,
   }) {
     final bool replacesWidth = width != null || widthFactor != null;
     final bool replacesHeight = height != null || heightFactor != null;
@@ -629,6 +660,7 @@ class WindStyle {
       gridColSpan: gridColSpan ?? this.gridColSpan,
       order: order ?? this.order,
       flexReverse: flexReverse ?? this.flexReverse,
+      tightStack: tightStack ?? this.tightStack,
       color: color ?? this.color,
       fontSize: fontSize ?? this.fontSize,
       fontWeight: fontWeight ?? this.fontWeight,
@@ -697,6 +729,9 @@ class WindStyle {
       positionLeftFraction: replacesLeft
           ? positionLeftFraction
           : this.positionLeftFraction,
+      translateXFraction: translateXFraction ?? this.translateXFraction,
+      translateYFraction: translateYFraction ?? this.translateYFraction,
+      keepInside: keepInside ?? this.keepInside,
     );
   }
 
@@ -753,6 +788,7 @@ class WindStyle {
           gridColSpan == other.gridColSpan &&
           order == other.order &&
           flexReverse == other.flexReverse &&
+          tightStack == other.tightStack &&
           color == other.color &&
           fontSize == other.fontSize &&
           fontWeight == other.fontWeight &&
@@ -807,7 +843,10 @@ class WindStyle {
           positionTopFraction == other.positionTopFraction &&
           positionRightFraction == other.positionRightFraction &&
           positionBottomFraction == other.positionBottomFraction &&
-          positionLeftFraction == other.positionLeftFraction;
+          positionLeftFraction == other.positionLeftFraction &&
+          translateXFraction == other.translateXFraction &&
+          translateYFraction == other.translateYFraction &&
+          keepInside == other.keepInside;
 
   @override
   int get hashCode =>
@@ -844,6 +883,7 @@ class WindStyle {
       gridColSpan.hashCode ^
       order.hashCode ^
       flexReverse.hashCode ^
+      tightStack.hashCode ^
       color.hashCode ^
       fontSize.hashCode ^
       fontWeight.hashCode ^
@@ -900,7 +940,10 @@ class WindStyle {
       positionTopFraction.hashCode ^
       positionRightFraction.hashCode ^
       positionBottomFraction.hashCode ^
-      positionLeftFraction.hashCode;
+      positionLeftFraction.hashCode ^
+      translateXFraction.hashCode ^
+      translateYFraction.hashCode ^
+      keepInside.hashCode;
 
   /// Calculates the effective line height as a multiplier for TextStyle.height.
   ///
@@ -1085,6 +1128,7 @@ class WindStyle {
         'gridColSpan: $gridColSpan, '
         'order: $order, '
         'flexReverse: $flexReverse, '
+        'tightStack: $tightStack, '
         'color: $color, '
         'fontSize: $fontSize, '
         'fontWeight: $fontWeight, '
@@ -1139,7 +1183,10 @@ class WindStyle {
         'positionTopFraction: $positionTopFraction, '
         'positionRightFraction: $positionRightFraction, '
         'positionBottomFraction: $positionBottomFraction, '
-        'positionLeftFraction: $positionLeftFraction'
+        'positionLeftFraction: $positionLeftFraction, '
+        'translateXFraction: $translateXFraction, '
+        'translateYFraction: $translateYFraction, '
+        'keepInside: $keepInside'
         '}';
   }
 }

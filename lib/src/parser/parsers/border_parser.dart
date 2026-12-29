@@ -290,10 +290,15 @@ class BorderParser implements WindParserInterface {
       );
     }
 
-    // Uniform border - including border-0 case (width == 0)
+    // Uniform border. `border-0` draws none: Flutter paints a solid side of
+    // width 0 as a hairline. The colour stays for a transition to fade from.
     if (width != null) {
       return _withPattern(
-        Border.all(width: width, color: defaultColor, style: style),
+        Border.all(
+          width: width,
+          color: defaultColor,
+          style: width > 0 ? style : BorderStyle.none,
+        ),
         pattern,
       );
     }

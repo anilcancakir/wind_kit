@@ -70,13 +70,50 @@ void main() {
         expect(border.top.width, 4.0);
       });
 
+      test('border-0 takes away the border a class before it set', () {
+        for (final List<String> classes in const [
+          ['border', 'border-gray-200', 'border-0'],
+          ['border-2', 'border-[0px]'],
+          ['border-dashed', 'border-0'],
+          ['border', 'border-dotted', 'border-0'],
+        ]) {
+          final BoxBorder border = parser
+              .parse(const WindStyle(), classes, context)
+              .decoration!
+              .border!;
+
+          expect(border.top.style, BorderStyle.none, reason: '$classes');
+          expect(border.bottom.style, BorderStyle.none, reason: '$classes');
+        }
+      });
+
+      test('a width after border-0 draws again', () {
+        final border =
+            parser
+                    .parse(const WindStyle(), ['border-0', 'border-2'], context)
+                    .decoration!
+                    .border!
+                as Border;
+
+        expect(border.top.width, 2);
+        expect(border.top.style, BorderStyle.solid);
+      });
+
       test('parses border-0 (zero width border)', () {
         final result = parser.parse(const WindStyle(), ['border-0'], context);
 
-        // border-0 should result in a border with width 0
-        expect(result.decoration?.border, isNotNull);
         final border = result.decoration!.border as Border;
         expect(border.top.width, 0.0);
+        for (final BorderSide side in [
+          border.top,
+          border.right,
+          border.bottom,
+          border.left,
+        ]) {
+          // A solid side of width 0 is painted as a hairline.
+          expect(side.style, BorderStyle.none);
+        }
+        expect(result.decoration?.border, isNotNull);
       });
     });
 

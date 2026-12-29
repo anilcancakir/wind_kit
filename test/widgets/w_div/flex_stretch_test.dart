@@ -256,7 +256,7 @@ void main() {
       // SizedBox(width: infinity). A stretch wrap would break the Expanded.
       final column = tester.widget<Column>(find.byType(Column));
       expect(
-        column.children.whereType<WDiv>().length,
+        column.children.whereType<KeyedSubtree>().length,
         1,
         reason: 'flex-1 child stays a direct Column child (no stretch wrap)',
       );

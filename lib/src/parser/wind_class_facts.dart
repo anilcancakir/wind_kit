@@ -167,6 +167,43 @@ class WindClassFacts {
   /// Whether a percentage offset is present, under any prefix.
   late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
 
+  /// The classes a flex that stretches or shrinks its children picks their
+  /// wrapper by, under any prefix, in the order written.
+  late final String flexShape = _tokensMatching(_flexShapeClass);
+
+  /// The same for the classes every flex picks a wrapper by.
+  late final String sizeShape = _tokensMatching(_sizeShapeClass);
+
+  /// The classes of a child that decide no wrapper: two that agree in these
+  /// differ, at most, in what the flex wraps them by.
+  late final String unshaped = classTokens(_className)
+      .where(
+        (String token) =>
+            !_flexShapeClass.hasMatch(token) &&
+            !_sizeShapeClass.hasMatch(token) &&
+            !_widthClass.hasMatch(token) &&
+            !_displayClass.hasMatch(token),
+      )
+      .join(' ');
+
+  static final RegExp _displayClass = RegExp(
+    r'(?:^|:)(?:hidden|flex|block|grid|wrap)$',
+  );
+
+  static final RegExp _widthClass = RegExp(r'(?:^|:)(?:w|size|min-w|max-w)-');
+
+  String _tokensMatching(RegExp pattern) =>
+      classTokens(_className).where(pattern.hasMatch).join(' ');
+
+  static final RegExp _flexShapeClass = RegExp(
+    r'(?:^|:)(?:flex(?:-(?!row|col|wrap|stack)[a-z0-9-]+)?|grow(?:-0)?|shrink(?:-0)?|absolute)$',
+  );
+
+  static final RegExp _sizeShapeClass = RegExp(r'(?:^|:)(?:w-full|basis-.+)$');
+
+  /// Whether a `translate-*` or `keep-inside` is present, under any prefix.
+  late final bool hasPlacement = PositionParser.hasPlacementToken(_className);
+
   /// Whether `relative` or a `z-*` is present, under any prefix.
   late final bool setsPaintOrder =
       (_className.contains('relative') || _className.contains('z-')) &&

@@ -128,7 +128,7 @@ When a className inherited from a web project includes any of these, expect sile
 ### Transforms (absent except the uniform `scale-N` / `scale-[0.97]`)
 - `scale-x-*` / `scale-y-*`
 - `rotate-N` / `rotate-x-*` / `rotate-y-*` / `rotate-z-*`
-- `translate-x-*` / `translate-y-*` / `translate-z-*`
+- `translate-z-*`, and `translate-x-*` / `translate-y-*` with a length; the fraction forms move an `absolute` child only (section 4)
 - `skew-x-*` / `skew-y-*`
 - `origin-*`
 - `transform-gpu` / `transform-none`
@@ -155,6 +155,12 @@ When a className inherited from a web project includes any of these, expect sile
 ## 4. Tokens that Wind has, Tailwind does not
 
 Wind adds a small set of tokens for Flutter-specific scenarios.
+
+### Keeping an absolute child inside
+`keep-inside` holds an `absolute` child within its `relative` parent, where CSS needs `clamp()`. `absolute left-[95%] -translate-x-1/2 keep-inside`
+
+### Tight row
+`flex-stack-tight` and `flex-stack-tight-start`, on a two-child `flex-row`: the second child moves under the first only when the first would get less than its longest word. CSS says it as `flex-wrap` with `flex: 1; min-width: min-content` on the first child; here `wrap` cannot fill a child, so the row has a class of its own. `flex flex-row flex-stack-tight gap-x-4 gap-y-1`
 
 ### Platform prefixes (Flutter targets multiple platforms)
 - `ios:` / `android:` / `macos:` / `windows:` / `linux:` (specific platform)
@@ -259,8 +265,8 @@ backdrop-blur-* /      → same names (other backdrop-* drop)
   backdrop-saturate-*
 grayscale / -0         → same name on WDiv, WButton, WImage, WSvg (grayscale-50 → grayscale-[0.5])
 scale-N                → same name on WDiv and WButton (no scale-x-* / scale-y-*)
-rotate-* /             → drop (use Transform.rotate / Transform.translate)
-  translate-* / skew-*
+rotate-* / skew-*      → drop (use Transform.rotate / Transform.translate)
+translate-x-1/2 etc.   → same name on an absolute child; a length or an in-flow box drops
 divide-x-* / divide-y-*→ drop (add explicit borders on children)
 text-7xl / -8xl / -9xl → cap at text-6xl
 flex-wrap              → wrap

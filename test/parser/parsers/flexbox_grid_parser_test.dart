@@ -656,6 +656,21 @@ void main() {
       });
     });
 
+    group('tight row', () {
+      test('parses where the stacked child stands, the last class winning', () {
+        WindTightStack? of(List<String> classes) =>
+            parser.parse(WindStyle(), classes, context).tightStack;
+
+        expect(of(['flex-stack-tight']), WindTightStack.end);
+        expect(of(['flex-stack-tight-start']), WindTightStack.start);
+        expect(
+          of(['flex-stack-tight-start', 'flex-stack-tight']),
+          WindTightStack.end,
+        );
+        expect(of(['flex']), isNull);
+      });
+    });
+
     group('unknown theme gap tokens', () {
       test('drops gap-<unknown-token> silently instead of throwing', () {
         final classes = ['gap-blue', 'gap-x-primary', 'gap-y-foo'];

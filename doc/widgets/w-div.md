@@ -67,6 +67,8 @@ const WDiv({
   Color? backgroundColor,
   String? semanticLabel,
   bool excludeSemantics = false,
+  double? leftFraction,
+  double? topFraction,
 })
 ```
 
@@ -84,6 +86,8 @@ const WDiv({
 | `backgroundColor` | `Color?` | `null` | Inline background colour for runtime-dynamic values. Overrides any `bg-*` / `dark:bg-*` from `className`. See [Runtime-Dynamic Colors](#runtime-dynamic-colors). |
 | `semanticLabel` | `String?` | `null` | The text a screen reader speaks for this container instead of what its descendants announce. Publishes one node with no button role. Cannot be combined with `excludeSemantics`. See [Accessibility](#accessibility). |
 | `excludeSemantics` | `bool` | `false` | Drops the descendants from the semantics tree and announces nothing, for purely decorative content. Cannot be combined with `semanticLabel`. See [Accessibility](#accessibility). |
+| `leftFraction` | `double?` | `null` | Where an `absolute` box stands across its `relative` parent: `0.15` is `left-[15%]`, and it wins over a `left-*` class. For values computed at run time. See [Centring on a Point](../layout/positioning.md#centring-on-a-point). |
+| `topFraction` | `double?` | `null` | The same down the parent's height, winning over a `top-*` class. |
 
 <a name="runtime-dynamic-colors"></a>
 ## Runtime-Dynamic Colors

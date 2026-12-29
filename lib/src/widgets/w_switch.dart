@@ -16,8 +16,8 @@ import 'wind_flex_child.dart';
 /// context, mirroring how `WCheckbox` and `WButton` push framework states via
 /// their active-states sets. The thumb is a flex child of the track, so the
 /// caller moves it with `justify-start` -> `checked:justify-end` on the track
-/// className. Do NOT use `translate-x-*`: Wind has no transform parser, so a
-/// translate-based thumb never moves.
+/// className. Do NOT use `translate-x-*`: it moves an `absolute` child only, so
+/// a translate-based thumb never moves.
 ///
 /// ### Supported Features:
 /// - **Checked State:** `checked:bg-blue-600`, `checked:border-transparent`
@@ -67,7 +67,7 @@ class WSwitch extends StatelessWidget {
   ///
   /// The thumb's POSITION is owned by the track's `justify-*` (it is a flex
   /// child); this className supplies only its shape and color. Do not use
-  /// `translate-x-*` (Wind has no transform parser, so it is a no-op).
+  /// `translate-x-*` (it moves an `absolute` child only).
   ///
   /// Example: `'w-5 h-5 rounded-full bg-white shadow'`
   final String? thumbClassName;

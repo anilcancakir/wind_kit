@@ -17,6 +17,7 @@ Utilities for controlling flex containers, direction, alignment, wrapping, and s
 - [Flex, Grow & Shrink](#flex-grow--shrink)
 - [Gap & Spacing](#gap--spacing)
 - [Overlapping Children](#overlapping-children)
+- [Tight Rows](#tight-rows)
 - [Responsive Design](#responsive-design)
 - [Arbitrary Values](#arbitrary-values)
 - [Customizing Theme](#customizing-theme)
@@ -70,6 +71,7 @@ WDiv(
 | `items-{alignment}` | `align-items: ...` | `CrossAxisAlignment` |
 | `gap-{n}` | `gap: {n}` | `Flex.spacing` (render layer, no widget); a `SizedBox` spacer under `justify-around` / `justify-evenly` only |
 | `flex-1` | `flex: 1` | `Expanded()` |
+| `flex-stack-tight` | a wrapping row whose first item has `flex: 1; min-width: min-content` | A two-child row that stacks only when tight |
 | `shrink-0` | `flex-shrink: 0` | No wrapper: preserves intrinsic size |
 
 <a name="flex-direction"></a>
@@ -462,11 +464,38 @@ WDiv(
 
 - The flex is as long as its children less the overlaps, so `justify-*`, a parent that shrinks to it and a sibling after it are right. A tap in an overlap goes to the child on top.
 - A right to left row mirrors. `flex-row-reverse` and `order-*` overlap in the order drawn, the later child in that order on top.
-- A `hidden` `WDiv`, `WText`, `WCard`, `WBadge` or `WSpacer` takes no overlap, under a `WAnchor` too. A `WSpacer` with its size class before `hidden` (`w-4 hidden`) keeps that size, and so takes one. Any other child that hides what it draws, a widget of your own included, still takes one.
+- A `hidden` `WDiv`, `WText`, `WCard`, `WBadge`, `WImage`, `WIcon`, `WSvg` or `WSpacer` takes no overlap, under a `WAnchor` too. Any other child that hides what it draws, a widget of your own included, still takes one.
 - Keep the class in the string and switch it with a prefix (`md:-space-x-2`, `selected:-space-x-2`). Adding it to the string or taking it out at runtime changes the widget that lays the children out, and they lose their `State`.
 - A block `WDiv` overlaps under `-space-y-*` as a `flex-col` does.
 - `wrap` and `grid` take no negative spacing: the class is ignored there, with a hint in debug builds.
 - There is no `-gap-*`, as in Tailwind.
+
+<a name="tight-rows"></a>
+## Tight Rows
+
+`flex-stack-tight` on a two-child `flex-row` lets the first child fill what the second leaves. Once that would be less than the first child's narrowest width (its longest word), the second moves under it and each has the full width.
+
+```dart
+WDiv(
+  className: 'flex flex-row flex-stack-tight items-center gap-x-4 gap-y-1',
+  children: [
+    WText('Double cream', className: 'text-gray-900 dark:text-white'),
+    WText('1.5 cups, 300 g', className: 'text-gray-500 dark:text-gray-400'),
+  ],
+)
+```
+
+- The second child keeps its widest width, and the first wraps beside it for as long as its longest word fits.
+- `gap-x-*` is the room on one line, `gap-y-*` the room once stacked. A negative space class counts as no gap.
+- The stacked second child stands at the far end. `flex-stack-tight-start` puts it at the start instead, and `md:flex-stack-tight` puts it back.
+- `items-*` places the two on one line. `items-stretch` takes a bounded height, as a row does, and else the height of the taller child.
+- `justify-*`, `axis-min` and a child's `flex-*` or `basis-*` class change nothing: the first child always fills.
+- While the two share a line, a child's `self-*` class works as in a `flex-row`: `self-start`, `self-center` and `self-end` take a bounded row to its maximum height.
+- Stacked, the two are laid out as in a `flex-col`: a list or a scroll view that needs a bound brings its own height (`h-40`).
+- It works right to left, with `flex-row-reverse`, in a scroll view and under `IntrinsicHeight`. Where the width is unbounded the two stay on one line.
+- Both children keep their `State` when the row changes between one line and two.
+- Both children are asked for their intrinsic widths, so neither can hold a `grid` or a percentage padding, which are built with a `LayoutBuilder`.
+- With any other number of children it says so in debug builds and lays out as a plain row. A `flex-col` ignores it.
 
 <a name="responsive-design"></a>
 ## Responsive Design

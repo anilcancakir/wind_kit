@@ -42,6 +42,27 @@ void main() {
       context = createTestContext();
     });
 
+    group('translate and keep-inside', () {
+      test('parses a fraction of the box, the last class winning', () {
+        final styles = parser.parse(WindStyle(), [
+          '-translate-x-full',
+          '-translate-x-1/2',
+          'translate-y-[25%]',
+          'keep-inside',
+        ], context);
+
+        expect(styles.translateXFraction, -0.5);
+        expect(styles.translateYFraction, 0.25);
+        expect(styles.keepInside, isTrue);
+      });
+
+      test('claims no length or unknown value', () {
+        expect(parser.canParse('translate-x-4'), isFalse);
+        expect(parser.canParse('-translate-y-[2px]'), isFalse);
+        expect(parser.canParse('translate-x-1/0'), isFalse);
+      });
+    });
+
     group('canParse', () {
       test('returns true for position type tokens', () {
         expect(parser.canParse('relative'), isTrue);

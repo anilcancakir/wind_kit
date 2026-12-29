@@ -964,12 +964,20 @@ class WDiv extends StatelessWidget {
     // Every wrapper below goes around a child that keeps its element, whatever
     // comes and goes around it.
     return WindKeptChildren(
-      // What picks the wrapper around a child: in a column a width does too.
+      // What picks the wrapper around a child. A flex that neither stretches
+      // nor shrinks its children wraps none for their flex or width classes.
       shapeOf: (Widget child) {
         final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
-        final bool setsWidth = isColumn && (facts?.setsCrossWidth ?? false);
+        if (facts == null) return '';
 
-        return '${facts?.flexShape ?? ''}|$setsWidth';
+        final bool mayWrap = isColumn
+            ? styles.crossAxisAlignment == null ||
+                  styles.crossAxisAlignment == CrossAxisAlignment.stretch
+            : hasOverflowClip || _namesSpread(context);
+        if (!mayWrap) return facts.sizeShape;
+        final bool setsWidth = isColumn && facts.setsCrossWidth;
+
+        return '${facts.sizeShape}|${facts.flexShape}|$setsWidth';
       },
       children: gappedChildren,
       builder: (BuildContext context, WindKept kept) {

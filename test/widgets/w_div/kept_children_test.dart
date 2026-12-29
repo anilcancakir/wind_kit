@@ -373,6 +373,8 @@ void main() {
   WDiv box(String classes, {Key? key}) =>
       WDiv(key: key, className: classes, child: const WInput());
   const Widget logo = WDiv(className: 'w-10 h-10 bg-blue-500');
+  WDiv banner(String classes) =>
+      WDiv(className: classes, child: const WText('error'));
   final Widget first = box('p-2', key: const ValueKey('first'));
   final Map<String, (List<Widget>, List<Widget>, List<String>)> moves = {
     'a row is appended before the marked last one': (
@@ -430,16 +432,48 @@ void main() {
       [box('p-2'), box('p-2'), first],
       ['f1', 'f2', 'f0'],
     ),
+    'the last row and the banner above it go at once': (
+      [banner('p-2'), box('p-2'), box('p-2')],
+      [banner('hidden'), box('p-2')],
+      ['f0'],
+    ),
+    'a row and the banner above it come at once': (
+      [banner('hidden'), box('p-2')],
+      [banner('p-2'), box('p-2'), box('p-2')],
+      ['f0', ''],
+    ),
+    'a plain row gains a field as an earlier one stops growing': (
+      [box('flex-1'), box('w-24')],
+      [box('w-24'), box('w-24'), box('w-24')],
+      ['', 'f1', ''],
+    ),
+    'a plain row loses a field as an earlier one starts to grow': (
+      [box('w-24'), box('w-24'), box('w-24')],
+      [box('flex-1'), box('w-24')],
+      ['', 'f1'],
+    ),
+    'a start-aligned column loses a row as its banner gets a width': (
+      [banner('p-2'), box('w-24 p-2'), box('w-24 p-2')],
+      [banner('w-24 p-2'), box('w-24 p-2')],
+      ['f0'],
+    ),
+  };
+  const Map<String, String> parents = {
+    'a plain row gains a field as an earlier one stops growing': 'flex-row',
+    'a plain row loses a field as an earlier one starts to grow': 'flex-row',
+    'a start-aligned column loses a row as its banner gets a width':
+        'flex-col items-start',
   };
   for (final MapEntry(key: name, value: move) in moves.entries) {
     testWidgets('keeps each text in place when $name', (tester) async {
       final (List<Widget> from, List<Widget> to, List<String> expected) = move;
-      await tester.pumpWidget(wrap(flex('flex-col', from)));
+      final String parent = parents[name] ?? 'flex-col';
+      await tester.pumpWidget(wrap(flex(parent, from)));
       final int fields = find.byType(EditableText).evaluate().length;
       for (int i = 0; i < fields; i++) {
         await tester.enterText(find.byType(EditableText).at(i), 'f$i');
       }
-      await tester.pumpWidget(wrap(flex('flex-col', to)));
+      await tester.pumpWidget(wrap(flex(parent, to)));
 
       expect([
         for (final EditableText field in tester.widgetList<EditableText>(

@@ -489,7 +489,8 @@ WDiv(
 - `gap-x-*` is the room on one line, `gap-y-*` the room once stacked. A negative space class counts as no gap.
 - The stacked second child stands at the far end. `flex-stack-tight-start` puts it at the start instead, and `md:flex-stack-tight` puts it back.
 - `items-*` places the two on one line. `items-stretch` takes a bounded height, as a row does, and else the height of the taller child.
-- `justify-*`, `axis-min` and a child's `flex-*`, `basis-*` or `self-*` class change nothing: the first child always fills.
+- `justify-*`, `axis-min` and a child's `flex-*` or `basis-*` class change nothing: the first child always fills.
+- A child's `self-*` class works as in a `flex-row`: `self-center` and `self-end` take the row to its maximum height.
 - It works right to left, with `flex-row-reverse`, in a scroll view and under `IntrinsicHeight`. Where the width is unbounded the two stay on one line.
 - Both children keep their `State` when the row changes between one line and two.
 - Both children are asked for their intrinsic widths, so neither can hold a `grid` or a percentage padding, which are built with a `LayoutBuilder`.

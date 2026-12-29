@@ -550,6 +550,27 @@ void main() {
       });
     }
 
+    testWidgets('keeps the gaps of a plain row where it spreads', (
+      tester,
+    ) async {
+      Future<List<double>> lefts(String classes) async {
+        await pumpIn(
+          tester,
+          300,
+          WDiv(
+            className: 'flex flex-row justify-evenly gap-x-4 $classes',
+            children: [for (int i = 0; i < 3; i++) box(Key('$i'), 40, 20)],
+          ),
+        );
+
+        return [for (int i = 0; i < 3; i++) rectOf(tester, Key('$i')).left];
+      }
+
+      final List<double> plain = await lefts('');
+
+      expect(await lefts('flex-stack-tight'), plain);
+    });
+
     testWidgets('says so for a single child', (tester) async {
       final List<String> printed = [];
       final previous = debugPrint;

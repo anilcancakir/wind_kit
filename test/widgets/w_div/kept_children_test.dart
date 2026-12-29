@@ -602,6 +602,103 @@ void main() {
     );
   });
 
+  // Every child of these rows sits in a wrapper, or in a slot of its own, so
+  // the flex finds the field behind a sibling of another type.
+  for (final String row in const ['overflow-hidden gap-2', 'justify-between']) {
+    for (final (String name, Widget field) in const [
+      ('an input', WInput()),
+      ('a boxed native field', SizedBox(width: 160, child: TextField())),
+    ]) {
+      testWidgets('$name keeps its text when a search row opens, in "$row"', (
+        tester,
+      ) async {
+        const Widget icon = WIcon(Icons.search);
+        await expectKept(
+          tester,
+          wrap(flex('flex-row $row', [field, icon])),
+          wrap(
+            flex('flex-row $row', [
+              icon,
+              field,
+              const WButton(child: WText('Cancel')),
+            ]),
+          ),
+        );
+      });
+    }
+  }
+
+  // The children around a password changed with it: what was typed into it
+  // shows in no field of the step that follows.
+  const Widget secret = WInput(type: InputType.password);
+  const Widget next = WButton(child: WText('go'));
+  final Map<String, (String, List<Widget>, List<Widget>)> steps = {
+    'a column whose text and button take classes': (
+      'flex-col',
+      const [WText('step'), secret, next],
+      const [
+        WText('step', className: 'text-center'),
+        WInput(),
+        WButton(className: 'w-20', child: WText('go')),
+      ],
+    ),
+    'a row beside a child that grows': (
+      'flex-row justify-between',
+      const [WText('step', className: 'flex-1'), secret, next],
+      const [WIcon(Icons.lock), WInput(), WText('step')],
+    ),
+  };
+  for (final double width in const [390, 900]) {
+    for (final MapEntry(key: name, value: step) in steps.entries) {
+      testWidgets('a typed password shows in no field of $name, at $width', (
+        tester,
+      ) async {
+        addTearDown(tester.view.reset);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 800);
+        final (String parent, List<Widget> from, List<Widget> to) = step;
+        await tester.pumpWidget(wrap(flex(parent, from)));
+        tester.takeException();
+        await tester.enterText(find.byType(EditableText), 'secret');
+        await tester.pumpWidget(wrap(flex(parent, to)));
+        tester.takeException();
+
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          isEmpty,
+        );
+      });
+    }
+  }
+
+  // Two fields that trade places differ in more than their wrapper classes, so
+  // neither takes what was typed into the other.
+  testWidgets('a field that moved is not taken for a rewrapped one', (
+    tester,
+  ) async {
+    const Widget narrow = WInput(className: 'w-12');
+    const Widget based = WInput(className: 'w-full bg-white');
+    await tester.pumpWidget(
+      wrap(flex('flex-row justify-between', const [narrow, based])),
+    );
+    await tester.enterText(find.byType(EditableText).first, 'f0');
+    await tester.enterText(find.byType(EditableText).last, 'f1');
+    await tester.pumpWidget(
+      wrap(flex('flex-row justify-between', const [based, narrow])),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .map((EditableText field) => field.controller.text),
+      everyElement(isEmpty),
+    );
+  });
+
   testWidgets('a widget of the app that flexes itself can start to shrink', (
     tester,
   ) async {

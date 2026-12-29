@@ -20,14 +20,20 @@ import '../utils/wind_helpers.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_anchor.dart';
+import 'w_badge.dart';
 import 'w_button.dart';
+import 'w_card.dart';
+import 'w_checkbox.dart';
 import 'w_code_input.dart';
 import 'w_icon.dart';
 import 'w_image.dart';
 import 'w_input.dart';
+import 'w_radio.dart';
 import 'w_spacer.dart';
 import 'w_svg.dart';
+import 'w_switch.dart';
 import 'w_text.dart';
+import 'w_wheel_picker.dart';
 import 'wind_animation_wrapper.dart';
 import 'wind_backdrop_filter.dart';
 import 'wind_equal_height_row.dart';
@@ -41,6 +47,10 @@ import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
 import 'wind_tight_row.dart';
+
+/// A child of a flex before it is built: [slot] is what a flex of wrappers alone
+/// would match it by, the type of the outermost widget, and [build] the widget.
+typedef _Placed = ({Object slot, Widget Function() build});
 
 /// **The Fundamental Building Block of Wind**
 ///
@@ -914,8 +924,8 @@ class WDiv extends StatelessWidget {
     final bool mayOverlap = _mayOverlap(styles, context);
     final bool renderLayerGap =
         mayOverlap ||
-        // `flex-stack-tight` counts the children, and a gap box is one more.
-        _stacksWhenTight(styles) ||
+        // The tight row counts its two children, and a gap box is one more.
+        _stacksWhenTight(styles) && orderedChildren.length == 2 ||
         gapOnMainAxis > 0 && _gapGoesToRenderLayer(styles.mainAxisAlignment);
     // No `children.isEmpty` guard, unlike `_buildGappedChildren`: that helper
     // needs one because it would build a spacer list from nothing, while
@@ -969,6 +979,8 @@ class WDiv extends StatelessWidget {
     return WindKeptChildren(
       // What picks the wrapper around a child. A flex that neither stretches
       // nor shrinks its children wraps none for their flex or width classes.
+      restOf: (Widget child) =>
+          _factsOf(_claimClassName(child), context)?.unshaped ?? '',
       shapeOf: (Widget child) {
         final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
         if (facts == null) return '';
@@ -982,15 +994,6 @@ class WDiv extends StatelessWidget {
 
         return '${facts.sizeShape}|${facts.flexShape}|$setsWidth';
       },
-      pairsMiddle:
-          !isColumn &&
-          !isMainAxisScrollable &&
-          (hasOverflowClip ||
-              (needsSpaceDistribution || _namesSpread(context)) &&
-                  !gappedChildren.any(
-                    (Widget child) =>
-                        _claimsGrowShare(child, context, readsText: false),
-                  )),
       children: gappedChildren,
       builder: (BuildContext context, WindKept kept) {
         // `basis-*` resolves a fraction/fixed size against the flex's own
@@ -1012,21 +1015,20 @@ class WDiv extends StatelessWidget {
             !sizesItsChildren && _anyChildHasBasis(gappedChildren, context)
             ? WindMainExtentPort()
             : null;
-        List<Widget> basisChildren = gappedChildren;
-        if (port != null) {
-          basisChildren = _applyMainAxisBasis(
-            gappedChildren,
-            kept,
-            context,
-            isColumn: isColumn,
-            port: port,
-          );
-        }
+        final List<_Placed?> boxes = port == null
+            ? List<_Placed?>.filled(gappedChildren.length, null)
+            : _applyMainAxisBasis(
+                gappedChildren,
+                kept,
+                context,
+                isColumn: isColumn,
+                port: port,
+              );
         final Widget flex = _composeFlex(
           styles: styles,
           isColumn: isColumn,
           unsizedChildren: gappedChildren,
-          basisChildren: basisChildren,
+          boxes: boxes,
           kept: kept,
           flexSpacing: flexSpacing,
           overlap: overlap,
@@ -1070,17 +1072,17 @@ class WDiv extends StatelessWidget {
     };
   }
 
-  /// Builds the final `Row`/`Column` from `basis-*`-resolved children, applying
-  /// the column smart cross-axis stretch or the row `Flexible` shrink wrap.
+  /// Builds the final `Row`/`Column`, applying the column smart cross-axis
+  /// stretch or the row `Flexible` shrink wrap.
   ///
-  /// Each decision reads a child of [basisChildren]; what goes into the flex,
-  /// bare or wrapped, is taken from [kept] at its index, or is the `basis-*`
-  /// box made around that already.
+  /// Each child is placed first, as its `basis-*` box of [boxes] or with the
+  /// wrapper decided here; [kept] then hands the keys on by what each place
+  /// says, and only then is a child taken from it.
   Widget _composeFlex({
     required WindStyle styles,
     required bool isColumn,
     required List<Widget> unsizedChildren,
-    required List<Widget> basisChildren,
+    required List<_Placed?> boxes,
     required WindKept kept,
     required double flexSpacing,
     required _Overlap? overlap,
@@ -1104,23 +1106,22 @@ class WDiv extends StatelessWidget {
           styles.crossAxisAlignment == null ||
           styles.crossAxisAlignment == CrossAxisAlignment.stretch;
 
+      final bool stretchMaySwitch = _namesItemsUnderPrefix(context);
       late final bool alignsTextAway = _alignsTextAway(context);
-      final List<Widget> columnChildren = [
-        for (final (int i, Widget child) in basisChildren.indexed)
-          // A `basis-*` box holds its kept child already.
-          if (!identical(child, unsizedChildren[i]))
-            child
-          else
-            _columnChild(
-              child,
-              kept,
-              i,
-              context,
-              stretchActive: stretchActive,
-              scrolls: isMainAxisScrollable,
-              alignsTextAway: () => alignsTextAway,
-            ),
-      ];
+      final List<Widget> columnChildren = _takePlaces(kept, [
+        for (final (int i, Widget child) in unsizedChildren.indexed)
+          boxes[i] ??
+              _columnChild(
+                child,
+                kept,
+                i,
+                context,
+                stretchActive: stretchActive,
+                stretchMaySwitch: stretchMaySwitch,
+                scrolls: isMainAxisScrollable,
+                alignsTextAway: () => alignsTextAway,
+              ),
+      ]);
 
       return _flexOverflowScope(
         context: context,
@@ -1164,32 +1165,45 @@ class WDiv extends StatelessWidget {
       // explicitly and keeps.
       //
       // `md:justify-between` starts the wrap at a breakpoint and
-      // `md:justify-start` ends it, so the claim is read on both sides of it.
+      // `md:justify-start` ends it, so the claim is read on both sides of it,
+      // for the zero flex below.
       final bool mayDistribute =
           !hasOverflowClip &&
           !isMainAxisScrollable &&
           (needsSpaceDistribution || _namesSpread(context));
+      // A `basis-*` box claims nothing, so the claims are read off the others.
+      final List<Widget> unboxed = [
+        for (final (int i, Widget child) in unsizedChildren.indexed)
+          if (boxes[i] == null) child,
+      ];
       // A child that cannot be asked may flex itself, and then throws in any
       // wrapper. Its row takes the claims from the class text, which no
       // breakpoint changes: a claim that ends would wrap that child, and mount
       // it again.
       final bool readsClaimText =
           mayDistribute &&
-          basisChildren.any((Widget child) => _cannotBeAsked(child, context));
+          unboxed.any((Widget child) => _cannotBeAsked(child, context));
       final bool hasGrowingChild =
           mayDistribute &&
-          basisChildren.any(
+          unboxed.any(
             (Widget child) =>
                 _claimsGrowShare(child, context, readsText: readsClaimText),
           );
       final bool needsFlexible =
           !isMainAxisScrollable &&
           (hasOverflowClip || (needsSpaceDistribution && !hasGrowingChild));
+      // Where a claim ends, or a prefixed `justify-*` turns on, a child is told
+      // apart as if it sat in a `Flexible` already: see [_takePlaces].
+      final bool holdsFlexible =
+          mayDistribute &&
+          !needsFlexible &&
+          (!hasGrowingChild ||
+              unboxed.any((Widget child) => _claimMayEnd(child, context)));
       // An icon would halve the room of a text once it shares with it, where it
       // took only its own width beside the claim.
       late final bool claimEnded =
           !hasOverflowClip &&
-          basisChildren.any(
+          unboxed.any(
             (Widget child) => _claimsGrowShare(child, context, readsText: true),
           );
       // A Row hands non-flex children an UNBOUNDED main-axis constraint, so a
@@ -1204,15 +1218,24 @@ class WDiv extends StatelessWidget {
       // turn `w-full` into an infinite width and hit the same assertion.
       final bool canExpandFullWidth = !isMainAxisScrollable;
       bool hasFullWidthChild = false;
-      final List<Widget> rowChildren = basisChildren.indexed.map((entry) {
-        final (int index, Widget child) = entry;
-        // A `basis-*` box holds its kept child already.
-        final bool isBasis = !identical(child, unsizedChildren[index]);
+      _Placed rowChild(int index, Widget child) {
         final String? childClassName = _extractChildClassName(child);
         late final WindFlexStatus? status = wFlexStatus(context, child);
         late final bool isHidden = status == WindFlexStatus.hidden;
-        Widget bare() => isBasis ? child : kept.bare(index);
-        Widget wrapped() => isBasis ? child : kept.wrapped(index);
+        Widget bare() => kept.bare(index);
+        Widget wrapped() => kept.wrapped(index);
+        final Object? slot = _slotAround(
+          child,
+          context,
+          (WindClassFacts facts) =>
+              needsFlexible ||
+              mayDistribute ||
+              facts.hasBareFullWidth ||
+              (child is WText && facts.isAbsolute),
+        );
+        _Placed place(Type outermost, Widget Function() build) =>
+            (slot: slot ?? outermost, build: build);
+        _Placed asItIs() => place(child.runtimeType, bare);
         late final bool isHiddenLeaf =
             (child is WImage ||
                 child is WIcon ||
@@ -1232,19 +1255,29 @@ class WDiv extends StatelessWidget {
         if (child is WCodeInput && _namesFlexClass(child, context)) {
           hasFullWidthChild |= fillsWidth;
 
-          return WindInputFlexScope(
-            key: _wrapperKey(child),
-            shrinks:
-                fillsWidth ||
-                status == WindFlexStatus.absolute ||
-                (needsFlexible && !isHidden),
-            input: child,
-            child: bare(),
+          return place(
+            WindInputFlexScope,
+            () => WindInputFlexScope(
+              key: _wrapperKey(child),
+              shrinks:
+                  fillsWidth ||
+                  status == WindFlexStatus.absolute ||
+                  (needsFlexible && !isHidden),
+              input: child,
+              child: bare(),
+            ),
           );
         }
         if (fillsWidth && !_flexesItself(child, childClassName, context)) {
           hasFullWidthChild = true;
-          return Expanded(key: _wrapperKey(child), child: wrapped());
+          return place(
+            // A button that names a flex class is told apart by the tight
+            // `Flexible` it takes beside its own class.
+            child is WButton && _namesFlexClass(child, context)
+                ? Flexible
+                : Expanded,
+            () => Expanded(key: _wrapperKey(child), child: wrapped()),
+          );
         }
         // An `absolute` text leaves its own flex wrapper off. Outside a
         // `relative` parent it is still laid out here, and without a bound its
@@ -1252,12 +1285,18 @@ class WDiv extends StatelessWidget {
         if (child is WText &&
             !isMainAxisScrollable &&
             status == WindFlexStatus.absolute) {
-          return Flexible(key: _wrapperKey(child), child: wrapped());
+          return place(
+            Flexible,
+            () => Flexible(key: _wrapperKey(child), child: wrapped()),
+          );
         }
         // An input is told in every row that may shrink it: inside the scope it
         // holds its own `Flexible` whether the row shrinks it now or not.
         final bool isInput = child is WInput || child is WCodeInput;
-        if (!needsFlexible && !(isInput && mayDistribute)) return bare();
+        final bool holds = isInput
+            ? mayDistribute
+            : holdsFlexible && !_cannotBeAsked(child, context);
+        if (!needsFlexible && !holds) return asItIs();
         // Don't wrap gaps, already-flex widgets, or basis-sized children
         // (WindFractionBasis/FractionallySizedBox/SizedBox carry an explicit
         // main size).
@@ -1266,16 +1305,19 @@ class WDiv extends StatelessWidget {
             child is WindFractionBasis ||
             child is Flexible ||
             child is Expanded) {
-          return bare();
+          return asItIs();
         }
         // An input would lose its State to a wrapper that comes and goes with
         // its flex class, so it is told and wraps itself for both.
         if (isInput) {
-          return WindInputFlexScope(
-            key: _wrapperKey(child),
-            shrinks: needsFlexible,
-            input: child,
-            child: bare(),
+          return place(
+            WindInputFlexScope,
+            () => WindInputFlexScope(
+              key: _wrapperKey(child),
+              shrinks: needsFlexible,
+              input: child,
+              child: bare(),
+            ),
           );
         }
         // Don't wrap children that self-wrap in Expanded/Flexible now
@@ -1283,30 +1325,40 @@ class WDiv extends StatelessWidget {
         // flex-loose-N, flex-shrink): wrapping them again asserts
         // ParentDataWidget. One whose class is off is laid out unbounded
         // without us, and a WButton never wraps itself.
-        if (child is! WButton && status == WindFlexStatus.on) return bare();
+        if (child is! WButton && status == WindFlexStatus.on) return asItIs();
         // A div whose every flex class waits for the pointer or the focus
         // never takes a share, and keeps the width of its content: wrapped,
         // a small hover control would take half the row from a long text.
         if (child is WDiv && _flexesOnlyInteracting(child.className, context)) {
-          return bare();
+          return asItIs();
         }
         // Skip shrink-0 children (should not shrink, keep intrinsic size)
         if (child is WDiv && _hasShrinkZero(child.className, context)) {
-          return bare();
+          return asItIs();
         }
         if (child is WText && _hasShrinkZero(child.className, context)) {
-          return bare();
+          return asItIs();
         }
         // A zero flex lays a child out as a bare one does.
         final bool shares =
+            needsFlexible &&
             !isHiddenLeaf &&
             !((child is WIcon || child is WSvg || child is WSpacer) &&
                 claimEnded) &&
             !_leavesTheShare(child, status, context, clips: hasOverflowClip);
-        if (!shares) return bare();
+        // A zero flex is not built, only told: the child is as if bare.
+        if (!shares) return place(Flexible, bare);
 
-        return Flexible(key: _wrapperKey(child), child: wrapped());
-      }).toList();
+        return place(
+          Flexible,
+          () => Flexible(key: _wrapperKey(child), child: wrapped()),
+        );
+      }
+
+      final List<Widget> rowChildren = _takePlaces(kept, [
+        for (final (int i, Widget child) in unsizedChildren.indexed)
+          boxes[i] ?? rowChild(i, child),
+      ]);
 
       // An Expanded child needs the Row to claim its bounded main extent;
       // default the row to MainAxisSize.max so the flex share is the available
@@ -1377,44 +1429,134 @@ class WDiv extends StatelessWidget {
     }
   }
 
-  /// [child], at [index] of [kept], as a `flex-col` puts it in: stretched to
+  /// The place of [child], at [index] of [kept], in a `flex-col`: stretched to
   /// the column's width where [_shouldStretchColumnChild] or [_stretchesText]
   /// says so. [alignsTextAway] is asked only for a text that names no alignment.
-  Widget _columnChild(
+  _Placed _columnChild(
     Widget child,
     WindKept kept,
     int index,
     BuildContext context, {
     required bool stretchActive,
+    required bool stretchMaySwitch,
     required bool scrolls,
     required bool Function() alignsTextAway,
   }) {
+    // `md:items-center` starts or ends the stretch at a breakpoint, so a child
+    // is told apart as stretched on both sides of it.
+    final bool mayStretch = stretchActive || stretchMaySwitch;
+    final Object? slot = _slotAround(
+      child,
+      context,
+      (WindClassFacts facts) =>
+          mayStretch &&
+          switch (child) {
+            WText() => true,
+            WButton(:final className) =>
+              stretchMaySwitch &&
+                  _leavesTheWidthToItsParent(className, context),
+            WDiv(:final className) || WAnchor(child: WDiv(:final className)) =>
+              (stretchMaySwitch || !scrolls) &&
+                  _leavesTheWidthToItsParent(className, context) &&
+                  facts.switchesFlexInFlow,
+            WAnchor() => stretchMaySwitch || !scrolls,
+            _ => false,
+          },
+    );
+    _Placed place(Type outermost, Widget Function() build) =>
+        (slot: slot ?? outermost, build: build);
+    Widget bare() => kept.bare(index);
+
     // Told in every column, as in a row, so an `absolute` that a breakpoint
     // turns on leaves the wrapper of the code input where it is.
     if (child is WCodeInput && _namesFlexClass(child, context)) {
-      return WindInputFlexScope(
-        key: _wrapperKey(child),
-        shrinks: false,
-        input: child,
-        child: kept.bare(index),
+      return place(
+        WindInputFlexScope,
+        () => WindInputFlexScope(
+          key: _wrapperKey(child),
+          shrinks: false,
+          input: child,
+          child: bare(),
+        ),
       );
     }
     // Gaps and pre-wrapped flex widgets carry their own cross size and are
     // never stretched.
-    final bool isEligible =
-        stretchActive &&
-        child is! SizedBox &&
-        child is! Flexible &&
-        (child is WText
-            ? _stretchesText(child, context) ?? alignsTextAway()
-            : _shouldStretchColumnChild(child, context, scrolls: scrolls));
-    if (!isEligible) return kept.bare(index);
+    if (!mayStretch || child is SizedBox || child is Flexible) {
+      return place(child.runtimeType, bare);
+    }
+    final bool isEligible = child is WText
+        ? _stretchesText(child, context) ?? alignsTextAway()
+        : _shouldStretchColumnChild(child, context, scrolls: scrolls);
+    if (isEligible && stretchActive) {
+      return place(
+        WindCrossStretch,
+        () => WindCrossStretch(
+          key: _wrapperKey(child),
+          stretches: true,
+          child: kept.wrapped(index),
+        ),
+      );
+    }
+    // Told apart as stretched with no wrapper built: an `items-*` that is off
+    // now, a button, and a div of a column that scrolls, which keep their width
+    // while their own flex class is on.
+    final bool isHeld =
+        isEligible ||
+        switch (child) {
+          WButton(:final className) => _leavesTheWidthToItsParent(
+            className,
+            context,
+          ),
+          WDiv(:final className) =>
+            scrolls && _leavesTheWidthToItsParent(className, context),
+          _ => false,
+        };
 
-    return WindCrossStretch(
-      key: _wrapperKey(child),
-      stretches: true,
-      child: kept.wrapped(index),
-    );
+    return place(isHeld ? WindCrossStretch : child.runtimeType, bare);
+  }
+
+  /// The widgets of [places], in the order of the flex: [kept] hands the keys on
+  /// by their slots first, then each is built around what it holds.
+  static List<Widget> _takePlaces(WindKept kept, List<_Placed> places) {
+    kept.match([for (final _Placed place in places) place.slot]);
+
+    return [for (final _Placed place in places) place.build()];
+  }
+
+  /// What a flex of wrappers alone would match [child] by, where its own flex
+  /// class can switch and [mayWrap] says a wrapper can come and go around it: a
+  /// place that names its kind, over whatever wrapper is inside. Null elsewhere,
+  /// and for a kind that never wraps itself.
+  static Object? _slotAround(
+    Widget child,
+    BuildContext context,
+    bool Function(WindClassFacts facts) mayWrap,
+  ) {
+    final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
+    if (facts == null ||
+        !facts.selfWrapsInFlex ||
+        !facts.switchesFlex ||
+        !mayWrap(facts)) {
+      return null;
+    }
+    final Type? kind = switch (child) {
+      WDiv() => WDiv,
+      WText() => WText,
+      WInput() => WInput,
+      WCodeInput() => WCodeInput,
+      WButton() => WButton,
+      WAnchor() => WAnchor,
+      WCard() => WCard,
+      WBadge() => WBadge,
+      WCheckbox() => WCheckbox,
+      WRadio() => WRadio,
+      WSwitch() => WSwitch,
+      WWheelPicker() => WWheelPicker,
+      _ => null,
+    };
+
+    return kind == null ? null : ('place', kind);
   }
 
   /// The `Column` of a `flex-col` over [children], the widgets made of
@@ -1590,6 +1732,11 @@ class WDiv extends StatelessWidget {
   static bool _namesFlexClass(Widget child, BuildContext context) =>
       _factsOf(_claimClassName(child), context)?.selfWrapsInFlex ?? false;
 
+  /// Whether this column names an `items-*` beside a prefix, which may turn
+  /// the stretch of its children on or off.
+  bool _namesItemsUnderPrefix(BuildContext context) =>
+      _factsOf(className, context)?.alignsItemsUnderPrefix ?? false;
+
   /// Whether this row names a `justify-*` that spreads its children, on now or
   /// not.
   bool _namesSpread(BuildContext context) {
@@ -1641,7 +1788,7 @@ class WDiv extends StatelessWidget {
   /// a [WindMainExtentProvider]); when that extent is not finite (unbounded
   /// flex), it degrades to the child's intrinsic size (passthrough). Neither
   /// path uses a `LayoutBuilder`, so the flex stays intrinsic-safe.
-  static List<Widget> _applyMainAxisBasis(
+  static List<_Placed?> _applyMainAxisBasis(
     List<Widget> children,
     WindKept kept,
     BuildContext context, {
@@ -1651,27 +1798,33 @@ class WDiv extends StatelessWidget {
     return children.indexed.map((entry) {
       final (int index, Widget child) = entry;
       final basis = _resolveChildBasis(child, context);
-      if (basis == null) return child;
+      if (basis == null) return null;
 
       if (basis.size != null) {
-        return SizedBox(
-          key: _wrapperKey(child),
-          width: isColumn ? null : basis.size,
-          height: isColumn ? basis.size : null,
-          child: kept.wrapped(index),
+        return (
+          slot: SizedBox,
+          build: () => SizedBox(
+            key: _wrapperKey(child),
+            width: isColumn ? null : basis.size,
+            height: isColumn ? basis.size : null,
+            child: kept.wrapped(index),
+          ),
         );
       }
       if (basis.factor != null) {
         port.needsProvider = true;
-        return WindFractionBasis(
-          key: _wrapperKey(child),
-          port: port,
-          factor: basis.factor!,
-          isColumn: isColumn,
-          child: kept.wrapped(index),
+        return (
+          slot: WindFractionBasis,
+          build: () => WindFractionBasis(
+            key: _wrapperKey(child),
+            port: port,
+            factor: basis.factor!,
+            isColumn: isColumn,
+            child: kept.wrapped(index),
+          ),
         );
       }
-      return child;
+      return null;
     }).toList();
   }
 
@@ -1953,6 +2106,16 @@ class WDiv extends StatelessWidget {
         !facts.selfWrapsInFlex &&
         child is! WAnchor &&
         !_setsFixedWidth(child, context);
+  }
+
+  /// Whether the claim of [child] on its row can end.
+  static bool _claimMayEnd(Widget child, BuildContext context) {
+    final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
+    if (facts == null) return false;
+
+    return facts.selfWrapsInFlex
+        ? facts.growsUnprefixed && facts.switchesFlex
+        : facts.hasBareFullWidth && facts.hasFixedWidth;
   }
 
   /// The className by which [child] claims a share of its row.

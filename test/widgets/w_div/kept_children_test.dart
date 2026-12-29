@@ -370,6 +370,10 @@ void main() {
   WDiv input(String classes) =>
       WDiv(className: 'w-24 $classes', child: const WInput());
   const Widget gone = SizedBox.shrink();
+  WDiv box(String classes, {Key? key}) =>
+      WDiv(key: key, className: classes, child: const WInput());
+  const Widget logo = WDiv(className: 'w-10 h-10 bg-blue-500');
+  final Widget first = box('p-2', key: const ValueKey('first'));
   final Map<String, (List<Widget>, List<Widget>, List<String>)> moves = {
     'a row is appended before the marked last one': (
       [input('bg-white'), input('bg-black')],
@@ -395,6 +399,36 @@ void main() {
       [const WText('a'), input('bg-red-500'), input('bg-black')],
       [input('bg-white'), input('bg-white'), input('bg-red-500')],
       ['', 'f0', 'f1'],
+    ),
+    'a box of a fixed width leaves from above a field': (
+      [logo, box('p-2')],
+      [box('p-2')],
+      ['f0'],
+    ),
+    'a box of a fixed width comes above a field': (
+      [box('p-2')],
+      [logo, box('p-2')],
+      ['f0'],
+    ),
+    'a box of a fixed width comes above two fields': (
+      [box('p-2'), box('p-2')],
+      [logo, box('p-2'), box('p-2')],
+      ['f0', 'f1'],
+    ),
+    'a field of a fixed width leaves from above two': (
+      [box('w-24 p-2'), box('p-2'), box('p-2')],
+      [box('p-2'), box('p-2')],
+      ['f1', 'f2'],
+    ),
+    'an absolute box leaves from above a field': (
+      [const WDiv(className: 'absolute top-0 w-4 h-4'), box('p-2')],
+      [box('p-2')],
+      ['f0'],
+    ),
+    'a keyed field moves past two others': (
+      [first, box('p-2'), box('p-2')],
+      [box('p-2'), box('p-2'), first],
+      ['f1', 'f2', 'f0'],
     ),
   };
   for (final MapEntry(key: name, value: move) in moves.entries) {

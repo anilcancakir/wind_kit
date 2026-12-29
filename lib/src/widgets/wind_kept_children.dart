@@ -12,8 +12,8 @@ import 'package:flutter/widgets.dart';
 /// is put under a [GlobalKey] of its own, and its element moves to wherever the
 /// wrappers put it. The key is handed from one build to the next by the child's
 /// key. Without one it stays at its position while as many children stand
-/// there, as in any flex. Once they come or go it follows the two ends of the
-/// list while type and flex classes agree, and between those the order of the
+/// there and no key moves, as in any flex. Else it follows the two ends of the
+/// list while type and wrapper classes agree, and between those the order of the
 /// children of one type: a box that leaves from before an equal typed one does
 /// not hand it its State.
 ///
@@ -33,7 +33,7 @@ class WindKeptChildren extends StatefulWidget {
   /// The children of the flex, in the order it draws them.
   final List<Widget> children;
 
-  /// The flex classes of a child, which tell two children of one type apart.
+  /// What decides the wrapper of a child, which tells two of one type apart.
   final String Function(Widget child) shapeOf;
 
   /// Builds the flex out of what [WindKept] holds for each of [children].
@@ -155,9 +155,12 @@ class WindKept {
       }
     }
 
-    // 2. As many as before: by position, as Flutter does, so a className that
-    // shifts onto a neighbour moves no State.
-    if (next.length == _children.length) {
+    // 2. As many as before and no key moved: by position, as Flutter does, so a
+    // className that shifts onto a neighbour moves no State.
+    if (next.length == _children.length &&
+        next.indexed.every(
+          (entry) => entry.$2.key == _children[entry.$1].key,
+        )) {
       for (int i = 0; i < next.length; i++) {
         if (next[i].key == null && Widget.canUpdate(_children[i], next[i])) {
           from[i] = i;

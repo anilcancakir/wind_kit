@@ -164,7 +164,7 @@ class WindClassFacts {
       .join(' ');
 
   static final RegExp _flexShapeClass = RegExp(
-    r'(?:^|:)(?:flex(?:-(?!row|col|wrap|stack)[a-z0-9-]+)?|grow(?:-0)?|shrink(?:-0)?|w-full)$',
+    r'(?:^|:)(?:flex(?:-(?!row|col|wrap|stack)[a-z0-9-]+)?|grow(?:-0)?|shrink(?:-0)?|w-full|basis-.+|absolute|hidden)$',
   );
 
   /// Whether a `translate-*` or `keep-inside` is present, under any prefix.

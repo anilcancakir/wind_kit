@@ -983,16 +983,20 @@ class WDiv extends StatelessWidget {
           _factsOf(_claimClassName(child), context)?.unshaped ?? '',
       shapeOf: (Widget child) {
         final WindClassFacts? facts = _factsOf(_claimClassName(child), context);
-        if (facts == null) return '';
-
         final bool mayWrap = isColumn
             ? styles.crossAxisAlignment == null ||
                   styles.crossAxisAlignment == CrossAxisAlignment.stretch
             : hasOverflowClip || _namesSpread(context);
+        // A column stretches a text by where it aligns, which no wrapper class
+        // says.
+        final String aligns = isColumn && mayWrap && child is WText
+            ? '|${_stretchesText(child, context) ?? _alignsTextAway(context)}'
+            : '';
+        if (facts == null) return aligns;
         if (!mayWrap) return facts.sizeShape;
         final bool setsWidth = isColumn && facts.setsCrossWidth;
 
-        return '${facts.sizeShape}|${facts.flexShape}|$setsWidth';
+        return '${facts.sizeShape}|${facts.flexShape}|$setsWidth$aligns';
       },
       children: gappedChildren,
       builder: (BuildContext context, WindKept kept) {
@@ -1383,7 +1387,8 @@ class WDiv extends StatelessWidget {
       final bool stacksWhenTight = _stacksWhenTight(styles);
       final bool tight = stacksWhenTight && rowChildren.length == 2;
       if (stacksWhenTight && !tight) {
-        wWarnTightRowChildren(className ?? '', rowChildren.length);
+        // `children`, since the gap boxes are not the caller's.
+        wWarnTightRowChildren(className ?? '', children!.length);
       }
 
       return _flexOverflowScope(

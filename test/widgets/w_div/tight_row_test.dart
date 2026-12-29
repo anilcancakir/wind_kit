@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_tight_row.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// `flex-stack-tight` on a two-child `flex-row`: the first child fills what the
@@ -228,6 +229,109 @@ void main() {
 
       expect(rectOf(tester, start).height, 40);
       expect(rowBox(tester).size.height, 40);
+    });
+
+    // Stacked, the two share the height of the row, so neither may take it all.
+    for (final String self in const [
+      'self-start',
+      'self-center',
+      'self-end',
+      'self-stretch',
+    ]) {
+      testWidgets('keeps a stacked "$self" child inside a bounded row', (
+        tester,
+      ) async {
+        await pumpIn(
+          tester,
+          150,
+          row(
+            'h-24',
+            first: WDiv(key: start, className: '$self w-[100px] h-[20px]'),
+            second: WDiv(key: end, className: '$self w-[60px] h-[40px]'),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(rectOf(tester, start).top, 0);
+        expect(rectOf(tester, end).top, 20);
+        expect(rectOf(tester, end).height, 40);
+        expect(rowBox(tester).size.height, 96);
+
+        final RenderBox tight = tester.renderObject<RenderBox>(
+          find.byType(WindTightRow),
+        );
+        expect(tight.getMaxIntrinsicHeight(150), 60);
+        expect(tight.getDryLayout(tight.constraints), tight.size);
+      });
+    }
+
+    testWidgets('takes a tap on a stacked self-center child', (tester) async {
+      int taps = 0;
+      await pumpIn(
+        tester,
+        150,
+        row(
+          'h-24',
+          first: const WDiv(className: 'self-center w-[100px] h-[20px]'),
+          second: WButton(
+            key: end,
+            className: 'self-center w-[60px] h-[40px]',
+            onTap: () => taps++,
+            child: const SizedBox.shrink(),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(end));
+
+      expect(taps, 1);
+    });
+
+    // A child that needs more than the row keeps all of it, as in a plain row.
+    for (final (String name, Widget child) in const [
+      ('a tall box', SizedBox(width: 60, height: 300)),
+      (
+        'a scrolling div',
+        WDiv(
+          className: 'overflow-y-auto w-[60px]',
+          child: SizedBox(width: 40, height: 300),
+        ),
+      ),
+    ]) {
+      testWidgets('leaves $name the whole height once stacked', (tester) async {
+        await pumpIn(
+          tester,
+          150,
+          row(
+            'h-24',
+            second: KeyedSubtree(key: end, child: child),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(rectOf(tester, end).height, 96);
+      });
+    }
+
+    testWidgets('gives a stacked column the height it needs', (tester) async {
+      await pumpIn(
+        tester,
+        150,
+        row(
+          'h-24',
+          second: const WDiv(
+            key: end,
+            className: 'flex flex-col w-[60px]',
+            children: [
+              WDiv(className: 'flex-1'),
+              SizedBox(width: 10, height: 10),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(rectOf(tester, end).height, 10);
     });
 
     testWidgets('stretches to a minimum height without a bounded one', (
@@ -567,8 +671,23 @@ void main() {
       }
 
       final List<double> plain = await lefts('');
+      final List<String> printed = [];
+      final previous = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) => printed.add(message!);
+      late final List<double> tight;
 
-      expect(await lefts('flex-stack-tight'), plain);
+      try {
+        tight = await lefts('flex-stack-tight');
+      } finally {
+        debugPrint = previous;
+      }
+
+      expect(tight, plain);
+      // The gaps are boxes among them, and are not children of the caller.
+      expect(
+        printed.where((String line) => line.contains('flex-stack-tight')),
+        [contains('has 3;')],
+      );
     });
 
     testWidgets('says so for a single child', (tester) async {

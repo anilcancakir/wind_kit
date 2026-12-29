@@ -184,6 +184,29 @@ class _RenderTightRow extends RenderBox
     }
     Size firstSize = layoutChild(_first, first);
     Size secondSize = layoutChild(_second, second);
+    // Stacked, the two share the height. One that took all of it, as a `self-*`
+    // child takes any bounded height, is held to the height it needs; one that
+    // needs more keeps it all.
+    if (stacked && maxHeight.isFinite) {
+      if (firstSize.height >= maxHeight) {
+        first = first.copyWith(
+          maxHeight: math.min(
+            maxHeight,
+            _first.getMaxIntrinsicHeight(firstSize.width),
+          ),
+        );
+        firstSize = layoutChild(_first, first);
+      }
+      if (secondSize.height >= maxHeight) {
+        second = second.copyWith(
+          maxHeight: math.min(
+            maxHeight,
+            _second.getMaxIntrinsicHeight(secondSize.width),
+          ),
+        );
+        secondSize = layoutChild(_second, second);
+      }
+    }
     final double width = constraints.constrainWidth(
       maxWidth.isFinite ? maxWidth : first.maxWidth + _gapX + secondSize.width,
     );

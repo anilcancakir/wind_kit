@@ -642,6 +642,16 @@ void main() {
         WButton(className: 'w-20', child: WText('go')),
       ],
     ),
+    // The step centres one of two texts that carry a class already.
+    'a column that centres one of its sized texts': (
+      'flex-col',
+      const [WText('step', className: 'text-sm'), secret, next],
+      const [
+        WText('step', className: 'text-sm text-center'),
+        WInput(),
+        WButton(className: 'w-20', child: WText('go')),
+      ],
+    ),
     'a row beside a child that grows': (
       'flex-row justify-between',
       const [WText('step', className: 'flex-1'), secret, next],

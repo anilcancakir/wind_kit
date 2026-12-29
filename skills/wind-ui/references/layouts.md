@@ -113,7 +113,7 @@ WDiv(
 );
 ```
 
-Exactly two children. The first fills; the second keeps its width and drops under the first, at the far end (`flex-stack-tight-start`: at the start), only when the first's longest word no longer fits. `wrap` loses the fill, and `OverflowBar` stacks as soon as the whole first line does not fit. On one line a child's `self-*` works as in `flex-row` (`self-center` takes a bounded row to its maximum height); stacked, a `self-*` or `mx-auto` child takes only the height its content needs.
+Exactly two children. The first fills; the second keeps its width and drops under the first, at the far end (`flex-stack-tight-start`: at the start), only when the first's longest word no longer fits. `wrap` loses the fill, and `OverflowBar` stacks as soon as the whole first line does not fit. On one line a child's `self-*` works as in `flex-row` (`self-center` takes a bounded row to its maximum height); stacked, the two are laid out as in a `flex-col`: a list or a scroll view that needs a bound brings its own height (`h-40`).
 
 ### Responsive grid 1 → 2 → 3 columns
 

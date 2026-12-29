@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,7 +22,6 @@ class WindSelfPlacementScope extends InheritedWidget {
     required this.mainAxis,
     required this.children,
     required super.child,
-    this.mayStackTight = false,
   });
 
   /// The main axis of the flex or wrap; null for a grid, whose cells place a
@@ -34,10 +32,6 @@ class WindSelfPlacementScope extends InheritedWidget {
   /// The container's own children, so a descendant further down, which
   /// finds this scope too, can tell it is not one of them.
   final List<Widget> children;
-
-  /// Whether the flex can be the tight row, by the text of its className, so
-  /// that a breakpoint never changes the widget around a child.
-  final bool mayStackTight;
 
   /// The scope whose flex, wrap or grid lays out the box of [owner], or null
   /// when none does. [context] is the owner's own or one below it.
@@ -88,8 +82,7 @@ class WindSelfPlacementScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(WindSelfPlacementScope oldWidget) {
-    return oldWidget.mainAxis != mainAxis ||
-        oldWidget.mayStackTight != mayStackTight;
+    return oldWidget.mainAxis != mainAxis;
   }
 }
 
@@ -166,28 +159,6 @@ Widget wPlaceSelf(
     vertical: vertical,
     child: child,
   );
-}
-
-/// What a stacked tight row lays its two children out with: they share its
-/// height, so a [WindSelfAlign] that receives it takes its child's height and
-/// fills nothing. A box that makes its own constraints drops it, and `==` tells
-/// it from plain constraints, so the layout caches stay right.
-@internal
-class WindSharedHeightConstraints extends BoxConstraints {
-  const WindSharedHeightConstraints({
-    super.minWidth,
-    super.maxWidth,
-    super.minHeight,
-    super.maxHeight,
-  });
-
-  WindSharedHeightConstraints.of(BoxConstraints box)
-    : super(
-        minWidth: box.minWidth,
-        maxWidth: box.maxWidth,
-        minHeight: box.minHeight,
-        maxHeight: box.maxHeight,
-      );
 }
 
 /// Places its child on each axis by a [WindSelfPlacement], or leaves the
@@ -285,35 +256,29 @@ class _RenderSelfAlign extends RenderAligningShiftedBox {
   }
 
   BoxConstraints _childConstraints(BoxConstraints constraints) {
-    final bool shared = constraints is WindSharedHeightConstraints;
     final (double minWidth, double maxWidth) = _childRange(
       _horizontal,
       constraints.minWidth,
       constraints.maxWidth,
     );
     final (double minHeight, double maxHeight) = _childRange(
-      // A stretch would fill the height as the others do.
-      shared && _vertical != null ? WindSelfPlacement.start : _vertical,
+      _vertical,
       constraints.minHeight,
       constraints.maxHeight,
     );
-    final BoxConstraints range = BoxConstraints(
+    return BoxConstraints(
       minWidth: minWidth,
       maxWidth: maxWidth,
       minHeight: minHeight,
       maxHeight: maxHeight,
     );
-    // Passed on to a box of this kind further in, as under `mx-auto`.
-    return shared ? WindSharedHeightConstraints.of(range) : range;
   }
 
   Size _sizeFor(BoxConstraints constraints, Size childSize) {
     return constraints.constrain(
       Size(
         _extent(_horizontal, constraints.maxWidth, childSize.width),
-        constraints is WindSharedHeightConstraints
-            ? childSize.height
-            : _extent(_vertical, constraints.maxHeight, childSize.height),
+        _extent(_vertical, constraints.maxHeight, childSize.height),
       ),
     );
   }

@@ -231,37 +231,81 @@ void main() {
       expect(rowBox(tester).size.height, 40);
     });
 
-    // Stacked, the two share the height of the row, so neither may take it all.
-    for (final String self in const [
-      'self-start',
-      'self-center',
-      'self-end',
-      'self-stretch',
+    // Stacked, the two are laid out as in a column, whatever they are.
+    const Key target = Key('target');
+    int taps = 0;
+    final Widget tapped = GestureDetector(
+      key: target,
+      behavior: HitTestBehavior.opaque,
+      onTap: () => taps++,
+      child: const SizedBox(width: 40, height: 20),
+    );
+    for (final (String name, Widget second, double height, bool dry) in [
+      for (final String classes in const [
+        'self-start',
+        'self-center',
+        'self-end',
+        'self-stretch',
+        'mx-auto',
+        'self-center mx-auto',
+      ])
+        (
+          'a "$classes" div',
+          WDiv(key: end, className: '$classes w-[60px]', child: tapped),
+          20,
+          true,
+        ),
+      (
+        'a self-end div around a grid',
+        WDiv(
+          key: end,
+          className: 'self-end w-[60px]',
+          child: WDiv(className: 'grid grid-cols-1', children: [tapped]),
+        ),
+        20,
+        false,
+      ),
+      (
+        'a shrink-wrapping list',
+        WDiv(
+          key: end,
+          className: 'self-center w-[60px]',
+          child: ListView(shrinkWrap: true, children: [tapped]),
+        ),
+        20,
+        false,
+      ),
+      (
+        'an AspectRatio',
+        AspectRatio(
+          key: end,
+          aspectRatio: 2,
+          child: WDiv(className: 'self-stretch', child: tapped),
+        ),
+        75,
+        true,
+      ),
+      ('a Center', Center(key: end, child: tapped), 20, true),
     ]) {
-      testWidgets('keeps a stacked "$self" child inside a bounded row', (
-        tester,
-      ) async {
+      testWidgets('gives $name its own height once stacked', (tester) async {
+        taps = 0;
         await pumpIn(
           tester,
           150,
-          row(
-            'h-24',
-            first: WDiv(key: start, className: '$self w-[100px] h-[20px]'),
-            second: WDiv(key: end, className: '$self w-[60px] h-[40px]'),
-          ),
+          row('h-24', first: box(start, 140, 20), second: second),
         );
 
         expect(tester.takeException(), isNull);
-        expect(rectOf(tester, start).top, 0);
         expect(rectOf(tester, end).top, 20);
-        expect(rectOf(tester, end).height, 40);
-        expect(rowBox(tester).size.height, 96);
-
-        final RenderBox tight = tester.renderObject<RenderBox>(
-          find.byType(WindTightRow),
-        );
-        expect(tight.getMaxIntrinsicHeight(150), 60);
-        expect(tight.getDryLayout(tight.constraints), tight.size);
+        expect(rectOf(tester, end).height, height);
+        await tester.tap(find.byKey(target));
+        expect(taps, 1);
+        if (dry) {
+          final RenderBox tight = tester.renderObject<RenderBox>(
+            find.byType(WindTightRow),
+          );
+          expect(tight.getDryLayout(tight.constraints), tight.size);
+        }
       });
     }
 
@@ -290,82 +334,48 @@ void main() {
       expect(taps, 1);
     });
 
-    // A child that needs more than the row keeps all of it, as in a plain row.
-    for (final (String name, Widget child) in const [
-      ('a tall box', SizedBox(width: 60, height: 300)),
+    // A list or a scroll view brings a height of its own, as in a column.
+    for (final (String name, Widget? first, Widget? second, double height) in [
+      (
+        'a list first',
+        SizedBox(key: start, width: 100, height: 40, child: ListView()),
+        null,
+        40,
+      ),
+      (
+        'a list second',
+        null,
+        SizedBox(key: end, width: 60, height: 40, child: ListView()),
+        40,
+      ),
+      (
+        'a list in a self-center div',
+        null,
+        WDiv(
+          key: end,
+          className: 'self-center w-[60px] h-10',
+          child: ListView(),
+        ),
+        40,
+      ),
       (
         'a scrolling div',
-        WDiv(
-          className: 'overflow-y-auto w-[60px]',
+        null,
+        const WDiv(
+          key: end,
+          className: 'overflow-y-auto w-[60px] h-10',
           child: SizedBox(width: 40, height: 300),
         ),
+        40,
       ),
     ]) {
-      testWidgets('leaves $name the whole height once stacked', (tester) async {
-        await pumpIn(
-          tester,
-          150,
-          row(
-            'h-24',
-            second: KeyedSubtree(key: end, child: child),
-          ),
-        );
+      testWidgets('keeps the height of $name once stacked', (tester) async {
+        await pumpIn(tester, 150, row('h-24', first: first, second: second));
 
         expect(tester.takeException(), isNull);
-        expect(rectOf(tester, end).height, 96);
+        expect(rectOf(tester, first == null ? end : start).height, height);
       });
     }
-
-    for (final String classes in const [
-      'mx-auto w-[60px] h-[40px]',
-      'self-center mx-auto w-[60px] h-[40px]',
-    ]) {
-      testWidgets('keeps a stacked "$classes" child inside the row', (
-        tester,
-      ) async {
-        await pumpIn(
-          tester,
-          150,
-          row(
-            'h-24',
-            first: const WDiv(
-              key: start,
-              className: 'mx-auto w-[100px] h-[20px]',
-            ),
-            second: WDiv(key: end, className: classes),
-          ),
-        );
-
-        expect(tester.takeException(), isNull);
-        expect(rectOf(tester, end).top, 20);
-        expect(rectOf(tester, end).height, 40);
-        expect(rowBox(tester).size.height, 96);
-      });
-    }
-
-    testWidgets('keeps a shrink-wrapping list in a self-center box', (
-      tester,
-    ) async {
-      await pumpIn(
-        tester,
-        150,
-        row(
-          'h-24',
-          second: WDiv(
-            key: end,
-            className: 'self-center w-[60px]',
-            child: ListView(
-              shrinkWrap: true,
-              children: const [SizedBox(height: 30)],
-            ),
-          ),
-        ),
-      );
-
-      expect(tester.takeException(), isNull);
-      expect(rectOf(tester, end).top, 20);
-      expect(rectOf(tester, end).height, 30);
-    });
 
     testWidgets('keeps a self-center child State while it stacks and back', (
       tester,
@@ -390,24 +400,6 @@ void main() {
       expect(rectOf(tester, end).height, 96);
       expect(tester.state(find.byType(Probe)), same(before));
     });
-
-    // A lazy list answers no intrinsic height, so none may be asked of it.
-    for (final (String name, Widget? first, Widget? second) in [
-      ('first', SizedBox(key: start, width: 100, child: ListView()), null),
-      ('second', null, SizedBox(key: end, width: 60, child: ListView())),
-      (
-        'self-center',
-        null,
-        WDiv(key: end, className: 'self-center w-[60px]', child: ListView()),
-      ),
-    ]) {
-      testWidgets('lays out a stacked lazy list, $name', (tester) async {
-        await pumpIn(tester, 150, row('h-24', first: first, second: second));
-
-        expect(tester.takeException(), isNull);
-        expect(rectOf(tester, first == null ? end : start).height, 96);
-      });
-    }
 
     testWidgets('stretches to a minimum height without a bounded one', (
       tester,

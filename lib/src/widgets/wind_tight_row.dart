@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'wind_self_placement.dart';
-
 /// A two-child row where the first child fills what the second leaves, and the
 /// second moves under the first once that would be less than the first's
 /// narrowest width: `flex-stack-tight`.
@@ -162,19 +160,13 @@ class _RenderTightRow extends RenderBox
     final double maxHeight = constraints.maxHeight;
 
     // 1. The second child takes its widest width, the first what is left; once
-    // stacked, each has the whole width.
+    // stacked, each has the whole width and, as in a column, no bound on its
+    // height.
     BoxConstraints first;
     BoxConstraints second;
     if (stacked) {
-      first = WindSharedHeightConstraints(
-        minWidth: maxWidth,
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
-      second = WindSharedHeightConstraints(
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
+      first = BoxConstraints(minWidth: maxWidth, maxWidth: maxWidth);
+      second = BoxConstraints(maxWidth: maxWidth);
     } else {
       final double secondWidth = _second.getMaxIntrinsicWidth(double.infinity);
       final double firstWidth = maxWidth.isFinite

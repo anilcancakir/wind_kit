@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-12-29
+
 ### Added
 
 - **An `absolute` child can be centred on a point and held inside its parent.** `-translate-x-1/2`, `-translate-y-full` and the other fraction forms of `translate-*` move it by a share of its own size, so `left-[15%] -translate-x-1/2` puts its centre at 15%, and `keep-inside` stops it leaving the `relative` box. Both are layout, so taps, semantics and `Scrollable.ensureVisible` follow. `WDiv.leftFraction` and `WDiv.topFraction` take a value computed at run time, since a class per value stays in the parser cache for good. Lengths (`translate-x-4`) and in-flow boxes are not moved, and children that meet are not moved to another line. An app that already carried one of these classes on an `absolute` child, where it did nothing, now sees the child move. `WindStyle.translateXFraction`, `translateYFraction` and `keepInside` are new. `position_parser.dart`, `wind_style.dart`, `wind_class_facts.dart`, `w_div.dart`, `doc/layout/positioning.md`, `skills/wind-ui/` ([#491](https://github.com/anilcancakir/wind_kit/pull/491))
@@ -442,7 +444,8 @@ Releases 1.8.4 and older are in [CHANGELOG-ARCHIVE.md](CHANGELOG-ARCHIVE.md).
 
 The 1.0.0-alpha.1 through 1.0.0-alpha.10 release notes (Feb 2026 to May 2026) are preserved in git history and on the `v0` branch. The 0.0.x line is end-of-life; consumers pin to `^1.0.0` going forward.
 
-[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.29.0...HEAD
+[Unreleased]: https://github.com/anilcancakir/wind_kit/compare/1.30.0...HEAD
+[1.30.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.30.0
 [1.29.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.29.0
 [1.28.1]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.1
 [1.28.0]: https://github.com/anilcancakir/wind_kit/releases/tag/1.28.0

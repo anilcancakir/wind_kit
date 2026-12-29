@@ -72,15 +72,14 @@ Widget wFlexOutside(
   required Set<String> Function() states,
   required Widget child,
 }) {
-  if (!_mayFlex(context, className, style) ||
-      WindFlexTakenScope.covers(context, owner)) {
-    return child;
-  }
+  if (WindFlexTakenScope.covers(context, owner)) return child;
 
-  // The scope goes on whether or not a wrapper does, so a breakpoint that
-  // turns the flex class on leaves [owner] nothing to add from in there.
+  // The scope goes on whether or not a wrapper does, so a breakpoint or a new
+  // className that turns the flex class on leaves [owner] nothing to add from
+  // in there, and adds no widget around it (#470).
   final Widget scoped = WindFlexTakenScope(owner: owner, child: child);
-  if (WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false) {
+  if (!_mayFlex(context, className, style) ||
+      (WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false)) {
     return scoped;
   }
 

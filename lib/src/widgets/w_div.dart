@@ -979,8 +979,11 @@ class WDiv extends StatelessWidget {
         // under an intrinsic-measuring ancestor (IntrinsicHeight, Table, grid
         // cell) without the "LayoutBuilder does not support returning
         // intrinsic dimensions" assert.
+        // The tight row sizes its two children itself.
+        final bool sizesItsChildren =
+            _stacksWhenTight(styles) && gappedChildren.length == 2;
         final WindMainExtentPort? port =
-            _anyChildHasBasis(gappedChildren, context)
+            !sizesItsChildren && _anyChildHasBasis(gappedChildren, context)
             ? WindMainExtentPort()
             : null;
         List<Widget> basisChildren = gappedChildren;
@@ -1182,15 +1185,7 @@ class WDiv extends StatelessWidget {
         final String? childClassName = _extractChildClassName(child);
         late final WindFlexStatus? status = wFlexStatus(context, child);
         late final bool isHidden = status == WindFlexStatus.hidden;
-        Widget bare({bool inScope = false}) => isBasis
-            ? child
-            : kept.bare(
-                index,
-                // A button never wraps itself.
-                wrapsItself:
-                    inScope ||
-                    (child is! WButton && status == WindFlexStatus.on),
-              );
+        Widget bare() => isBasis ? child : kept.bare(index);
         Widget wrapped() => isBasis ? child : kept.wrapped(index);
         final bool fillsWidth =
             canExpandFullWidth &&
@@ -1211,7 +1206,7 @@ class WDiv extends StatelessWidget {
                 status == WindFlexStatus.absolute ||
                 (needsFlexible && !isHidden),
             input: child,
-            child: bare(inScope: true),
+            child: bare(),
           );
         }
         if (fillsWidth && !_flexesItself(child, childClassName, context)) {
@@ -1247,7 +1242,7 @@ class WDiv extends StatelessWidget {
             key: _wrapperKey(child),
             shrinks: needsFlexible,
             input: child,
-            child: bare(inScope: true),
+            child: bare(),
           );
         }
         // Don't wrap children that self-wrap in Expanded/Flexible now
@@ -1373,7 +1368,7 @@ class WDiv extends StatelessWidget {
         key: _wrapperKey(child),
         shrinks: false,
         input: child,
-        child: kept.bare(index, wrapsItself: true),
+        child: kept.bare(index),
       );
     }
     // Gaps and pre-wrapped flex widgets carry their own cross size and are
@@ -1385,16 +1380,7 @@ class WDiv extends StatelessWidget {
         (child is WText
             ? _stretchesText(child, context) ?? alignsTextAway()
             : _shouldStretchColumnChild(child, context, scrolls: scrolls));
-    if (!isEligible) {
-      // A button never wraps itself.
-      return kept.bare(
-        index,
-        wrapsItself:
-            child is! WButton &&
-            !scrolls &&
-            wFlexStatus(context, child) == WindFlexStatus.on,
-      );
-    }
+    if (!isEligible) return kept.bare(index);
 
     return WindCrossStretch(
       key: _wrapperKey(child),

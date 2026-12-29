@@ -11,9 +11,11 @@ import 'package:flutter/widgets.dart';
 /// the unkeyed ones between it and the next that did not change. So each child
 /// is put under a [GlobalKey] of its own, and its element moves to wherever the
 /// wrappers put it. The key is handed from one build to the next by the child's
-/// key, else in the order of the children between two of one type, where one
-/// with the same className is preferred: a box that leaves from before an
-/// equal typed one does not hand it its State.
+/// key, else by position, as Flutter does, while as many children stand there
+/// and each can take over from the one before. Once they come or go it follows
+/// their order between two of one type, where one with the same className is
+/// preferred: a box that leaves from before an equal typed one does not hand it
+/// its State.
 ///
 /// One move cannot be made: an element is activated at its new place with the
 /// widgets it was last built with, so a child that wrapped itself in `Expanded`
@@ -60,37 +62,51 @@ class _WindKeptChildrenState extends State<WindKeptChildren> {
 @internal
 class WindKept {
   WindKept._(this._children, this._keys)
-    : _wrapsItself = List<bool>.filled(_children.length, false),
-      _wrappedItself = List<bool>.filled(_children.length, false);
+    : _isWrapped = List<bool>.filled(_children.length, false),
+      _wasWrapped = List<bool>.filled(_children.length, false);
 
   final List<Widget> _children;
   final List<GlobalKey?> _keys;
 
-  /// Whether each child is drawn with a flex wrapper of its own, in this build
-  /// and in the one before.
-  final List<bool> _wrapsItself;
-  final List<bool> _wrappedItself;
+  /// Whether each child goes inside a wrapper, in this build and in the one
+  /// before.
+  final List<bool> _isWrapped;
+  final List<bool> _wasWrapped;
 
   /// Whether [child] is kept under a key: all but a gap, which holds nothing,
   /// and one with a [GlobalKey], which moves by itself.
   static bool _isKept(Widget child) =>
       child.key is! GlobalKey && !(child is SizedBox && child.child == null);
 
-  /// The child at [index] as it is, [wrapsItself] when it draws its own
-  /// `Expanded` or `Flexible`.
-  Widget bare(int index, {bool wrapsItself = false}) {
-    _wrapsItself[index] = wrapsItself;
-
-    return _held(index);
-  }
+  /// The child at [index] as it is.
+  Widget bare(int index) => _held(index);
 
   /// The child at [index], for inside a wrapper.
   Widget wrapped(int index) {
-    if (_wrappedItself[index] && _keys[index] != null) {
+    _isWrapped[index] = true;
+    if (!_wasWrapped[index] && _drawsFlexWrapper(_keys[index])) {
       _keys[index] = GlobalKey();
     }
 
     return _held(index);
+  }
+
+  /// Whether what stands under [key] puts an `Expanded` or `Flexible` above its
+  /// first box. Read off the elements, so it answers for a widget of the app
+  /// too; during this build they are still the ones of the build before.
+  static bool _drawsFlexWrapper(GlobalKey? key) {
+    bool found = false;
+    void visit(Element element) {
+      if (element.widget is Flexible) {
+        found = true;
+      } else if (element is! RenderObjectElement) {
+        element.visitChildren(visit);
+      }
+    }
+
+    (key?.currentContext as Element?)?.visitChildren(visit);
+
+    return found;
   }
 
   Widget _held(int index) {
@@ -115,7 +131,7 @@ class WindKept {
     ]);
     for (int i = 0; i < next.length; i++) {
       if (from[i] case final int old) {
-        kept._wrappedItself[i] = _wrapsItself[old];
+        kept._wasWrapped[i] = _isWrapped[old];
       }
     }
 
@@ -160,7 +176,18 @@ class WindKept {
       return classNameOf(old) == classNameOf(now) ? 2 : 1;
     }
 
-    // 3. The ends that agree in full need no search, which is the whole list in
+    // 3. As many as before, each able to take over in place: by position, so a
+    // className that shifts onto a neighbour moves no State.
+    if (before.length == after.length &&
+        Iterable<int>.generate(before.length).every((i) => score(i, i) > 0)) {
+      for (int i = 0; i < before.length; i++) {
+        from[after[i]] = before[i];
+      }
+
+      return from;
+    }
+
+    // 4. The ends that agree in full need no search, which is the whole list in
     // most rebuilds.
     int start = 0;
     while (start < before.length &&
@@ -177,7 +204,7 @@ class WindKept {
       from[after[--newEnd]] = before[--oldEnd];
     }
 
-    // 4. The best order-keeping pairing of what is left between them.
+    // 5. The best order-keeping pairing of what is left between them.
     final List<List<int>> best = List.generate(
       oldEnd - start + 1,
       (_) => List<int>.filled(newEnd - start + 1, 0),

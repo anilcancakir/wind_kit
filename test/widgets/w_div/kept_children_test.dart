@@ -330,4 +330,65 @@ void main() {
       tree(const [WText('a'), keyed, WText('b')]),
     );
   });
+
+  for (final String direction in const ['flex-row', 'flex-col']) {
+    testWidgets('a $direction keeps each text as every className shifts', (
+      tester,
+    ) async {
+      Widget tree(List<String> sizes) => wrap(
+        flex(direction, [
+          for (final String size in sizes)
+            WDiv(className: 'w-24 $size', child: const WInput()),
+        ]),
+      );
+      List<String> texts() => [
+        for (final EditableText field in tester.widgetList<EditableText>(
+          find.byType(EditableText),
+        ))
+          field.controller.text,
+      ];
+      const List<String> small = ['text-sm', 'text-base', 'text-lg'];
+      const List<String> large = ['text-base', 'text-lg', 'text-xl'];
+
+      for (final (List<String> from, List<String> to) in [
+        (small, large),
+        (large, small),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(tree(from));
+        for (int i = 0; i < from.length; i++) {
+          await tester.enterText(find.byType(EditableText).at(i), 'f$i');
+        }
+        await tester.pumpWidget(tree(to));
+
+        expect(texts(), ['f0', 'f1', 'f2']);
+      }
+    });
+  }
+
+  testWidgets('a widget of the app that flexes itself can start to shrink', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    final Widget tree = wrap(
+      flex('flex-row md:justify-between', const [OwnFlex(), WText('end')]),
+    );
+
+    for (final double window in const [390, 900, 390, 900]) {
+      tester.view.physicalSize = Size(window, 844);
+      await tester.pumpWidget(tree);
+
+      expect(tester.takeException(), isNull);
+    }
+  });
+}
+
+/// A widget of the app, which no flex can ask about the classes it draws.
+class OwnFlex extends StatelessWidget {
+  const OwnFlex({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const WDiv(className: 'flex-1 md:flex-none md:w-40 h-4');
 }

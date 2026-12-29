@@ -172,6 +172,22 @@ void main() {
       expect(rectOf(tester, end).width, 150);
     });
 
+    for (final String basis in ['basis-1/2', 'basis-[40px]']) {
+      testWidgets('ignores $basis on a child', (tester) async {
+        await pumpIn(
+          tester,
+          300,
+          row(
+            '',
+            first: WDiv(key: start, className: '$basis h-5'),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(rectOf(tester, start).width, 240);
+      });
+    }
+
     testWidgets('takes a flex-1 child', (tester) async {
       await pumpIn(
         tester,
@@ -212,6 +228,45 @@ void main() {
 
       expect(rectOf(tester, start).height, 40);
       expect(rowBox(tester).size.height, 40);
+    });
+
+    testWidgets('stretches to a minimum height without a bounded one', (
+      tester,
+    ) async {
+      await pumpIn(
+        tester,
+        300,
+        SingleChildScrollView(child: row('min-h-[100px] items-stretch')),
+      );
+
+      expect(rectOf(tester, start).height, 100);
+      expect(rectOf(tester, end).height, 100);
+    });
+
+    testWidgets('holds shifted baselines under IntrinsicHeight', (
+      tester,
+    ) async {
+      await pumpIn(
+        tester,
+        230,
+        SingleChildScrollView(
+          child: IntrinsicHeight(
+            child: row(
+              'items-baseline',
+              first: const WText('word and more words', key: start),
+              second: const WText('b', key: end, className: 'text-4xl'),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(rectOf(tester, start).top, greaterThan(0));
+      expect(rectOf(tester, end).top, lessThan(rectOf(tester, start).bottom));
+      expect(
+        rowBox(tester).size.height,
+        greaterThanOrEqualTo(rectOf(tester, start).bottom),
+      );
     });
 
     testWidgets('aligns the baselines', (tester) async {

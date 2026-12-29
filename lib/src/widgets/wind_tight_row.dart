@@ -200,7 +200,9 @@ class _RenderTightRow extends RenderBox
       if (_crossAxisAlignment == CrossAxisAlignment.stretch) {
         // Without a bound the two stretch to the taller, as CSS does, where a
         // `Row` would throw.
-        final double tall = maxHeight.isFinite ? maxHeight : height;
+        final double tall = maxHeight.isFinite
+            ? maxHeight
+            : math.max(height, constraints.minHeight);
         first = first.tighten(height: tall);
         second = second.tighten(height: tall);
         firstSize = layoutChild(_first, first);
@@ -324,6 +326,10 @@ class _RenderTightRow extends RenderBox
     double width,
     double Function(RenderBox child, double width) heightOf,
   ) {
+    // Baselines push one child down, which only laying both out tells.
+    if (_textBaseline != null && (!width.isFinite || _fits(width))) {
+      return _dryPlace(BoxConstraints(maxWidth: width)).size.height;
+    }
     if (!width.isFinite) {
       return math.max(heightOf(_first, width), heightOf(_second, width));
     }

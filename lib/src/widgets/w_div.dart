@@ -964,6 +964,8 @@ class WDiv extends StatelessWidget {
     // Every wrapper below goes around a child that keeps its element, whatever
     // comes and goes around it.
     return WindKeptChildren(
+      shapeOf: (Widget child) =>
+          _factsOf(_claimClassName(child), context)?.flexShape ?? '',
       children: gappedChildren,
       builder: (BuildContext context, WindKept kept) {
         // `basis-*` resolves a fraction/fixed size against the flex's own

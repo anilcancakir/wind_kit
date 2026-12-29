@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 
@@ -8,9 +10,12 @@ import 'package:flutter/widgets.dart';
 /// a `Flexible` or a stretch around one child changes, for that child and for
 /// the unkeyed ones between it and the next that did not change. So each child
 /// is put under a [GlobalKey] of its own, and its element moves to wherever the
-/// wrappers put it. The key is handed from one build to the next as Flutter
-/// matches the children themselves, wrappers aside: by the child's key, else by
-/// position, so no State moves that would not move without the flex.
+/// wrappers put it. The key is handed from one build to the next by the child's
+/// key. Without one it stays at its position while as many children stand
+/// there, as in any flex. Once they come or go it follows the two ends of the
+/// list while type and flex classes agree, and between those the order of the
+/// children of one type: a box that leaves from before an equal typed one does
+/// not hand it its State.
 ///
 /// One move cannot be made: an element is activated at its new place with the
 /// widgets it was last built with, so a child that wrapped itself in `Expanded`
@@ -21,11 +26,15 @@ class WindKeptChildren extends StatefulWidget {
   const WindKeptChildren({
     super.key,
     required this.children,
+    required this.shapeOf,
     required this.builder,
   });
 
   /// The children of the flex, in the order it draws them.
   final List<Widget> children;
+
+  /// The flex classes of a child, which tell two children of one type apart.
+  final String Function(Widget child) shapeOf;
 
   /// Builds the flex out of what [WindKept] holds for each of [children].
   final Widget Function(BuildContext context, WindKept kept) builder;
@@ -41,7 +50,7 @@ class _WindKeptChildrenState extends State<WindKeptChildren> {
   Widget build(BuildContext context) {
     // The flex cannot report two siblings with one key: it sees the keys below.
     assert(!debugChildrenHaveDuplicateKeys(widget, widget.children));
-    _kept = _kept._next(widget.children);
+    _kept = _kept._next(widget.children, widget.shapeOf);
 
     return widget.builder(context, _kept);
   }
@@ -108,8 +117,8 @@ class WindKept {
   }
 
   /// The holder of [next], with the key of each child handed on.
-  WindKept _next(List<Widget> next) {
-    final List<int?> from = _carriedOn(next);
+  WindKept _next(List<Widget> next, String Function(Widget child) shapeOf) {
+    final List<int?> from = _carriedOn(next, shapeOf);
     final WindKept kept = WindKept._(List<Widget>.of(next), [
       for (final (int i, Widget child) in next.indexed)
         if (!_isKept(child))
@@ -128,7 +137,10 @@ class WindKept {
 
   /// For each of [next], the index of the child before that it carries on, or
   /// null for a new one.
-  List<int?> _carriedOn(List<Widget> next) {
+  List<int?> _carriedOn(
+    List<Widget> next,
+    String Function(Widget child) shapeOf,
+  ) {
     final List<int?> from = List<int?>.filled(next.length, null);
 
     // 1. A keyed child is found by its key, wherever it stands.
@@ -143,28 +155,73 @@ class WindKept {
       }
     }
 
-    // 2. The rest as Flutter matches children, wrappers aside: by position in a
-    // list as long as before, else from the top and from the bottom.
-    bool carries(int old, int now) =>
-        next[now].key == null && Widget.canUpdate(_children[old], next[now]);
+    // 2. As many as before: by position, as Flutter does, so a className that
+    // shifts onto a neighbour moves no State.
     if (next.length == _children.length) {
       for (int i = 0; i < next.length; i++) {
-        if (carries(i, i)) from[i] = i;
+        if (next[i].key == null && Widget.canUpdate(_children[i], next[i])) {
+          from[i] = i;
+        }
       }
-    } else {
-      int start = 0;
-      while (start < _children.length &&
-          start < next.length &&
-          Widget.canUpdate(_children[start], next[start])) {
-        from[start] = start;
-        start++;
+
+      return from;
+    }
+
+    // 3. The ends that agree, which is the whole list in most of the rest.
+    bool agrees(int old, int now) =>
+        Widget.canUpdate(_children[old], next[now]) &&
+        shapeOf(_children[old]) == shapeOf(next[now]);
+    int start = 0;
+    while (start < _children.length &&
+        start < next.length &&
+        agrees(start, start)) {
+      from[start] = start;
+      start++;
+    }
+    int oldEnd = _children.length;
+    int newEnd = next.length;
+    while (oldEnd > start && newEnd > start && agrees(oldEnd - 1, newEnd - 1)) {
+      from[--newEnd] = --oldEnd;
+    }
+
+    // 4. The best order-keeping pairing of what is left between them: 2 for the
+    // same type and flex classes, 1 for the same type, 0 for two that cannot
+    // carry each other on.
+    final List<int> before = [
+      for (int i = start; i < oldEnd; i++)
+        if (_children[i].key == null && _isKept(_children[i])) i,
+    ];
+    final List<int> after = [
+      for (int i = start; i < newEnd; i++)
+        if (next[i].key == null && _isKept(next[i])) i,
+    ];
+    int score(int a, int b) {
+      if (agrees(before[a], after[b])) return 2;
+
+      return Widget.canUpdate(_children[before[a]], next[after[b]]) ? 1 : 0;
+    }
+
+    final List<List<int>> best = List.generate(
+      before.length + 1,
+      (_) => List<int>.filled(after.length + 1, 0),
+    );
+    for (int a = before.length - 1; a >= 0; a--) {
+      for (int b = after.length - 1; b >= 0; b--) {
+        final int pair = score(a, b);
+        best[a][b] = math.max(
+          pair == 0 ? 0 : pair + best[a + 1][b + 1],
+          math.max(best[a + 1][b], best[a][b + 1]),
+        );
       }
-      int oldEnd = _children.length;
-      int newEnd = next.length;
-      while (oldEnd > start &&
-          newEnd > start &&
-          Widget.canUpdate(_children[oldEnd - 1], next[newEnd - 1])) {
-        from[--newEnd] = --oldEnd;
+    }
+    for (int a = 0, b = 0; a < before.length && b < after.length;) {
+      final int pair = score(a, b);
+      if (pair > 0 && best[a][b] == pair + best[a + 1][b + 1]) {
+        from[after[b++]] = before[a++];
+      } else if (best[a][b] == best[a + 1][b]) {
+        a++;
+      } else {
+        b++;
       }
     }
 

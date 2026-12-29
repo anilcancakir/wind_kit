@@ -157,6 +157,16 @@ class WindClassFacts {
   /// Whether a percentage offset is present, under any prefix.
   late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
 
+  /// The classes that decide which wrapper a flex puts around a box, under any
+  /// prefix, in the order written.
+  late final String flexShape = classTokens(_className)
+      .where((String token) => _flexShapeClass.hasMatch(token))
+      .join(' ');
+
+  static final RegExp _flexShapeClass = RegExp(
+    r'(?:^|:)(?:flex(?:-(?!row|col|wrap|stack)[a-z0-9-]+)?|grow(?:-0)?|shrink(?:-0)?|w-full)$',
+  );
+
   /// Whether a `translate-*` or `keep-inside` is present, under any prefix.
   late final bool hasPlacement = PositionParser.hasPlacementToken(_className);
 

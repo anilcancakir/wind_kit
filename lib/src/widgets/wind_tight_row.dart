@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'wind_self_placement.dart';
+
 /// A two-child row where the first child fills what the second leaves, and the
 /// second moves under the first once that would be less than the first's
 /// narrowest width: `flex-stack-tight`.
@@ -150,6 +152,21 @@ class _RenderTightRow extends RenderBox
           _second.getMaxIntrinsicWidth(double.infinity) <=
       width + precisionErrorTolerance;
 
+  /// [constraints], or for a child that places itself those as high as its
+  /// content.
+  static BoxConstraints _held(RenderBox child, BoxConstraints constraints) {
+    // Through the boxes that pass constraints on, as those of a `WAnchor` do.
+    RenderObject? box = child;
+    while (box is RenderProxyBox &&
+        box is! RenderConstrainedBox &&
+        box is! RenderLimitedBox) {
+      box = box.child;
+    }
+    if (box is! RenderSelfAlign) return constraints;
+
+    return constraints.copyWith(maxHeight: box.contentHeight(constraints));
+  }
+
   _Placed _place(
     BoxConstraints constraints,
     ChildLayouter layoutChild,
@@ -182,31 +199,15 @@ class _RenderTightRow extends RenderBox
       );
       second = BoxConstraints(maxWidth: secondWidth, maxHeight: maxHeight);
     }
+    // Stacked, the two share the height, and a `self-*` child takes all of a
+    // bounded one, so it is held to what its content takes. Nothing else is
+    // asked of a child: a lazy list answers no intrinsic height.
+    if (stacked && maxHeight.isFinite) {
+      first = _held(_first, first);
+      second = _held(_second, second);
+    }
     Size firstSize = layoutChild(_first, first);
     Size secondSize = layoutChild(_second, second);
-    // Stacked, the two share the height. One that took all of it, as a `self-*`
-    // child takes any bounded height, is held to the height it needs; one that
-    // needs more keeps it all.
-    if (stacked && maxHeight.isFinite) {
-      if (firstSize.height >= maxHeight) {
-        first = first.copyWith(
-          maxHeight: math.min(
-            maxHeight,
-            _first.getMaxIntrinsicHeight(firstSize.width),
-          ),
-        );
-        firstSize = layoutChild(_first, first);
-      }
-      if (secondSize.height >= maxHeight) {
-        second = second.copyWith(
-          maxHeight: math.min(
-            maxHeight,
-            _second.getMaxIntrinsicHeight(secondSize.width),
-          ),
-        );
-        secondSize = layoutChild(_second, second);
-      }
-    }
     final double width = constraints.constrainWidth(
       maxWidth.isFinite ? maxWidth : first.maxWidth + _gapX + secondSize.width,
     );

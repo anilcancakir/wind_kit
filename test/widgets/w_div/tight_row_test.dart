@@ -282,6 +282,9 @@ void main() {
         ),
       );
 
+      // Through the boxes of the button's anchor.
+      expect(rectOf(tester, end).top, 20);
+      expect(rectOf(tester, end).height, 40);
       await tester.tap(find.byKey(end));
 
       expect(taps, 1);
@@ -313,26 +316,23 @@ void main() {
       });
     }
 
-    testWidgets('gives a stacked column the height it needs', (tester) async {
-      await pumpIn(
-        tester,
-        150,
-        row(
-          'h-24',
-          second: const WDiv(
-            key: end,
-            className: 'flex flex-col w-[60px]',
-            children: [
-              WDiv(className: 'flex-1'),
-              SizedBox(width: 10, height: 10),
-            ],
-          ),
-        ),
-      );
+    // A lazy list answers no intrinsic height, so none may be asked of it.
+    for (final (String name, Widget? first, Widget? second) in [
+      ('first', SizedBox(key: start, width: 100, child: ListView()), null),
+      ('second', null, SizedBox(key: end, width: 60, child: ListView())),
+      (
+        'self-center',
+        null,
+        WDiv(key: end, className: 'self-center w-[60px]', child: ListView()),
+      ),
+    ]) {
+      testWidgets('lays out a stacked lazy list, $name', (tester) async {
+        await pumpIn(tester, 150, row('h-24', first: first, second: second));
 
-      expect(tester.takeException(), isNull);
-      expect(rectOf(tester, end).height, 10);
-    });
+        expect(tester.takeException(), isNull);
+        expect(rectOf(tester, first == null ? end : start).height, 96);
+      });
+    }
 
     testWidgets('stretches to a minimum height without a bounded one', (
       tester,

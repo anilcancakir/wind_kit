@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -184,7 +185,7 @@ class WindSelfAlign extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderSelfAlign(
+    return RenderSelfAlign(
       horizontal: horizontal,
       vertical: vertical,
       textDirection: Directionality.maybeOf(context),
@@ -196,14 +197,16 @@ class WindSelfAlign extends SingleChildRenderObjectWidget {
     BuildContext context,
     covariant RenderObject renderObject,
   ) {
-    (renderObject as _RenderSelfAlign)
+    (renderObject as RenderSelfAlign)
       ..placements = (horizontal, vertical)
       ..textDirection = Directionality.maybeOf(context);
   }
 }
 
-class _RenderSelfAlign extends RenderAligningShiftedBox {
-  _RenderSelfAlign({
+/// The box of [WindSelfAlign].
+@internal
+class RenderSelfAlign extends RenderAligningShiftedBox {
+  RenderSelfAlign({
     required WindSelfPlacement? horizontal,
     required WindSelfPlacement? vertical,
     super.textDirection,
@@ -273,6 +276,16 @@ class _RenderSelfAlign extends RenderAligningShiftedBox {
       maxHeight: maxHeight,
     );
   }
+
+  /// The height the child takes under [constraints], the vertical placement left
+  /// out. A parent that shares a bounded height holds this box to it, which
+  /// would else take all of it.
+  double contentHeight(BoxConstraints constraints) => child!
+      .getDryLayout(
+        _childConstraints(constraints)
+            .copyWith(minHeight: 0, maxHeight: constraints.maxHeight),
+      )
+      .height;
 
   Size _sizeFor(BoxConstraints constraints, Size childSize) {
     return constraints.constrain(

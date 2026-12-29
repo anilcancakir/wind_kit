@@ -156,6 +156,9 @@ When a className inherited from a web project includes any of these, expect sile
 
 Wind adds a small set of tokens for Flutter-specific scenarios.
 
+### Tight row
+`flex-stack-tight` and `flex-stack-tight-start`, on a two-child `flex-row`: the second child moves under the first only when the first would get less than its longest word. CSS says it as `flex-wrap` with `flex: 1; min-width: min-content` on the first child; here `wrap` cannot fill a child, so the row has a class of its own. `flex flex-row flex-stack-tight gap-x-4 gap-y-1`
+
 ### Platform prefixes (Flutter targets multiple platforms)
 - `ios:` / `android:` / `macos:` / `windows:` / `linux:` (specific platform)
 - `mobile:` (iOS or Android)

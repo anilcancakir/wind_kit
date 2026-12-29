@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`flex-stack-tight` moves the end of a row under its start only when the row is tight.** On a two-child `flex-row` the first child fills what the second leaves, and the second goes under it, at the far end or with `flex-stack-tight-start` at the start, only once the first would get less than its longest word. `flex-row` alone squeezes the first child, `wrap` stops it filling, and `OverflowBar` stacks as soon as the whole first line does not fit. It is a render object of its own that asks both children for their intrinsic widths, so neither can hold a `grid` or a percentage padding. `WindStyle.tightStack` and `WindTightStack` are new. `flexbox_grid_parser.dart`, `wind_style.dart`, `w_div.dart`, `wind_tight_row.dart`, `doc/layout/flexbox.md`, `skills/wind-ui/`
+
 ### Fixed
 
 - **`hidden` works on `WImage`, `WIcon`, `WSvg` and `WSpacer`.** The first three parsed it and drew anyway, and a `WSpacer` with its size before `hidden` (`w-4 hidden`) kept that size. All four now take no room and paint nothing, behind a prefix too (`hidden md:block`, `md:hidden`), take no share of a shrinking row and no `-space-*` overlap, and a hidden `WImage` loads nothing. An app that had `hidden` on one of them and saw it anyway no longer does. `WButton` and `WInput` still draw under `hidden`: they carry focus and state. (`w_image.dart`, `w_icon.dart`, `w_svg.dart`, `w_spacer.dart`, `w_div.dart`, `wind_flex_child.dart`)

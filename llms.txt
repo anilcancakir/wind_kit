@@ -63,6 +63,7 @@ Android, iOS, web, macOS, Windows and Linux; the web build is WebAssembly-ready.
 - Spell-check token values by hand: a known family with an unsupported value (`text-7xl`, the scale stops at `6xl`; `w-auto`) or a mistyped prefix (`hovr:`) drops silently, and an unknown family (`ps-4`, `-m-4`) drops with a one-time `kDebugMode` hint.
 - There is no `group-*`, `peer-*`, `@apply`, container query or `!important`.
 - Overlap avatars or cards with `-space-x-*` / `-space-y-*` on the flex; negative margins are not supported.
+- A two-child row whose end moves under its start only when tight: `flex flex-row flex-stack-tight`.
 - Give an icon-only `WButton` or `WAnchor` a `semanticLabel`, and use `Icons.*_outlined` glyphs.
 - Drive focus with `focusNode` or `autofocus` on `WAnchor` / `WButton`, never an outer `Focus`: a given `focusNode` is yours (the anchor never disposes it) and `autofocus` takes focus only when nothing in scope has it.
 - In tests call `WindParser.clearCache()` in `setUp`.

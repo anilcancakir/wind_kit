@@ -40,6 +40,7 @@ import 'wind_overlap_flex.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
+import 'wind_tight_row.dart';
 
 /// **The Fundamental Building Block of Wind**
 ///
@@ -691,6 +692,8 @@ class WDiv extends StatelessWidget {
 
       // If flex display is specified, wrap single child in Row/Column for alignment
       if (styles.displayType == WindDisplayType.flex) {
+        if (_stacksWhenTight(styles)) wWarnTightRowChildren(className ?? '', 1);
+
         final direction = styles.flexDirection ?? Axis.horizontal;
         final isColumn = direction == Axis.vertical;
 
@@ -896,6 +899,8 @@ class WDiv extends StatelessWidget {
     final bool mayOverlap = _mayOverlap(styles, context);
     final bool renderLayerGap =
         mayOverlap ||
+        // `flex-stack-tight` counts the children, and a gap box is one more.
+        _stacksWhenTight(styles) ||
         gapOnMainAxis > 0 && _gapGoesToRenderLayer(styles.mainAxisAlignment);
     // No `children.isEmpty` guard, unlike `_buildGappedChildren`: that helper
     // needs one because it would build a spacer list from nothing, while
@@ -1001,6 +1006,12 @@ class WDiv extends StatelessWidget {
       },
     );
   }
+
+  /// Whether `flex-stack-tight` asks this flex for the tight row, which only a
+  /// row can be.
+  static bool _stacksWhenTight(WindStyle styles) =>
+      styles.tightStack != null &&
+      (styles.flexDirection ?? Axis.horizontal) == Axis.horizontal;
 
   /// Whether this div names a negative space class under any prefix, or has a
   /// negative gap. By the text too, so a breakpoint that switches it keeps the
@@ -1282,10 +1293,31 @@ class WDiv extends StatelessWidget {
           styles.mainAxisAlignment ?? MainAxisAlignment.start;
       final CrossAxisAlignment rowCrossAlignment =
           styles.crossAxisAlignment ?? CrossAxisAlignment.start;
+      final bool stacksWhenTight = _stacksWhenTight(styles);
+      final bool tight = stacksWhenTight && rowChildren.length == 2;
+      if (stacksWhenTight && !tight) {
+        wWarnTightRowChildren(className ?? '', rowChildren.length);
+      }
+
       return _flexOverflowScope(
         context: context,
         skipExpanded: isMainAxisScrollable,
-        child: overlap == null
+        child: tight
+            ? WindTightRow(
+                gapX: math.max(styles.gapX ?? 0, 0),
+                gapY: math.max(styles.gapY ?? 0, 0),
+                crossAxisAlignment: rowCrossAlignment,
+                textDirection:
+                    rowTextDirection ??
+                    Directionality.maybeOf(context) ??
+                    TextDirection.ltr,
+                textBaseline: rowCrossAlignment == CrossAxisAlignment.baseline
+                    ? styles.textBaseline
+                    : null,
+                stacksAtStart: styles.tightStack == WindTightStack.start,
+                children: rowChildren,
+              )
+            : overlap == null
             ? Row(
                 mainAxisAlignment: rowAlignment,
                 crossAxisAlignment: rowCrossAlignment,

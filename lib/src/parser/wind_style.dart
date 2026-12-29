@@ -43,6 +43,16 @@ enum WindSelfPlacement {
   final double offset;
 }
 
+/// Where the second child of a `flex-stack-tight` row stands once it has moved
+/// under the first.
+enum WindTightStack {
+  /// At the far end of the row: `flex-stack-tight`.
+  end,
+
+  /// At the start of the row: `flex-stack-tight-start`.
+  start,
+}
+
 /// **The Immutable Style Object**
 ///
 /// `WindStyle` represents a resolved set of style properties derived from
@@ -183,6 +193,9 @@ class WindStyle {
   /// Whether the flex main axis should be mirrored (flex-row-reverse /
   /// flex-col-reverse). Applied by the parent at layout time.
   final bool flexReverse;
+
+  /// The `flex-stack-tight` class of a two-child row, or null without one.
+  final WindTightStack? tightStack;
 
   /// Text color e.g., text-red-500
   final Color? color;
@@ -413,6 +426,7 @@ class WindStyle {
     this.gridColSpan,
     this.order,
     this.flexReverse = false,
+    this.tightStack,
     this.color,
     this.fontSize,
     this.fontWeight,
@@ -510,6 +524,7 @@ class WindStyle {
     int? gridColSpan,
     int? order,
     bool? flexReverse,
+    WindTightStack? tightStack,
     Color? color,
     double? fontSize,
     FontWeight? fontWeight,
@@ -629,6 +644,7 @@ class WindStyle {
       gridColSpan: gridColSpan ?? this.gridColSpan,
       order: order ?? this.order,
       flexReverse: flexReverse ?? this.flexReverse,
+      tightStack: tightStack ?? this.tightStack,
       color: color ?? this.color,
       fontSize: fontSize ?? this.fontSize,
       fontWeight: fontWeight ?? this.fontWeight,
@@ -753,6 +769,7 @@ class WindStyle {
           gridColSpan == other.gridColSpan &&
           order == other.order &&
           flexReverse == other.flexReverse &&
+          tightStack == other.tightStack &&
           color == other.color &&
           fontSize == other.fontSize &&
           fontWeight == other.fontWeight &&
@@ -844,6 +861,7 @@ class WindStyle {
       gridColSpan.hashCode ^
       order.hashCode ^
       flexReverse.hashCode ^
+      tightStack.hashCode ^
       color.hashCode ^
       fontSize.hashCode ^
       fontWeight.hashCode ^
@@ -1085,6 +1103,7 @@ class WindStyle {
         'gridColSpan: $gridColSpan, '
         'order: $order, '
         'flexReverse: $flexReverse, '
+        'tightStack: $tightStack, '
         'color: $color, '
         'fontSize: $fontSize, '
         'fontWeight: $fontWeight, '

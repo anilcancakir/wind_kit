@@ -63,6 +63,7 @@ Inline colour escape hatches that bypass the cache key:
 | `hidden` | Renders `SizedBox.shrink()` |
 | `flex-row` / `flex-col` | Flex direction |
 | `flex-row-reverse` / `flex-col-reverse` | Reverse main-axis order |
+| `flex-stack-tight` / `flex-stack-tight-start` | Two-child `flex-row`: the first fills what the second leaves; the second moves under it only when the first would get less than its longest word, to the far end (`-start`: to the start). `flex flex-row flex-stack-tight gap-x-4 gap-y-1`. Children need intrinsic sizes (no `grid`, no `p-[10%]` inside) |
 | `flex-1` | `Expanded(flex: 1)` participation |
 | `flex-N` | Numeric flex (any integer) |
 | `flex-loose-N` | `Flexible(fit: loose, flex: N)`: up to N shares of the free space, smaller when the content is. No grow claim. Not Tailwind; used instead of `shrink-[N]`, whose number means the reverse |

@@ -14,6 +14,7 @@ import 'wind_parser_interface.dart';
 /// ### Supported Utility Classes:
 /// - **Display:** `flex`, `grid`, `wrap` (also aliased from `flex-wrap`), `block`, `hidden`
 /// - **Direction:** `flex-row`, `flex-col`
+/// - **Tight Row:** `flex-stack-tight`, `flex-stack-tight-start`: a two-child row moves the second under a squeezed first
 /// - **Justify Content:** `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`
 /// - **Align Items:** `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`
 /// - **Align Content (Wrap only):** `align-content-start`, `align-content-end`, `align-content-center`, `align-content-between`, `align-content-around`, `align-content-evenly`, `align-content-stretch`
@@ -158,6 +159,12 @@ class FlexboxGridParser implements WindParserInterface {
     'flex-col-reverse',
   };
 
+  /// Maps the tight-row classes to where the second child stands once moved.
+  static const _tightStackMap = <String, WindTightStack>{
+    'flex-stack-tight': WindTightStack.end,
+    'flex-stack-tight-start': WindTightStack.start,
+  };
+
   /// Maps justify-content classes to `MainAxisAlignment`
   static const _justifyMap = <String, MainAxisAlignment>{
     'justify-start': MainAxisAlignment.start,
@@ -271,6 +278,7 @@ class FlexboxGridParser implements WindParserInterface {
     WindDisplayType? displayType;
     Axis? flexDirection;
     bool? flexReverse;
+    WindTightStack? tightStack;
     MainAxisAlignment? mainAxisAlignment;
     CrossAxisAlignment? crossAxisAlignment;
     WrapAlignment? runAlignment;
@@ -335,6 +343,8 @@ class FlexboxGridParser implements WindParserInterface {
           _directionMap.containsKey(className)) {
         flexDirection = _directionMap[className];
         flexReverse ??= _reverseDirections.contains(className);
+      } else if (tightStack == null && _tightStackMap.containsKey(className)) {
+        tightStack = _tightStackMap[className];
       } else if (mainAxisAlignment == null &&
           _justifyMap.containsKey(className)) {
         mainAxisAlignment = _justifyMap[className];
@@ -500,6 +510,7 @@ class FlexboxGridParser implements WindParserInterface {
         displayType != null ||
         flexDirection != null ||
         flexReverse != null ||
+        tightStack != null ||
         mainAxisAlignment != null ||
         crossAxisAlignment != null ||
         runAlignment != null ||
@@ -527,6 +538,7 @@ class FlexboxGridParser implements WindParserInterface {
       displayType: displayType,
       flexDirection: flexDirection,
       flexReverse: flexReverse,
+      tightStack: tightStack,
       mainAxisAlignment: mainAxisAlignment,
       crossAxisAlignment: crossAxisAlignment,
       runAlignment: runAlignment,

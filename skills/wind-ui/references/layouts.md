@@ -101,6 +101,20 @@ WDiv(
 );
 ```
 
+### A name with an amount that moves under it when tight
+
+```dart
+WDiv(
+  className: 'flex flex-row flex-stack-tight items-center gap-x-4 gap-y-1',
+  children: [
+    WText('Double cream', className: 'text-gray-900 dark:text-white'),
+    WText('1.5 cups, 300 g', className: 'text-gray-500 dark:text-gray-400'),
+  ],
+);
+```
+
+Exactly two children. The first fills; the second keeps its width and drops under the first, at the far end (`flex-stack-tight-start`: at the start), only when the first's longest word no longer fits. `wrap` loses the fill, and `OverflowBar` stacks as soon as the whole first line does not fit.
+
 ### Responsive grid 1 → 2 → 3 columns
 
 ```dart

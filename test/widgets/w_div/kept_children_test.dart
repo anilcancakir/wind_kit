@@ -541,6 +541,67 @@ void main() {
     }
   }
 
+  // In a row that pairs its middle, a child is paired with the one at its own
+  // place only, so a box that holds a password is not found further along.
+  for (final String row in const [
+    'justify-between',
+    'overflow-hidden',
+    'md:justify-between',
+  ]) {
+    testWidgets('a boxed password is not found further along, in "$row"', (
+      tester,
+    ) async {
+      WDiv box(Widget child) => WDiv(className: 'w-24', child: child);
+      const Widget title = WText('step');
+      const Widget go = WButton(child: WText('go'));
+      await tester.pumpWidget(
+        wrap(
+          flex('flex-row $row', [
+            title,
+            box(const WInput(type: InputType.password)),
+            go,
+          ]),
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'secret');
+      await tester.pumpWidget(
+        wrap(flex('flex-row $row', [go, title, box(const WInput()), title])),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        isEmpty,
+      );
+    });
+  }
+
+  testWidgets('two siblings with one key keep their own State on a rebuild', (
+    tester,
+  ) async {
+    const Key key = ValueKey('same');
+    Widget form() => wrap(
+      flex('flex-col', const [
+        WDiv(key: key, className: 'w-24', child: WInput()),
+        WDiv(key: key, className: 'p-2', child: WInput()),
+      ]),
+    );
+
+    await tester.pumpWidget(form());
+    tester.takeException();
+    await tester.enterText(find.byType(EditableText).first, 'f0');
+    await tester.enterText(find.byType(EditableText).last, 'f1');
+    await tester.pumpWidget(form());
+    tester.takeException();
+
+    expect(
+      tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .map((EditableText field) => field.controller.text),
+      ['f0', 'f1'],
+    );
+  });
+
   testWidgets('a widget of the app that flexes itself can start to shrink', (
     tester,
   ) async {

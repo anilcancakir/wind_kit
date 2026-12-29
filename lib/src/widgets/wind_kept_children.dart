@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/widgets.dart';
 
@@ -13,9 +11,9 @@ import 'package:flutter/widgets.dart';
 /// wrappers put it. The key is handed from one build to the next by the child's
 /// key. Without one it passes from the two ends of the list, first between
 /// children that agree in type and wrapper classes, then in type alone, and what
-/// is left between is new. Only a row that wraps every child alike also pairs the
-/// middle ([WindKeptChildren.pairsMiddle]): a State that reaches another child
-/// can show what was typed there.
+/// is left between is new. Only a row that clips or spreads also pairs the middle,
+/// place for place ([WindKeptChildren.pairsMiddle]): a State that reaches another
+/// child can show what was typed there.
 ///
 /// One move cannot be made: an element is activated at its new place with the
 /// widgets it was last built with, so a child that wrapped itself in `Expanded`
@@ -37,8 +35,8 @@ class WindKeptChildren extends StatefulWidget {
   /// What decides the wrapper of a child, which tells two of one type apart.
   final String Function(Widget child) shapeOf;
 
-  /// Whether a child between the two ends may be handed a State: only in a row
-  /// that clips, or spreads with no child growing, which wraps every child alike.
+  /// Whether a child between the two ends may be handed the State at its place:
+  /// only in a row that clips, or spreads with no child growing.
   final bool pairsMiddle;
 
   /// Builds the flex out of what [WindKept] holds for each of [children].
@@ -201,23 +199,33 @@ class WindKept {
       return true;
     }
 
-    // 1. A keyed child is found by its key, wherever it stands.
+    bool sameType(int old, int now) =>
+        Widget.canUpdate(_children[old], next[now]);
+    final int shorter = next.length < _children.length
+        ? next.length
+        : _children.length;
+
+    // 1. A keyed child is found by its key: at its own place if it still stands
+    // there, which keeps two with one key apart, else wherever it stands.
+    for (int i = 0; i < shorter; i++) {
+      if (next[i].key != null &&
+          next[i].key == _children[i].key &&
+          sameType(i, i)) {
+        claim(i, i);
+      }
+    }
     final Map<Key, int> keyed = {
       for (final (int i, Widget child) in _children.indexed)
         if (child.key case final Key key) key: i,
     };
     for (final (int i, Widget child) in next.indexed) {
       final int? old = keyed[child.key];
-      if (old != null && Widget.canUpdate(_children[old], child)) {
-        claim(old, i);
-      }
+      if (old != null && sameType(old, i)) claim(old, i);
     }
 
     // 2. From the two ends, as Flutter matches: first those that agree in type
     // and wrapper classes, then in type alone, which finds a child whose own
     // wrapper classes changed.
-    bool sameType(int old, int now) =>
-        Widget.canUpdate(_children[old], next[now]);
     bool agrees(int old, int now) =>
         sameType(old, now) && shapeOf(_children[old]) == shapeOf(next[now]);
     int start = 0;
@@ -240,54 +248,12 @@ class WindKept {
     }
     if (!pairsMiddle) return from;
 
-    // 3. In such a row, the best order-keeping pairing of what is left between
-    // the ends: 2 for the same type and wrapper classes, 1 for the same type.
-    final List<int> before = [
-      for (int i = start; i < oldEnd; i++)
-        if (_children[i].key == null && _isKept(_children[i])) i,
-    ];
-    final List<int> after = [
-      for (int i = start; i < newEnd; i++)
-        if (next[i].key == null && _isKept(next[i])) i,
-    ];
-    int score(int a, int b) {
-      if (agrees(before[a], after[b])) return 2;
-
-      return sameType(before[a], after[b]) ? 1 : 0;
-    }
-
-    // A middle that agrees one for one, as around two keys that traded places,
-    // has one best pairing and needs no search.
-    if (before.length == after.length &&
-        Iterable<int>.generate(before.length).every((i) => score(i, i) == 2)) {
-      for (int i = 0; i < before.length; i++) {
-        claim(before[i], after[i]);
-      }
-
-      return from;
-    }
-
-    final List<List<int>> best = List.generate(
-      before.length + 1,
-      (_) => List<int>.filled(after.length + 1, 0),
-    );
-    for (int a = before.length - 1; a >= 0; a--) {
-      for (int b = after.length - 1; b >= 0; b--) {
-        final int pair = score(a, b);
-        best[a][b] = math.max(
-          pair == 0 ? 0 : pair + best[a + 1][b + 1],
-          math.max(best[a + 1][b], best[a][b + 1]),
-        );
-      }
-    }
-    for (int a = 0, b = 0; a < before.length && b < after.length;) {
-      final int pair = score(a, b);
-      if (pair > 0 && best[a][b] == pair + best[a + 1][b + 1]) {
-        claim(before[a++], after[b++]);
-      } else if (best[a][b] == best[a + 1][b]) {
-        a++;
-      } else {
-        b++;
+    // 3. In such a row, two without a key at one place between the ends, which
+    // is how wrappers of one type around every child match them. Pairing them
+    // by order instead would find a field further along than any flex would.
+    for (int i = start; i < oldEnd && i < newEnd; i++) {
+      if (_children[i].key == null && next[i].key == null && sameType(i, i)) {
+        claim(i, i);
       }
     }
 

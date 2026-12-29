@@ -7,6 +7,7 @@ Utilities for controlling how elements are positioned in the layout using `relat
 - [Inset Shortcuts](#inset-shortcuts)
 - [Negative Offsets](#negative-offsets)
 - [Arbitrary Values](#arbitrary-values)
+- [Centring on a Point](#centring-on-a-point)
 - [Common Patterns](#common-patterns)
 - [Combining with Flex](#combining-with-flex)
 - [Future Work](#future-work)
@@ -172,6 +173,46 @@ WDiv(className: 'absolute left-[50%] top-[25%]')
 ```
 
 As in CSS, `top-[N%]` and `bottom-[N%]` are a share of the `relative` box's height, `left-[N%]` and `right-[N%]` of its width, and `inset-[N%]`, `inset-x-[N%]` and `inset-y-[N%]` set their sides the same way; negatives (`-left-[10%]`) work. They resolve against the size the `Stack` takes once its in-flow children are laid out, so a `relative` box that shrinks to its content measures against that content, never against an unbounded axis. A percentage side mixes with a pixel side on the same child, and `left-[0%]` is a plain zero. A child whose className names a percentage offset under any prefix (`md:left-[50%]`) keeps the same wrapper on both sides of the breakpoint, so it is not remounted when the prefix flips.
+
+<a name="centring-on-a-point"></a>
+## Centring on a Point
+
+`left-[15%]` puts the left edge of an `absolute` child there. `-translate-x-1/2` moves it back by half its own width, as in Tailwind, so its centre stands on the point. `keep-inside` then holds it within the `relative` box.
+
+```dart
+WDiv(
+  className: 'relative w-full h-6',
+  children: [
+    WDiv(
+      className: 'absolute left-[15%] -translate-x-1/2 keep-inside',
+      child: WText('now 1,380', className: 'text-gray-900 dark:text-white'),
+    ),
+  ],
+)
+```
+
+| Class | Effect on an `absolute` child |
+|:------|:------------------------------|
+| `-translate-x-1/2` / `-translate-y-1/2` | Centred on its offset |
+| `-translate-x-full` / `-translate-y-full` | Its far edge on the offset |
+| `translate-x-{a/b}` / `translate-y-[N%]` | Moved right or down by that share of its own size; `-` moves the other way |
+| `translate-x-0` / `translate-y-0` | No move, for a breakpoint that undoes one (`md:translate-x-0`) |
+| `keep-inside` | Never outside the `relative` box; a long child wraps at the box's width |
+
+- This is layout and not only paint: taps, semantics and `Scrollable.ensureVisible` follow the child to where it is drawn.
+- Only fractions of the child's own size are read. A length (`translate-x-4`) is not a class here, and `translate-*` does nothing on a child that is not `absolute`.
+- A child longer than the `relative` box under `keep-inside` starts where the box does, at the right in a right to left layout.
+- Each child is placed on its own. Two that meet overlap; nothing moves one to another line.
+
+A value the app computes at run time goes in `leftFraction` or `topFraction` of the `WDiv`, not in the class: every new className stays in the parser cache.
+
+```dart
+WDiv(
+  className: 'absolute -translate-x-1/2 keep-inside',
+  leftFraction: now / goal, // 0.0 to 1.0
+  child: WText('now', className: 'text-gray-900 dark:text-white'),
+)
+```
 
 <a name="common-patterns"></a>
 ## Common Patterns

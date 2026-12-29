@@ -163,6 +163,10 @@ Wind translates `relative` + child `absolute` into a Flutter `Stack` + `Position
 | `-top-N` / `-right-N` / `-bottom-N` / `-left-N` / `-inset-N` / `-inset-x-N` / `-inset-y-N` | Negative offsets (overhang) |
 | `top-[24px]` / `left-[12px]` / `-inset-[10px]` | Arbitrary px |
 | `left-[50%]` / `top-[25%]` / `-inset-x-[10%]` | Percent of the `relative` box: `top`/`bottom` of its height, `left`/`right` of its width |
+| `-translate-x-1/2` / `-translate-y-full` / `translate-x-[25%]` | `absolute` only: moves the box by a share of its own size (`0`, `full`, `a/b`, `[N%]`). `left-[15%] -translate-x-1/2` centres it on the point; taps and semantics follow |
+| `keep-inside` | `absolute` only, Wind-only: holds the box within the `relative` parent and wraps it at the parent's width |
+
+A run-time percentage goes in `WDiv(leftFraction:, topFraction:)`, not in the className: every new string stays in the parser cache.
 
 Not supported:
 - `fixed` / `sticky` (parser recognises but no visual effect; reserved for future versions)
@@ -587,7 +591,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 **Transforms:**
 - `scale-x-*` / `scale-y-*` (the uniform `scale-N` exists)
 - `rotate-N` / `rotate-x-*` / `rotate-y-*`
-- `translate-x-*` / `translate-y-*`
+- `translate-x-N` / `translate-y-[Npx]` lengths, and any `translate-*` on a box that is not `absolute` (the fraction forms on an `absolute` child are wired, section 5)
 - `skew-x-*` / `skew-y-*`
 - `origin-*`
 - `transform-gpu` / `transform-none`

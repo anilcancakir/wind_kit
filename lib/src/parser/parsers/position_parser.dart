@@ -20,6 +20,9 @@ typedef _Offset = ({double value, bool isPercent});
 /// - **Inset (All Sides):** `inset-{value}`, `-inset-{value}`
 /// - **Inset Horizontal:** `inset-x-{value}`, `-inset-x-{value}`
 /// - **Inset Vertical:** `inset-y-{value}`, `-inset-y-{value}`
+/// - **Translate (`absolute` only):** `translate-x-{fraction}`, `translate-y-{fraction}` and their `-` forms, of the
+///   box's own size: `0`, `full`, `1/2`, `[25%]`
+/// - **Clamp (`absolute` only):** `keep-inside` holds the box within its `relative` parent
 ///
 /// ### Values:
 /// - **Theme Scale:** `top-4`, `inset-x-2` (resolves via `WindThemeData.getSpacing`)
@@ -48,6 +51,24 @@ class PositionParser implements WindParserInterface {
         bracketNumberPattern +
         r')(?<unit>px|%)?\]$',
   );
+
+  /// e.g., -translate-x-1/2, translate-y-full, translate-x-[25%]
+  static final _translateRegex = RegExp(
+    r'^(?<negative>-)?translate-(?<axis>[xy])-(?:(?<full>full)|(?<zero>0)|'
+    r'(?<over>[0-9]+)/(?<under>[1-9][0-9]*)|\[(?<percent>'
+    '$bracketNumberPattern'
+    r')%\])$',
+  );
+
+  /// A `translate-*` or `keep-inside` class behind any prefixes.
+  static final _placementTokenRegex = RegExp(
+    r'(?:^|\s|:)(?:-?translate-[xy]-\S+|keep-inside)(?=\s|$)',
+  );
+
+  /// Whether [className] names a `translate-*` or `keep-inside` class under any
+  /// prefix, for the same reason as [hasPercentToken].
+  static bool hasPlacementToken(String className) =>
+      _placementTokenRegex.hasMatch(className);
 
   /// A non-zero percentage offset class behind any prefixes, e.g.
   /// `md:-left-[50%]`.
@@ -81,6 +102,9 @@ class PositionParser implements WindParserInterface {
     _Offset? pRight;
     _Offset? pBottom;
     _Offset? pLeft;
+    double? translateX;
+    double? translateY;
+    bool? keepInside;
 
     for (var i = classes.length - 1; i >= 0; i--) {
       final className = classes[i];
@@ -95,6 +119,22 @@ class PositionParser implements WindParserInterface {
             positionType = WindPositionType.absolute;
           }
           // fixed/sticky are claimed but ignored, no style change
+        }
+        continue;
+      }
+
+      if (className == 'keep-inside') {
+        keepInside = true;
+        continue;
+      }
+
+      final translate = _translateRegex.firstMatch(className);
+      if (translate != null) {
+        final double fraction = _translation(translate);
+        if (translate.namedGroup('axis') == 'x') {
+          translateX ??= fraction;
+        } else {
+          translateY ??= fraction;
         }
         continue;
       }
@@ -170,7 +210,10 @@ class PositionParser implements WindParserInterface {
         pTop != null ||
         pRight != null ||
         pBottom != null ||
-        pLeft != null;
+        pLeft != null ||
+        translateX != null ||
+        translateY != null ||
+        keepInside != null;
 
     if (!didChange) {
       return styles;
@@ -186,7 +229,25 @@ class PositionParser implements WindParserInterface {
       positionRightFraction: _fraction(pRight),
       positionBottomFraction: _fraction(pBottom),
       positionLeftFraction: _fraction(pLeft),
+      translateXFraction: translateX,
+      translateYFraction: translateY,
+      keepInside: keepInside,
     );
+  }
+
+  /// The signed fraction of the box's own size a [_translateRegex] match names.
+  static double _translation(RegExpMatch match) {
+    final String? over = match.namedGroup('over');
+    final String? percent = match.namedGroup('percent');
+    final double size = over != null
+        ? int.parse(over) / int.parse(match.namedGroup('under')!)
+        : percent != null
+        ? double.parse(percent) / 100
+        : match.namedGroup('full') != null
+        ? 1
+        : 0;
+
+    return match.namedGroup('negative') == null ? size : -size;
   }
 
   static double? _length(_Offset? offset) =>
@@ -198,6 +259,8 @@ class PositionParser implements WindParserInterface {
   @override
   bool canParse(String className) {
     if (_positionTypes.contains(className)) return true;
+    if (className == 'keep-inside') return true;
+    if (_translateRegex.hasMatch(className)) return true;
 
     return className.startsWith('top-') ||
         className.startsWith('bottom-') ||

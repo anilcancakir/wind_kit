@@ -157,6 +157,9 @@ class WindClassFacts {
   /// Whether a percentage offset is present, under any prefix.
   late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
 
+  /// Whether a `translate-*` or `keep-inside` is present, under any prefix.
+  late final bool hasPlacement = PositionParser.hasPlacementToken(_className);
+
   /// Whether `relative` or a `z-*` is present, under any prefix.
   late final bool setsPaintOrder =
       (_className.contains('relative') || _className.contains('z-')) &&

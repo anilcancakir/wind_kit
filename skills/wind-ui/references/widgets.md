@@ -60,6 +60,8 @@ const WDiv({
   Color? backgroundColor,           // runtime escape hatch; bypasses className
   String? semanticLabel,            // spoken for the whole box, replaces descendant semantics, no button role
   bool excludeSemantics = false,    // drops descendants from semantics; not with semanticLabel
+  double? leftFraction,             // absolute only: 0.15 is left-[15%]; for run-time values
+  double? topFraction,              // absolute only: the same from the top
 })
 ```
 
@@ -1200,7 +1202,7 @@ const WSwitch({
 })
 ```
 
-The thumb is a flex child of the track, so the caller animates it with `justify-start` then `checked:justify-end` on the track `className`. `WSwitch` does not inject `relative`. `translate-x-*` is intentionally unsupported (Wind has no transform parser). Wraps `WAnchor` for hover/focus/disabled propagation.
+The thumb is a flex child of the track, so the caller animates it with `justify-start` then `checked:justify-end` on the track `className`. `WSwitch` does not inject `relative`. `translate-*` moves an `absolute` child only, so it does nothing on the thumb. Wraps `WAnchor` for hover/focus/disabled propagation.
 
 ### `WRadio<T>`
 

@@ -170,6 +170,16 @@ class WDiv extends StatelessWidget {
   /// Defaults to `false`.
   final bool excludeSemantics;
 
+  /// Where an `absolute` box stands across its `relative` parent, as a fraction
+  /// of the parent's width: `left-[15%]` is 0.15. Wins over a `left-*` class.
+  ///
+  /// For a value computed at run time: a class per value stays in the parser
+  /// cache for good.
+  final double? leftFraction;
+
+  /// [leftFraction] down the parent's height, winning over a `top-*` class.
+  final double? topFraction;
+
   /// Creates a new [WDiv] instance.
   const WDiv({
     super.key,
@@ -182,6 +192,8 @@ class WDiv extends StatelessWidget {
     this.backgroundColor,
     this.semanticLabel,
     this.excludeSemantics = false,
+    this.leftFraction,
+    this.topFraction,
   }) : assert(
          child == null || children == null,
          'WDiv Violation: You cannot provide both `child` and `children`. Please select one strategy.',
@@ -2121,17 +2133,23 @@ class WDiv extends StatelessWidget {
     final childStyles = childClassName != null
         ? WindParser.parse(childClassName, context, states: childStates)
         : const WindStyle();
+    final WDiv? box = child is WDiv ? child : null;
+    final WindClassFacts? facts = childClassName == null
+        ? null
+        : WindClassFacts.of(wExpandThemeAliases(context, childClassName)!);
     // Decided from the text too, so `md:left-[50%]` keeps one wrapper on
     // both sides of the breakpoint instead of remounting the child.
     if (childStyles.hasPositionFraction ||
-        (childClassName != null &&
-            WindClassFacts.of(wExpandThemeAliases(context, childClassName)!)
-                .hasPercentInset)) {
+        box?.leftFraction != null ||
+        box?.topFraction != null ||
+        (facts != null && (facts.hasPercentInset || facts.hasPlacement))) {
       return Positioned.fill(
         key: _wrapperKey(child),
         child: CustomSingleChildLayout(
           delegate: _PercentInsetDelegate(
             styles: childStyles,
+            leftFraction: box?.leftFraction,
+            topFraction: box?.topFraction,
             alignment: stackAlignment,
             textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
           ),
@@ -3735,9 +3753,17 @@ class _BlockChildrenState extends State<_BlockChildren> {
 class _PercentInsetDelegate extends SingleChildLayoutDelegate {
   _PercentInsetDelegate({
     required this.styles,
+    required this.leftFraction,
+    required this.topFraction,
     required this.alignment,
     required this.textDirection,
   });
+
+  /// [WDiv.leftFraction] of the child.
+  final double? leftFraction;
+
+  /// [WDiv.topFraction] of the child.
+  final double? topFraction;
 
   /// The child's parsed style, holding its lengths and fractions.
   final WindStyle styles;
@@ -3759,7 +3785,7 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
     return (
       top: _resolve(
         styles.positionTop,
-        styles.positionTopFraction,
+        topFraction ?? styles.positionTopFraction,
         size.height,
       ),
       right: _resolve(
@@ -3774,7 +3800,7 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
       ),
       left: _resolve(
         styles.positionLeft,
-        styles.positionLeftFraction,
+        leftFraction ?? styles.positionLeftFraction,
         size.width,
       ),
     );
@@ -3785,7 +3811,10 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
     final Size size = constraints.biggest;
     final (:top, :right, :bottom, :left) = _offsets(size);
 
-    BoxConstraints child = const BoxConstraints();
+    // A box held inside the parent wraps at its width instead of running out.
+    BoxConstraints child = styles.keepInside
+        ? BoxConstraints(maxWidth: size.width)
+        : const BoxConstraints();
     if (left != null && right != null) {
       child = child.tighten(width: size.width - right - left);
     }
@@ -3802,19 +3831,33 @@ class _PercentInsetDelegate extends SingleChildLayoutDelegate {
         .resolve(textDirection)
         .alongOffset(size - childSize as Offset);
 
-    return Offset(
-      left ??
-          (right != null ? size.width - right - childSize.width : aligned.dx),
-      top ??
-          (bottom != null
-              ? size.height - bottom - childSize.height
-              : aligned.dy),
-    );
+    double x =
+        left ??
+        (right != null ? size.width - right - childSize.width : aligned.dx);
+    double y =
+        top ??
+        (bottom != null ? size.height - bottom - childSize.height : aligned.dy);
+    x += (styles.translateXFraction ?? 0) * childSize.width;
+    y += (styles.translateYFraction ?? 0) * childSize.height;
+
+    if (styles.keepInside) {
+      // A box longer than the parent starts where the parent does.
+      final double spareWidth = size.width - childSize.width;
+      final double spareHeight = size.height - childSize.height;
+      x = spareWidth >= 0
+          ? x.clamp(0, spareWidth)
+          : (textDirection == TextDirection.rtl ? spareWidth : 0);
+      y = spareHeight >= 0 ? y.clamp(0, spareHeight) : 0;
+    }
+
+    return Offset(x, y);
   }
 
   @override
   bool shouldRelayout(_PercentInsetDelegate oldDelegate) =>
       styles != oldDelegate.styles ||
+      leftFraction != oldDelegate.leftFraction ||
+      topFraction != oldDelegate.topFraction ||
       alignment != oldDelegate.alignment ||
       textDirection != oldDelegate.textDirection;
 }

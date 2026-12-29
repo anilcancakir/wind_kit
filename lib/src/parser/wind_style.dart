@@ -392,6 +392,16 @@ class WindStyle {
   /// Left offset as a fraction of the `relative` box's width.
   final double? positionLeftFraction;
 
+  /// How far an `absolute` box is moved right, as a fraction of its own width:
+  /// `-translate-x-1/2` is -0.5.
+  final double? translateXFraction;
+
+  /// How far an `absolute` box is moved down, as a fraction of its own height.
+  final double? translateYFraction;
+
+  /// `keep-inside`: an `absolute` box never leaves its `relative` parent.
+  final bool keepInside;
+
   const WindStyle({
     this.isHidden = false,
     this.displayType = WindDisplayType.block,
@@ -482,6 +492,9 @@ class WindStyle {
     this.positionRightFraction,
     this.positionBottomFraction,
     this.positionLeftFraction,
+    this.translateXFraction,
+    this.translateYFraction,
+    this.keepInside = false,
   });
 
   /// Copies this style; a null argument keeps the current value.
@@ -580,6 +593,9 @@ class WindStyle {
     double? positionRightFraction,
     double? positionBottomFraction,
     double? positionLeftFraction,
+    double? translateXFraction,
+    double? translateYFraction,
+    bool? keepInside,
   }) {
     final bool replacesWidth = width != null || widthFactor != null;
     final bool replacesHeight = height != null || heightFactor != null;
@@ -713,6 +729,9 @@ class WindStyle {
       positionLeftFraction: replacesLeft
           ? positionLeftFraction
           : this.positionLeftFraction,
+      translateXFraction: translateXFraction ?? this.translateXFraction,
+      translateYFraction: translateYFraction ?? this.translateYFraction,
+      keepInside: keepInside ?? this.keepInside,
     );
   }
 
@@ -824,7 +843,10 @@ class WindStyle {
           positionTopFraction == other.positionTopFraction &&
           positionRightFraction == other.positionRightFraction &&
           positionBottomFraction == other.positionBottomFraction &&
-          positionLeftFraction == other.positionLeftFraction;
+          positionLeftFraction == other.positionLeftFraction &&
+          translateXFraction == other.translateXFraction &&
+          translateYFraction == other.translateYFraction &&
+          keepInside == other.keepInside;
 
   @override
   int get hashCode =>
@@ -918,7 +940,10 @@ class WindStyle {
       positionTopFraction.hashCode ^
       positionRightFraction.hashCode ^
       positionBottomFraction.hashCode ^
-      positionLeftFraction.hashCode;
+      positionLeftFraction.hashCode ^
+      translateXFraction.hashCode ^
+      translateYFraction.hashCode ^
+      keepInside.hashCode;
 
   /// Calculates the effective line height as a multiplier for TextStyle.height.
   ///
@@ -1158,7 +1183,10 @@ class WindStyle {
         'positionTopFraction: $positionTopFraction, '
         'positionRightFraction: $positionRightFraction, '
         'positionBottomFraction: $positionBottomFraction, '
-        'positionLeftFraction: $positionLeftFraction'
+        'positionLeftFraction: $positionLeftFraction, '
+        'translateXFraction: $translateXFraction, '
+        'translateYFraction: $translateYFraction, '
+        'keepInside: $keepInside'
         '}';
   }
 }

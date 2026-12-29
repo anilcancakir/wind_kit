@@ -109,7 +109,7 @@ The headline 29 (table below) are the ones an agent reaches for daily. Three mor
 | `WDynamic` | Structural / SSR | `json:` | Renders a JSON node tree into Wind widgets. 13 Wind types + 16 Flutter core types allowed by default; `builders:` adds custom types; `denyWidgets:` blocks. Max recursion depth default 50. |
 | `WBadge` | Display | `label` (positional) | Inline status/label pill. Composes a rounded-full `WDiv` around `WText(text-xs)`. All tone via `className` (`bg-*`, `text-*`, `dark:` pairs). No positional child; label is the only positional param. |
 | `WCard` | Layout / container | `child:` | Surface container. `header:`, `child:` (required), `footer:` slots; delegates to `WDiv(flex-col)`. No colours baked in; all tone via `className`. |
-| `WSwitch` | Form (raw) | `value:` | Controlled toggle. `value` + `onChanged`. `className` styles the track; `thumbClassName` styles the indicator dot. `checked:` state activates when `value: true`. The thumb is a flex child of the track, so it slides via `justify-start` -> `checked:justify-end` on the track `className` (Wind has no transform parser; `translate-x-*` is a no-op). `disabled:` when `disabled: true`. |
+| `WSwitch` | Form (raw) | `value:` | Controlled toggle. `value` + `onChanged`. `className` styles the track; `thumbClassName` styles the indicator dot. `checked:` state activates when `value: true`. The thumb is a flex child of the track, so it slides via `justify-start` -> `checked:justify-end` on the track `className` (`translate-*` moves an `absolute` child only, so it does nothing on the thumb). `disabled:` when `disabled: true`. |
 | `WRadio<T>` | Form (raw) | `value:`, `groupValue:` | Controlled radio. `value`, `groupValue`, `onChanged`. `selected:` activates when `value == groupValue`. Outer ring: `className`. Inner dot: `indicatorClassName` (defaults to `w-2.5 h-2.5 rounded-full bg-primary selected:opacity-100`, so it follows the theme's `primary` token). Group exclusivity is the caller's responsibility. |
 | `WTabs` | Form (raw) / Layout | `tabs:`, `selectedIndex:`, `panelBuilder:` | Controlled tabs. `tabs: List<String>`, `selectedIndex`, `panelBuilder`. `selected:` activates on the active tab. Slot classNames: `listClassName`, `tabClassName`, `selectedTabClassName`, `panelClassName`. `fullWidthList` (default `true`) prepends `w-full` so a `border-b` underline spans the container; set `false` for content-width / pill tabs. |
 
@@ -222,7 +222,8 @@ A developer fluent in Tailwind v3 or v4 will default to assumptions Wind partial
 | `@apply`, `@layer`, `@variant`, `@theme`, theme directives | Do not exist. Wind has no CSS layer. |
 | `@container` / `@sm:` container queries | Do not exist. Viewport breakpoints only. |
 | `group-*` / `peer-*` sibling state selectors | Do not exist. Use `states:` for cross-widget state. |
-| `divide-*`, `filter`, `rotate-*`, `translate-*`, `scale-x-*`, 3D transforms | Do not exist; the uniform `scale-N`, `grayscale`, `backdrop-blur-*` and `backdrop-saturate-*` do. |
+| `divide-*`, `filter`, `rotate-*`, `scale-x-*`, 3D transforms | Do not exist; the uniform `scale-N`, `grayscale`, `backdrop-blur-*` and `backdrop-saturate-*` do. |
+| `translate-*` | Fractions only (`-translate-x-1/2`), on an `absolute` child only, with the Wind-only `keep-inside`; run-time offsets via `WDiv(leftFraction:)`. |
 | `ps-*` / `pe-*` / `ms-*` / `me-*` logical inline | Do not exist. Use `pl-` / `pr-` / `ml-` / `mr-` (physical). |
 | Negative margins `-m-4` | Not supported. Restructure layout instead. |
 | `w-auto` / `h-auto` | Silently skipped. Omit the token (Flutter defaults to intrinsic sizing). |

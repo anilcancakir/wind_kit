@@ -122,4 +122,64 @@ void main() {
       });
     });
   }
+
+  final Map<String, Widget> fullWidthLeaves = {
+    'WImage': WImage(image: pixel, className: 'w-full hidden'),
+    'WIcon': const WIcon(Icons.add, className: 'w-full hidden'),
+    'WSvg': const WSvg.string(
+      '<svg viewBox="0 0 4 4"/>',
+      className: 'w-full hidden',
+    ),
+    'WSpacer': const WSpacer(className: 'w-full hidden'),
+  };
+  for (final MapEntry(key: name, value: hidden) in fullWidthLeaves.entries) {
+    testWidgets('a hidden w-full $name takes no share of a row', (
+      tester,
+    ) async {
+      const Key rest = Key('rest');
+      await pumpAt(
+        tester,
+        900,
+        SizedBox(
+          width: 300,
+          child: WDiv(
+            className: 'flex flex-row',
+            children: [
+              hidden,
+              const WDiv(key: rest, className: 'flex-1 h-4'),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byKey(rest)).width, 300);
+    });
+  }
+
+  testWidgets('an anchored leaf hidden by its own state takes no overlap', (
+    tester,
+  ) async {
+    const Key last = Key('last');
+    await pumpAt(
+      tester,
+      900,
+      const WDiv(
+        className: 'flex -space-x-2',
+        children: [
+          WDiv(className: 'w-10 h-10'),
+          WAnchor(
+            child: WIcon(
+              Icons.add,
+              className: 'selected:hidden',
+              states: {'selected'},
+            ),
+          ),
+          WDiv(key: last, className: 'w-10 h-10'),
+        ],
+      ),
+    );
+
+    final double left = tester.getTopLeft(find.byType(WDiv).first).dx;
+    expect(tester.getTopLeft(find.byKey(last)).dx - left, 32);
+  });
 }

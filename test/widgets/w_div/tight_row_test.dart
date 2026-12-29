@@ -342,6 +342,19 @@ void main() {
       );
     });
 
+    testWidgets('measures the stacked second child at the full width', (
+      tester,
+    ) async {
+      await pumpIn(
+        tester,
+        150,
+        row('', second: AspectRatio(aspectRatio: 2, child: box(end, 60, 30))),
+      );
+
+      expect(rowBox(tester).size.height, 95);
+      expect(rowBox(tester).getMaxIntrinsicHeight(150), 95);
+    });
+
     for (final double width in [300, 150]) {
       testWidgets('works inside IntrinsicHeight at $width', (tester) async {
         await pumpIn(

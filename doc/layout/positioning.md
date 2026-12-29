@@ -204,7 +204,7 @@ WDiv(
 - `keep-inside` never lets the child be wider than the `relative` box. A child taller than the box starts at its top.
 - Each child is placed on its own. Two that meet overlap; nothing moves one to another line.
 
-A value the app computes at run time goes in `leftFraction` or `topFraction` of the `WDiv`, not in the class: every new className stays in the parser cache.
+A value the app computes at run time goes in `leftFraction` or `topFraction` of the `WDiv`, not in the class: every new className stays in the parser cache. Give it in every build (0 is a value): a change between null and a value mounts the child again where no class places it.
 
 ```dart
 WDiv(

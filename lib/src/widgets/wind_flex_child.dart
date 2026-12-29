@@ -163,7 +163,16 @@ bool wDrawsNothing(BuildContext context, Widget child) {
 
   Set<String>? blind = anchor != null
       ? wAnchorFlexSource(context, anchor, box)?.states() ??
-            {if (_anchorDisables(context, anchor)) 'disabled'}
+            {
+              // A leaf reads its own states under an anchor too.
+              ...?switch (box) {
+                WImage(:final states) ||
+                WIcon(:final states) ||
+                WSvg(:final states) => states,
+                _ => null,
+              },
+              if (_anchorDisables(context, anchor)) 'disabled',
+            }
       : box is WDiv
       ? box.anchoredFlexStates(context)?.call()
       : null;

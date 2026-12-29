@@ -178,6 +178,9 @@ class WDiv extends StatelessWidget {
   final double? leftFraction;
 
   /// [leftFraction] down the parent's height, winning over a `top-*` class.
+  ///
+  /// Give either one in every build: a change between null and a value mounts
+  /// the child again where no class places it.
   final double? topFraction;
 
   /// Creates a new [WDiv] instance.
@@ -1201,11 +1204,18 @@ class WDiv extends StatelessWidget {
         late final bool isHidden = status == WindFlexStatus.hidden;
         Widget bare() => isBasis ? child : kept.bare(index);
         Widget wrapped() => isBasis ? child : kept.wrapped(index);
+        late final bool isHiddenLeaf =
+            (child is WImage ||
+                child is WIcon ||
+                child is WSvg ||
+                child is WSpacer) &&
+            wDrawsNothing(context, child);
         final bool fillsWidth =
             canExpandFullWidth &&
             childClassName != null &&
             _hasBareFullWidth(childClassName, context) &&
             !isHidden &&
+            !isHiddenLeaf &&
             !_setsFixedWidth(child, context);
         // A code input would lose its State to any wrapper that comes and goes
         // with its flex class, so it is told in every row and wraps itself. In
@@ -1279,13 +1289,8 @@ class WDiv extends StatelessWidget {
           return bare();
         }
         // A zero flex lays a child out as a bare one does.
-        final bool isLeaf =
-            child is WImage ||
-            child is WIcon ||
-            child is WSvg ||
-            child is WSpacer;
         final bool shares =
-            !(isLeaf && wDrawsNothing(context, child)) &&
+            !isHiddenLeaf &&
             !((child is WIcon || child is WSvg || child is WSpacer) &&
                 claimEnded) &&
             !_leavesTheShare(child, status, context, clips: hasOverflowClip);

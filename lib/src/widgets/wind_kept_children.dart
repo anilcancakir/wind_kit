@@ -204,6 +204,17 @@ class WindKept {
       return Widget.canUpdate(_children[before[a]], next[after[b]]) ? 1 : 0;
     }
 
+    // A middle that agrees one for one, as around two keys that traded places,
+    // has one best pairing and needs no search.
+    if (before.length == after.length &&
+        Iterable<int>.generate(before.length).every((i) => score(i, i) == 2)) {
+      for (int i = 0; i < before.length; i++) {
+        from[after[i]] = before[i];
+      }
+
+      return from;
+    }
+
     final List<List<int>> best = List.generate(
       before.length + 1,
       (_) => List<int>.filled(after.length + 1, 0),

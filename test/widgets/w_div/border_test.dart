@@ -183,6 +183,8 @@ void main() {
     });
 
     group('a border that goes', () {
+      setUp(WindParser.clearCache);
+
       Widget field(String classes, {Set<String>? states, double width = 390}) =>
           MaterialApp(
             home: MediaQuery(

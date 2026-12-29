@@ -341,9 +341,7 @@ class _RenderTightRow extends RenderBox
       );
     }
 
-    return heightOf(_first, width) +
-        _gapY +
-        heightOf(_second, math.min(secondWidth, width));
+    return heightOf(_first, width) + _gapY + heightOf(_second, width);
   }
 
   @override

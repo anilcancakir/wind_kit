@@ -2505,8 +2505,9 @@ class WDiv extends StatelessWidget {
   /// 3. [width] and [height] tighten [constraints] rather than replace them,
   ///    which is what lets `w-full` be clamped by `max-w-*`.
   ///
-  /// A zero padding is skipped where `Container` would emit it: it neither
-  /// moves nor resizes anything. [keepZeroPadding] keeps it for a className
+  /// A zero padding is skipped where `Container` would emit it, except the one a
+  /// border of width 0 stands for: it neither moves nor resizes anything.
+  /// [keepZeroPadding] keeps it for a className
   /// some state of which pads or borders the box, so the state change does not
   /// add or drop the `Padding` (see [WindStateShape]).
   Widget _buildBox({
@@ -2552,7 +2553,10 @@ class WDiv extends StatelessWidget {
         inset,
       ),
     };
+    // A border of width 0 (`md:border-0`) keeps its zero padding, so the
+    // child stays mounted while the border goes and comes.
     if (keepZeroPadding ||
+        decoration?.border != null ||
         (effectivePadding != null && effectivePadding != EdgeInsets.zero)) {
       logger.wrapWith("Padding", "$effectivePadding");
       WindPerfCounters.recordWrapperEmission('Padding');

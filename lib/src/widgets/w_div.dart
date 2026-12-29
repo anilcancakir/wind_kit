@@ -2895,10 +2895,16 @@ class WDiv extends StatelessWidget {
     if (styles.marginXAuto) {
       logger.wrapWith("Align", "horizontal center (mx-auto)");
       WindPerfCounters.recordWrapperEmission('Align');
-      widgetToBuild = Align(
-        alignment: Alignment.topCenter,
-        child: widgetToBuild,
-      );
+      // In a flex that can be the tight row, the same placement by the box that
+      // takes only its child's height once the row stacks.
+      widgetToBuild =
+          WindSelfPlacementScope.of(context, this)?.mayStackTight ?? false
+          ? WindSelfAlign(
+              horizontal: WindSelfPlacement.center,
+              vertical: WindSelfPlacement.start,
+              child: widgetToBuild ?? const SizedBox.shrink(),
+            )
+          : Align(alignment: Alignment.topCenter, child: widgetToBuild);
     }
 
     return widgetToBuild ?? const SizedBox.shrink();
@@ -3780,6 +3786,9 @@ class WDiv extends StatelessWidget {
     return WindSelfPlacementScope(
       mainAxis: mainAxis,
       children: items,
+      mayStackTight:
+          styles.tightStack != null ||
+          (_factsOf(className, context)?.mentionsStackTight ?? false),
       child: child,
     );
   }

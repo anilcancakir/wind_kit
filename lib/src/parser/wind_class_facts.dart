@@ -96,6 +96,9 @@ class WindClassFacts {
   /// share that starts or ends while the child stays in the flow.
   bool get switchesFlexInFlow => _tokens.switchesFlexInFlow;
 
+  /// Whether the text names `flex-stack-tight`, under any prefix.
+  late final bool mentionsStackTight = _className.contains('flex-stack-tight');
+
   /// Whether the text names the `hover:` prefix.
   late final bool mentionsHover = _className.contains('hover:');
 

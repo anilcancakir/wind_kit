@@ -23,6 +23,7 @@ class WindSelfPlacementScope extends InheritedWidget {
     required this.mainAxis,
     required this.children,
     required super.child,
+    this.mayStackTight = false,
   });
 
   /// The main axis of the flex or wrap; null for a grid, whose cells place a
@@ -33,6 +34,10 @@ class WindSelfPlacementScope extends InheritedWidget {
   /// The container's own children, so a descendant further down, which
   /// finds this scope too, can tell it is not one of them.
   final List<Widget> children;
+
+  /// Whether the flex can be the tight row, by the text of its className, so
+  /// that a breakpoint never changes the widget around a child.
+  final bool mayStackTight;
 
   /// The scope whose flex, wrap or grid lays out the box of [owner], or null
   /// when none does. [context] is the owner's own or one below it.
@@ -83,7 +88,8 @@ class WindSelfPlacementScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(WindSelfPlacementScope oldWidget) {
-    return oldWidget.mainAxis != mainAxis;
+    return oldWidget.mainAxis != mainAxis ||
+        oldWidget.mayStackTight != mayStackTight;
   }
 }
 
@@ -162,6 +168,28 @@ Widget wPlaceSelf(
   );
 }
 
+/// What a stacked tight row lays its two children out with: they share its
+/// height, so a [WindSelfAlign] that receives it takes its child's height and
+/// fills nothing. A box that makes its own constraints drops it, and `==` tells
+/// it from plain constraints, so the layout caches stay right.
+@internal
+class WindSharedHeightConstraints extends BoxConstraints {
+  const WindSharedHeightConstraints({
+    super.minWidth,
+    super.maxWidth,
+    super.minHeight,
+    super.maxHeight,
+  });
+
+  WindSharedHeightConstraints.of(BoxConstraints box)
+    : super(
+        minWidth: box.minWidth,
+        maxWidth: box.maxWidth,
+        minHeight: box.minHeight,
+        maxHeight: box.maxHeight,
+      );
+}
+
 /// Places its child on each axis by a [WindSelfPlacement], or leaves the
 /// axis alone.
 ///
@@ -185,7 +213,7 @@ class WindSelfAlign extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return RenderSelfAlign(
+    return _RenderSelfAlign(
       horizontal: horizontal,
       vertical: vertical,
       textDirection: Directionality.maybeOf(context),
@@ -197,16 +225,14 @@ class WindSelfAlign extends SingleChildRenderObjectWidget {
     BuildContext context,
     covariant RenderObject renderObject,
   ) {
-    (renderObject as RenderSelfAlign)
+    (renderObject as _RenderSelfAlign)
       ..placements = (horizontal, vertical)
       ..textDirection = Directionality.maybeOf(context);
   }
 }
 
-/// The box of [WindSelfAlign].
-@internal
-class RenderSelfAlign extends RenderAligningShiftedBox {
-  RenderSelfAlign({
+class _RenderSelfAlign extends RenderAligningShiftedBox {
+  _RenderSelfAlign({
     required WindSelfPlacement? horizontal,
     required WindSelfPlacement? vertical,
     super.textDirection,
@@ -259,39 +285,35 @@ class RenderSelfAlign extends RenderAligningShiftedBox {
   }
 
   BoxConstraints _childConstraints(BoxConstraints constraints) {
+    final bool shared = constraints is WindSharedHeightConstraints;
     final (double minWidth, double maxWidth) = _childRange(
       _horizontal,
       constraints.minWidth,
       constraints.maxWidth,
     );
     final (double minHeight, double maxHeight) = _childRange(
-      _vertical,
+      // A stretch would fill the height as the others do.
+      shared && _vertical != null ? WindSelfPlacement.start : _vertical,
       constraints.minHeight,
       constraints.maxHeight,
     );
-    return BoxConstraints(
+    final BoxConstraints range = BoxConstraints(
       minWidth: minWidth,
       maxWidth: maxWidth,
       minHeight: minHeight,
       maxHeight: maxHeight,
     );
+    // Passed on to a box of this kind further in, as under `mx-auto`.
+    return shared ? WindSharedHeightConstraints.of(range) : range;
   }
-
-  /// The height the child takes under [constraints], the vertical placement left
-  /// out. A parent that shares a bounded height holds this box to it, which
-  /// would else take all of it.
-  double contentHeight(BoxConstraints constraints) => child!
-      .getDryLayout(
-        _childConstraints(constraints)
-            .copyWith(minHeight: 0, maxHeight: constraints.maxHeight),
-      )
-      .height;
 
   Size _sizeFor(BoxConstraints constraints, Size childSize) {
     return constraints.constrain(
       Size(
         _extent(_horizontal, constraints.maxWidth, childSize.width),
-        _extent(_vertical, constraints.maxHeight, childSize.height),
+        constraints is WindSharedHeightConstraints
+            ? childSize.height
+            : _extent(_vertical, constraints.maxHeight, childSize.height),
       ),
     );
   }

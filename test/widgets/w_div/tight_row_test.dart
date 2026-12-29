@@ -316,6 +316,81 @@ void main() {
       });
     }
 
+    for (final String classes in const [
+      'mx-auto w-[60px] h-[40px]',
+      'self-center mx-auto w-[60px] h-[40px]',
+    ]) {
+      testWidgets('keeps a stacked "$classes" child inside the row', (
+        tester,
+      ) async {
+        await pumpIn(
+          tester,
+          150,
+          row(
+            'h-24',
+            first: const WDiv(
+              key: start,
+              className: 'mx-auto w-[100px] h-[20px]',
+            ),
+            second: WDiv(key: end, className: classes),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(rectOf(tester, end).top, 20);
+        expect(rectOf(tester, end).height, 40);
+        expect(rowBox(tester).size.height, 96);
+      });
+    }
+
+    testWidgets('keeps a shrink-wrapping list in a self-center box', (
+      tester,
+    ) async {
+      await pumpIn(
+        tester,
+        150,
+        row(
+          'h-24',
+          second: WDiv(
+            key: end,
+            className: 'self-center w-[60px]',
+            child: ListView(
+              shrinkWrap: true,
+              children: const [SizedBox(height: 30)],
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(rectOf(tester, end).top, 20);
+      expect(rectOf(tester, end).height, 30);
+    });
+
+    testWidgets('keeps a self-center child State while it stacks and back', (
+      tester,
+    ) async {
+      final Widget tree = row(
+        'h-24',
+        second: const WDiv(
+          key: end,
+          className: 'self-center mx-auto',
+          child: Probe(width: 60),
+        ),
+      );
+
+      await pumpIn(tester, 300, tree);
+      final State before = tester.state(find.byType(Probe));
+      expect(rectOf(tester, end).height, 96);
+
+      await pumpIn(tester, 150, tree);
+      expect(rectOf(tester, end).height, 20);
+
+      await pumpIn(tester, 300, tree);
+      expect(rectOf(tester, end).height, 96);
+      expect(tester.state(find.byType(Probe)), same(before));
+    });
+
     // A lazy list answers no intrinsic height, so none may be asked of it.
     for (final (String name, Widget? first, Widget? second) in [
       ('first', SizedBox(key: start, width: 100, child: ListView()), null),

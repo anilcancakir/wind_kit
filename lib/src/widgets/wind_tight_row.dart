@@ -152,21 +152,6 @@ class _RenderTightRow extends RenderBox
           _second.getMaxIntrinsicWidth(double.infinity) <=
       width + precisionErrorTolerance;
 
-  /// [constraints], or for a child that places itself those as high as its
-  /// content.
-  static BoxConstraints _held(RenderBox child, BoxConstraints constraints) {
-    // Through the boxes that pass constraints on, as those of a `WAnchor` do.
-    RenderObject? box = child;
-    while (box is RenderProxyBox &&
-        box is! RenderConstrainedBox &&
-        box is! RenderLimitedBox) {
-      box = box.child;
-    }
-    if (box is! RenderSelfAlign) return constraints;
-
-    return constraints.copyWith(maxHeight: box.contentHeight(constraints));
-  }
-
   _Placed _place(
     BoxConstraints constraints,
     ChildLayouter layoutChild,
@@ -181,12 +166,15 @@ class _RenderTightRow extends RenderBox
     BoxConstraints first;
     BoxConstraints second;
     if (stacked) {
-      first = BoxConstraints(
+      first = WindSharedHeightConstraints(
         minWidth: maxWidth,
         maxWidth: maxWidth,
         maxHeight: maxHeight,
       );
-      second = BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight);
+      second = WindSharedHeightConstraints(
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
     } else {
       final double secondWidth = _second.getMaxIntrinsicWidth(double.infinity);
       final double firstWidth = maxWidth.isFinite
@@ -198,13 +186,6 @@ class _RenderTightRow extends RenderBox
         maxHeight: maxHeight,
       );
       second = BoxConstraints(maxWidth: secondWidth, maxHeight: maxHeight);
-    }
-    // Stacked, the two share the height, and a `self-*` child takes all of a
-    // bounded one, so it is held to what its content takes. Nothing else is
-    // asked of a child: a lazy list answers no intrinsic height.
-    if (stacked && maxHeight.isFinite) {
-      first = _held(_first, first);
-      second = _held(_second, second);
     }
     Size firstSize = layoutChild(_first, first);
     Size secondSize = layoutChild(_second, second);

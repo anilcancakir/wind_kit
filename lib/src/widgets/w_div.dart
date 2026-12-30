@@ -1331,6 +1331,10 @@ class WDiv extends StatelessWidget {
             ),
           );
         }
+        // Don't wrap a child that self-wraps in Expanded/Flexible now, which
+        // only one the row puts no share on does (a `GlobalKey`): wrapping it
+        // again asserts ParentDataWidget. A WButton never wraps itself.
+        if (child is! WButton && status == WindFlexStatus.on) return asItIs();
         // A div whose every flex class waits for the pointer or the focus
         // never takes a share, and keeps the width of its content: wrapped,
         // a small hover control would take half the row from a long text.
@@ -1858,6 +1862,15 @@ class WDiv extends StatelessWidget {
       final (int index, Widget child) = entry;
       final basis = _resolveChildBasis(child, context);
       if (basis == null) return null;
+      // The box of the basis sizes the child, so no share goes on inside it.
+      final flex = wFlexShare(context, child);
+      Widget boxed() => flex == null
+          ? kept.wrapped(index)
+          : WindFlexTakenScope(
+              owner: flex.box,
+              fromFlex: true,
+              child: kept.wrapped(index),
+            );
 
       if (basis.size != null) {
         return (
@@ -1866,7 +1879,7 @@ class WDiv extends StatelessWidget {
             key: _wrapperKey(child),
             width: isColumn ? null : basis.size,
             height: isColumn ? basis.size : null,
-            child: kept.wrapped(index),
+            child: boxed(),
           ),
         );
       }
@@ -1879,7 +1892,7 @@ class WDiv extends StatelessWidget {
             port: port,
             factor: basis.factor!,
             isColumn: isColumn,
-            child: kept.wrapped(index),
+            child: boxed(),
           ),
         );
       }

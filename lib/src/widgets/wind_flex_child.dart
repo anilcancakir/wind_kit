@@ -268,8 +268,10 @@ WindFlexStatus? wFlexStatus(BuildContext context, Widget child) {
 
 /// The share the flex built in [context] puts around [child] in its place, or
 /// null for a child that keeps its own wrapper: one that names no flex class,
-/// a kind that never wraps itself (`WButton`, the inputs) or a widget that
-/// cannot be asked.
+/// a kind that never wraps itself (`WButton`, the inputs), a widget that
+/// cannot be asked, or one with a [GlobalKey]. That one can move to or from a
+/// place where it wraps itself, and an element cannot be moved inside another
+/// `Expanded` while it still has its own.
 ///
 /// `box` is what [WindFlexTakenScope] names to leave its wrapper off, [child]
 /// or what an anchor holds. `share` is what [wFlexWrap] takes, null while the
@@ -280,7 +282,8 @@ WindFlexStatus? wFlexStatus(BuildContext context, Widget child) {
   Widget child,
 ) {
   final _FlexSource? source = _flexSourceOf(context, child);
-  if (source == null ||
+  if (child.key is GlobalKey ||
+      source == null ||
       !source.wrapsItself ||
       !_mayFlex(context, source.className, source.style)) {
     return null;

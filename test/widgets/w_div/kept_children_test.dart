@@ -514,6 +514,53 @@ void main() {
     });
   }
 
+  // A `GlobalKey` is there to move a box, into a flex and out of it, so such a
+  // box keeps its own wrapper and takes it along.
+  for (final (String name, Widget Function(Key key) pane) in [
+    (
+      'box',
+      (Key key) => WDiv(key: key, className: 'flex-1', child: const WInput()),
+    ),
+    (
+      'anchored box',
+      (Key key) => WAnchor(
+        child: WDiv(key: key, className: 'flex-1', child: const WInput()),
+      ),
+    ),
+    (
+      'card',
+      (Key key) => WCard(key: key, className: 'flex-1', child: const WInput()),
+    ),
+  ]) {
+    testWidgets('a $name with a GlobalKey moves into a flex and back', (
+      tester,
+    ) async {
+      final Widget moved = pane(GlobalKey());
+
+      await expectKept(
+        tester,
+        wrap(Column(children: [moved])),
+        wrap(flex('flex-col', [moved])),
+      );
+    });
+  }
+
+  // A `basis-*` box sizes the child, so no share goes on inside it.
+  for (final String parent in const ['flex-row', 'flex-col h-80']) {
+    testWidgets('a box keeps its field as a basis takes over, in "$parent"', (
+      tester,
+    ) async {
+      await expectKeptAcross(
+        tester,
+        wrap(
+          flex(parent, const [
+            WDiv(className: 'flex-1 md:basis-1/2', child: WInput()),
+          ]),
+        ),
+      );
+    });
+  }
+
   testWidgets('two siblings with one key are still reported', (tester) async {
     await tester.pumpWidget(
       wrap(

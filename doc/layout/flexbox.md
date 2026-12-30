@@ -417,7 +417,7 @@ One `WDiv` can take a flex class and a state class (`flex-1 hover:bg-blue-50`): 
 
 The flex class itself cannot depend on the pointer or the keyboard there. `hover:flex-1`, `focus:flex-1` and `active:flex-1` are ignored on these widgets, because the share would come and go with the state. A breakpoint (`md:flex-1`), `disabled:` and the widget's own `states` (`selected:flex-1`) do apply.
 
-On a direct child of a `flex` `WDiv`, adding or removing the share keeps the content: a text field inside a `flex-1 md:flex-none` box keeps what was typed into it, and so does one beside it. A box under a native `Row` or `Column`, inside a widget of your app, as the single `child:` of a `flex`, or in a block `WDiv` wraps itself, so there its content is mounted again.
+On a direct child of a `flex` `WDiv`, adding or removing the share keeps the content: a text field inside a `flex-1 md:flex-none` box keeps what was typed into it, and so does one beside it. A box under a native `Row` or `Column`, inside a widget of your app, as the single `child:` of a `flex`, or in a block `WDiv` wraps itself, so there its content is mounted again. So does a direct child with a `GlobalKey`, which keeps its own wrapper to take with it when it moves.
 
 <a name="gap--spacing"></a>
 ## Gap & Spacing

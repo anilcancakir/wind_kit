@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.30.2] - 2026-12-30
+
 ### Fixed
 
 - **`relative` no longer changes how a `flex` or a `wrap` box places its `children`.** On a box with a height or a width of its own `items-center`, `justify-center`, `justify-between` and `mt-auto` had no effect once `relative` was added (`relative flex items-center h-11` put a 10px child at 0 instead of 17), because the `Stack` it adds handed the row loose constraints and the row shrank to its content. The size of the box now reaches the row, the column and the wrap, and `absolute` children keep the size and the place they had. `place-items-*` still places the content at its own size. A box with a single `child:` in place of `children:` is as it was: under `relative` it draws no row or column. `w_div.dart`, `wind_paint_order.dart`, `doc/layout/positioning.md`, `doc/layout/spacing.md` (#495)

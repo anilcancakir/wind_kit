@@ -51,9 +51,10 @@ void main() {
   ) async {
     final void Function(String?, {int? wrapWidth}) print = debugPrint;
     debugPrint = (String? message, {int? wrapWidth}) {};
-    final int described = await describedBy(tester, 'p-4 debug');
-    debugPrint = print;
-
-    expect(described, greaterThan(0));
+    try {
+      expect(await describedBy(tester, 'p-4 debug'), greaterThan(0));
+    } finally {
+      debugPrint = print;
+    }
   });
 }

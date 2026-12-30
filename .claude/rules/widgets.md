@@ -21,7 +21,7 @@ A widget built on `WAnchor` exposes `semanticLabel: String?` and forwards it to 
 
 ## Debug logger
 
-A widget that composes wrappers from a parsed `WindStyle` creates `WindLogger(debug: styles.debug, widgetName: runtimeType.toString())` right after style resolution, then reports each wrapper with `wrapWith` and ends with `printFinalCode()`. Every method returns at once when `styles.debug` is false, so the cost is nil. `WImage` creates its logger late; do not copy that.
+A widget that composes wrappers from a parsed `WindStyle` creates `final WindLogger? logger = styles.debug ? WindLogger(debug: true, widgetName: runtimeType.toString()) : null;` right after style resolution, then reports each wrapper with `logger?.wrapWith(...)` and ends with `logger?.printFinalCode()`. Keep the logger nullable: `?.` skips the arguments too, and interpolating a child into one calls its `toString()` on every build, with `debug` off as well. `WImage` creates its logger late; do not copy that.
 
 ## Box elision
 

@@ -194,21 +194,20 @@ class WText extends StatelessWidget {
         : style ?? const WindStyle();
 
     // 2. INITIALIZE DEBUGGER
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$className'");
-      logger.logStep("Data", "'$data'");
-      logger.setFinalStyles(styles);
+      logger?.logStep("ClassName", "'$className'");
+      logger?.logStep("Data", "'$data'");
+      logger?.setFinalStyles(styles);
     }
 
     // 3. VISIBILITY CHECK
     if (styles.isHidden) {
-      logger.logStep("Visibility", "Hidden (returning SizedBox.shrink)");
-      logger.printFinalCode();
+      logger?.logStep("Visibility", "Hidden (returning SizedBox.shrink)");
+      logger?.printFinalCode();
       return const SizedBox.shrink();
     }
 
@@ -235,7 +234,7 @@ class WText extends StatelessWidget {
     );
 
     // 6. FINALIZE
-    logger.printFinalCode();
+    logger?.printFinalCode();
     return finalWidget;
   }
 
@@ -252,7 +251,7 @@ class WText extends StatelessWidget {
   Widget _buildCoreContent({
     required BuildContext context,
     required WindStyle styles,
-    required WindLogger logger,
+    required WindLogger? logger,
     required Map<int, _SpanLink> links,
   }) {
     // A. Build TextStyle from className tokens.
@@ -348,7 +347,7 @@ class WText extends StatelessWidget {
     // C. Determine Text Widget Type
     Widget textWidget;
     if (isSelectable) {
-      logger.setCoreWidget("SelectableText('$transformedData')");
+      logger?.setCoreWidget("SelectableText('$transformedData')");
       // SelectableText doesn't support overflow directly in the same way
       textWidget = paragraph == null
           ? SelectableText(
@@ -366,7 +365,7 @@ class WText extends StatelessWidget {
               semanticsLabel: semanticsLabel,
             );
     } else {
-      logger.setCoreWidget("Text('$transformedData')");
+      logger?.setCoreWidget("Text('$transformedData')");
       textWidget = paragraph == null
           ? Text(
               transformedData,
@@ -598,7 +597,7 @@ class WText extends StatelessWidget {
     required BuildContext context,
     required WindStyle styles,
     required Widget content,
-    required WindLogger logger,
+    required WindLogger? logger,
     bool skipFlexWrap = false,
   }) {
     Widget widgetToBuild = content;
@@ -634,7 +633,7 @@ class WText extends StatelessWidget {
             )
           : styles.constraints ?? (holdsWidth ? const BoxConstraints() : null);
 
-      logger.wrapWith("Container", "decoration: ${styles.decoration}");
+      logger?.wrapWith("Container", "decoration: ${styles.decoration}");
       WindPerfCounters.recordWrapperEmission('Container');
       widgetToBuild = Container(
         decoration: styles.decoration,
@@ -655,7 +654,7 @@ class WText extends StatelessWidget {
     // breakpoint: adding it there would remount a selectable text.
     if (holdsFraction) {
       final double? widthFactor = styles.widthFactor;
-      logger.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
+      logger?.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
       widgetToBuild = WindFractionWidthBox(
         factor: widthFactor,
@@ -672,8 +671,7 @@ class WText extends StatelessWidget {
       widgetToBuild = wPercentPadding(
         styles: styles,
         logger: logger,
-        widgetName: runtimeType.toString(),
-        builder: (_, WindStyle resolved, WindLogger layoutLogger) =>
+        builder: (_, WindStyle resolved, WindLogger? layoutLogger) =>
             _wrapSpacing(box, resolved, layoutLogger, holdPadding: true),
       );
     } else {
@@ -698,7 +696,7 @@ class WText extends StatelessWidget {
       style: style,
     );
     if (place != null) {
-      logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
+      logger?.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
       widgetToBuild = place(widgetToBuild, styles: styles);
     }
 
@@ -719,13 +717,13 @@ class WText extends StatelessWidget {
   Widget _wrapSpacing(
     Widget box,
     WindStyle styles,
-    WindLogger logger, {
+    WindLogger? logger, {
     bool holdPadding = false,
   }) {
     Widget widgetToBuild = box;
     if (holdPadding ||
         (styles.padding != null && styles.padding != EdgeInsets.zero)) {
-      logger.wrapWith("Padding", "padding: ${styles.padding}");
+      logger?.wrapWith("Padding", "padding: ${styles.padding}");
       WindPerfCounters.recordWrapperEmission('Padding');
       widgetToBuild = Padding(
         padding: styles.padding ?? EdgeInsets.zero,
@@ -734,7 +732,7 @@ class WText extends StatelessWidget {
     }
 
     if (styles.margin != null && styles.margin != EdgeInsets.zero) {
-      logger.wrapWith("Padding (Margin)", "padding: ${styles.margin}");
+      logger?.wrapWith("Padding (Margin)", "padding: ${styles.margin}");
       WindPerfCounters.recordWrapperEmission('Padding');
       widgetToBuild = Padding(padding: styles.margin!, child: widgetToBuild);
     }

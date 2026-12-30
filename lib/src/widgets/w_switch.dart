@@ -144,15 +144,14 @@ class WSwitch extends StatelessWidget {
       states: activeStates,
     );
 
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep('ClassName', "'$trackClassName'");
-      logger.setCoreWidget('WAnchor -> WDiv (track) -> WDiv (thumb)');
-      logger.printFinalCode();
+      logger?.logStep('ClassName', "'$trackClassName'");
+      logger?.setCoreWidget('WAnchor -> WDiv (track) -> WDiv (thumb)');
+      logger?.printFinalCode();
     }
 
     // 3. Wrap with Semantics to surface toggle role + state for accessibility

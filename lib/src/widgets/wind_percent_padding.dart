@@ -45,28 +45,23 @@ bool wNeedsPercentPadding(
 /// above, so dropping the wrapper would remount the content.
 ///
 /// It runs at layout, after the trace was printed, and on every relayout, so
-/// the logger it receives writes nowhere, and only its first pass after this
+/// the builder receives no logger, and only its first pass after this
 /// build counts toward the perf counters.
 Widget wPercentPadding({
   required WindStyle styles,
-  required WindLogger logger,
-  required String widgetName,
+  required WindLogger? logger,
   required Widget Function(
     BuildContext context,
     WindStyle styles,
-    WindLogger logger,
+    WindLogger? logger,
   )
   builder,
 }) {
-  logger.wrapWith(
+  logger?.wrapWith(
     "LayoutBuilder",
     "padding ${styles.padding} + ${styles.paddingFraction} of the width",
   );
   WindPerfCounters.recordWrapperEmission('LayoutBuilder');
-  final WindLogger layoutLogger = WindLogger(
-    debug: false,
-    widgetName: widgetName,
-  );
   bool counted = false;
 
   return LayoutBuilder(
@@ -82,11 +77,7 @@ Widget wPercentPadding({
           );
         }
 
-        return builder(
-          context,
-          styles.resolvePercentPadding(width),
-          layoutLogger,
-        );
+        return builder(context, styles.resolvePercentPadding(width), null);
       }
 
       if (counted) return WindPerfCounters.untracked(resolved);

@@ -1091,15 +1091,14 @@ class _WPopoverState extends State<WPopover> {
     final styles = WindParser.parse(effectiveClassName, context);
 
     // Logger integration
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: "WPopover (Overlay)",
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: "WPopover (Overlay)")
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$effectiveClassName'");
-      logger.setCoreWidget("OverlayPortal -> WDiv -> Content");
-      logger.printFinalCode();
+      logger?.logStep("ClassName", "'$effectiveClassName'");
+      logger?.setCoreWidget("OverlayPortal -> WDiv -> Content");
+      logger?.printFinalCode();
     }
 
     // Width resolution (parity with WSelect, which always pins a width):

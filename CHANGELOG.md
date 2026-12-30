@@ -8,6 +8,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A widget without `debug` no longer writes the text of its trace.** Every `W` widget built the lines of the `debug` composition log on each build and dropped them when `debug` was off, in release builds too: the padding, the constraints, the decoration, the text style and a description of the child, each turned into a string. The logger is now created only when the className carries `debug`; the trace itself is unchanged. Files: `wind_logger.dart` callers in `lib/src/widgets/`, `wind_percent_padding.dart`, `debug_trace_cost_test.dart`, `debug_trace_test.dart`. (#501)
+
 ## [1.30.2] - 2026-12-30
 
 ### Fixed

@@ -178,20 +178,19 @@ class WSvg extends StatelessWidget {
     }
 
     // Logger integration
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$className'");
-      if (src != null) logger.logStep("Source", "'$src'");
-      logger.setCoreWidget("SvgPicture(${src != null ? 'asset' : 'string'})");
-      logger.setFinalStyles(styles);
+      logger?.logStep("ClassName", "'$className'");
+      if (src != null) logger?.logStep("Source", "'$src'");
+      logger?.setCoreWidget("SvgPicture(${src != null ? 'asset' : 'string'})");
+      logger?.setFinalStyles(styles);
       if (styles.opacity != null) {
-        logger.wrapWith("Opacity", "opacity: ${styles.opacity}");
+        logger?.wrapWith("Opacity", "opacity: ${styles.opacity}");
       }
-      logger.printFinalCode();
+      logger?.printFinalCode();
     }
 
     return svgWidget;

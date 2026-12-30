@@ -323,7 +323,7 @@ If the page has multiple scroll views, only one should be `scrollPrimary: true` 
 
 ## 5. Stack + absolute positioning
 
-`absolute` requires a `relative` ancestor on the same `WDiv` chain (translates to a Flutter `Stack` + `Positioned`).
+`absolute` requires a `relative` ancestor on the same `WDiv` chain (translates to a Flutter `Stack` + `Positioned`). `relative` leaves a `flex` or `wrap` box with `children:` as it was: `items-*`, `justify-*` and `mt-auto` still work in its height and width. With a single `child:` a `relative flex` draws no row or column, so pass `children: [x]`.
 
 ```dart
 WDiv(

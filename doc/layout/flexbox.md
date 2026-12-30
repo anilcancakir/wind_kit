@@ -419,6 +419,8 @@ The flex class itself cannot depend on the pointer or the keyboard there. `hover
 
 On a direct child of a `flex` `WDiv`, adding or removing the share keeps the content: a text field inside a `flex-1 md:flex-none` box keeps what was typed into it, and so does one beside it. A box under a native `Row` or `Column`, inside a widget of your app, as the single `child:` of a `flex`, or in a block `WDiv` wraps itself, so there its content is mounted again. So does a direct child with a `GlobalKey`, which keeps its own wrapper to take with it when it moves.
 
+The display class itself is another matter: a box is a `Row` or a `Column` under `flex` and its child alone without it, so a pane that goes from `flex-1` to `hidden md:flex flex-1` mounts its content again. Name the same display on both sides, `flex-1` with `hidden md:block flex-1` or `flex flex-1` with `hidden md:flex flex-1`, and the content stays. `hidden` itself takes the content away below `md`.
+
 <a name="gap--spacing"></a>
 ## Gap & Spacing
 

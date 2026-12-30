@@ -10,12 +10,12 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- **`relative` no longer changes how a `flex` or a `wrap` box places its children.** On a box with a height or a width of its own `items-center`, `justify-center`, `justify-between` and `mt-auto` had no effect once `relative` was added (`relative flex items-center h-11` put a 10px child at 0 instead of 17), because the `Stack` it adds handed the row loose constraints and the row shrank to its content. The size of the box now reaches the row, the column and the wrap; `absolute` children stay as they were. A single `child:` of a `relative flex` box was drawn without its row or column at all and now gets one. `place-items-*` still places the content at its own size. `w_div.dart`, `wind_paint_order.dart`, `doc/layout/positioning.md`, `doc/layout/spacing.md` (#495)
-- **What an app can notice on update without changing its code.** The children of a `relative` flex or wrap that is wider or taller than they are move to where their `items-*` and `justify-*` say, and a `flex-col` with no `items-*` or with `items-stretch` stretches them to the width of the box. The `child:` of a `relative flex-row` is laid out as in any row: a long text beside nothing needs `flex-1` to wrap.
+- **`relative` no longer changes how a `flex` or a `wrap` box places its `children`.** On a box with a height or a width of its own `items-center`, `justify-center`, `justify-between` and `mt-auto` had no effect once `relative` was added (`relative flex items-center h-11` put a 10px child at 0 instead of 17), because the `Stack` it adds handed the row loose constraints and the row shrank to its content. The size of the box now reaches the row, the column and the wrap, and `absolute` children keep the size and the place they had. `place-items-*` still places the content at its own size. A box with a single `child:` in place of `children:` is as it was: under `relative` it draws no row or column. `w_div.dart`, `wind_paint_order.dart`, `doc/layout/positioning.md`, `doc/layout/spacing.md` (#495)
+- **What an app can notice on update without changing its code.** The children of a `relative` flex or wrap that is wider or taller than they are move to where their `items-*` and `justify-*` say, and `mt-auto` takes the free height of a `relative` column.
 
 ### Quality
 
-- **The way a pane keeps its content across `flex-1` and `hidden md:...` is written down and tested.** The content is mounted again only when the display changes, so the page says to name the same one on both sides (`hidden md:block flex-1`). `doc/layout/flexbox.md`, `kept_children_test.dart` (#470)
+- **The way a pane keeps its content across `flex-1` and `hidden md:...` is written down and tested.** A pane that changes its display class mounts its content again, so the page says to name the same one on both sides (`hidden md:block flex-1`). `doc/layout/flexbox.md`, `kept_children_test.dart` (#470)
 
 ## [1.30.1] - 2026-12-30
 

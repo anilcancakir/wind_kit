@@ -696,15 +696,6 @@ class WDiv extends StatelessWidget {
     // an absolute child on an axis it has no offset for.
     final AlignmentGeometry stackAlignment =
         styles.contentAlignment ?? AlignmentDirectional.topStart;
-    // The size of a relative box is what its row, column or wrap aligns the
-    // children in, so it goes through to them. Under `place-items-*` the stack
-    // places them instead, and needs them at their own size.
-    final StackFit relativeFit =
-        styles.contentAlignment == null &&
-            (styles.displayType == WindDisplayType.flex ||
-                styles.displayType == WindDisplayType.wrap)
-        ? StackFit.passthrough
-        : StackFit.loose;
 
     // Case A: Single Child
     if (child != null) {
@@ -716,15 +707,6 @@ class WDiv extends StatelessWidget {
             alignment: stackAlignment,
             clipBehavior: Clip.none,
             children: [_buildPositionedChild(child!, context, stackAlignment)],
-          );
-        }
-        if (styles.displayType == WindDisplayType.flex) {
-          final WDiv row = WDiv(className: className, children: [child!]);
-          return Stack(
-            alignment: stackAlignment,
-            fit: relativeFit,
-            clipBehavior: Clip.none,
-            children: [row._buildFlexStructure(styles, logger, context)],
           );
         }
         return Stack(
@@ -865,6 +847,16 @@ class WDiv extends StatelessWidget {
           "Stack(relative, ${normalChildren.length} normal + "
           "${positionedWidgets.length} absolute)",
         );
+
+        // The size of a relative box is what its row, column or wrap aligns
+        // the children in, so it goes through to them. Under `place-items-*`
+        // the stack places them instead, and needs them at their own size.
+        final StackFit relativeFit =
+            styles.contentAlignment == null &&
+                (styles.displayType == WindDisplayType.flex ||
+                    styles.displayType == WindDisplayType.wrap)
+            ? StackFit.passthrough
+            : StackFit.loose;
 
         return WindPaintOrderStack(
           alignment: stackAlignment,
@@ -2382,6 +2374,9 @@ class WDiv extends StatelessWidget {
     );
   }
 
+  static BoxConstraints _loosened(BoxConstraints constraints) =>
+      constraints.loosen();
+
   /// Wraps an absolute-positioned child in a [Positioned] widget
   /// by parsing the child's className for offset values.
   ///
@@ -2425,13 +2420,27 @@ class WDiv extends StatelessWidget {
         ),
       );
     }
+    // With no offset the stack takes it for an in-flow child and would stretch
+    // it to the box; its own size is what CSS gives it. The wrapper is there
+    // with an offset too, so `lg:top-2` does not remount the child.
+    final bool hasOffset =
+        childStyles.positionTop != null ||
+        childStyles.positionRight != null ||
+        childStyles.positionBottom != null ||
+        childStyles.positionLeft != null;
     return Positioned(
       key: _wrapperKey(child),
       top: childStyles.positionTop,
       right: childStyles.positionRight,
       bottom: childStyles.positionBottom,
       left: childStyles.positionLeft,
-      child: child,
+      child: ConstraintsTransformBox(
+        alignment: stackAlignment,
+        constraintsTransform: hasOffset
+            ? ConstraintsTransformBox.unmodified
+            : _loosened,
+        child: child,
+      ),
     );
   }
 

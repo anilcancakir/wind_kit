@@ -85,30 +85,62 @@ void main() {
     });
   }
 
-  for (final (String className, Offset expected) in placements.where(
-    ((String, Offset) placement) => placement.$1.startsWith('flex'),
-  )) {
-    testWidgets('"$className" places a single `child` under `relative`', (
-      tester,
-    ) async {
-      Future<void> pumpChild(String className) => tester.pumpWidget(
-        WindTheme(
-          data: WindThemeData(),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: WDiv(
-                key: box,
-                className: className,
-                child: const SizedBox(key: inFlow, width: 20, height: 10),
+  for (final String className in const [
+    'relative flex flex-row items-center h-11 w-40',
+    'relative flex flex-col h-40 w-40',
+    'relative wrap h-40 w-40',
+  ]) {
+    testWidgets('a bare `absolute` child of "$className" keeps its own size '
+        'and leaves the taps beside it', (tester) async {
+      Future<void> pumpOverlay(String offset, ValueChanged<int> onTap) =>
+          tester.pumpWidget(
+            WindTheme(
+              data: WindThemeData(),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Center(
+                  child: WDiv(
+                    key: box,
+                    className: className,
+                    children: [
+                      GestureDetector(
+                        onTap: () => onTap(1),
+                        child: const ColoredBox(
+                          color: Color(0xFF000000),
+                          child: SizedBox(key: inFlow, width: 40, height: 20),
+                        ),
+                      ),
+                      WDiv(
+                        className: 'absolute $offset w-3 h-3 bg-red-500',
+                        child: const _Kept(key: overlay),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      );
+          );
 
-      await pumpChild('relative $className');
-      expect(childOffset(tester), expected);
+      int taps = 0;
+      await pumpOverlay('', (int tap) => taps += tap);
+      expect(
+        tester.getRect(find.byKey(overlay)),
+        tester.getTopLeft(find.byKey(box)) & const Size(12, 12),
+      );
+      await tester.tapAt(
+        tester.getBottomRight(find.byKey(inFlow)) - const Offset(2, 2),
+      );
+      expect(taps, 1);
+
+      // An offset that a breakpoint brings keeps the State of the child.
+      final State before = tester.state(find.byKey(overlay));
+      await pumpOverlay('top-2 left-1', (_) {});
+      expect(
+        tester.getTopLeft(find.byKey(overlay)) -
+            tester.getTopLeft(find.byKey(box)),
+        const Offset(4, 8),
+      );
+      expect(tester.state(find.byKey(overlay)), same(before));
     });
   }
 
@@ -206,4 +238,16 @@ void main() {
 
     expect(tester.getSize(find.byKey(inFlow)), const Size(20, 10));
   });
+}
+
+class _Kept extends StatefulWidget {
+  const _Kept({super.key});
+
+  @override
+  State<_Kept> createState() => _KeptState();
+}
+
+class _KeptState extends State<_Kept> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

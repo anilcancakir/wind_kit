@@ -251,12 +251,12 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      // The flex-1 WDiv (which self-wraps in Expanded during its own build)
-      // must be a DIRECT child of the Column, not buried under a stretch
-      // SizedBox(width: infinity). A stretch wrap would break the Expanded.
+      // The Expanded of the flex-1 WDiv must be a DIRECT child of the Column,
+      // not buried under a stretch SizedBox(width: infinity), which would
+      // break it.
       final column = tester.widget<Column>(find.byType(Column));
       expect(
-        column.children.whereType<KeyedSubtree>().length,
+        column.children.whereType<Expanded>().length,
         1,
         reason: 'flex-1 child stays a direct Column child (no stretch wrap)',
       );

@@ -589,7 +589,8 @@ class WDiv extends StatelessWidget {
 
     // 11. FLEX (`flex-*`), outermost: an `Expanded` or a `Flexible` has to
     // reach its flex with no box in between. Skipped on a scrollable main axis,
-    // where either one asserts, and where it is already around the anchor.
+    // where either one asserts, and where it is already further out: around
+    // the anchor, or put on by the flex.
     if (!skipFlexWrap &&
         (styles.flex != null || styles.flexFit != null) &&
         !WindFlexTakenScope.covers(context, this)) {
@@ -1226,8 +1227,13 @@ class WDiv extends StatelessWidget {
         final String? childClassName = _extractChildClassName(child);
         late final WindFlexStatus? status = wFlexStatus(context, child);
         late final bool isHidden = status == WindFlexStatus.hidden;
-        Widget bare() => kept.bare(index);
-        Widget wrapped() => kept.wrapped(index);
+        final (:bare, :wrapped, :shared) = _held(
+          child,
+          kept,
+          index,
+          context,
+          scrolls: isMainAxisScrollable,
+        );
         final Object? slot = _slotAround(
           child,
           context,
@@ -1240,6 +1246,7 @@ class WDiv extends StatelessWidget {
         _Placed place(Type outermost, Widget Function() build) =>
             (slot: slot ?? outermost, build: build);
         _Placed asItIs() => place(child.runtimeType, bare);
+        if (shared != null) return place(child.runtimeType, shared);
         late final bool isHiddenLeaf =
             (child is WImage ||
                 child is WIcon ||
@@ -1324,12 +1331,6 @@ class WDiv extends StatelessWidget {
             ),
           );
         }
-        // Don't wrap children that self-wrap in Expanded/Flexible now
-        // (flex-N, grow, flex-grow, flex-auto, flex-initial, shrink,
-        // flex-loose-N, flex-shrink): wrapping them again asserts
-        // ParentDataWidget. One whose class is off is laid out unbounded
-        // without us, and a WButton never wraps itself.
-        if (child is! WButton && status == WindFlexStatus.on) return asItIs();
         // A div whose every flex class waits for the pointer or the focus
         // never takes a share, and keeps the width of its content: wrapped,
         // a small hover control would take half the row from a long text.
@@ -1470,7 +1471,14 @@ class WDiv extends StatelessWidget {
     );
     _Placed place(Type outermost, Widget Function() build) =>
         (slot: slot ?? outermost, build: build);
-    Widget bare() => kept.bare(index);
+    final (:bare, :wrapped, :shared) = _held(
+      child,
+      kept,
+      index,
+      context,
+      scrolls: scrolls,
+    );
+    if (shared != null) return place(child.runtimeType, shared);
 
     // Told in every column, as in a row, so an `absolute` that a breakpoint
     // turns on leaves the wrapper of the code input where it is.
@@ -1499,7 +1507,7 @@ class WDiv extends StatelessWidget {
         () => WindCrossStretch(
           key: _wrapperKey(child),
           stretches: true,
-          child: kept.wrapped(index),
+          child: wrapped(),
         ),
       );
     }
@@ -1519,6 +1527,52 @@ class WDiv extends StatelessWidget {
         };
 
     return place(isHeld ? WindCrossStretch : child.runtimeType, bare);
+  }
+
+  /// [child], at [index] of [kept], as a row or a column takes it: `bare` as
+  /// the flex child itself, `wrapped` for inside a wrapper, and `shared` in the
+  /// `Expanded` or `Flexible` its flex class asks for now, null where the flex
+  /// puts none on: it asks for none, or the main axis [scrolls].
+  ///
+  /// The flex puts the share on in place of the child, which is told in a
+  /// [WindFlexTakenScope]: a box that wrapped itself would mount its content
+  /// again as the wrapper came or went (#470). The scope goes around a child
+  /// that names a flex class, on or off, and around no other.
+  static ({
+    Widget Function() bare,
+    Widget Function() wrapped,
+    Widget Function()? shared,
+  })
+  _held(
+    Widget child,
+    WindKept kept,
+    int index,
+    BuildContext context, {
+    required bool scrolls,
+  }) {
+    final flex = wFlexShare(context, child);
+    if (flex == null) {
+      return (
+        bare: () => kept.bare(index),
+        wrapped: () => kept.wrapped(index),
+        shared: null,
+      );
+    }
+    final WindStyle? share = scrolls ? null : flex.share;
+    Widget scoped({Key? key}) => WindFlexTakenScope(
+      key: key,
+      owner: share == null ? null : flex.box,
+      fromFlex: true,
+      child: kept.wrapped(index),
+    );
+
+    return (
+      bare: () => scoped(key: _wrapperKey(child)),
+      wrapped: scoped,
+      shared: share == null
+          ? null
+          : () => wFlexWrap(share, scoped(), key: _wrapperKey(child)),
+    );
   }
 
   /// The widgets of [places], in the order of the flex: [kept] hands the keys on

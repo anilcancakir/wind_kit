@@ -221,7 +221,7 @@ class WCheckbox extends StatelessWidget {
 
     return wFlexOutside(
       context,
-      owner: box,
+      owner: WindFlexTakenScope.passOn(this, box),
       className: box.className,
       style: null,
       states: () => activeStates,

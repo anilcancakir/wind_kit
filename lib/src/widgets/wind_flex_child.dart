@@ -34,15 +34,15 @@ import 'w_tooltip.dart';
 import 'w_wheel_picker.dart';
 import 'wind_percent_padding.dart';
 
-/// [box] in the `Expanded` or `Flexible` that [styles] asks for, or [box]
-/// itself. An `absolute` box is out of the flow and takes neither.
-Widget wFlexWrap(WindStyle styles, Widget box, {WindLogger? logger}) {
+/// [box] in the `Expanded` or `Flexible` that [styles] asks for, under [key],
+/// or [box] itself. An `absolute` box is out of the flow and takes neither.
+Widget wFlexWrap(WindStyle styles, Widget box, {Key? key, WindLogger? logger}) {
   if (styles.positionType == WindPositionType.absolute) return box;
   if (styles.flex != null) {
     logger?.wrapWith("Expanded", "flex: ${styles.flex}");
     WindPerfCounters.recordWrapperEmission('Expanded');
 
-    return Expanded(flex: styles.flex!, child: box);
+    return Expanded(key: key, flex: styles.flex!, child: box);
   }
   if (styles.flexFit == null) return box;
 
@@ -50,7 +50,7 @@ Widget wFlexWrap(WindStyle styles, Widget box, {WindLogger? logger}) {
   logger?.wrapWith("Flexible", "flex: $weight, fit: ${styles.flexFit}");
   WindPerfCounters.recordWrapperEmission('Flexible');
 
-  return Flexible(flex: weight, fit: styles.flexFit!, child: box);
+  return Flexible(key: key, flex: weight, fit: styles.flexFit!, child: box);
 }
 
 /// [child] with the flex wrapper of [owner] around it, for a [child] that puts
@@ -62,8 +62,9 @@ Widget wFlexWrap(WindStyle styles, Widget box, {WindLogger? logger}) {
 ///
 /// The classes are read blind to every anchor, with [states] as the only
 /// active ones, so a `hover:`, `focus:` or `active:` flex class is not
-/// followed: the wrapper would come and go with the pointer and remount the
-/// subtree.
+/// followed: outside a flex `WDiv` the wrapper would come and go with the
+/// pointer and remount the subtree. Inside one the flex puts the share on
+/// ([wFlexShare]) and reads it the same way.
 Widget wFlexOutside(
   BuildContext context, {
   required Widget owner,
@@ -72,13 +73,15 @@ Widget wFlexOutside(
   required Set<String> Function() states,
   required Widget child,
 }) {
-  if (WindFlexTakenScope.covers(context, owner)) return child;
+  final WindFlexTakenScope? taken = WindFlexTakenScope.over(context, owner);
+  if (taken != null && !taken.fromFlex) return child;
 
   // The scope goes on whether or not a wrapper does, so a breakpoint or a new
-  // className that turns the flex class on leaves [owner] nothing to add from
-  // in there, and adds no widget around it (#470).
+  // className that turns the flex class on, here or in the flex around this,
+  // adds and drops no widget around [child] (#470).
   final Widget scoped = WindFlexTakenScope(owner: owner, child: child);
-  if (!_mayFlex(context, className, style) ||
+  if (taken != null ||
+      !_mayFlex(context, className, style) ||
       (WindFlexOverflowScope.maybeOf(context)?.skipExpanded ?? false)) {
     return scoped;
   }
@@ -221,9 +224,9 @@ bool wDrawsNothing(BuildContext context, Widget child) {
 /// [context], is on right now, or null for a widget that cannot be asked.
 ///
 /// The one answer a row and a column judge a child by. Each case reads the
-/// states the child itself reads, so a child that is on wraps itself in
-/// `Expanded` or `Flexible` and one that is off does not; a `WButton` is the
-/// exception, it reads no flex class and never wraps itself. The focus inside
+/// states the child itself reads, so a child that is on takes an `Expanded` or
+/// `Flexible` and one that is off does not; a `WButton` is the exception, it
+/// reads no flex class and never wraps itself. The focus inside
 /// a `WInput` or a `WCodeInput` is its own: a parent does not see it.
 ///
 /// Reads no [WindFlexOverflowScope]: a parent asks from above the scope it
@@ -236,102 +239,180 @@ bool? wFlexIsOn(BuildContext context, Widget child) =>
 
 /// What the classes of [child] make of it in its flex now, or null for a
 /// widget that cannot be asked ([wFlexIsOn]).
-WindFlexStatus? wFlexStatus(
+WindFlexStatus? wFlexStatus(BuildContext context, Widget child) {
+  final _FlexSource? source = _flexSourceOf(context, child);
+  if (source != null) return _statusOf(context, source);
+
+  return switch (child) {
+    // The outermost widget of each is a box, whatever its classes: a wrapper it
+    // draws sits below that. A `FormField` puts a `Semantics` around its
+    // content.
+    WAnchor() ||
+    WIcon() ||
+    WImage() ||
+    WSvg() ||
+    WSpacer() ||
+    WTabs() ||
+    WTooltip() ||
+    WPopover() ||
+    WSelect() ||
+    WDatePicker() ||
+    WFormInput() ||
+    WFormSelect() ||
+    WFormMultiSelect() ||
+    WFormCheckbox() ||
+    WFormDatePicker() => WindFlexStatus.off,
+    _ => null,
+  };
+}
+
+/// The share the flex built in [context] puts around [child] in its place, or
+/// null for a child that keeps its own wrapper: one that names no flex class,
+/// a kind that never wraps itself (`WButton`, the inputs) or a widget that
+/// cannot be asked.
+///
+/// `box` is what [WindFlexTakenScope] names to leave its wrapper off, [child]
+/// or what an anchor holds. `share` is what [wFlexWrap] takes, null while the
+/// box would put no wrapper on. It is read under the states the box reads, so
+/// the two never disagree.
+({Widget box, WindStyle? share})? wFlexShare(
   BuildContext context,
   Widget child,
-) => switch (child) {
-  WDiv(:final className, :final style) => _statusOf(
-    context,
-    className,
-    style,
-    blindStates: () => child.anchoredFlexStates(context)?.call(),
-    states: () => {
-      ...?child.states,
-      ...?WindAnchorStateProvider.restingOf(context)?.customStates,
-    },
-  ),
-  // Each draws one div from its className. What a badge puts before it names
-  // no flex class.
-  WCard(:final className) ||
-  WBadge(:final className) ||
-  WWheelPicker(
-    :final className,
-  ) => wFlexStatus(context, WDiv(className: className)),
-  WText(:final className, :final style, :final states) => _statusOf(
-    context,
-    className,
-    style,
-    states: () => {...?states},
-  ),
-  WAnchor() => switch (wAnchorFlexSource(context, child)) {
-    null => WindFlexStatus.off,
-    final source => _statusOf(
-      context,
-      source.className,
-      source.style,
-      blindStates: source.states,
-    ),
-  },
-  WCheckbox(:final className) => _statusOf(
-    context,
-    className,
-    null,
-    blindStates: () => child.activeStates(context),
-  ),
-  WRadio(:final className) => _statusOf(
-    context,
-    className,
-    null,
-    blindStates: () => child.activeStates,
-  ),
-  WSwitch(:final className) => _statusOf(
-    context,
-    className,
-    null,
-    blindStates: () => child.activeStates,
-  ),
-  WButton(:final className) => _statusOf(
-    context,
-    className,
-    null,
-    neverHides: true,
-    blindStates: () => child.activeStates,
-  ),
-  WInput(:final className) => _statusOf(
-    context,
-    className,
-    null,
-    neverHides: true,
-    states: () => {
-      ...?child.states,
-      if (!child.enabled) 'disabled',
-      if (child.readOnly) 'readonly',
-    },
-  ),
-  WCodeInput(:final className) => _statusOf(
-    context,
-    className,
-    null,
-    states: () => const {},
-  ),
-  // The outermost widget of each is a box, whatever its classes: a wrapper it
-  // draws sits below that. A `FormField` puts a `Semantics` around its content.
-  WIcon() ||
-  WImage() ||
-  WSvg() ||
-  WSpacer() ||
-  WTabs() ||
-  WTooltip() ||
-  WPopover() ||
-  WSelect() ||
-  WDatePicker() ||
-  WFormInput() ||
-  WFormSelect() ||
-  WFormMultiSelect() ||
-  WFormCheckbox() ||
-  WFormDatePicker() => WindFlexStatus.off,
-  _ => null,
-};
+) {
+  final _FlexSource? source = _flexSourceOf(context, child);
+  if (source == null ||
+      !source.wrapsItself ||
+      !_mayFlex(context, source.className, source.style)) {
+    return null;
+  }
+
+  return (box: source.owner, share: wActiveFlex(_stylesOf(context, source)));
+}
+
+/// Where the flex class of a child is read from, and under which states.
+typedef _FlexSource = ({
+  /// The widget that puts the flex wrapper on itself.
+  Widget owner,
+  String? className,
+  WindStyle? style,
+
+  /// The only active states, when it answers any.
+  Set<String>? Function()? blindStates,
+
+  /// The states besides those of the enclosing anchor, otherwise.
+  Set<String> Function()? states,
+
+  /// Whether it draws itself under `hidden` and `absolute` too.
+  bool neverHides,
+  bool wrapsItself,
+});
+
+/// The [_FlexSource] of [child], or null for one without a flex class to read.
+_FlexSource? _flexSourceOf(BuildContext context, Widget child) {
+  _FlexSource source({
+    required String? className,
+    Widget? owner,
+    WindStyle? style,
+    Set<String>? Function()? blindStates,
+    Set<String> Function()? states,
+    bool neverHides = false,
+    bool wrapsItself = true,
+  }) => (
+    owner: owner ?? child,
+    className: className,
+    style: style,
+    blindStates: blindStates,
+    states: states,
+    neverHides: neverHides,
+    wrapsItself: wrapsItself,
+  );
+
+  switch (child) {
+    case WDiv(:final className, :final style):
+      return source(
+        className: className,
+        style: style,
+        blindStates: () => child.anchoredFlexStates(context)?.call(),
+        states: () => {
+          ...?child.states,
+          ...?WindAnchorStateProvider.restingOf(context)?.customStates,
+        },
+      );
+    // Each draws one div from its className. What a badge puts before it names
+    // no flex class.
+    case WCard(:final className) ||
+        WBadge(:final className) ||
+        WWheelPicker(:final className):
+      final _FlexSource div = _flexSourceOf(
+        context,
+        WDiv(className: className),
+      )!;
+
+      return source(
+        className: className,
+        blindStates: div.blindStates,
+        states: div.states,
+      );
+    case WText(:final className, :final style, :final states):
+      return source(
+        className: className,
+        style: style,
+        states: () => {...?states},
+      );
+    case WAnchor():
+      final box = wAnchorFlexSource(context, child);
+
+      return box == null
+          ? null
+          : source(
+              owner: box.owner,
+              className: box.className,
+              style: box.style,
+              blindStates: box.states,
+            );
+    case WCheckbox(:final className):
+      return source(
+        className: className,
+        blindStates: () => child.activeStates(context),
+      );
+    case WRadio(:final className):
+      return source(
+        className: className,
+        blindStates: () => child.activeStates,
+      );
+    case WSwitch(:final className):
+      return source(
+        className: className,
+        blindStates: () => child.activeStates,
+      );
+    case WButton(:final className):
+      return source(
+        className: className,
+        neverHides: true,
+        wrapsItself: false,
+        blindStates: () => child.activeStates,
+      );
+    case WInput(:final className):
+      return source(
+        className: className,
+        neverHides: true,
+        wrapsItself: false,
+        states: () => {
+          ...?child.states,
+          if (!child.enabled) 'disabled',
+          if (child.readOnly) 'readonly',
+        },
+      );
+    case WCodeInput(:final className):
+      return source(
+        className: className,
+        wrapsItself: false,
+        states: () => const {},
+      );
+    default:
+      return null;
+  }
+}
 
 /// What the flex class of a child does now.
 enum WindFlexStatus {
@@ -348,40 +429,41 @@ enum WindFlexStatus {
   absolute,
 }
 
-/// The [WindFlexStatus] of [className] over [style]: under [blindStates] alone
-/// when it answers any, else under [states] and whatever the enclosing anchor
-/// holds. A widget that [neverHides] draws itself and keeps its flex class
-/// under `hidden` and `absolute`.
-WindFlexStatus _statusOf(
-  BuildContext context,
-  String? className,
-  WindStyle? style, {
-  Set<String>? Function()? blindStates,
-  Set<String> Function()? states,
-  bool neverHides = false,
-}) {
+/// The [WindFlexStatus] of [source].
+WindFlexStatus _statusOf(BuildContext context, _FlexSource source) {
   // First, so a child without a flex class costs no look at an anchor.
-  if (!_mayFlex(context, className, style)) return WindFlexStatus.off;
+  if (!_mayFlex(context, source.className, source.style)) {
+    return WindFlexStatus.off;
+  }
 
-  final Set<String>? blind = blindStates?.call();
-  final WindStyle styles = blind != null
-      ? _blindStyle(context, className, style, blind)
-      : className == null
-      ? style!
-      : WindParser.parse(
-          className,
-          context,
-          baseStyle: style,
-          states: states!(),
-        );
-  if (!neverHides && styles.isHidden) return WindFlexStatus.hidden;
-  if (!neverHides && styles.positionType == WindPositionType.absolute) {
+  final WindStyle styles = _stylesOf(context, source);
+  if (!source.neverHides && styles.isHidden) return WindFlexStatus.hidden;
+  if (!source.neverHides && styles.positionType == WindPositionType.absolute) {
     return WindFlexStatus.absolute;
   }
 
   return styles.flex == null && styles.flexFit == null
       ? WindFlexStatus.off
       : WindFlexStatus.on;
+}
+
+/// The style [source] gives now.
+WindStyle _stylesOf(BuildContext context, _FlexSource source) {
+  final (:String? className, :WindStyle? style) = (
+    className: source.className,
+    style: source.style,
+  );
+  final Set<String>? blind = source.blindStates?.call();
+  if (blind != null) return _blindStyle(context, className, style, blind);
+
+  return className == null
+      ? style!
+      : WindParser.parse(
+          className,
+          context,
+          baseStyle: style,
+          states: source.states!(),
+        );
 }
 
 /// Whether any class or [style] field could ask for a wrapper, under any
@@ -420,23 +502,49 @@ WindStyle? wActiveFlex(WindStyle styles) {
   return takesNone ? null : styles;
 }
 
-/// Marks the widget whose flex wrapper [wFlexOutside] put further out.
+/// Marks the widget whose flex wrapper is further out: [wFlexOutside] put it
+/// there, or the flex around it did ([fromFlex]).
 class WindFlexTakenScope extends InheritedWidget {
   const WindFlexTakenScope({
     super.key,
     required this.owner,
+    this.fromFlex = false,
     required super.child,
   });
 
-  final Widget owner;
+  /// Null from a flex that puts no share on now: the widget decides itself.
+  final Widget? owner;
+  final bool fromFlex;
 
-  /// Whether [box] itself, not an ancestor of it, has its wrapper further out.
-  static bool covers(BuildContext context, Widget box) => identical(
-    context.dependOnInheritedWidgetOfExactType<WindFlexTakenScope>()?.owner,
-    box,
-  );
+  static final Expando<Widget> _builtBy = Expando<Widget>();
 
-  /// The answer changes only with [owner], and a new owner rebuilds anyway.
+  /// [box], which [owner] builds to draw itself from its own className: what
+  /// covers [owner] covers [box] too.
+  static W passOn<W extends Widget>(Widget owner, W box) {
+    _builtBy[box] = owner;
+
+    return box;
+  }
+
+  /// The nearest scope, when it is about [box] itself and not about an
+  /// ancestor of it.
+  static WindFlexTakenScope? over(BuildContext context, Widget box) {
+    final WindFlexTakenScope? scope = context
+        .dependOnInheritedWidgetOfExactType<WindFlexTakenScope>();
+    final Widget? owner = scope?.owner;
+    if (owner == null) return null;
+
+    return identical(owner, box) || identical(owner, _builtBy[box])
+        ? scope
+        : null;
+  }
+
+  /// Whether [box] has its wrapper further out.
+  static bool covers(BuildContext context, Widget box) =>
+      over(context, box) != null;
+
+  /// A new [owner] rebuilds anyway; one that comes or goes need not.
   @override
-  bool updateShouldNotify(WindFlexTakenScope oldWidget) => false;
+  bool updateShouldNotify(WindFlexTakenScope oldWidget) =>
+      (owner == null) != (oldWidget.owner == null);
 }

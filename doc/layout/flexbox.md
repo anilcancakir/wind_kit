@@ -415,7 +415,9 @@ Tailwind's `shrink-[{n}]` is another thing: its number says how fast an item giv
 
 One `WDiv` can take a flex class and a state class (`flex-1 hover:bg-blue-50`): the `Expanded` goes around the anchor the div wraps itself in. The same holds for a `WDiv` or a `WText` with a flex class inside a `WAnchor`, and for `WCheckbox`, `WRadio` and `WSwitch`.
 
-The flex class itself cannot depend on the pointer or the keyboard there. `hover:flex-1`, `focus:flex-1` and `active:flex-1` are ignored on these widgets, because the wrapper would come and go with the state and mount the children again. A breakpoint (`md:flex-1`), `disabled:` and the widget's own `states` (`selected:flex-1`) do apply; when one of them adds or removes the flex class, the children of that widget are mounted again. Its siblings in the row or column are not, so a text field between two `md:flex-1` boxes keeps what was typed into it.
+The flex class itself cannot depend on the pointer or the keyboard there. `hover:flex-1`, `focus:flex-1` and `active:flex-1` are ignored on these widgets, because the share would come and go with the state. A breakpoint (`md:flex-1`), `disabled:` and the widget's own `states` (`selected:flex-1`) do apply.
+
+On a direct child of a `flex` `WDiv`, adding or removing the share keeps the content: a text field inside a `flex-1 md:flex-none` box keeps what was typed into it, and so does one beside it. A box under a native `Row` or `Column`, inside a widget of your app, as the single `child:` of a `flex`, or in a block `WDiv` wraps itself, so there its content is mounted again.
 
 <a name="gap--spacing"></a>
 ## Gap & Spacing

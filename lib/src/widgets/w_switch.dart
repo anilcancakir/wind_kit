@@ -173,7 +173,7 @@ class WSwitch extends StatelessWidget {
 
     return wFlexOutside(
       context,
-      owner: track,
+      owner: WindFlexTakenScope.passOn(this, track),
       className: trackClassName,
       style: null,
       states: () => activeStates,

@@ -19,8 +19,9 @@ import 'package:flutter/widgets.dart';
 ///
 /// One move cannot be made: an element is activated at its new place with the
 /// widgets it was last built with, so a child that wrapped itself in `Expanded`
-/// or `Flexible` cannot be moved inside another one. It is mounted again, as
-/// the box under its own wrapper would be anyway.
+/// or `Flexible` cannot be moved inside another one. It is mounted again. A
+/// Wind box does not wrap itself here, since the flex puts its share on
+/// (`wFlexShare`); a widget of the app that draws a box with one still does.
 @internal
 class WindKeptChildren extends StatefulWidget {
   const WindKeptChildren({

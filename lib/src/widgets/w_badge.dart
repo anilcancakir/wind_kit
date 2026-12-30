@@ -6,6 +6,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_flex_child.dart';
 
 /// **A Utility-First Badge / Label Component**
 ///
@@ -85,9 +86,12 @@ class WBadge extends StatelessWidget {
     }
 
     // 3. Compose: pill container wrapping the text label.
-    return WDiv(
-      className: composedClassName,
-      child: WText(label, className: 'text-xs'),
+    return WindFlexTakenScope.passOn(
+      this,
+      WDiv(
+        className: composedClassName,
+        child: WText(label, className: 'text-xs'),
+      ),
     );
   }
 }

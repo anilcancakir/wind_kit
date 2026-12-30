@@ -38,6 +38,7 @@ class WindPaintOrderStack extends Stack {
   const WindPaintOrderStack({
     super.key,
     super.alignment,
+    super.fit,
     super.clipBehavior,
     required this.siblings,
     required this.ranks,

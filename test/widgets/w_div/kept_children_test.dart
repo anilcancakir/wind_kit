@@ -977,6 +977,30 @@ void main() {
     );
   });
 
+  // The box is a `Row` under `flex` and its child alone without it, so the
+  // display has to stay the same for the content to stay mounted.
+  for (final (String open, String closed) in const [
+    ('flex-1', 'hidden md:block flex-1'),
+    ('flex flex-1', 'hidden md:flex flex-1'),
+    ('flex flex-col flex-1', 'hidden md:flex flex-col flex-1'),
+  ]) {
+    testWidgets('a pane keeps its field from "$open" to "$closed"', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(900, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget tree(String classes) => wrap(
+        flex('', [
+          const WText('list'),
+          WDiv(className: classes, child: boxedField),
+        ]),
+      );
+
+      await expectKept(tester, tree(open), tree(closed));
+    });
+  }
+
   testWidgets('a widget of the app that flexes itself can start to shrink', (
     tester,
   ) async {

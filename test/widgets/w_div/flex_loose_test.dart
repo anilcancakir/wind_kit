@@ -313,7 +313,20 @@ void main() {
                 .first,
           )
           .flex;
-      expect(flexOf('a'), 5);
+      // The row puts a text's share around it; an input wraps itself.
+      expect(
+        tester
+            .widget<Flexible>(
+              find
+                  .ancestor(
+                    of: find.byKey(const Key('a')),
+                    matching: find.byType(Flexible),
+                  )
+                  .first,
+            )
+            .flex,
+        5,
+      );
       expect(flexOf('b'), 4);
 
       await tester.tap(find.byKey(const Key('b')));

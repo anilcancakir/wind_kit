@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
 import 'w_text.dart';
+import 'wind_flex_child.dart';
 
 /// The cylinder's diameter relative to the viewport height: the curve iOS
 /// pickers draw (`CupertinoPicker`'s default).
@@ -655,24 +656,27 @@ class _WWheelPickerState<T> extends State<WWheelPicker<T>> {
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WWheelPicker');
 
-    return WDiv(
-      className: widget.className,
-      child: SizedBox(
-        height: widget.itemExtent * widget.visibleItemCount,
-        child: _buildSemantics(
-          Stack(
-            children: [
-              Positioned.fill(child: _buildSelectionBand()),
-              Positioned.fill(child: _buildWheel(context)),
-              // Above the wheel and translucent, so it sees a mouse wheel
-              // notch before the wheel's Scrollable can claim it.
-              Positioned.fill(
-                child: Listener(
-                  behavior: HitTestBehavior.translucent,
-                  onPointerSignal: _handlePointerSignal,
+    return WindFlexTakenScope.passOn(
+      widget,
+      WDiv(
+        className: widget.className,
+        child: SizedBox(
+          height: widget.itemExtent * widget.visibleItemCount,
+          child: _buildSemantics(
+            Stack(
+              children: [
+                Positioned.fill(child: _buildSelectionBand()),
+                Positioned.fill(child: _buildWheel(context)),
+                // Above the wheel and translucent, so it sees a mouse wheel
+                // notch before the wheel's Scrollable can claim it.
+                Positioned.fill(
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerSignal: _handlePointerSignal,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

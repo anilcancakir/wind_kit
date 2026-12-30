@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
+import 'wind_flex_child.dart';
 
 /// **A Surface Container for Card-Style Layouts**
 ///
@@ -86,6 +87,9 @@ class WCard extends StatelessWidget {
     final List<Widget> slotChildren = [?header, child, ?footer];
 
     // 3. Render via WDiv, which handles all layout + decoration.
-    return WDiv(className: effectiveClassName, children: slotChildren);
+    return WindFlexTakenScope.passOn(
+      this,
+      WDiv(className: effectiveClassName, children: slotChildren),
+    );
   }
 }

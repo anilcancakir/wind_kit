@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_flex_child.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// A child a flex has drawn is not mounted again when its siblings, its
@@ -197,8 +198,6 @@ void main() {
           ]),
         );
 
-        // From md on the box loses its share itself, which mounts its content.
-        if (window >= 768) return;
         await expectKept(tester, tree(open: true), tree(open: false));
       });
 
@@ -257,8 +256,6 @@ void main() {
           ]),
         );
 
-        // From md on the anchor takes a share, which mounts its content.
-        if (window >= 768) return;
         await expectKept(tester, tree(grows: false), tree(grows: true));
       });
     });
@@ -292,6 +289,277 @@ void main() {
       expect(field.widget.focusNode.hasFocus, isTrue);
     }
   });
+
+  // A box whose own share comes or goes keeps its content: the flex puts the
+  // share on, so nothing appears around it inside the box.
+  Future<void> expectKeptAcross(WidgetTester tester, Widget tree) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpWidget(tree);
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(EditableText), 'ab');
+    await tester.pump();
+    final EditableTextState field = tester.state(find.byType(EditableText));
+
+    for (final double width in const [900, 390, 900]) {
+      tester.view.physicalSize = Size(width, 844);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(tester.state(find.byType(EditableText)), same(field));
+      expect(field.textEditingValue.text, 'ab');
+      expect(field.widget.focusNode.hasFocus, isTrue);
+    }
+  }
+
+  final Map<String, Widget Function(String classes)> boxes = {
+    'box': (String classes) => WDiv(className: classes, child: const WInput()),
+    'anchored box': (String classes) => WAnchor(
+      child: WDiv(className: classes, child: const WInput()),
+    ),
+    'box with an anchor of its own': (String classes) =>
+        WDiv(className: 'hover:bg-white $classes', child: const WInput()),
+    'anchored box with an anchor of its own': (String classes) => WAnchor(
+      child: WDiv(className: 'hover:bg-white $classes', child: const WInput()),
+    ),
+    'card': (String classes) =>
+        WCard(className: classes, child: const WInput()),
+  };
+  for (final MapEntry(key: name, value: box) in boxes.entries) {
+    for (final (String parent, String classes) in const [
+      ('flex-row', 'flex-1 md:flex-none w-40'),
+      ('flex-row', 'w-64 md:flex-1'),
+      ('flex-row justify-between', 'flex-1 md:flex-none w-40'),
+      ('flex-row overflow-hidden', 'w-64 md:flex-1'),
+      ('flex-col', 'flex-1 md:flex-none'),
+      ('flex-col', 'w-64 md:flex-1'),
+      ('flex-col md:flex-row', 'w-64 md:flex-1'),
+      ('flex-col md:flex-row', 'md:flex-1 w-40'),
+    ]) {
+      testWidgets('a $name keeps its field as "$classes" crosses md in '
+          '"$parent"', (tester) async {
+        await expectKeptAcross(
+          tester,
+          wrap(flex(parent, [box(classes), const WText('end')])),
+        );
+      });
+    }
+
+    testWidgets('a $name keeps its field as a state ends its share', (
+      tester,
+    ) async {
+      Widget tree({required bool folded}) => wrap(
+        flex('flex-col', [
+          WAnchor(
+            states: {if (folded) 'folded'},
+            child: flex('flex-col h-40', [box('flex-1 folded:flex-none')]),
+          ),
+        ]),
+      );
+
+      await expectKept(tester, tree(folded: false), tree(folded: true));
+    });
+
+    testWidgets('a $name keeps its field as a new className takes a share', (
+      tester,
+    ) async {
+      Widget tree(String classes) => wrap(flex('flex-col', [box(classes)]));
+
+      await expectKept(tester, tree('w-64'), tree('w-64 flex-1'));
+    });
+
+    testWidgets('a $name takes no share of a flex that scrolls', (
+      tester,
+    ) async {
+      await expectKeptAcross(
+        tester,
+        wrap(flex('flex-col overflow-y-auto', [box('w-64 md:flex-1')])),
+      );
+    });
+  }
+
+  // What each of these draws is mounted again with the box, so the element
+  // of something inside it has to stay.
+  final Map<String, (Widget Function(String), Finder Function())> others = {
+    'text': (
+      (String classes) => WText('t', className: classes),
+      () => find.byType(RichText),
+    ),
+    'badge': (
+      (String classes) => WBadge('t', className: classes),
+      () => find.byType(RichText),
+    ),
+    'checkbox': (
+      (String classes) =>
+          WCheckbox(value: true, onChanged: (_) {}, className: classes),
+      () => find.byType(WIcon),
+    ),
+    'radio': (
+      (String classes) => WRadio<int>(
+        value: 1,
+        groupValue: 1,
+        onChanged: (_) {},
+        className: classes,
+      ),
+      () => find.byType(MouseRegion),
+    ),
+    'switch': (
+      (String classes) =>
+          WSwitch(value: true, onChanged: (_) {}, className: classes),
+      () => find.byType(MouseRegion),
+    ),
+    'wheel picker': (
+      (String classes) => WWheelPicker<int>(
+        items: const [1, 2],
+        value: 1,
+        onChanged: (_) {},
+        labelBuilder: (int item) => '$item',
+        className: classes,
+      ),
+      () => find.byType(Scrollable),
+    ),
+  };
+  for (final MapEntry(key: name, value: other) in others.entries) {
+    testWidgets('a $name keeps its content as its share comes and goes', (
+      tester,
+    ) async {
+      final (Widget Function(String) build, Finder Function() inside) = other;
+      Widget tree(String classes) =>
+          wrap(flex('flex-col', [build('w-40 $classes')]));
+      await tester.pumpWidget(tree(''));
+      final List<Element> before = inside().evaluate().toList();
+
+      for (final String classes in const ['flex-1', '', 'flex-1']) {
+        await tester.pumpWidget(tree(classes));
+
+        expect(tester.takeException(), isNull);
+        expect(inside().evaluate().toList(), orderedEquals(before));
+      }
+    });
+  }
+
+  // One widget around a child that names a flex class, on or off, and none
+  // around any other. The wrappers of the flex and the share are the ones a
+  // box puts on itself otherwise.
+  for (final String direction in const ['flex-row', 'flex-col']) {
+    testWidgets('a mixed $direction adds one widget per flex class', (
+      tester,
+    ) async {
+      const Widget plain = WDiv(className: 'w-4 h-4');
+      const Widget text = WText('t');
+      const Widget button = WButton(className: 'flex-1', child: WText('b'));
+      const Widget grows = WDiv(className: 'flex-1');
+      // The test window is 800 wide, below `xl`.
+      const Widget waits = WDiv(className: 'w-4 xl:flex-1');
+      const Widget label = WText('g', className: 'flex-1');
+      const Widget anchored = WAnchor(child: WDiv(className: 'flex-1'));
+      await tester.pumpWidget(
+        wrap(
+          flex('$direction h-96', const [
+            plain,
+            text,
+            button,
+            grows,
+            waits,
+            label,
+            anchored,
+          ]),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+
+      /// The widgets between the flex and [child], from the child out.
+      List<Type> around(Widget child) {
+        final List<Type> types = [];
+        tester.element(find.byWidget(child)).visitAncestorElements((
+          Element element,
+        ) {
+          if (element.widget is Flex) return false;
+          types.add(element.widget.runtimeType);
+
+          return true;
+        });
+
+        return types;
+      }
+
+      /// How many elements of [type] stand at or under [child].
+      int under(Widget child, Type type) => find
+          .descendant(
+            of: find.byWidget(child),
+            matching: find.byType(type),
+            matchRoot: true,
+          )
+          .evaluate()
+          .length;
+
+      for (final Widget child in const [plain, text]) {
+        expect(around(child), [KeyedSubtree]);
+        expect(under(child, WindFlexTakenScope), 0);
+      }
+      // A button wraps nothing of its own.
+      expect(around(button), [KeyedSubtree]);
+      expect(under(button, WindFlexTakenScope), 0);
+      for (final Widget child in const [grows, label, anchored]) {
+        expect(around(child), [KeyedSubtree, WindFlexTakenScope, Expanded]);
+        expect(under(child, Expanded), 0);
+      }
+      expect(around(waits), [KeyedSubtree, WindFlexTakenScope]);
+      expect(under(waits, Expanded), 0);
+      // The anchor has had a scope of its own since before.
+      expect(under(anchored, WindFlexTakenScope), 1);
+      expect(under(grows, WindFlexTakenScope), 0);
+      expect(under(label, WindFlexTakenScope), 0);
+    });
+  }
+
+  // A `GlobalKey` is there to move a box, into a flex and out of it, so such a
+  // box keeps its own wrapper and takes it along.
+  for (final (String name, Widget Function(Key key) pane) in [
+    (
+      'box',
+      (Key key) => WDiv(key: key, className: 'flex-1', child: const WInput()),
+    ),
+    (
+      'anchored box',
+      (Key key) => WAnchor(
+        child: WDiv(key: key, className: 'flex-1', child: const WInput()),
+      ),
+    ),
+    (
+      'card',
+      (Key key) => WCard(key: key, className: 'flex-1', child: const WInput()),
+    ),
+  ]) {
+    testWidgets('a $name with a GlobalKey moves into a flex and back', (
+      tester,
+    ) async {
+      final Widget moved = pane(GlobalKey());
+
+      await expectKept(
+        tester,
+        wrap(Column(children: [moved])),
+        wrap(flex('flex-col', [moved])),
+      );
+    });
+  }
+
+  // A `basis-*` box sizes the child, so no share goes on inside it.
+  for (final String parent in const ['flex-row', 'flex-col h-80']) {
+    testWidgets('a box keeps its field as a basis takes over, in "$parent"', (
+      tester,
+    ) async {
+      await expectKeptAcross(
+        tester,
+        wrap(
+          flex(parent, const [
+            WDiv(className: 'flex-1 md:basis-1/2', child: WInput()),
+          ]),
+        ),
+      );
+    });
+  }
 
   testWidgets('two siblings with one key are still reported', (tester) async {
     await tester.pumpWidget(

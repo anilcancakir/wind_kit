@@ -176,7 +176,7 @@ class WRadio<T> extends StatelessWidget {
     WindPerfCounters.recordWrapperEmission('MergeSemantics');
     return wFlexOutside(
       context,
-      owner: shell,
+      owner: WindFlexTakenScope.passOn(this, shell),
       className: className,
       style: null,
       states: () => activeStates,

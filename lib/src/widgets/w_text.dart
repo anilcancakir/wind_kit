@@ -703,7 +703,7 @@ class WText extends StatelessWidget {
     }
 
     // Step E: Flex (Expanded/Flexible), skipped inside a scrollable main axis
-    // and where an anchor around this text already carries it.
+    // and where an anchor around this text or its flex already carries it.
     if (!skipFlexWrap &&
         (styles.flex != null || styles.flexFit != null) &&
         !WindFlexTakenScope.covers(context, this)) {

@@ -414,22 +414,21 @@ class WDiv extends StatelessWidget {
     // 2. DEBUGGING (The Developer Experience)
     // If debug mode is active via the `debug` utility class,
     // we spin up the logger to trace the composition process.
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$className'");
-      logger.setFinalStyles(styles);
+      logger?.logStep("ClassName", "'$className'");
+      logger?.setFinalStyles(styles);
     }
 
     // 3. GUARD CLAUSE (Visibility)
     // If the element is hidden (e.g., `hidden` or `md:hidden`),
     // we short-circuit immediately to save resources.
     if (styles.isHidden) {
-      logger.logStep("Visibility", "Hidden (returning SizedBox.shrink)");
-      logger.printFinalCode();
+      logger?.logStep("Visibility", "Hidden (returning SizedBox.shrink)");
+      logger?.printFinalCode();
       return const SizedBox.shrink();
     }
 
@@ -500,7 +499,7 @@ class WDiv extends StatelessWidget {
         hasTextOverflow ||
         hasMaxLines ||
         (shape?.text ?? false)) {
-      logger.wrapWith("DefaultTextStyle.merge", "style: $textStyle");
+      logger?.wrapWith("DefaultTextStyle.merge", "style: $textStyle");
       WindPerfCounters.recordWrapperEmission('DefaultTextStyle');
 
       finalWidget = DefaultTextStyle.merge(
@@ -516,7 +515,7 @@ class WDiv extends StatelessWidget {
     // 7. ASPECT RATIO
     // Wrap with AspectRatio widget if aspectRatio is set.
     if (styles.aspectRatio != null) {
-      logger.wrapWith("AspectRatio", "aspectRatio: ${styles.aspectRatio}");
+      logger?.wrapWith("AspectRatio", "aspectRatio: ${styles.aspectRatio}");
       WindPerfCounters.recordWrapperEmission('AspectRatio');
       finalWidget = AspectRatio(
         aspectRatio: styles.aspectRatio!,
@@ -532,7 +531,7 @@ class WDiv extends StatelessWidget {
     final Duration? transition = _heldTransition(styles, shape);
     if (opacity != null) {
       if (transition != null) {
-        logger.wrapWith("AnimatedOpacity", "opacity: $opacity");
+        logger?.wrapWith("AnimatedOpacity", "opacity: $opacity");
         WindPerfCounters.recordWrapperEmission('AnimatedOpacity');
         finalWidget = AnimatedOpacity(
           duration: transition,
@@ -541,7 +540,7 @@ class WDiv extends StatelessWidget {
           child: finalWidget,
         );
       } else {
-        logger.wrapWith("Opacity", "opacity: $opacity");
+        logger?.wrapWith("Opacity", "opacity: $opacity");
         WindPerfCounters.recordWrapperEmission('Opacity');
         finalWidget = Opacity(opacity: opacity, child: finalWidget);
       }
@@ -558,7 +557,7 @@ class WDiv extends StatelessWidget {
     // cursor is off, the region defers and lets the pointer through to the
     // regions behind it, as if it were absent.
     if (styles.mouseCursor != null || (shape?.cursor ?? false)) {
-      logger.wrapWith("MouseRegion", "cursor: ${styles.mouseCursor}");
+      logger?.wrapWith("MouseRegion", "cursor: ${styles.mouseCursor}");
       WindPerfCounters.recordWrapperEmission('MouseRegion');
       finalWidget = MouseRegion(
         cursor: styles.mouseCursor ?? MouseCursor.defer,
@@ -571,7 +570,7 @@ class WDiv extends StatelessWidget {
     // Wrap with animation if animationType is set.
     if (styles.animationType != null &&
         styles.animationType != WindAnimationType.none) {
-      logger.wrapWith("Animation", "type: ${styles.animationType}");
+      logger?.wrapWith("Animation", "type: ${styles.animationType}");
       WindPerfCounters.recordWrapperEmission('WindAnimationWrapper');
       finalWidget = wrapWithAnimation(
         child: finalWidget,
@@ -583,7 +582,7 @@ class WDiv extends StatelessWidget {
 
     // 10. PAINT ORDER (inside a `relative` parent)
     if (place != null) {
-      logger.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
+      logger?.wrapWith("WindPaintPlace", "zIndex: ${styles.zIndex}");
       finalWidget = place(finalWidget, styles: styles);
     }
 
@@ -598,7 +597,7 @@ class WDiv extends StatelessWidget {
     }
 
     // Final: Print debug log if enabled
-    logger.printFinalCode();
+    logger?.printFinalCode();
     return finalWidget;
   }
 
@@ -688,7 +687,7 @@ class WDiv extends StatelessWidget {
   /// and arranges the children accordingly.
   Widget? _buildCoreStructure({
     required WindStyle styles,
-    required WindLogger logger,
+    required WindLogger? logger,
     required BuildContext context,
   }) {
     final bool isRelative = styles.positionType == WindPositionType.relative;
@@ -701,7 +700,7 @@ class WDiv extends StatelessWidget {
     if (child != null) {
       // Relative positioning: wrap in Stack
       if (isRelative) {
-        logger.setCoreWidget("Stack(relative, single child)");
+        logger?.setCoreWidget("Stack(relative, single child)");
         if (_isAbsolutePositioned(child!, context)) {
           return Stack(
             alignment: stackAlignment,
@@ -741,7 +740,7 @@ class WDiv extends StatelessWidget {
           effectiveMainAxisSize = MainAxisSize.min;
         }
 
-        logger.setCoreWidget(
+        logger?.setCoreWidget(
           "${isColumn ? 'Column' : 'Row'}(child: single item)",
         );
 
@@ -784,7 +783,7 @@ class WDiv extends StatelessWidget {
       }
 
       // Pass-through for non-flex single child
-      logger.setCoreWidget("child: $child");
+      logger?.setCoreWidget("child: $child");
       return child;
     }
 
@@ -843,7 +842,7 @@ class WDiv extends StatelessWidget {
           }
         }
 
-        logger.setCoreWidget(
+        logger?.setCoreWidget(
           "Stack(relative, ${normalChildren.length} normal + "
           "${positionedWidgets.length} absolute)",
         );
@@ -900,7 +899,7 @@ class WDiv extends StatelessWidget {
   /// Builds a Flexbox layout (`Row` or `Column`).
   Widget _buildFlexStructure(
     WindStyle styles,
-    WindLogger logger,
+    WindLogger? logger,
     BuildContext context,
   ) {
     final direction = styles.flexDirection ?? Axis.horizontal;
@@ -982,7 +981,7 @@ class WDiv extends StatelessWidget {
       effectiveMainAxisSize = MainAxisSize.min;
     }
 
-    logger.setCoreWidget(
+    logger?.setCoreWidget(
       "${isColumn ? 'Column' : 'Row'}(children: [${children!.length} items])",
     );
 
@@ -2454,7 +2453,7 @@ class WDiv extends StatelessWidget {
   /// horizontal scrolling with intrinsic child widths.
   Widget _buildGridStructure(
     WindStyle styles,
-    WindLogger logger,
+    WindLogger? logger,
     BuildContext context,
   ) {
     // Clamp to >= 1: `grid-cols-0` (the parser regex allows 0) would divide by
@@ -2478,7 +2477,7 @@ class WDiv extends StatelessWidget {
         styles.overflowX == WindOverflow.auto;
 
     if (hasHorizontalScroll) {
-      logger.setCoreWidget(
+      logger?.setCoreWidget(
         "Row-Grid(cols: $cols, children: [${children!.length}])",
       );
 
@@ -2515,7 +2514,7 @@ class WDiv extends StatelessWidget {
       );
     }
 
-    logger.setCoreWidget(
+    logger?.setCoreWidget(
       "Wrap-Grid(cols: $cols, children: [${children!.length}])",
     );
 
@@ -2703,9 +2702,9 @@ class WDiv extends StatelessWidget {
     double gapY,
     List<int>? spans,
     List<bool>? keptHeights,
-    WindLogger logger,
+    WindLogger? logger,
   ) {
-    logger.setCoreWidget(
+    logger?.setCoreWidget(
       "Column-Grid(items-stretch, cols: $cols, children: [${children!.length}])",
     );
 
@@ -2757,8 +2756,8 @@ class WDiv extends StatelessWidget {
   }
 
   /// Builds a Wrap layout.
-  Widget _buildWrapStructure(WindStyle styles, WindLogger logger) {
-    logger.setCoreWidget("Wrap(children: [${children!.length}])");
+  Widget _buildWrapStructure(WindStyle styles, WindLogger? logger) {
+    logger?.setCoreWidget("Wrap(children: [${children!.length}])");
 
     return Wrap(
       direction: styles.flexDirection ?? Axis.horizontal,
@@ -2774,16 +2773,16 @@ class WDiv extends StatelessWidget {
   /// Builds a standard Block layout (`Column` or Single Widget).
   Widget _buildBlockStructure(
     WindStyle styles,
-    WindLogger logger,
+    WindLogger? logger,
     BuildContext context,
   ) {
     // Optimization: Don't wrap a single unkeyed child at all.
     if (children!.length == 1 && children!.first.key == null) {
-      logger.setCoreWidget("child: ${children!.first}");
+      logger?.setCoreWidget("child: ${children!.first}");
       return children!.first;
     }
 
-    logger.setCoreWidget(
+    logger?.setCoreWidget(
       children!.length == 1
           ? "child: ${children!.first}"
           : "Column(children: [${children!.length}])",
@@ -2852,7 +2851,7 @@ class WDiv extends StatelessWidget {
     required BoxDecoration? decoration,
     required EdgeInsetsGeometry? padding,
     required AlignmentGeometry? alignment,
-    required WindLogger logger,
+    required WindLogger? logger,
     bool keepZeroPadding = false,
   }) {
     final BoxConstraints? effectiveConstraints =
@@ -2872,7 +2871,7 @@ class WDiv extends StatelessWidget {
         child: ConstrainedBox(constraints: const BoxConstraints.expand()),
       );
     } else if (alignment != null) {
-      logger.wrapWith("Align", "$alignment");
+      logger?.wrapWith("Align", "$alignment");
       WindPerfCounters.recordWrapperEmission('Align');
       current = Align(alignment: alignment, child: current);
     }
@@ -2892,7 +2891,7 @@ class WDiv extends StatelessWidget {
     if (keepZeroPadding ||
         decoration?.border != null ||
         (effectivePadding != null && effectivePadding != EdgeInsets.zero)) {
-      logger.wrapWith("Padding", "$effectivePadding");
+      logger?.wrapWith("Padding", "$effectivePadding");
       WindPerfCounters.recordWrapperEmission('Padding');
       current = Padding(
         padding: effectivePadding ?? EdgeInsets.zero,
@@ -2901,13 +2900,13 @@ class WDiv extends StatelessWidget {
     }
 
     if (decoration != null) {
-      logger.wrapWith("DecoratedBox", "decoration/shadow");
+      logger?.wrapWith("DecoratedBox", "decoration/shadow");
       WindPerfCounters.recordWrapperEmission('DecoratedBox');
       current = DecoratedBox(decoration: decoration, child: current);
     }
 
     if (effectiveConstraints != null) {
-      logger.wrapWith("ConstrainedBox", "$effectiveConstraints");
+      logger?.wrapWith("ConstrainedBox", "$effectiveConstraints");
       WindPerfCounters.recordWrapperEmission('ConstrainedBox');
       current = ConstrainedBox(
         constraints: effectiveConstraints,
@@ -2933,7 +2932,7 @@ class WDiv extends StatelessWidget {
   Widget _buildCompositionPipeline({
     required WindStyle styles,
     required Widget? content,
-    required WindLogger logger,
+    required WindLogger? logger,
     required BuildContext context,
     double? focusLift,
     WindStateShape? shape,
@@ -2943,12 +2942,11 @@ class WDiv extends StatelessWidget {
       widgetToBuild = wPercentPadding(
         styles: styles,
         logger: logger,
-        widgetName: runtimeType.toString(),
         builder:
             (
               BuildContext context,
               WindStyle resolved,
-              WindLogger layoutLogger,
+              WindLogger? layoutLogger,
             ) =>
                 _buildBoxLayers(
                   styles: resolved,
@@ -2988,7 +2986,7 @@ class WDiv extends StatelessWidget {
 
     // Apply mx-auto (horizontal centering like Tailwind)
     if (styles.marginXAuto) {
-      logger.wrapWith("Align", "horizontal center (mx-auto)");
+      logger?.wrapWith("Align", "horizontal center (mx-auto)");
       WindPerfCounters.recordWrapperEmission('Align');
       widgetToBuild = Align(
         alignment: Alignment.topCenter,
@@ -3014,7 +3012,7 @@ class WDiv extends StatelessWidget {
   Widget? _buildBoxLayers({
     required WindStyle styles,
     required Widget? content,
-    required WindLogger logger,
+    required WindLogger? logger,
     required BuildContext context,
     double? focusLift,
     WindStateShape? shape,
@@ -3186,7 +3184,7 @@ class WDiv extends StatelessWidget {
         );
 
         if (paddingBoxRadius != null) {
-          logger.wrapWith("ClipRRect", "overflow-hidden inside the border");
+          logger?.wrapWith("ClipRRect", "overflow-hidden inside the border");
           // Under `duration-*` the padding and alignment keep tweening: they
           // leave `AnimatedContainer` for the clip, so they take its duration
           // and curve with them.
@@ -3241,7 +3239,7 @@ class WDiv extends StatelessWidget {
       // Use AnimatedContainer if transition duration is set
       final Duration? transition = _motionTransition(context, styles, shape);
       if (transition != null) {
-        logger.wrapWith(
+        logger?.wrapWith(
           "AnimatedContainer",
           "duration: ${transition.inMilliseconds}ms",
         );
@@ -3301,7 +3299,7 @@ class WDiv extends StatelessWidget {
           !clippedInsideBorder) {
         ringAroundClip = ring;
       } else if (ring != null) {
-        logger.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
+        logger?.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
         WindPerfCounters.recordWrapperEmission('DecoratedBox');
         widgetToBuild = DecoratedBox(
           position: DecorationPosition.foreground,
@@ -3314,7 +3312,7 @@ class WDiv extends StatelessWidget {
       // `w-*` / `h-*` size and the padding wrap it below, in that order, so
       // without a decoration the padding sits outside the size and the
       // content is placed within the sized box, not the padded one.
-      logger.wrapWith("Align", "$contentAlignment");
+      logger?.wrapWith("Align", "$contentAlignment");
       WindPerfCounters.recordWrapperEmission('Align');
       widgetToBuild = Align(alignment: contentAlignment, child: widgetToBuild);
     }
@@ -3324,7 +3322,7 @@ class WDiv extends StatelessWidget {
     // This ensures Tailwind-like behavior where child respects explicit sizing
     if (!hasOverflow &&
         (width != null || height != null || (shape?.size ?? false))) {
-      logger.wrapWith("SizedBox", "width: $width, height: $height");
+      logger?.wrapWith("SizedBox", "width: $width, height: $height");
       WindPerfCounters.recordWrapperEmission('SizedBox');
       widgetToBuild = SizedBox(
         width: width,
@@ -3349,7 +3347,7 @@ class WDiv extends StatelessWidget {
         // `border-b` runs edge to edge however few tabs it holds. Sized to its
         // content instead, the baseline stopped after the last tab. Content
         // wider than the viewport keeps its own width and scrolls.
-        logger.wrapWith(
+        logger?.wrapWith(
           "SingleChildScrollView",
           "horizontal${scrollPrimary ? ', primary' : ''}",
         );
@@ -3385,7 +3383,7 @@ class WDiv extends StatelessWidget {
         // Vertical scroll only. Signal descendants that the vertical axis is
         // unbounded so a child that resolves `h-full` can raise an actionable
         // assert instead of a cryptic unbounded-height failure.
-        logger.wrapWith(
+        logger?.wrapWith(
           "SingleChildScrollView",
           "vertical${scrollPrimary ? ', primary' : ''}",
         );
@@ -3401,7 +3399,7 @@ class WDiv extends StatelessWidget {
       } else {
         // Both directions scroll - use nested ScrollViews
         // Only outer (vertical) gets primary, inner (horizontal) never does
-        logger.wrapWith(
+        logger?.wrapWith(
           "SingleChildScrollView",
           "both (nested)${scrollPrimary ? ', primary on outer' : ''}",
         );
@@ -3435,7 +3433,7 @@ class WDiv extends StatelessWidget {
         );
       }
     } else if (hasOverflowClip && !clippedInsideBorder) {
-      logger.wrapWith("ClipRRect", "overflow-hidden");
+      logger?.wrapWith("ClipRRect", "overflow-hidden");
       WindPerfCounters.recordWrapperEmission('ClipRRect');
       // Use ClipRRect to clip content that overflows
       // This respects the container's border radius if present
@@ -3469,7 +3467,7 @@ class WDiv extends StatelessWidget {
       );
 
       if (ringAroundClip != null) {
-        logger.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
+        logger?.wrapWith("DecoratedBox (Ring)", "${styles.ringWidth}px");
         WindPerfCounters.recordWrapperEmission('DecoratedBox');
         widgetToBuild = DecoratedBox(
           position: DecorationPosition.foreground,
@@ -3509,7 +3507,7 @@ class WDiv extends StatelessWidget {
         ),
         maxHeight: outerConstraints.maxHeight,
       );
-      logger.wrapWith("ConstrainedBox", "outer sizing for overflow");
+      logger?.wrapWith("ConstrainedBox", "outer sizing for overflow");
       WindPerfCounters.recordWrapperEmission('ConstrainedBox');
       widgetToBuild = ConstrainedBox(constraints: sizing, child: widgetToBuild);
     }
@@ -3523,7 +3521,7 @@ class WDiv extends StatelessWidget {
         (keepPadding ||
             (styles.padding != null && styles.padding != EdgeInsets.zero));
     Widget withPadding(Widget? box) {
-      logger.wrapWith("Padding", "${styles.padding}");
+      logger?.wrapWith("Padding", "${styles.padding}");
       WindPerfCounters.recordWrapperEmission('Padding');
 
       return Padding(padding: styles.padding ?? EdgeInsets.zero, child: box);
@@ -3533,7 +3531,7 @@ class WDiv extends StatelessWidget {
         styles.backdropBlur != null || styles.backdropSaturate != null;
     bool backdropApplied = false;
     Widget withBackdrop(Widget? box) {
-      logger.wrapWith("BackdropFilter", "blur: ${styles.backdropBlur}");
+      logger?.wrapWith("BackdropFilter", "blur: ${styles.backdropBlur}");
 
       return wrapWithBackdropFilter(
         styles: styles,
@@ -3603,7 +3601,7 @@ class WDiv extends StatelessWidget {
           // honor `min-w-*` (so the viewport scrolls) when narrow. A plain
           // SizedBox(width: infinity) would assert on the scroll's unbounded
           // width; WindMinWidthBox reads the threaded viewport width instead.
-          logger.wrapWith("WindMinWidthBox", "w-full in horizontal scroll");
+          logger?.wrapWith("WindMinWidthBox", "w-full in horizontal scroll");
           WindPerfCounters.recordWrapperEmission('WindMinWidthBox');
           widgetToBuild = WindMinWidthBox(
             port: scrollScope!.horizontalPort!,
@@ -3612,7 +3610,7 @@ class WDiv extends StatelessWidget {
           );
         } else if (isFullWidth || styles.widthFactor == null) {
           // w-full: expand to fill available width
-          logger.wrapWith("SizedBox", "w-full (no LayoutBuilder)");
+          logger?.wrapWith("SizedBox", "w-full (no LayoutBuilder)");
           WindPerfCounters.recordWrapperEmission('SizedBox');
           widgetToBuild = SizedBox(
             width: isFullWidth ? double.infinity : null,
@@ -3620,7 +3618,7 @@ class WDiv extends StatelessWidget {
           );
         } else {
           // w-1/2, w-1/3, etc: use FractionallySizedBox (render-layer, no LayoutBuilder)
-          logger.wrapWith("FractionallySizedBox", "w-fraction");
+          logger?.wrapWith("FractionallySizedBox", "w-fraction");
           WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
           widgetToBuild = FractionallySizedBox(
             widthFactor: styles.widthFactor,
@@ -3630,7 +3628,7 @@ class WDiv extends StatelessWidget {
 
         // Apply max constraints via ConstrainedBox if present
         if (hasMaxWidthConstraint || hasMaxHeightConstraint) {
-          logger.wrapWith("ConstrainedBox", "max constraints");
+          logger?.wrapWith("ConstrainedBox", "max constraints");
           WindPerfCounters.recordWrapperEmission('ConstrainedBox');
           widgetToBuild = ConstrainedBox(
             constraints: BoxConstraints(
@@ -3660,7 +3658,7 @@ class WDiv extends StatelessWidget {
           WindPerfCounters.recordInheritedRead(
             WindInheritedRead.mediaQuerySize,
           );
-          logger.wrapWith("WindFullHeightBox", "h-full");
+          logger?.wrapWith("WindFullHeightBox", "h-full");
           WindPerfCounters.recordWrapperEmission('WindFullHeightBox');
           widgetToBuild = WindFullHeightBox(
             fallbackHeight: fallbackHeight,
@@ -3672,7 +3670,7 @@ class WDiv extends StatelessWidget {
           );
         } else {
           // h-1/2, h-1/3, etc: FractionallySizedBox (no LayoutBuilder)
-          logger.wrapWith("FractionallySizedBox", "h-fraction");
+          logger?.wrapWith("FractionallySizedBox", "h-fraction");
           WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
           widgetToBuild = FractionallySizedBox(
             heightFactor: styles.heightFactor,
@@ -3699,7 +3697,7 @@ class WDiv extends StatelessWidget {
           WindPerfCounters.recordInheritedRead(
             WindInheritedRead.mediaQuerySize,
           );
-          logger.wrapWith("WindFullHeightBox", "w+h-full");
+          logger?.wrapWith("WindFullHeightBox", "w+h-full");
           WindPerfCounters.recordWrapperEmission('WindFullHeightBox');
           widgetToBuild = WindFullHeightBox(
             fallbackHeight: fallbackHeight,
@@ -3720,7 +3718,7 @@ class WDiv extends StatelessWidget {
           // the parent leaves the width unbounded: a parent that gave one is
           // filled as before. No port means no scroll, so nothing to add.
           if (isFullWidth && scrollScope?.horizontalPort != null) {
-            logger.wrapWith("WindMinWidthBox", "w-full in horizontal scroll");
+            logger?.wrapWith("WindMinWidthBox", "w-full in horizontal scroll");
             WindPerfCounters.recordWrapperEmission('WindMinWidthBox');
             widgetToBuild = WindMinWidthBox(
               port: scrollScope!.horizontalPort!,
@@ -3734,7 +3732,7 @@ class WDiv extends StatelessWidget {
           }
         } else {
           // Both fractional, neither h-full: FractionallySizedBox handles it
-          logger.wrapWith("FractionallySizedBox", "w+h fraction");
+          logger?.wrapWith("FractionallySizedBox", "w+h fraction");
           WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
           widgetToBuild = FractionallySizedBox(
             widthFactor: styles.widthFactor,
@@ -3774,7 +3772,7 @@ class WDiv extends StatelessWidget {
     // hidden WDiv stays unlabelled. Never a button role: the auto WAnchor is
     // gestureless.
     if (semanticLabel != null) {
-      logger.wrapWith("Semantics", "label: $semanticLabel");
+      logger?.wrapWith("Semantics", "label: $semanticLabel");
       WindPerfCounters.recordWrapperEmission('Semantics');
       widgetToBuild = Semantics(
         container: true,
@@ -3783,7 +3781,7 @@ class WDiv extends StatelessWidget {
         child: widgetToBuild ?? const SizedBox.shrink(),
       );
     } else if (excludeSemantics) {
-      logger.wrapWith("ExcludeSemantics", "excluding descendants");
+      logger?.wrapWith("ExcludeSemantics", "excluding descendants");
       WindPerfCounters.recordWrapperEmission('ExcludeSemantics');
       widgetToBuild = ExcludeSemantics(
         child: widgetToBuild ?? const SizedBox.shrink(),
@@ -3794,7 +3792,7 @@ class WDiv extends StatelessWidget {
     // as a CSS filter is; inside the scale and the opacity, which CSS applies
     // after it.
     if (styles.grayscale != null) {
-      logger.wrapWith("WindGrayscale", "amount: ${styles.grayscale}");
+      logger?.wrapWith("WindGrayscale", "amount: ${styles.grayscale}");
       widgetToBuild = wrapWithGrayscale(
         styles: styles,
         child: widgetToBuild ?? const SizedBox.shrink(),
@@ -3810,7 +3808,7 @@ class WDiv extends StatelessWidget {
         styles.scale ?? ((shape?.scale ?? false) ? 1.0 : null);
     if (focusLift != null || ownScale != null) {
       final double scale = (focusLift ?? 1.0) * (ownScale ?? 1.0);
-      logger.wrapWith("AnimatedScale", "scale: $scale");
+      logger?.wrapWith("AnimatedScale", "scale: $scale");
       WindPerfCounters.recordWrapperEmission('AnimatedScale');
       widgetToBuild = AnimatedScale(
         scale: scale,
@@ -3824,7 +3822,7 @@ class WDiv extends StatelessWidget {
     // Note: Margin wraps the element, but is inside layout wrappers like Expanded.
     if ((shape?.margin ?? false) ||
         (styles.margin != null && styles.margin != EdgeInsets.zero)) {
-      logger.wrapWith("Padding (Margin)", "${styles.margin}");
+      logger?.wrapWith("Padding (Margin)", "${styles.margin}");
       WindPerfCounters.recordWrapperEmission('Padding');
       widgetToBuild = Padding(
         padding: styles.margin ?? EdgeInsets.zero,

@@ -228,28 +228,27 @@ class WImage extends StatelessWidget {
     }
 
     // Logger integration
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$className'");
-      logger.logStep("Source", "'$src'");
-      logger.setCoreWidget(
+      logger?.logStep("ClassName", "'$className'");
+      logger?.logStep("Source", "'$src'");
+      logger?.setCoreWidget(
         _isAsset ? "Image.asset('$_assetPath')" : "Image.network('$src')",
       );
-      logger.setFinalStyles(styles);
+      logger?.setFinalStyles(styles);
       if (styles.width != null || styles.height != null) {
-        logger.wrapWith("SizedBox", "w: ${styles.width}, h: ${styles.height}");
+        logger?.wrapWith("SizedBox", "w: ${styles.width}, h: ${styles.height}");
       }
       if (styles.decoration?.borderRadius != null) {
-        logger.wrapWith(
+        logger?.wrapWith(
           "ClipRRect",
           "radius: ${styles.decoration!.borderRadius}",
         );
       }
-      logger.printFinalCode();
+      logger?.printFinalCode();
     }
 
     return _ImageEvents(

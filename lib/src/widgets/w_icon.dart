@@ -148,23 +148,22 @@ class WIcon extends StatelessWidget {
     }
 
     // Logger integration
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$className'");
-      logger.setCoreWidget("Icon(icon: $icon, color: $color, size: $size)");
-      logger.setFinalStyles(styles);
+      logger?.logStep("ClassName", "'$className'");
+      logger?.setCoreWidget("Icon(icon: $icon, color: $color, size: $size)");
+      logger?.setFinalStyles(styles);
       // Log wrappers
       if (styles.opacity != null) {
-        logger.wrapWith("Opacity", "opacity: ${styles.opacity}");
+        logger?.wrapWith("Opacity", "opacity: ${styles.opacity}");
       }
       if (styles.animationType != null) {
-        logger.wrapWith("Animation", "type: ${styles.animationType}");
+        logger?.wrapWith("Animation", "type: ${styles.animationType}");
       }
-      logger.printFinalCode();
+      logger?.printFinalCode();
     }
 
     return iconWidget;

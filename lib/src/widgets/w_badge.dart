@@ -74,15 +74,14 @@ class WBadge extends StatelessWidget {
     final WindStyle styles = WindParser.parse(composedClassName, context);
 
     // 2. Initialize debug logger.
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep('ClassName', "'$composedClassName'");
-      logger.setCoreWidget('WDiv -> WText');
-      logger.printFinalCode();
+      logger?.logStep('ClassName', "'$composedClassName'");
+      logger?.setCoreWidget('WDiv -> WText');
+      logger?.printFinalCode();
     }
 
     // 3. Compose: pill container wrapping the text label.

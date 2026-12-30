@@ -1303,15 +1303,14 @@ class _WSelectState<T> extends State<WSelect<T>> {
       context,
       states: activeStates,
     );
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: "WSelect (Trigger)",
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: "WSelect (Trigger)")
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$triggerClassName'");
-      logger.setCoreWidget("WDiv -> Trigger Content");
-      logger.printFinalCode();
+      logger?.logStep("ClassName", "'$triggerClassName'");
+      logger?.setCoreWidget("WDiv -> Trigger Content");
+      logger?.printFinalCode();
     }
 
     // Default trigger rendering. Tag it with the shared tap group so the open
@@ -1483,15 +1482,14 @@ class _WSelectState<T> extends State<WSelect<T>> {
         BorderRadius.circular(8);
 
     // Logger integration for Menu
-    final logger = WindLogger(
-      debug: menuStyles.debug,
-      widgetName: "WSelect (Menu)",
-    );
+    final WindLogger? logger = menuStyles.debug
+        ? WindLogger(debug: true, widgetName: "WSelect (Menu)")
+        : null;
 
     if (menuStyles.debug) {
-      logger.logStep("Menu ClassName", "'${widget.menuClassName}'");
-      logger.setCoreWidget("OverlayPortal -> Container -> Column");
-      logger.printFinalCode();
+      logger?.logStep("Menu ClassName", "'${widget.menuClassName}'");
+      logger?.setCoreWidget("OverlayPortal -> Container -> Column");
+      logger?.printFinalCode();
     }
 
     // The follower is anchored to the trigger's left edge, so a menu wider than

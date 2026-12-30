@@ -156,15 +156,14 @@ class WCheckbox extends StatelessWidget {
         ? WindParser.parse(className!, context, states: activeStates)
         : const WindStyle();
 
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'$className'");
-      logger.setCoreWidget("WAnchor -> WDiv");
-      logger.printFinalCode();
+      logger?.logStep("ClassName", "'$className'");
+      logger?.setCoreWidget("WAnchor -> WDiv");
+      logger?.printFinalCode();
     }
 
     // Accessibility: WCheckbox doesn't accept a child label parameter (its

@@ -134,16 +134,15 @@ class WTabs extends StatelessWidget {
         ? WindParser.parse(panelClassName!, context)
         : const WindStyle();
 
-    final logger = WindLogger(
-      debug: panelStyles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = panelStyles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (panelStyles.debug) {
-      logger.logStep('tabs', tabs.toString());
-      logger.logStep('selectedIndex', selectedIndex.toString());
-      logger.setCoreWidget('WDiv(list) + WDiv(panel)');
-      logger.printFinalCode();
+      logger?.logStep('tabs', tabs.toString());
+      logger?.logStep('selectedIndex', selectedIndex.toString());
+      logger?.setCoreWidget('WDiv(list) + WDiv(panel)');
+      logger?.printFinalCode();
     }
 
     // 2. Build the tab list row. Prepend w-full so a border-b baseline spans

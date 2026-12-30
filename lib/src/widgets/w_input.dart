@@ -787,14 +787,13 @@ class _WInputState extends State<WInput>
     // Parse styles with current states
     final WindStyle styles = _isFocused ? focusStyles : restStyles;
 
-    final logger = WindLogger(
-      debug: styles.debug,
-      widgetName: runtimeType.toString(),
-    );
+    final WindLogger? logger = styles.debug
+        ? WindLogger(debug: true, widgetName: runtimeType.toString())
+        : null;
 
     if (styles.debug) {
-      logger.logStep("ClassName", "'${widget.className}'");
-      logger.setFinalStyles(styles);
+      logger?.logStep("ClassName", "'${widget.className}'");
+      logger?.setFinalStyles(styles);
     }
 
     // Parse placeholder styles
@@ -862,8 +861,8 @@ class _WInputState extends State<WInput>
             ? const Color(0x66FFFFFF)
             : const Color(0x663B82F6));
 
-    logger.setCoreWidget("EditableText");
-    logger.printFinalCode();
+    logger?.setCoreWidget("EditableText");
+    logger?.printFinalCode();
 
     // Interactive selection (handles + long-press toolbar) reaches for the root
     // Overlay; under a bare root with no Overlay it would throw on long-press.

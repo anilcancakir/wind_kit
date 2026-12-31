@@ -1113,6 +1113,48 @@ void main() {
 
         expect(rowOffset(tester), 0);
       });
+
+      testWidgets('leaves the page where it is when a route opening inside it '
+          'takes the focus', (tester) async {
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WindTheme(
+              data: WindThemeData(),
+              child: WFocusRegion(
+                child: SingleChildScrollView(
+                  controller: scroll,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 200),
+                      SizedBox(
+                        height: 800,
+                        child: Navigator(
+                          onGenerateRoute: (_) => PageRouteBuilder<void>(
+                            pageBuilder: (_, _, _) => const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // The route's scope holds the focus, and the page is 400 taller than
+        // the window, so revealing the scope would scroll it.
+        expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+        expect(
+          FocusManager.instance.primaryFocus!.context!
+              .findAncestorWidgetOfExactType<WFocusRegion>(),
+          isNotNull,
+        );
+        expect(scroll.offset, 0);
+      });
     });
 
     group('Lifecycle', () {

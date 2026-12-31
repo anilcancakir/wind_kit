@@ -26,7 +26,8 @@ import '../theme/wind_theme_data.dart';
 /// - **Reveal:** a descendant that gains focus is scrolled fully into view in
 ///   every enclosing scroll view, with room for the theme's focus lift
 ///   (`WindThemeData.focusScale`) and ring. The region nearest the descendant
-///   decides.
+///   decides. A [FocusScopeNode] is no control: the focus a route gives its own
+///   scope as it opens scrolls nothing.
 ///
 /// ### Example Usage:
 ///
@@ -445,6 +446,10 @@ class _WFocusRegionState extends State<WFocusRegion> {
   /// plus the `ring-offset-2` offset, the pair a focus ring is usually drawn
   /// with.
   void _reveal(FocusNode node) {
+    // A scope holds the focus while no control does: a route that just opened
+    // gives it to its own, whose box is the whole page.
+    if (node is FocusScopeNode) return;
+
     // A Focus around a sliver has no box to inflate.
     final RenderObject? object = node.context?.findRenderObject();
     if (object is! RenderBox || !object.hasSize) return;

@@ -10,7 +10,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- **A page no longer scrolls by itself as a route opens inside a `WFocusRegion`.** A route that opens gives the focus to its own scope until a control takes it, and the region revealed that scope as if it were the control: on a page taller than the window the scroll view moved until the end of the page showed. A sign-in page in a nested navigator opened 41px down on a 414x896 phone. A `FocusScopeNode` is now left alone; a control inside it is revealed as before. `w_focus_region.dart`, `w_focus_region_test.dart`, `doc/widgets/w-focus-region.md`, the `wind-ui` skill (#PR)
+- **A page no longer scrolls by itself as a route opens inside a `WFocusRegion`.** A route that opens gives the focus to its own scope until a control takes it, and the region revealed that scope as if it were the control: on a page taller than the window the scroll view moved until the end of the page showed. A sign-in page in a nested navigator opened 41px down on a 414x896 phone. A `FocusScopeNode` is now left alone; a control inside it is revealed as before. `w_focus_region.dart`, `w_focus_region_test.dart`, `doc/widgets/w-focus-region.md`, the `wind-ui` skill (#503)
 
 ## [1.30.3] - 2026-12-31
 

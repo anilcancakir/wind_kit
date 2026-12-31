@@ -170,7 +170,7 @@ When a descendant gains focus, the region scrolls its box into view in every enc
 
 The scroll takes 200 milliseconds on `Curves.easeOutCubic`. After an arrow or Tab, Flutter's traversal policy has already jumped the control to the edge of the view, so the region animates only the room around it. The region scales nothing itself: a `WDiv` with a `focus:` class lifts on its own. Pass `reveal: false` to leave scrolling to the traversal policy; a region around this one does not override it.
 
-Only a control is revealed. While none holds the focus it rests on a `FocusScopeNode`, as when a route opens inside the region, and the page stays where it is.
+Only a control is revealed. While none holds the focus it rests on a `FocusScopeNode`, as when a route opens inside the region, and the page stays where it is. A scope your code focuses is not revealed either, so make a card the user stops on a plain `Focus`.
 
 <a name="reveal-without-memory"></a>
 ## Reveal Without Memory

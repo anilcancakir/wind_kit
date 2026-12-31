@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.30.4] - 2026-12-31
+
 ### Fixed
 
 - **A page no longer scrolls by itself as a route opens inside a `WFocusRegion`.** A route that opens gives the focus to its own scope until a control takes it, and the region revealed that scope as if it were the control: on a page taller than the window the scroll view moved until the end of the page showed. A sign-in page in a nested navigator opened 41px down on a 414x896 phone. A `FocusScopeNode` is now left alone, one your code focuses included; a control inside it is revealed as before. `reveal: false` would have stopped the scroll too, but it takes the reveal from every control in the region. One case still scrolls: a `Navigator` with `requestFocus: false` that mounts while nothing else holds the focus, because it focuses a node of its own that is no scope. `w_focus_region.dart`, `w_focus_region_test.dart`, `doc/widgets/w-focus-region.md`, the `wind-ui` skill (#503)

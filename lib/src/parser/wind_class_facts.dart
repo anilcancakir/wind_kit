@@ -4,6 +4,7 @@ import 'class_tokens.dart';
 import 'parsers/flexbox_grid_parser.dart';
 import 'parsers/padding_parser.dart';
 import 'parsers/position_parser.dart';
+import 'parsers/sizing_parser.dart';
 
 /// What a widget decides from the text of a className rather than from its
 /// parsed style, resolved once per distinct string.
@@ -163,6 +164,11 @@ class WindClassFacts {
 
   /// Whether a percentage padding is present, under any prefix.
   late final bool hasPercentPadding = PaddingParser.hasPercentToken(_className);
+
+  /// Whether a percentage `min-*` or `max-*` is present, under any prefix.
+  late final bool hasPercentLimit = SizingParser.hasPercentLimitToken(
+    _className,
+  );
 
   /// Whether a percentage offset is present, under any prefix.
   late final bool hasPercentInset = PositionParser.hasPercentToken(_className);

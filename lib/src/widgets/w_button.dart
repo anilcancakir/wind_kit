@@ -255,11 +255,15 @@ class WButton extends StatelessWidget {
           // some state of the className emits, held at every state with a
           // no-op value so a hover or focus change never remounts the child
           // (#389); null without a state variant. The button resolves no
-          // percentage padding, so one never takes a side from a pixel class.
+          // percentage padding or limit, so one never takes a side or a limit
+          // from a pixel class.
           final ({WindStyle style, WindStateShape? shape}) parsed =
               className != null
               ? WindParser.parseWithShape(
-                  wWithoutPercentPadding(innerContext, className!),
+                  wWithoutPercentLimits(
+                    innerContext,
+                    wWithoutPercentPadding(innerContext, className!),
+                  ),
                   innerContext,
                   states: activeStates,
                 )

@@ -208,6 +208,27 @@ void main() {
         expect(styles2xl.constraints?.maxWidth, 672);
       });
 
+      test('a full or zero limit is a length', () {
+        for (final (List<String> classes, BoxConstraints limits) in [
+          (
+            ['min-w-full', 'min-h-full'],
+            BoxConstraints(
+              minWidth: context.screenWidth,
+              minHeight: context.screenHeight,
+            ),
+          ),
+          (['max-w-full', 'max-h-full'], const BoxConstraints()),
+          (['max-w-1/1', 'min-w-0/2'], const BoxConstraints()),
+          (['max-w-[0%]'], const BoxConstraints(maxWidth: 0)),
+        ]) {
+          expect(
+            parser.parse(WindStyle(), classes, context).constraints,
+            limits,
+            reason: '$classes',
+          );
+        }
+      });
+
       test('a minimum above its maximum raises the maximum, in any order', () {
         for (final List<String> classes in [
           ['min-w-96', 'max-w-10', 'min-h-96', 'max-h-10'],
@@ -231,7 +252,65 @@ void main() {
         final styles = WindStyle();
         final classes = ['min-h-150', 'min-h-[10%]'];
         final updatedStyles = parser.parse(styles, classes, context);
-        expect(updatedStyles.constraints?.minHeight, 600);
+        // Percent and pixel values of one limit compete: the last class wins.
+        expect(updatedStyles.minHeightFraction, 0.1);
+        expect(updatedStyles.constraints?.minHeight ?? 0, 0);
+      });
+
+      test('a percentage on a min or max limit is kept as a fraction', () {
+        final WindStyle styles = parser.parse(WindStyle(), [
+          'min-w-[10%]',
+          'max-w-[84%]',
+          'min-h-[25%]',
+          'max-h-[50%]',
+        ], context);
+
+        expect(styles.minWidthFraction, 0.1);
+        expect(styles.maxWidthFraction, 0.84);
+        expect(styles.minHeightFraction, 0.25);
+        expect(styles.maxHeightFraction, 0.5);
+        expect(styles.constraints, isNull);
+        expect(styles.width, isNull);
+      });
+
+      test('the last of a pixel and a percentage limit wins', () {
+        final WindStyle percent = parser.parse(WindStyle(), [
+          'max-w-100',
+          'max-w-[50%]',
+        ], context);
+        expect(percent.maxWidthFraction, 0.5);
+        expect(
+          percent.constraints?.maxWidth ?? double.infinity,
+          double.infinity,
+        );
+
+        final WindStyle pixels = parser.parse(WindStyle(), [
+          'max-w-[50%]',
+          'max-w-sm',
+        ], context);
+        expect(pixels.maxWidthFraction, isNull);
+        expect(pixels.constraints?.maxWidth, 384);
+      });
+
+      test('a zero percentage is a plain zero length', () {
+        final WindStyle styles = parser.parse(WindStyle(), [
+          'max-w-[0%]',
+        ], context);
+
+        expect(styles.maxWidthFraction, isNull);
+        expect(styles.constraints?.maxWidth, 0);
+      });
+
+      test('a percentage over a base style replaces its pixel limit', () {
+        const WindStyle base = WindStyle(
+          constraints: BoxConstraints(maxWidth: 200, minHeight: 10),
+        );
+
+        final WindStyle styles = parser.parse(base, ['max-w-[50%]'], context);
+
+        expect(styles.maxWidthFraction, 0.5);
+        expect(styles.constraints?.maxWidth, double.infinity);
+        expect(styles.constraints?.minHeight, 10);
       });
 
       test('ignores non-sizing classes', () {

@@ -320,4 +320,59 @@ void main() {
       expect(percent.toString(), contains('paddingFraction:'));
     });
   });
+
+  group('WindStyle percentage limits (#499)', () {
+    const WindStyle limits = WindStyle(
+      constraints: BoxConstraints(minWidth: 200),
+      maxWidthFraction: 0.5,
+      maxHeightFraction: 0.25,
+    );
+
+    test('resolvePercentLimits takes a share of each bounded axis', () {
+      final WindStyle resolved = limits.resolvePercentLimits(
+        300,
+        double.infinity,
+      );
+
+      // The pixel minimum is above the resolved maximum and wins.
+      expect(
+        resolved.constraints,
+        const BoxConstraints(minWidth: 200, maxWidth: 200),
+      );
+      expect(resolved.maxWidthFraction, isNull);
+      expect(resolved.maxHeightFraction, isNull);
+    });
+
+    test('new limits replace the fractions too', () {
+      final WindStyle updated = limits.copyWith(
+        constraints: const BoxConstraints(maxWidth: 100),
+      );
+
+      expect(updated.maxWidthFraction, isNull);
+      expect(updated.maxHeightFraction, isNull);
+      expect(limits.copyWith(width: 1).maxWidthFraction, 0.5);
+    });
+
+    test('equality, hashCode and toString carry the fractions', () {
+      const WindStyle same = WindStyle(
+        constraints: BoxConstraints(minWidth: 200),
+        maxWidthFraction: 0.5,
+        maxHeightFraction: 0.25,
+      );
+
+      expect(limits, same);
+      expect(limits.hashCode, same.hashCode);
+      for (final WindStyle other in const [
+        WindStyle(minWidthFraction: 0.5),
+        WindStyle(maxWidthFraction: 0.5),
+        WindStyle(minHeightFraction: 0.5),
+        WindStyle(maxHeightFraction: 0.5),
+      ]) {
+        expect(other == const WindStyle(), isFalse);
+        expect(other.hasPercentLimit, isTrue);
+      }
+      expect(limits.toString(), contains('maxWidthFraction: 0.5'));
+      expect(limits.toString(), contains('maxHeightFraction: 0.25'));
+    });
+  });
 }

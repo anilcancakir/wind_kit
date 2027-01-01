@@ -17,6 +17,7 @@ import 'w_input.dart';
 import 'w_popover.dart';
 import 'w_text.dart';
 import 'wind_backdrop_filter.dart';
+import 'wind_percent_padding.dart';
 
 /// Signature for building a custom trigger widget for [WSelect].
 ///
@@ -1469,8 +1470,13 @@ class _WSelectState<T> extends State<WSelect<T>> {
         _triggerKey.currentContext?.findRenderObject() as RenderBox?;
     final double triggerWidth = triggerBox?.size.width ?? 200;
 
+    // The menu resolves no percentage limit, so one never takes a limit from
+    // a pixel class.
     final WindStyle menuStyles = widget.menuClassName != null
-        ? WindParser.parse(widget.menuClassName!, context)
+        ? WindParser.parse(
+            wWithoutPercentLimits(context, widget.menuClassName!),
+            context,
+          )
         : const WindStyle();
 
     final double menuWidth =

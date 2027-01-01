@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:material_ui/material_ui.dart';
 
@@ -91,6 +93,20 @@ class WindStyle {
 
   /// `constraints` property e.g., min-w-100, max-h-200
   final BoxConstraints? constraints;
+
+  /// `min-w-[N%]` as a fraction of the containing block's width. A limit set
+  /// by a percentage is unset in [constraints] (0 or infinity); resolve both
+  /// with [resolvePercentLimits].
+  final double? minWidthFraction;
+
+  /// `max-w-[N%]`, as [minWidthFraction].
+  final double? maxWidthFraction;
+
+  /// `min-h-[N%]` as a fraction of the containing block's height.
+  final double? minHeightFraction;
+
+  /// `max-h-[N%]`, as [minHeightFraction].
+  final double? maxHeightFraction;
 
   /// `padding` property e.g., p-4, px-2, py-3
   final EdgeInsets? padding;
@@ -411,6 +427,10 @@ class WindStyle {
     this.widthFactor,
     this.heightFactor,
     this.constraints,
+    this.minWidthFraction,
+    this.maxWidthFraction,
+    this.minHeightFraction,
+    this.maxHeightFraction,
     this.padding,
     this.paddingFraction,
     this.margin,
@@ -502,7 +522,8 @@ class WindStyle {
   /// [padding] and [paddingFraction] are one value split in two, so passing
   /// either replaces both: `p-4` over a `p-[10%]` base drops the percentage.
   /// Each side's length and fraction pair the same way, and so do [width] with
-  /// [widthFactor] and [height] with [heightFactor].
+  /// [widthFactor] and [height] with [heightFactor]. [constraints] and the
+  /// limit fractions are one value too: passing any replaces all five.
   WindStyle copyWith({
     bool? isHidden,
     WindDisplayType? displayType,
@@ -512,6 +533,10 @@ class WindStyle {
     double? widthFactor,
     double? heightFactor,
     BoxConstraints? constraints,
+    double? minWidthFraction,
+    double? maxWidthFraction,
+    double? minHeightFraction,
+    double? maxHeightFraction,
     EdgeInsets? padding,
     EdgeInsets? paddingFraction,
     EdgeInsets? margin,
@@ -599,6 +624,12 @@ class WindStyle {
   }) {
     final bool replacesWidth = width != null || widthFactor != null;
     final bool replacesHeight = height != null || heightFactor != null;
+    final bool replacesLimits =
+        constraints != null ||
+        minWidthFraction != null ||
+        maxWidthFraction != null ||
+        minHeightFraction != null ||
+        maxHeightFraction != null;
     final bool replacesPadding = padding != null || paddingFraction != null;
     final bool replacesTop = positionTop != null || positionTopFraction != null;
     final bool replacesRight =
@@ -634,7 +665,19 @@ class WindStyle {
       height: replacesHeight ? height : this.height,
       widthFactor: replacesWidth ? widthFactor : this.widthFactor,
       heightFactor: replacesHeight ? heightFactor : this.heightFactor,
-      constraints: constraints ?? this.constraints,
+      constraints: replacesLimits ? constraints : this.constraints,
+      minWidthFraction: replacesLimits
+          ? minWidthFraction
+          : this.minWidthFraction,
+      maxWidthFraction: replacesLimits
+          ? maxWidthFraction
+          : this.maxWidthFraction,
+      minHeightFraction: replacesLimits
+          ? minHeightFraction
+          : this.minHeightFraction,
+      maxHeightFraction: replacesLimits
+          ? maxHeightFraction
+          : this.maxHeightFraction,
       padding: replacesPadding ? padding : this.padding,
       paddingFraction: replacesPadding ? paddingFraction : this.paddingFraction,
       margin: margin ?? this.margin,
@@ -750,6 +793,40 @@ class WindStyle {
     return copyWith(padding: (padding ?? EdgeInsets.zero) + fraction * width);
   }
 
+  /// Whether any `min-*` or `max-*` is a percentage.
+  bool get hasPercentLimit =>
+      minWidthFraction != null ||
+      maxWidthFraction != null ||
+      minHeightFraction != null ||
+      maxHeightFraction != null;
+
+  /// This style with the limit fractions resolved against the containing
+  /// block's [width] and [height] and folded into [constraints]. An unbounded
+  /// [height] leaves its limits out, and a minimum above its maximum wins.
+  WindStyle resolvePercentLimits(double width, double height) {
+    final BoxConstraints limits = constraints ?? const BoxConstraints();
+    double share(double? fraction, double of, double otherwise) =>
+        fraction != null && of.isFinite ? fraction * of : otherwise;
+
+    final double minWidth = share(minWidthFraction, width, limits.minWidth);
+    final double minHeight = share(minHeightFraction, height, limits.minHeight);
+
+    return copyWith(
+      constraints: BoxConstraints(
+        minWidth: minWidth,
+        maxWidth: math.max(
+          minWidth,
+          share(maxWidthFraction, width, limits.maxWidth),
+        ),
+        minHeight: minHeight,
+        maxHeight: math.max(
+          minHeight,
+          share(maxHeightFraction, height, limits.maxHeight),
+        ),
+      ),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -763,6 +840,10 @@ class WindStyle {
           widthFactor == other.widthFactor &&
           heightFactor == other.heightFactor &&
           constraints == other.constraints &&
+          minWidthFraction == other.minWidthFraction &&
+          maxWidthFraction == other.maxWidthFraction &&
+          minHeightFraction == other.minHeightFraction &&
+          maxHeightFraction == other.maxHeightFraction &&
           padding == other.padding &&
           paddingFraction == other.paddingFraction &&
           margin == other.margin &&
@@ -858,6 +939,12 @@ class WindStyle {
       widthFactor.hashCode ^
       heightFactor.hashCode ^
       constraints.hashCode ^
+      Object.hash(
+        minWidthFraction,
+        maxWidthFraction,
+        minHeightFraction,
+        maxHeightFraction,
+      ) ^
       padding.hashCode ^
       paddingFraction.hashCode ^
       margin.hashCode ^
@@ -1103,6 +1190,10 @@ class WindStyle {
         'widthFactor: $widthFactor, '
         'heightFactor: $heightFactor, '
         'constraints: $constraints, '
+        'minWidthFraction: $minWidthFraction, '
+        'maxWidthFraction: $maxWidthFraction, '
+        'minHeightFraction: $minHeightFraction, '
+        'maxHeightFraction: $maxHeightFraction, '
         'padding: $padding, '
         'paddingFraction: $paddingFraction, '
         'margin: $margin, '

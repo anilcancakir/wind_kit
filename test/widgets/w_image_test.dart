@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_fraction_width.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// Helper to wrap widget in MaterialApp with WindTheme
@@ -139,6 +140,18 @@ class _EmptyBundle extends CachingAssetBundle {
   Future<ByteData> load(String key) => SynchronousFuture<ByteData>(
     const StandardMessageCodec().encodeMessage(<String, Object>{})!,
   );
+}
+
+/// A bundle that serves one PNG under any asset key.
+class _SquareBundle extends _EmptyBundle {
+  _SquareBundle(this.png);
+
+  final ByteData png;
+
+  @override
+  Future<ByteData> load(String key) => key == 'AssetManifest.bin'
+      ? super.load(key)
+      : SynchronousFuture<ByteData>(png);
 }
 
 Future<ui.Image> _pixels(WidgetTester tester) async =>
@@ -1401,6 +1414,173 @@ void main() {
       } finally {
         handle.dispose();
       }
+    });
+  });
+
+  group('WImage fraction sizes', () {
+    /// Pumps [child] with `asset://square.png` (128x128) loaded, since an
+    /// image that is not loaded is 0 x 0.
+    Future<void> pumpLoaded(WidgetTester tester, Widget child) async {
+      final ByteData png = (await tester.runAsync(() async {
+        final ui.Image image = await createTestImage(width: 128, height: 128);
+        return (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      }))!;
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: _SquareBundle(png),
+          child: wrapWithTheme(child),
+        ),
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('square.png'),
+          tester.element(find.byType(WImage)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// The image in a loose slot, 800 wide and 120 high, that centres it.
+    Widget slot(String className) => Align(
+      alignment: Alignment.topLeft,
+      child: WDiv(
+        className: 'w-full h-30 place-items-center',
+        child: WImage(src: 'asset://square.png', className: className),
+      ),
+    );
+
+    Size pixels(WidgetTester tester) => tester.getSize(find.byType(RawImage));
+
+    for (final (String className, Size size) in [
+      ('w-full h-full object-cover', const Size(800, 120)),
+      ('w-1/2', const Size(400, 120)),
+      ('w-full h-30', const Size(800, 120)),
+      ('size-full', const Size(800, 120)),
+      ('w-full h-1/2', const Size(800, 60)),
+      ('w-full max-w-sm', const Size(384, 120)),
+      ('w-full h-full max-h-20', const Size(800, 80)),
+    ]) {
+      testWidgets('"$className" fills its slot', (tester) async {
+        await pumpLoaded(tester, slot(className));
+
+        expect(pixels(tester), size);
+      });
+    }
+
+    testWidgets('an unbounded width keeps the natural size', (tester) async {
+      await pumpLoaded(
+        tester,
+        const Align(
+          alignment: Alignment.topLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [WImage(src: 'asset://square.png', className: 'w-full')],
+          ),
+        ),
+      );
+
+      expect(pixels(tester), const Size(128, 128));
+    });
+
+    testWidgets('w-full in a column keeps the aspect of the image', (
+      tester,
+    ) async {
+      await pumpLoaded(
+        tester,
+        const SingleChildScrollView(
+          child: WImage(src: 'asset://square.png', className: 'w-full h-full'),
+        ),
+      );
+
+      expect(pixels(tester), const Size(800, 800));
+    });
+
+    testWidgets('an aspect ratio shapes the full width', (tester) async {
+      await pumpLoaded(
+        tester,
+        const SingleChildScrollView(
+          child: WImage(
+            src: 'asset://square.png',
+            className: 'w-full aspect-video',
+          ),
+        ),
+      );
+
+      expect(pixels(tester), const Size(800, 450));
+    });
+
+    testWidgets('a rounded, bordered image is clipped to the box it fills', (
+      tester,
+    ) async {
+      await pumpLoaded(tester, slot('w-full h-full rounded-lg border-2'));
+
+      final Finder clip = find.descendant(
+        of: find.byType(WImage),
+        matching: find.byType(ClipRRect),
+      );
+      expect(tester.getSize(find.byType(WImage)), const Size(800, 120));
+      expect(tester.getSize(clip), const Size(796, 116));
+      expect(pixels(tester), const Size(796, 116));
+    });
+
+    testWidgets('the debug trace names the fraction', (tester) async {
+      final List<String> logs = [];
+      final DebugPrintCallback original = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) => logs.add('$message');
+      try {
+        await pumpLoaded(tester, slot('debug w-1/2'));
+      } finally {
+        debugPrint = original;
+      }
+
+      expect(
+        logs.join('\n'),
+        allOf(contains('WindFractionWidthBox'), contains('w: 0.5')),
+      );
+    });
+
+    testWidgets('its intrinsic and dry sizes agree with its layout', (
+      tester,
+    ) async {
+      await pumpLoaded(
+        tester,
+        const Center(
+          child: WImage(src: 'asset://square.png', className: 'w-1/2 h-1/2'),
+        ),
+      );
+
+      final RenderBox box = tester.renderObject(
+        find.descendant(
+          of: find.byType(WImage),
+          matching: find.byType(WindFractionWidthBox),
+        ),
+      );
+      expect(box.size, const Size(400, 300));
+      expect(box.getDryLayout(const BoxConstraints()), const Size(128, 128));
+      expect(
+        box.getDryLayout(const BoxConstraints(maxWidth: 200, maxHeight: 60)),
+        const Size(100, 30),
+      );
+      // An image has no minimum of its own; a square one is at most as wide as
+      // the half of the height it is asked for.
+      expect(box.getMinIntrinsicWidth(100), 0);
+      expect(box.getMaxIntrinsicWidth(100), 50);
+      expect(box.getMinIntrinsicHeight(100), 0);
+      expect(box.getMaxIntrinsicHeight(100), 50);
+    });
+
+    testWidgets('a state that fills keeps the image mounted', (tester) async {
+      final _TestImage provider = _TestImage(cached: await _pixels(tester));
+      Widget image(Set<String> states) => wrapWithTheme(
+        WImage(image: provider, states: states, className: 'selected:w-full'),
+      );
+
+      await tester.pumpWidget(image(const {}));
+      final State before = tester.state(find.byType(Image));
+
+      await tester.pumpWidget(image(const {'selected'}));
+
+      expect(tester.state(find.byType(Image)), same(before));
     });
   });
 }

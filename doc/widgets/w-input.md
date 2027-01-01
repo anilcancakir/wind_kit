@@ -6,6 +6,7 @@ A utility-first form input that combines React-style controlled state management
 - [Constructor](#constructor)
 - [Props](#props)
 - [Layout Modes](#layout-modes)
+- [Number Keyboards](#number-keyboards)
 - [Keyboard Clearance](#keyboard-clearance)
 - [Event Handling](#event-handling)
 - [TV Remote Navigation](#tv-remote-navigation)
@@ -58,6 +59,9 @@ const WInput({
   bool readOnly = false,
   bool autofocus = false,
   TextInputType? keyboardType,
+  bool decimal = true,
+  bool signed = true,
+  Brightness? keyboardAppearance,
   TextInputAction? textInputAction,
   Iterable<String>? autofillHints = const <String>[],
   ValueChanged<String>? onSubmitted,
@@ -89,12 +93,15 @@ const WInput({
 | `placeholderClassName` | `String?` | `null` | Utility classes for styling the hint text |
 | `value` | `String?` | `null` | The controlled value of the input |
 | `onChanged` | `ValueChanged<String>?` | `null` | Callback when text changes |
-| `type` | `InputType` | `InputType.text` | Input keyboard and behaviour (`text`, `password`, `email`, `number`, `multiline`). `number` restricts input to a signed decimal on every platform (web included), with one decimal mark (`.` unless `decimalSeparator` states another); pass `inputFormatters` to override. |
+| `type` | `InputType` | `InputType.text` | Input keyboard and behaviour (`text`, `password`, `email`, `number`, `multiline`). `number` restricts input to a signed decimal on every platform (web included), with one decimal mark (`.` unless `decimalSeparator` states another); `signed: false` drops the minus and `decimal: false` the mark. Pass `inputFormatters` to override. |
 | `placeholder` | `String?` | `null` | Hint text shown when input is empty |
 | `enabled` | `bool` | `true` | Whether the input is interactive |
 | `readOnly` | `bool` | `false` | Whether the input is read-only |
 | `autofocus` | `bool` | `false` | Autofocus on mount |
-| `keyboardType` | `TextInputType?` | `null` | The keyboard to show in place of the one `type` picks, such as `TextInputType.number` for digits only. Formatters still follow `type` and `inputFormatters`. |
+| `keyboardType` | `TextInputType?` | `null` | The keyboard to show in place of the one `type` picks, `decimal` and `signed` included. Formatters still follow `type`, `decimal`, `signed` and `inputFormatters`. |
+| `decimal` | `bool` | `true` | Whether a `number` field takes a decimal mark. `false` asks for a keyboard without it and the built-in filter refuses one. Ignored by other types. |
+| `signed` | `bool` | `true` | Whether a `number` field takes a minus. `false` refuses one, and is what reaches the number or decimal pad on iOS (see [Number Keyboards](#number-keyboards)). Ignored by other types. |
+| `keyboardAppearance` | `Brightness?` | `null` | The brightness of the iOS keyboard; by default the one Wind's theme is drawing. The platform applies it when the keyboard opens, so a theme change during focus keeps the focus and the text and shows on the next opening. |
 | `textInputAction` | `TextInputAction?` | `null` | Keyboard action (e.g., `.done`, `.next`). When `null`, resolves to `.done` on a single-line field and `.newline` on a multiline one. |
 | `autofillHints` | `Iterable<String>?` | `const []` | Hints for a password manager or the platform autofill service (e.g., `[AutofillHints.email]`). The empty default keeps platform autofill on with no hint; `null` opts the field out. Fields of one form go inside an `AutofillGroup`, which the host provides; `WInput` never creates one. |
 | `onSubmitted` | `ValueChanged<String>?` | `null` | Callback when action button is pressed |
@@ -135,6 +142,26 @@ WInput(
   placeholder: 'Enter your message...',
 )
 ```
+
+<a name="number-keyboards"></a>
+## Number Keyboards
+
+`InputType.number` asks for a signed decimal keyboard by default. iOS opens its punctuation keyboard whenever a minus is allowed, whatever `decimal` says, so turn `signed` off to reach a pad:
+
+| `signed` | `decimal` | Keyboard on iOS |
+|:---------|:----------|:----------------|
+| `true` | `true` or `false` | Punctuation keyboard on its number page |
+| `false` | `true` | Decimal pad |
+| `false` | `false` | Number pad (`TextInputType.number`) |
+
+```dart
+WInput(type: InputType.number, signed: false) // decimal pad
+WInput(type: InputType.number, decimal: false, signed: false) // number pad
+```
+
+The switches also shape the built-in filter: `signed: false` refuses a minus and `decimal: false` a decimal mark. A value set from code that the filter would refuse stays as it is and can be deleted. Your own `inputFormatters` replace the filter, and `keyboardType` replaces the keyboard.
+
+The iOS number and decimal pads have no return key, so `onSubmitted` cannot fire from them. Wrap the field in [WKeyboardActions](./w-keyboard-actions.md) to give the reader a way to close the keyboard.
 
 <a name="keyboard-clearance"></a>
 ## Keyboard Clearance
@@ -273,7 +300,7 @@ WInput(
 | Borders | `border`, `border-{n}`, `rounded-{size}`, `border-{color}` |
 | Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}`, `backdrop-blur-{size}`, `backdrop-saturate-{n}` |
 
-A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one.
+A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one. A percentage limit (`max-w-[50%]`) is ignored too; wrap the field in a `WDiv` for one.
 
 Without a `font-{family}` class the typed text and the placeholder draw in the family of the surrounding text (`DefaultTextStyle`), as a `WText` does. The surrounding size does not carry over: without a `text-{size}` class both draw at 14 px.
 

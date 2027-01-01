@@ -153,12 +153,36 @@ class WInput extends StatefulWidget {
 
   /// The keyboard to show, in place of the one [type] picks.
   ///
-  /// [InputType.number] asks for a signed decimal keyboard; pass
-  /// [TextInputType.number] for a digits-only one. It changes only the
-  /// keyboard: the formatters still follow [type] and [inputFormatters]. On an
+  /// [InputType.number] asks for the keyboard [decimal] and [signed] describe;
+  /// this replaces both. It changes only the keyboard: the formatters still
+  /// follow [type], [decimal], [signed] and [inputFormatters]. On an
   /// [InputType.multiline] field do not pass [TextInputType.text]: its Return
   /// key may add no line.
   final TextInputType? keyboardType;
+
+  /// Whether an [InputType.number] field takes a decimal mark, `true` by
+  /// default; ignored by every other [type].
+  ///
+  /// `false` asks for a keyboard without the mark and makes the built-in number
+  /// filter refuse one. With [signed] also `false` the keyboard is
+  /// [TextInputType.number], the number pad on iOS. The iOS number and decimal
+  /// pads have no return key, so [onSubmitted] cannot fire from them: close
+  /// them with [WKeyboardActions].
+  final bool decimal;
+
+  /// Whether an [InputType.number] field takes a minus, `true` by default;
+  /// ignored by every other [type].
+  ///
+  /// iOS opens its punctuation keyboard whenever this is `true`, whatever
+  /// [decimal] says, so pass `false` to reach the number or decimal pad.
+  final bool signed;
+
+  /// The brightness of the keyboard, by default the one Wind's theme is drawing.
+  ///
+  /// Only iOS reads it. The platform applies it when the keyboard opens, so a
+  /// theme change while the field is focused keeps the focus and the text and
+  /// shows on the next opening.
+  final Brightness? keyboardAppearance;
 
   /// The action button on the keyboard (e.g., done, next, search, send).
   ///
@@ -301,6 +325,9 @@ class WInput extends StatefulWidget {
     this.readOnly = false,
     this.autofocus = false,
     this.keyboardType,
+    this.decimal = true,
+    this.signed = true,
+    this.keyboardAppearance,
     this.textInputAction,
     this.autofillHints = const <String>[],
     this.onSubmitted,
@@ -762,11 +789,14 @@ class _WInputState extends State<WInput>
     // One lookup for the whole build: the aliases below, the brightness and
     // the remote navigation further down.
     final WindThemeData? windTheme = WindTheme.maybeDataOf(context);
-    // The field resolves no percentage padding, so one never takes a side
-    // from a pixel class or from the default.
+    // The field resolves no percentage padding or limit, so one never takes a
+    // side or a limit from a pixel class or from the default.
     final String? className = widget.className == null
         ? null
-        : wWithoutPercentPadding(context, widget.className!);
+        : wWithoutPercentLimits(
+            context,
+            wWithoutPercentPadding(context, widget.className!),
+          );
     final bool focusAware =
         className != null &&
         WindClassFacts.of(
@@ -892,6 +922,8 @@ class _WInputState extends State<WInput>
       controller: _controller,
       focusNode: _focusNode,
       keyboardType: widget.keyboardType ?? keyboardType,
+      // `EditableText` defaults to light, whatever the theme draws.
+      keyboardAppearance: widget.keyboardAppearance ?? brightness,
       obscureText: obscureText,
       readOnly: widget.readOnly || !widget.enabled,
       autofocus: widget.autofocus,
@@ -959,12 +991,18 @@ class _WInputState extends State<WInput>
                 _buildContextMenu(context, editableTextState, brightness)
           : null,
       // Caller-supplied formatters win outright; otherwise InputType.number
-      // gets a signed-decimal filter so it is actually numeric on every
-      // platform (the keyboard type alone enforces nothing on web).
+      // gets a number filter so it is actually numeric on every platform (the
+      // keyboard type alone enforces nothing on web).
       inputFormatters:
           widget.inputFormatters ??
           (widget.type == InputType.number
-              ? [_SignedDecimalTextInputFormatter(widget.decimalSeparator)]
+              ? [
+                  _NumberTextInputFormatter(
+                    widget.decimalSeparator,
+                    decimal: widget.decimal,
+                    signed: widget.signed,
+                  ),
+                ]
               : null),
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
@@ -1302,7 +1340,10 @@ class _WInputState extends State<WInput>
       InputType.password => (TextInputType.visiblePassword, true),
       InputType.email => (TextInputType.emailAddress, false),
       InputType.number => (
-        const TextInputType.numberWithOptions(decimal: true, signed: true),
+        TextInputType.numberWithOptions(
+          decimal: widget.decimal,
+          signed: widget.signed,
+        ),
         false,
       ),
       InputType.multiline => (TextInputType.multiline, false),
@@ -1520,10 +1561,10 @@ class _WInputSelectionGestureDetectorBuilder
   }
 }
 
-/// Restricts input to a signed decimal number: an optional leading minus, any
+/// Restricts input to a number: an optional leading minus ([WInput.signed]), any
 /// number of digits, and at most one [WInput.decimalSeparator] (`.` when none is
-/// stated). Allows the in-progress states a user types through (`-`, `1.`, `.5`,
-/// or `1,` and `,5` with a comma mark).
+/// stated; none at all without [WInput.decimal]). Allows the in-progress states a
+/// user types through (`-`, `1.`, `.5`, or `1,` and `,5` with a comma mark).
 ///
 /// With a stated mark, a `.` or `,` typed one at a time becomes it, because a
 /// number keyboard may offer only the other one. A longer insert is left alone,
@@ -1533,17 +1574,21 @@ class _WInputSelectionGestureDetectorBuilder
 /// Applied by default for [InputType.number] (web included, where the keyboard
 /// type alone enforces nothing) unless the caller supplies their own
 /// [WInput.inputFormatters], which then take over entirely.
-class _SignedDecimalTextInputFormatter extends TextInputFormatter {
-  _SignedDecimalTextInputFormatter(String? decimalSeparator)
-    : assert(
-        decimalSeparator == null ||
-            !RegExp(r'[\d+-]').hasMatch(decimalSeparator),
-        'decimalSeparator cannot be a digit, "+" or "-".',
-      ),
-      _separator = decimalSeparator,
-      _pattern = RegExp(
-        '^-?\\d*${RegExp.escape(decimalSeparator ?? '.')}?\\d*\$',
-      );
+class _NumberTextInputFormatter extends TextInputFormatter {
+  _NumberTextInputFormatter(
+    String? decimalSeparator, {
+    required bool decimal,
+    required bool signed,
+  }) : assert(
+         decimalSeparator == null ||
+             !RegExp(r'[\d+-]').hasMatch(decimalSeparator),
+         'decimalSeparator cannot be a digit, "+" or "-".',
+       ),
+       _separator = decimalSeparator,
+       _pattern = RegExp(
+         '^${signed ? '-?' : ''}\\d*'
+         '${decimal ? '${RegExp.escape(decimalSeparator ?? '.')}?\\d*' : ''}\$',
+       );
 
   /// The mark the caller stated; `null` converts nothing.
   final String? _separator;
@@ -1556,7 +1601,25 @@ class _SignedDecimalTextInputFormatter extends TextInputFormatter {
   ) {
     final TextEditingValue typed = _withOwnMark(oldValue, newValue);
 
-    return _pattern.hasMatch(typed.text) ? typed : oldValue;
+    return _pattern.hasMatch(typed.text) ||
+            _deletesFromRefused(oldValue.text, typed.text)
+        ? typed
+        : oldValue;
+  }
+
+  /// Whether [next] is [held] with one run of characters taken out while [held]
+  /// is itself refused: a value set from code, or held when [WInput.decimal] or
+  /// [WInput.signed] was turned off. Without it the delete key does nothing
+  /// there, as `12.3` is refused like `12.34` was.
+  bool _deletesFromRefused(String held, String next) {
+    if (next.length >= held.length || _pattern.hasMatch(held)) return false;
+
+    int shared = 0;
+    while (shared < next.length && held[shared] == next[shared]) {
+      shared++;
+    }
+
+    return held.endsWith(next.substring(shared));
   }
 
   /// [newValue] with a typed `.` or `,` swapped for [_separator]. Both are one

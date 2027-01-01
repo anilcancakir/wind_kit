@@ -8,7 +8,9 @@ import '../state/wind_motion_scope.dart';
 import '../utils/wind_logger.dart';
 import '../utils/wind_perf_counters.dart';
 import 'wind_backdrop_filter.dart';
+import 'wind_fraction_width.dart';
 import 'wind_grayscale.dart';
+import 'wind_percent_padding.dart';
 
 /// Signature for building a custom error widget.
 typedef ImageErrorBuilder = Widget Function(
@@ -31,8 +33,10 @@ typedef ImageLoadingBuilder = Widget Function(
 ///
 /// ### Supported Features:
 /// - **Sources:** Network URLs or `asset://` paths
-/// - **Sizing:** fixed `w-32`, `h-32` (a fractional `w-full` or a `max-w-*` /
-///   `min-h-*` constraint is not applied; give the image a sized parent)
+/// - **Sizing:** fixed `w-32`, `h-32`, and fractions (`w-full`, `h-full`,
+///   `w-1/2`) of a bounded axis, cut by its `min-*` / `max-*`; an unbounded
+///   axis follows the image's aspect ratio, and a fixed size ignores `min-*` /
+///   `max-*`
 /// - **Fit:** `object-cover`, `object-contain`, `object-fill`
 /// - **Position:** `object-top`, `object-left-bottom`, `object-center`, ...
 /// - **Aspect Ratio:** `aspect-video`, `aspect-square`, `aspect-[4/3]`
@@ -82,8 +86,8 @@ class WImage extends StatelessWidget {
   /// Tailwind-like utility classes for styling.
   ///
   /// Supports:
-  /// - **Dimensions:** fixed `w-64`, `h-64` (`w-full`, `max-w-*` and `min-h-*`
-  ///   are not applied)
+  /// - **Dimensions:** fixed `w-64`, `h-64`, and fractions (`w-full`, `h-1/2`)
+  ///   of a bounded axis, cut by its `min-*` / `max-*`
   /// - **Object Fit:** `object-cover` (default), `object-contain`
   /// - **Object Position:** `object-top`, `object-bottom`, `object-left`,
   ///   `object-right`, the four corners (`object-left-top`, ...) and
@@ -147,9 +151,14 @@ class WImage extends StatelessWidget {
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WImage');
 
-    // Parse styles from className
+    // Parse styles from className. The image resolves no percentage limit, so
+    // one never takes a limit from a pixel class.
     final ({WindStyle style, WindStateShape? shape}) parsed = className != null
-        ? WindParser.parseWithShape(className!, context, states: states)
+        ? WindParser.parseWithShape(
+            wWithoutPercentLimits(context, className!),
+            context,
+            states: states,
+          )
         : (style: const WindStyle(), shape: null);
     final WindStyle styles = parsed.style;
 
@@ -216,6 +225,23 @@ class WImage extends StatelessWidget {
       );
     }
 
+    // A fraction is resolved outside the fixed size, which holds the other
+    // axis. Held in every state when one of them names a fraction, or the
+    // toggle would mount the image again.
+    final bool takesFraction =
+        styles.widthFactor != null ||
+        styles.heightFactor != null ||
+        (parsed.shape?.fraction ?? false);
+    if (takesFraction) {
+      WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
+      imageWidget = WindFractionWidthBox(
+        widthFactor: styles.widthFactor,
+        heightFactor: styles.heightFactor,
+        limits: styles.constraints ?? const BoxConstraints(),
+        child: imageWidget,
+      );
+    }
+
     imageWidget = wrapWithGrayscale(styles: styles, child: imageWidget);
 
     // Apply opacity, held at full while a state that fades the image is off:
@@ -241,6 +267,12 @@ class WImage extends StatelessWidget {
       logger?.setFinalStyles(styles);
       if (styles.width != null || styles.height != null) {
         logger?.wrapWith("SizedBox", "w: ${styles.width}, h: ${styles.height}");
+      }
+      if (takesFraction) {
+        logger?.wrapWith(
+          "WindFractionWidthBox",
+          "w: ${styles.widthFactor}, h: ${styles.heightFactor}",
+        );
       }
       if (styles.decoration?.borderRadius != null) {
         logger?.wrapWith(

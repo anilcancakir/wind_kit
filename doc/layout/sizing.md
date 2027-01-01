@@ -128,6 +128,27 @@ Constrain the size of elements using `min-w`, `max-w`, `min-h`, and `max-h` util
 
 A size and its limits resolve as in CSS, on `WDiv`, `WText`, `WButton` and `WInput`: the maximum cuts the size (`w-96 max-w-10` is 40px wide), and a minimum above the maximum wins (`min-w-96 max-w-10` is 384px wide).
 
+### Percentage Limits
+
+`WDiv` and `WText` take a percentage on all four (`max-w-[50%]`, `min-w-[80%]`, `max-h-[50%]`, `min-h-[25%]`), a share of the containing block's size: the one offered by the parent, before the element's own margin. Short content keeps its own width under a `max-w`, and long content wraps at the limit. With an `overflow-*` class the box takes its maximum, as it does for a pixel one.
+
+```dart
+// A chat bubble no wider than three quarters of its row
+WDiv(
+  className: 'max-w-[75%] p-3 rounded-lg bg-gray-100 dark:bg-gray-800',
+  child: WText(message),
+)
+```
+
+- Percentage and pixel values of one limit compete as any two classes do: the last one wins (`max-w-100 md:max-w-[50%]`).
+- `min-h` and `max-h` need a bounded height. In a scroll view or a `flex-col` child, which offer none, they are ignored.
+- A width limit with an unbounded width (a child of a `flex-row` without `flex-1`, a horizontal scroll, an `absolute` child without both horizontal edges) is a share of the screen width.
+- A flex item (`flex-initial max-w-[50%]`) takes the share of its own part of the row, not of the flex container as CSS does. `flex-1` fills its part whatever the maximum says, a pixel one included.
+- `WButton`, `WInput`, `WPopover`, `WImage` and the `menuClassName` of `WSelect` ignore a percentage limit, so an earlier pixel limit stays (`max-w-100 max-w-[50%]` is 400px there). A widget that hands its className to a `WDiv`, such as the trigger of `WSelect` or `WDatePicker`, applies it.
+- Under `duration-*` the limits of an element naming a percentage one switch at once, its pixel limits included.
+
+A className that names a percentage limit, under any prefix, builds a `LayoutBuilder` around the element, so it cannot sit under `IntrinsicHeight` or `IntrinsicWidth` ([below](#intrinsic-sizing-limitation)).
+
 ### Max-Width Scale
 
 Wind includes a comprehensive max-width scale, perfect for keeping text readable ("measure") or constraining layout width.
@@ -183,11 +204,15 @@ LayoutBuilder does not support returning intrinsic dimensions.
 
 **Why.** To resolve a size against the parent's real constraints, Wind used to introduce a `LayoutBuilder`, and a `LayoutBuilder` runs during the layout phase rather than the intrinsic-sizing phase, so any intrinsic query passing through one asserts. That is a Flutter constraint, not a Wind bug.
 
-**What still triggers it: `grid` only.** `grid-cols-*` composes a `Wrap` inside a `LayoutBuilder` (it needs the available width to compute a column width), so a `grid` anywhere inside the subtree you wrap in `IntrinsicHeight` / `IntrinsicWidth` still asserts.
+**What still triggers it.** Three things are built with a `LayoutBuilder` (each needs the available size), so any of them anywhere inside the subtree you wrap in `IntrinsicHeight` / `IntrinsicWidth` asserts:
+
+- `grid` (`grid-cols-*`).
+- A percentage padding (`p-[5%]`).
+- A percentage `min-*` or `max-*` (`max-w-[50%]`).
 
 **What no longer does.** `h-full` and flex `basis-*` are both intrinsic-safe now. `h-full` resolves through the `WindFullHeightBox` render object, `basis-*` through `WindMainExtentProvider`, and the column cross-axis stretch through `WindCrossStretch`; a render object answers intrinsic queries, so all three render under an `IntrinsicHeight`, in a `Table` cell, or in an `items-stretch` grid cell without throwing. If you carry an escape hatch for `h-full` from an earlier version, you can drop it.
 
-**Escape hatches, for the `grid` case that remains.**
+**Escape hatches, for the `grid` case.**
 
 - Prefer explicit sizing: give the cells a fixed `h-*` (or `size-*`) instead of a `grid` + `IntrinsicHeight`.
 - For an equal-height row, use a `Stack` with a `Positioned(top: 0, bottom: 0)` element for the part that must fill, or reserve equal content so natural heights already match.

@@ -133,7 +133,7 @@ Not supported (silently no-op):
 | `w-1/2` / `w-1/3` / `w-2/3` / `w-1/4` / `w-3/4` | Fractional (any numerator/denominator) |
 | `w-full` / `h-full` | `widthFactor: 1.0` / `heightFactor: 1.0` |
 | `w-screen` / `h-screen` | Viewport dimensions |
-| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; among sizing tokens `%` works only on `w-`, `h-` and `size-`) |
+| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; among sizing tokens `%` works on `w-`, `h-` and `size-`, and on `min-*` / `max-*` of a `WDiv` or `WText`) |
 | `min-w-0` / `min-w-full` / `min-w-screen` | Min width |
 | `max-w-xs` / `max-w-sm` / `max-w-md` / `max-w-lg` / `max-w-xl` / `max-w-2xl` ... `max-w-7xl` | Named max-widths from a fixed table in the parser (320 / 384 / 448 / 512 / 576 / 672 / ... 1280 px). `max-w-3xs` / `max-w-2xs` parse to nothing; the theme's `containers` is not read here |
 | `max-w-prose` | 512 px |
@@ -141,7 +141,8 @@ Not supported (silently no-op):
 | `w-96 max-w-10`, `min-w-96 max-w-10` | Resolved as CSS does: the maximum cuts the size (40 px), a minimum above the maximum wins (384 px) |
 | `min-h-0` / `min-h-full` / `min-h-screen` | Min height |
 | `max-h-full` / `max-h-screen` | Max height |
-| `min-w-[100px]` / `max-h-[200px]` | Arbitrary min/max, px only (`min-w-[50%]`, `max-w-[50%]` and `max-h-[200%]` parse to nothing) |
+| `min-w-[100px]` / `max-h-[200px]` | Arbitrary min/max |
+| `max-w-[50%]` / `min-h-[25%]` | Share of the containing block's size, on `WDiv` and `WText` (`WButton`, `WInput`, `WPopover`, `WImage` and `WSelect` `menuClassName` ignore it and keep the earlier pixel limit; the triggers of `WSelect` and `WDatePicker` are a `WDiv` and apply it). Last class wins against a pixel value. In a row pair it with `flex-initial`: `flex-1` ignores every maximum. `h` limits are ignored where the height is unbounded (scroll view, `flex-col` child); an unbounded width uses the screen's. Builds a `LayoutBuilder`, so keep it out of `IntrinsicHeight` / `IntrinsicWidth`. |
 
 Not supported:
 - `w-auto` / `h-auto` (silently skip; omit the token, Flutter defaults to intrinsic sizing)
@@ -482,7 +483,7 @@ Bracket syntax `[VALUE]` for one-off pixel-exact values where the theme scale do
 | Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`, `p-[3.55%]` (of the width). `p-[13]` is 13 px, while `p-13` is 52 px. |
 | Margin | `m-[N]` `mt-[N]` `mx-[N]` | Same shape. No `%`. No negatives. |
 | Gap | `gap-[N]` `gap-x-[N]` `space-y-[N]` | Same shape. |
-| Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. Among sizing tokens `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` take px only. |
+| Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. `%` works on `w-`, `h-`, `size-` and, on `WDiv` and `WText`, `min-*` / `max-*`. |
 | Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`, `left-[50%]` (of the `relative` box). Negative prefix `-` works. |
 | Aspect ratio | `aspect-[N/M]` | `aspect-[4/3]`, `aspect-[21/9]` |
 | Colours | `bg-[#hex]` `text-[#hex]` `border-[#hex]` `shadow-[#hex]` `ring-[#hex]` `fill-[#hex]` `stroke-[#hex]` | 3, 4, 6, or 8 hex digits with `#` |

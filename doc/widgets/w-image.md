@@ -88,7 +88,18 @@ const WImage({
 <a name="layout-modes"></a>
 ## Layout Modes
 
-`WImage` supports common image layout utilities to control how the image is resized and fitted within its container. Only fixed `w-{n}` and `h-{n}` sizes are applied; `w-full` and other fractional widths are ignored. For a full-width image, wrap it in `WDiv(className: 'w-full')`.
+`WImage` supports common image layout utilities to control how the image is resized and fitted within its container. A fixed `w-{n}` or `h-{n}` sets that size. A fraction (`w-full`, `h-full`, `w-1/2`) takes its share of an axis the parent bounds, and the `min-*` and `max-*` of that axis cut it, so `w-full max-w-sm` stops at 384px. A limit on an axis without such a fraction does nothing.
+
+An axis the parent does not bound has no share to take. It follows the aspect ratio of the image when the other axis is set, as `height: auto` does in CSS, and is the image's own size otherwise. A column bounds no height, so `w-full` makes a square image there as high as the column is wide: give the image a height too (`w-full h-30`).
+
+A `Row` gives a child that takes no flex an unbounded width, and a `flex` box with a single `child:` is a `Row`: list the image under `children:` or give its slot `place-items-center` instead.
+
+```dart
+WDiv(
+  className: 'w-full h-30 place-items-center',
+  child: WImage(src: 'asset://assets/photo.jpg', className: 'w-full h-full object-cover'),
+)
+```
 
 ### Object Fit
 

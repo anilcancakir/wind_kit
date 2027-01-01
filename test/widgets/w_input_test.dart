@@ -2321,6 +2321,250 @@ void main() {
       });
     });
 
+    group('Keyboard appearance', () {
+      Widget themed(Brightness brightness, Widget child) {
+        return MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(brightness: brightness, syncWithSystem: false),
+            child: Scaffold(body: child),
+          ),
+        );
+      }
+
+      String sentAppearance(WidgetTester tester) =>
+          tester.testTextInput.setClientArgs!['keyboardAppearance'] as String;
+
+      for (final Brightness brightness in Brightness.values) {
+        testWidgets('follows the ${brightness.name} theme', (tester) async {
+          await tester.pumpWidget(themed(brightness, const WInput()));
+
+          await tester.showKeyboard(find.byType(EditableText));
+
+          expect(sentAppearance(tester), brightness.toString());
+        });
+      }
+
+      testWidgets('the parameter overrides the theme', (tester) async {
+        await tester.pumpWidget(
+          themed(
+            Brightness.dark,
+            const WInput(keyboardAppearance: Brightness.light),
+          ),
+        );
+
+        await tester.showKeyboard(find.byType(EditableText));
+
+        expect(sentAppearance(tester), Brightness.light.toString());
+      });
+
+      testWidgets('a theme switch keeps the focus and the text, and the next '
+          'opening has the new appearance', (tester) async {
+        final focusNode = FocusNode();
+        final controller = TextEditingController(text: 'typed');
+        addTearDown(focusNode.dispose);
+        addTearDown(controller.dispose);
+        final Widget input = WInput(
+          focusNode: focusNode,
+          controller: controller,
+        );
+
+        await tester.pumpWidget(themed(Brightness.light, input));
+        await tester.showKeyboard(find.byType(EditableText));
+
+        await tester.pumpWidget(themed(Brightness.dark, input));
+        await tester.pumpAndSettle();
+
+        expect(focusNode.hasFocus, isTrue);
+        expect(controller.text, 'typed');
+
+        focusNode.unfocus();
+        await tester.pump();
+        await tester.showKeyboard(find.byType(EditableText));
+
+        expect(sentAppearance(tester), Brightness.dark.toString());
+      });
+    });
+
+    group('Number keyboard switches', () {
+      Future<TextInputType> keyboardOf(
+        WidgetTester tester,
+        WInput input,
+      ) async {
+        await tester.pumpWidget(wrapWithTheme(input));
+
+        return tester
+            .widget<EditableText>(find.byType(EditableText))
+            .keyboardType;
+      }
+
+      testWidgets('signed: false asks for the decimal pad', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(type: InputType.number, signed: false),
+          ),
+          const TextInputType.numberWithOptions(decimal: true),
+        );
+      });
+
+      testWidgets('decimal: false keeps the signed keyboard', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(type: InputType.number, decimal: false),
+          ),
+          const TextInputType.numberWithOptions(signed: true),
+        );
+      });
+
+      for (final (String held, WInput input, String shorter)
+          in <(String, WInput, String)>[
+            (
+              '12.34',
+              const WInput(
+                type: InputType.number,
+                value: '12.34',
+                decimal: false,
+              ),
+              '12.3',
+            ),
+            (
+              '-123',
+              const WInput(
+                type: InputType.number,
+                value: '-123',
+                signed: false,
+              ),
+              '-12',
+            ),
+          ]) {
+        testWidgets('a field already holding $held can be cleared', (
+          tester,
+        ) async {
+          await tester.pumpWidget(wrapWithTheme(input));
+          String text() => tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text;
+
+          await tester.enterText(find.byType(EditableText), shorter);
+          expect(text(), shorter);
+
+          // Only a deletion passes: neither a longer text nor a shorter one
+          // that is not part of the held text.
+          await tester.enterText(find.byType(EditableText), '${shorter}5');
+          expect(text(), shorter);
+          await tester.enterText(find.byType(EditableText), 'x');
+          expect(text(), shorter);
+
+          await tester.enterText(find.byType(EditableText), '');
+          expect(text(), '');
+        });
+      }
+
+      testWidgets('both off asks for the number pad', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(type: InputType.number, decimal: false, signed: false),
+          ),
+          TextInputType.number,
+        );
+      });
+
+      testWidgets('the other types ignore both', (tester) async {
+        for (final InputType type in InputType.values) {
+          if (type == InputType.number) continue;
+
+          final TextInputType expected = await keyboardOf(
+            tester,
+            WInput(type: type),
+          );
+
+          expect(
+            await keyboardOf(
+              tester,
+              WInput(type: type, decimal: false, signed: false),
+            ),
+            expected,
+            reason: '$type',
+          );
+        }
+      });
+
+      testWidgets('keyboardType wins over both', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(
+              type: InputType.number,
+              keyboardType: TextInputType.phone,
+              decimal: false,
+              signed: false,
+            ),
+          ),
+          TextInputType.phone,
+        );
+      });
+
+      Future<String> typed(
+        WidgetTester tester,
+        String text, {
+        bool decimal = true,
+        bool signed = true,
+        String? decimalSeparator,
+        List<TextInputFormatter>? inputFormatters,
+      }) async {
+        final controller = TextEditingController(text: '7');
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WInput(
+              key: UniqueKey(),
+              controller: controller,
+              type: InputType.number,
+              decimal: decimal,
+              signed: signed,
+              decimalSeparator: decimalSeparator,
+              inputFormatters: inputFormatters,
+            ),
+          ),
+        );
+
+        await tester.enterText(find.byType(EditableText), text);
+        await tester.pump();
+
+        return controller.text;
+      }
+
+      testWidgets('signed: false refuses a minus', (tester) async {
+        expect(await typed(tester, '-1', signed: false), '7');
+        expect(await typed(tester, '1.5', signed: false), '1.5');
+      });
+
+      testWidgets('decimal: false refuses a decimal mark', (tester) async {
+        expect(await typed(tester, '1.5', decimal: false), '7');
+        expect(
+          await typed(tester, '1,5', decimal: false, decimalSeparator: ','),
+          '7',
+        );
+        expect(await typed(tester, '-15', decimal: false), '-15');
+      });
+
+      testWidgets('own formatters replace the number filter', (tester) async {
+        expect(
+          await typed(
+            tester,
+            '-1.5',
+            decimal: false,
+            signed: false,
+            inputFormatters: <TextInputFormatter>[],
+          ),
+          '-1.5',
+        );
+      });
+    });
+
     group('Selection Toolbar', () {
       testWidgets('renders Material-free localized buttons on selection', (
         tester,

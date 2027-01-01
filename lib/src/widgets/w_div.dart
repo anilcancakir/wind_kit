@@ -61,7 +61,7 @@ typedef _Placed = ({Object slot, Widget Function() build});
 /// Instead of blindly wrapping content in a `Container`, `WDiv` inspects
 /// the [className] and selectively applies specialized widgets like `Padding`,
 /// `Align`, `Row`, or a `Wrap` inside a `LayoutBuilder` (for grids and a
-/// percentage padding) only when necessary.
+/// percentage padding or limit) only when necessary.
 ///
 /// ### Supported Features:
 /// - **Flexbox:** `flex`, `flex-row`, `items-center`, `justify-between`
@@ -725,8 +725,8 @@ class WDiv extends StatelessWidget {
         // Determine mainAxisSize based on sizing
         // Column with h-full or min-h-full needs .max for centering
         final hasMinHeight =
-            styles.constraints?.minHeight != null &&
-            styles.constraints!.minHeight > 0;
+            (styles.constraints?.minHeight ?? 0) > 0 ||
+            styles.minHeightFraction != null;
 
         MainAxisSize effectiveMainAxisSize;
         if (styles.mainAxisSize != null) {
@@ -2058,6 +2058,8 @@ class WDiv extends StatelessWidget {
     return style.width != null ||
         style.widthFactor != null ||
         (limits != null && (limits.minWidth > 0 || limits.hasBoundedWidth)) ||
+        style.minWidthFraction != null ||
+        style.maxWidthFraction != null ||
         style.positionType == WindPositionType.absolute;
   }
 
@@ -2924,11 +2926,12 @@ class WDiv extends StatelessWidget {
   /// Wraps the core content with styling widgets.
   /// The order of execution is critical: **Inner Styles -> Outer Layout**.
   ///
-  /// A percentage padding (`p-[10%]`) needs the containing block's width, so
-  /// only then are the box layers built under a `LayoutBuilder`. It sits
-  /// outside the margin, where the incoming constraints are the containing
-  /// block's. An unbounded width (a `Row` child, a horizontal scroll) resolves
-  /// against the screen width, as `grid` does.
+  /// A percentage padding (`p-[10%]`) or limit (`max-w-[50%]`) needs the
+  /// containing block's size, so only then are the box layers built under a
+  /// `LayoutBuilder`. It sits outside the margin, where the incoming
+  /// constraints are the containing block's. An unbounded width (a `Row`
+  /// child, a horizontal scroll) resolves against the screen width, as `grid`
+  /// does.
   Widget _buildCompositionPipeline({
     required WindStyle styles,
     required Widget? content,
@@ -2938,8 +2941,18 @@ class WDiv extends StatelessWidget {
     WindStateShape? shape,
   }) {
     Widget? widgetToBuild;
-    if (wNeedsPercentPadding(context, className: className, styles: styles)) {
-      widgetToBuild = wPercentPadding(
+    final bool percentPadding = wNeedsPercentPadding(
+      context,
+      className: className,
+      styles: styles,
+    );
+    final bool percentLimits = wNeedsPercentLimits(
+      context,
+      className: className,
+      styles: styles,
+    );
+    if (percentPadding || percentLimits) {
+      widgetToBuild = wPercentLayout(
         styles: styles,
         logger: logger,
         builder:
@@ -2955,7 +2968,8 @@ class WDiv extends StatelessWidget {
                   context: context,
                   focusLift: focusLift,
                   shape: shape,
-                  holdPadding: true,
+                  holdPadding: percentPadding,
+                  holdLimits: percentLimits,
                 ) ??
                 const SizedBox.shrink(),
       );
@@ -3008,7 +3022,8 @@ class WDiv extends StatelessWidget {
   /// still follow the live style.
   ///
   /// [holdPadding] keeps the padding layer at zero for a percentage that
-  /// resolves to 0 at some widths (see [wPercentPadding]).
+  /// resolves to 0 at some widths, and [holdLimits] the constraint layers for a
+  /// percentage limit that is off (see [wPercentLayout]).
   Widget? _buildBoxLayers({
     required WindStyle styles,
     required Widget? content,
@@ -3017,6 +3032,7 @@ class WDiv extends StatelessWidget {
     double? focusLift,
     WindStateShape? shape,
     bool holdPadding = false,
+    bool holdLimits = false,
   }) {
     Widget? widgetToBuild = content;
 
@@ -3051,8 +3067,12 @@ class WDiv extends StatelessWidget {
     final BoxConstraints? innerConstraints = hasOverflow
         ? null
         : constraints ??
-              ((shape?.constraints ?? false) ? const BoxConstraints() : null);
-    final BoxConstraints? outerConstraints = hasOverflow ? constraints : null;
+              (holdLimits || (shape?.constraints ?? false)
+                  ? const BoxConstraints()
+                  : null);
+    final BoxConstraints? outerConstraints = hasOverflow
+        ? constraints ?? (holdLimits ? const BoxConstraints() : null)
+        : null;
 
     // For full-size (w-full/h-full), Container should expand to fill parent
     // This ensures bg-* colors fill the entire area, not just content
@@ -3074,7 +3094,7 @@ class WDiv extends StatelessWidget {
         (styles.boxShadow?.isNotEmpty ?? false) ||
         (styles.ringShadow?.isNotEmpty ?? false) ||
         backgroundColor != null;
-    final bool needsContainer = liveBox || (shape?.box ?? false);
+    final bool needsContainer = liveBox || holdLimits || (shape?.box ?? false);
 
     // A childless box fills its parent, but this one is only held for another
     // state: without that state the div has no box and measures zero, so an
@@ -3249,8 +3269,10 @@ class WDiv extends StatelessWidget {
         // infinity, which `BoxConstraints.lerp` refuses: they go on a plain
         // `ConstrainedBox` around the container instead, where `Container`
         // puts them, and switch at once, as CSS does between `auto` and a
-        // length.
-        final bool heldBounds = !(shape?.constraintsTween ?? true);
+        // length. A percentage limit is resolved at layout and can be off in one
+        // state, so its bounds switch at once too.
+        final bool heldBounds =
+            holdLimits || !(shape?.constraintsTween ?? true);
         widgetToBuild = AnimatedContainer(
           duration: transition,
           curve: styles.transitionCurve ?? Curves.linear,
@@ -3548,8 +3570,8 @@ class WDiv extends StatelessWidget {
     //   _debugRelayoutBoundaryAlreadyMarkedNeedsLayout() is not true
     //
     // No path below carries one any more: `h-full` is the `WindFullHeightBox`
-    // render object. `grid` and a percentage padding are the only
-    // LayoutBuilders in the widget; the latter is pinned against a text field
+    // render object. `grid` and a percentage padding or limit are the only
+    // LayoutBuilders in the widget; the padding is pinned against a text field
     // rescale in `test/widgets/w_div/spacing_test.dart`.
     //
     // Strategy:
@@ -3627,7 +3649,7 @@ class WDiv extends StatelessWidget {
         }
 
         // Apply max constraints via ConstrainedBox if present
-        if (hasMaxWidthConstraint || hasMaxHeightConstraint) {
+        if (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits) {
           logger?.wrapWith("ConstrainedBox", "max constraints");
           WindPerfCounters.recordWrapperEmission('ConstrainedBox');
           widgetToBuild = ConstrainedBox(
@@ -3676,11 +3698,11 @@ class WDiv extends StatelessWidget {
             heightFactor: styles.heightFactor,
             child: innerChild,
           );
-          if (hasMaxHeightConstraint) {
+          if (hasMaxHeightConstraint || holdLimits) {
             WindPerfCounters.recordWrapperEmission('ConstrainedBox');
             widgetToBuild = ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: styles.constraints!.maxHeight,
+                maxHeight: styles.constraints?.maxHeight ?? double.infinity,
               ),
               child: widgetToBuild,
             );
@@ -3739,7 +3761,7 @@ class WDiv extends StatelessWidget {
             heightFactor: styles.heightFactor,
             child: innerChild,
           );
-          if (hasMaxWidthConstraint || hasMaxHeightConstraint) {
+          if (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits) {
             WindPerfCounters.recordWrapperEmission('ConstrainedBox');
             widgetToBuild = ConstrainedBox(
               constraints: BoxConstraints(

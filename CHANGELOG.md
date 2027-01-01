@@ -8,6 +8,16 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **`min-w-[N%]`, `max-w-[N%]`, `min-h-[N%]` and `max-h-[N%]` work on `WDiv` and `WText`.** The class was dropped until now; it is a share of the containing block, as percentage padding is (`lib/src/parser/parsers/sizing_parser.dart`, `lib/src/widgets/wind_percent_padding.dart`). An element naming one is built under a `LayoutBuilder`, so a class that did nothing before can now throw under `IntrinsicHeight` or `IntrinsicWidth`. Under `duration-*` its limits switch at once, pixel ones included. `WButton`, `WInput`, `WPopover`, `WImage` and the `menuClassName` of `WSelect` ignore the class. (#499)
+- **`WInput` and `WFormInput` take `decimal` and `signed`, so an iPhone can open the decimal pad or the number pad.** `InputType.number` always asked for a signed decimal keyboard, and iOS opens its punctuation keyboard whenever a minus is allowed. Both default to `true`, which keeps that keyboard; `signed: false` gives the decimal pad, both `false` the number pad (no return key, so close it with `WKeyboardActions`), and the built-in filter follows them; a value the filter would refuse (`12.34` under `decimal: false`) can still be deleted. `WDynamic` reads both as booleans. `w_input.dart`, `w_form_input.dart`, `w_dynamic_renderer.dart`, `doc/widgets/w-input.md`, `doc/widgets/w-form-input.md`, the `wind-ui` skill (#504)
+
+### Fixed
+
+- **`WInput` and `WFormInput` open a dark keyboard on an iPhone in the dark theme.** `EditableText` was built without `keyboardAppearance`, which defaults to light. It now follows the brightness Wind's theme is drawing, and the new `keyboardAppearance` parameter overrides it. The platform applies it when the keyboard opens, so a theme switch during focus keeps the focus and the text and shows on the next opening. `w_input.dart`, `w_form_input.dart`, `doc/widgets/w-input.md`, `doc/widgets/w-form-input.md`, the `wind-ui` skill (#505)
+- **`WImage` fills its slot with `w-full`, `h-full` and `w-1/2`.** The fractions were parsed and dropped, so under a loose parent (`place-items-center`, a centring column) the image kept its natural size and `object-cover` had nothing to cover. A fraction now takes its share of an axis the parent bounds and is cut by the `min-*` and `max-*` of that axis; an unbounded axis, such as the width a `Row` gives a non-flex child, takes none. **When you upgrade:** an image in a column with a `w-full` that did nothing until now grows to the column's width, and its height follows its aspect ratio; give it a height (`w-full h-30`) or drop the class. `w_image.dart`, `wind_fraction_width.dart`, `doc/widgets/w-image.md`, the `wind-ui` skill (#500)
+
 ## [1.30.4] - 2026-12-31
 
 ### Fixed

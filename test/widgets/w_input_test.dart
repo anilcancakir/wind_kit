@@ -2417,6 +2417,51 @@ void main() {
         );
       });
 
+      for (final (String held, WInput input, String shorter)
+          in <(String, WInput, String)>[
+            (
+              '12.34',
+              const WInput(
+                type: InputType.number,
+                value: '12.34',
+                decimal: false,
+              ),
+              '12.3',
+            ),
+            (
+              '-123',
+              const WInput(
+                type: InputType.number,
+                value: '-123',
+                signed: false,
+              ),
+              '-12',
+            ),
+          ]) {
+        testWidgets('a field already holding $held can be cleared', (
+          tester,
+        ) async {
+          await tester.pumpWidget(wrapWithTheme(input));
+          String text() => tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text;
+
+          await tester.enterText(find.byType(EditableText), shorter);
+          expect(text(), shorter);
+
+          // Only a deletion passes: neither a longer text nor a shorter one
+          // that is not part of the held text.
+          await tester.enterText(find.byType(EditableText), '${shorter}5');
+          expect(text(), shorter);
+          await tester.enterText(find.byType(EditableText), 'x');
+          expect(text(), shorter);
+
+          await tester.enterText(find.byType(EditableText), '');
+          expect(text(), '');
+        });
+      }
+
       testWidgets('both off asks for the number pad', (tester) async {
         expect(
           await keyboardOf(

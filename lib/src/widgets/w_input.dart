@@ -1601,7 +1601,25 @@ class _NumberTextInputFormatter extends TextInputFormatter {
   ) {
     final TextEditingValue typed = _withOwnMark(oldValue, newValue);
 
-    return _pattern.hasMatch(typed.text) ? typed : oldValue;
+    return _pattern.hasMatch(typed.text) ||
+            _deletesFromRefused(oldValue.text, typed.text)
+        ? typed
+        : oldValue;
+  }
+
+  /// Whether [next] is [held] with one run of characters taken out while [held]
+  /// is itself refused: a value set from code, or held when [WInput.decimal] or
+  /// [WInput.signed] was turned off. Without it the delete key does nothing
+  /// there, as `12.3` is refused like `12.34` was.
+  bool _deletesFromRefused(String held, String next) {
+    if (next.length >= held.length || _pattern.hasMatch(held)) return false;
+
+    int shared = 0;
+    while (shared < next.length && held[shared] == next[shared]) {
+      shared++;
+    }
+
+    return held.endsWith(next.substring(shared));
   }
 
   /// [newValue] with a typed `.` or `,` swapped for [_separator]. Both are one

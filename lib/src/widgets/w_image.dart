@@ -228,9 +228,11 @@ class WImage extends StatelessWidget {
     // A fraction is resolved outside the fixed size, which holds the other
     // axis. Held in every state when one of them names a fraction, or the
     // toggle would mount the image again.
-    if (styles.widthFactor != null ||
+    final bool takesFraction =
+        styles.widthFactor != null ||
         styles.heightFactor != null ||
-        (parsed.shape?.fraction ?? false)) {
+        (parsed.shape?.fraction ?? false);
+    if (takesFraction) {
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
       imageWidget = WindFractionWidthBox(
         widthFactor: styles.widthFactor,
@@ -266,7 +268,7 @@ class WImage extends StatelessWidget {
       if (styles.width != null || styles.height != null) {
         logger?.wrapWith("SizedBox", "w: ${styles.width}, h: ${styles.height}");
       }
-      if (styles.widthFactor != null || styles.heightFactor != null) {
+      if (takesFraction) {
         logger?.wrapWith(
           "WindFractionWidthBox",
           "w: ${styles.widthFactor}, h: ${styles.heightFactor}",

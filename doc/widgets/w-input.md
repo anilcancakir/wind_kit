@@ -159,7 +159,7 @@ WInput(type: InputType.number, signed: false) // decimal pad
 WInput(type: InputType.number, decimal: false, signed: false) // number pad
 ```
 
-The switches also shape the built-in filter: `signed: false` refuses a minus and `decimal: false` a decimal mark. Your own `inputFormatters` replace the filter, and `keyboardType` replaces the keyboard.
+The switches also shape the built-in filter: `signed: false` refuses a minus and `decimal: false` a decimal mark. A value set from code that the filter would refuse stays as it is and can be deleted. Your own `inputFormatters` replace the filter, and `keyboardType` replaces the keyboard.
 
 The iOS number and decimal pads have no return key, so `onSubmitted` cannot fire from them. Wrap the field in [WKeyboardActions](./w-keyboard-actions.md) to give the reader a way to close the keyboard.
 

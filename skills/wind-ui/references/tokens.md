@@ -133,7 +133,7 @@ Not supported (silently no-op):
 | `w-1/2` / `w-1/3` / `w-2/3` / `w-1/4` / `w-3/4` | Fractional (any numerator/denominator) |
 | `w-full` / `h-full` | `widthFactor: 1.0` / `heightFactor: 1.0` |
 | `w-screen` / `h-screen` | Viewport dimensions |
-| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; among sizing tokens `%` works only on `w-`, `h-` and `size-`) |
+| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; among sizing tokens `%` works on `w-`, `h-` and `size-`, and on `min-*` / `max-*` of a `WDiv` or `WText`) |
 | `min-w-0` / `min-w-full` / `min-w-screen` | Min width |
 | `max-w-xs` / `max-w-sm` / `max-w-md` / `max-w-lg` / `max-w-xl` / `max-w-2xl` ... `max-w-7xl` | Named max-widths from a fixed table in the parser (320 / 384 / 448 / 512 / 576 / 672 / ... 1280 px). `max-w-3xs` / `max-w-2xs` parse to nothing; the theme's `containers` is not read here |
 | `max-w-prose` | 512 px |

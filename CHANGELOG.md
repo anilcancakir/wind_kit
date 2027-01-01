@@ -15,6 +15,7 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 ### Fixed
 
 - **`WInput` and `WFormInput` open a dark keyboard on an iPhone in the dark theme.** `EditableText` was built without `keyboardAppearance`, which defaults to light. It now follows the brightness Wind's theme is drawing, and the new `keyboardAppearance` parameter overrides it. The platform applies it when the keyboard opens, so a theme switch during focus keeps the focus and the text and shows on the next opening. `w_input.dart`, `w_form_input.dart`, `doc/widgets/w-input.md`, `doc/widgets/w-form-input.md`, the `wind-ui` skill (#505)
+- **`WImage` fills its slot with `w-full`, `h-full` and `w-1/2`.** The fractions were parsed and dropped, so under a loose parent (`place-items-center`, a centring column) the image kept its natural size and `object-cover` had nothing to cover. A fraction now takes its share of an axis the parent bounds and is cut by `min-*` and `max-*`; an unbounded axis, such as the width a `Row` gives a non-flex child, keeps the image's own size. `w_image.dart`, `wind_fraction_width.dart`, `doc/widgets/w-image.md`, the `wind-ui` skill (#500)
 
 ## [1.30.4] - 2026-12-31
 

@@ -657,7 +657,7 @@ class WText extends StatelessWidget {
       logger?.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
       widgetToBuild = WindFractionWidthBox(
-        factor: widthFactor,
+        widthFactor: widthFactor,
         limits: styles.constraints ?? const BoxConstraints(),
         child: widgetToBuild,
       );

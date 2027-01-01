@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_fraction_width.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 /// Helper to wrap widget in MaterialApp with WindTheme
@@ -1520,6 +1521,52 @@ void main() {
       expect(tester.getSize(find.byType(WImage)), const Size(800, 120));
       expect(tester.getSize(clip), const Size(796, 116));
       expect(pixels(tester), const Size(796, 116));
+    });
+
+    testWidgets('the debug trace names the fraction', (tester) async {
+      final List<String> logs = [];
+      final DebugPrintCallback original = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) => logs.add('$message');
+      try {
+        await pumpLoaded(tester, slot('debug w-1/2'));
+      } finally {
+        debugPrint = original;
+      }
+
+      expect(
+        logs.join('\n'),
+        allOf(contains('WindFractionWidthBox'), contains('w: 0.5')),
+      );
+    });
+
+    testWidgets('its intrinsic and dry sizes agree with its layout', (
+      tester,
+    ) async {
+      await pumpLoaded(
+        tester,
+        const Center(
+          child: WImage(src: 'asset://square.png', className: 'w-1/2 h-1/2'),
+        ),
+      );
+
+      final RenderBox box = tester.renderObject(
+        find.descendant(
+          of: find.byType(WImage),
+          matching: find.byType(WindFractionWidthBox),
+        ),
+      );
+      expect(box.size, const Size(400, 300));
+      expect(box.getDryLayout(const BoxConstraints()), const Size(128, 128));
+      expect(
+        box.getDryLayout(const BoxConstraints(maxWidth: 200, maxHeight: 60)),
+        const Size(100, 30),
+      );
+      // An image has no minimum of its own; a square one is at most as wide as
+      // the half of the height it is asked for.
+      expect(box.getMinIntrinsicWidth(100), 0);
+      expect(box.getMaxIntrinsicWidth(100), 50);
+      expect(box.getMinIntrinsicHeight(100), 0);
+      expect(box.getMaxIntrinsicHeight(100), 50);
     });
 
     testWidgets('a state that fills keeps the image mounted', (tester) async {

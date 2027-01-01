@@ -130,7 +130,7 @@ A size and its limits resolve as in CSS, on `WDiv`, `WText`, `WButton` and `WInp
 
 ### Percentage Limits
 
-`WDiv` and `WText` take a percentage on all four (`max-w-[50%]`, `min-w-[80%]`, `max-h-[50%]`, `min-h-[25%]`), a share of the containing block's size: the one offered by the parent, before the element's own margin. Short content keeps its own width under a `max-w`, and long content wraps at the limit.
+`WDiv` and `WText` take a percentage on all four (`max-w-[50%]`, `min-w-[80%]`, `max-h-[50%]`, `min-h-[25%]`), a share of the containing block's size: the one offered by the parent, before the element's own margin. Short content keeps its own width under a `max-w`, and long content wraps at the limit. With an `overflow-*` class the box takes its maximum, as it does for a pixel one.
 
 ```dart
 // A chat bubble no wider than three quarters of its row
@@ -143,8 +143,9 @@ WDiv(
 - Percentage and pixel values of one limit compete as any two classes do: the last one wins (`max-w-100 md:max-w-[50%]`).
 - `min-h` and `max-h` need a bounded height. In a scroll view or a `flex-col` child, which offer none, they are ignored.
 - A width limit with an unbounded width (a child of a `flex-row` without `flex-1`, a horizontal scroll, an `absolute` child without both horizontal edges) is a share of the screen width.
-- A flex item (`flex-1 max-w-[50%]`) takes the share of its own part of the row, not of the flex container as CSS does.
-- `WButton`, `WInput`, `WPopover`, `WImage` and the `menuClassName` of `WSelect` ignore a percentage limit, so an earlier pixel limit stays (`max-w-100 max-w-[50%]` is 400px there).
+- A flex item (`flex-initial max-w-[50%]`) takes the share of its own part of the row, not of the flex container as CSS does. `flex-1` fills its part whatever the maximum says, a pixel one included.
+- `WButton`, `WInput`, `WPopover`, `WImage` and the `menuClassName` of `WSelect` ignore a percentage limit, so an earlier pixel limit stays (`max-w-100 max-w-[50%]` is 400px there). A widget that hands its className to a `WDiv`, such as the trigger of `WSelect` or `WDatePicker`, applies it.
+- Under `duration-*` the limits of an element naming a percentage one switch at once, its pixel limits included.
 
 A className that names a percentage limit, under any prefix, builds a `LayoutBuilder` around the element, so it cannot sit under `IntrinsicHeight` or `IntrinsicWidth` ([below](#intrinsic-sizing-limitation)).
 

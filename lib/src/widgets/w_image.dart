@@ -34,8 +34,9 @@ typedef ImageLoadingBuilder = Widget Function(
 /// ### Supported Features:
 /// - **Sources:** Network URLs or `asset://` paths
 /// - **Sizing:** fixed `w-32`, `h-32`, and fractions (`w-full`, `h-full`,
-///   `w-1/2`) of a bounded axis, cut by `min-*` / `max-*`; an unbounded axis
-///   keeps the image's own size, and a fixed size ignores `min-*` / `max-*`
+///   `w-1/2`) of a bounded axis, cut by its `min-*` / `max-*`; an unbounded
+///   axis follows the image's aspect ratio, and a fixed size ignores `min-*` /
+///   `max-*`
 /// - **Fit:** `object-cover`, `object-contain`, `object-fill`
 /// - **Position:** `object-top`, `object-left-bottom`, `object-center`, ...
 /// - **Aspect Ratio:** `aspect-video`, `aspect-square`, `aspect-[4/3]`
@@ -86,7 +87,7 @@ class WImage extends StatelessWidget {
   ///
   /// Supports:
   /// - **Dimensions:** fixed `w-64`, `h-64`, and fractions (`w-full`, `h-1/2`)
-  ///   of a bounded axis, cut by `min-*` / `max-*`
+  ///   of a bounded axis, cut by its `min-*` / `max-*`
   /// - **Object Fit:** `object-cover` (default), `object-contain`
   /// - **Object Position:** `object-top`, `object-bottom`, `object-left`,
   ///   `object-right`, the four corners (`object-left-top`, ...) and

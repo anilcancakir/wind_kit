@@ -142,7 +142,7 @@ Not supported (silently no-op):
 | `min-h-0` / `min-h-full` / `min-h-screen` | Min height |
 | `max-h-full` / `max-h-screen` | Max height |
 | `min-w-[100px]` / `max-h-[200px]` | Arbitrary min/max |
-| `max-w-[50%]` / `min-h-[25%]` | Share of the containing block's size, on `WDiv` and `WText` (`WButton`, `WInput`, `WPopover`, `WImage` and `WSelect` `menuClassName` ignore it and keep the earlier pixel limit). Last class wins against a pixel value. `h` limits are ignored where the height is unbounded (scroll view, `flex-col` child); an unbounded width uses the screen's. Builds a `LayoutBuilder`, so keep it out of `IntrinsicHeight` / `IntrinsicWidth`. |
+| `max-w-[50%]` / `min-h-[25%]` | Share of the containing block's size, on `WDiv` and `WText` (`WButton`, `WInput`, `WPopover`, `WImage` and `WSelect` `menuClassName` ignore it and keep the earlier pixel limit; the triggers of `WSelect` and `WDatePicker` are a `WDiv` and apply it). Last class wins against a pixel value. In a row pair it with `flex-initial`: `flex-1` ignores every maximum. `h` limits are ignored where the height is unbounded (scroll view, `flex-col` child); an unbounded width uses the screen's. Builds a `LayoutBuilder`, so keep it out of `IntrinsicHeight` / `IntrinsicWidth`. |
 
 Not supported:
 - `w-auto` / `h-auto` (silently skip; omit the token, Flutter defaults to intrinsic sizing)

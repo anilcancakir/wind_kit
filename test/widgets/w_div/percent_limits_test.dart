@@ -112,6 +112,32 @@ void main() {
       });
     }
 
+    for (final (String flex, double width) in [
+      ('flex-initial', 130),
+      // `Expanded` hands the box its width, so no maximum cuts it.
+      ('flex-1', 260),
+    ]) {
+      testWidgets('"$flex max-w-[50%]" in a row is $width', (tester) async {
+        await tester.pumpWidget(
+          _page(
+            WDiv(
+              className: 'flex flex-row',
+              children: [
+                WDiv(
+                  key: _box,
+                  className: '$flex max-w-[50%]',
+                  child: const WText(_long),
+                ),
+                const SizedBox(width: 40, height: 10),
+              ],
+            ),
+          ),
+        );
+
+        expect(_sizeOf(tester).width, width);
+      });
+    }
+
     testWidgets('an unbounded width takes the screen as its share', (
       tester,
     ) async {

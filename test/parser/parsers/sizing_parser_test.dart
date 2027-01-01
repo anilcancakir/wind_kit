@@ -208,6 +208,27 @@ void main() {
         expect(styles2xl.constraints?.maxWidth, 672);
       });
 
+      test('a full or zero limit is a length', () {
+        for (final (List<String> classes, BoxConstraints limits) in [
+          (
+            ['min-w-full', 'min-h-full'],
+            BoxConstraints(
+              minWidth: context.screenWidth,
+              minHeight: context.screenHeight,
+            ),
+          ),
+          (['max-w-full', 'max-h-full'], const BoxConstraints()),
+          (['max-w-1/1', 'min-w-0/2'], const BoxConstraints()),
+          (['max-w-[0%]'], const BoxConstraints(maxWidth: 0)),
+        ]) {
+          expect(
+            parser.parse(WindStyle(), classes, context).constraints,
+            limits,
+            reason: '$classes',
+          );
+        }
+      });
+
       test('a minimum above its maximum raises the maximum, in any order', () {
         for (final List<String> classes in [
           ['min-w-96', 'max-w-10', 'min-h-96', 'max-h-10'],

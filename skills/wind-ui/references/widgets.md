@@ -238,7 +238,7 @@ Tokens consumed:
 - `rounded-*` → `ClipRRect`
 - `border-*` → `Container` decoration (`shadow-*` is not applied)
 - `w-*` / `h-*` → outer `SizedBox`
-- `w-full` / `h-full` / `w-1/2` / `h-1/2` → a fraction of a bounded axis, cut by `min-*` / `max-*` (`w-full max-w-sm`); an unbounded axis keeps the image's own size, and a `Row` gives a non-flex child an unbounded width, so under `flex` pass it through `children:` or size the parent with `place-items-center`
+- `w-full` / `h-full` / `w-1/2` / `h-1/2` → a fraction of a bounded axis, cut by the `min-*` / `max-*` of that axis (`w-full max-w-sm`; a limit on an axis without a resolved fraction does nothing); an unbounded axis follows the image's aspect ratio when the other axis is set, so in a `flex-col` write `w-full h-30`, or a small logo grows to the column's width and can overflow; and a `Row` gives a non-flex child an unbounded width, so under `flex` pass it through `children:` or size the parent with `place-items-center`
 - `opacity-*` → `Opacity`
 - `grayscale` → one filter around the image, its placeholder and its error builder
 - `duration-*` / `ease-*` → the fade-in of the first frame

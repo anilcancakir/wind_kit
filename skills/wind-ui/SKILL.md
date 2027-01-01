@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.66.2
+version: 2.67.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.30.x | Skill v2.65.0 (2026-12-26) -->
+<!-- wind_kit 1.30.x | Skill v2.67.0 (2027-01-02) -->
 
 # Wind UI
 
@@ -183,7 +183,7 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Spacing**: `p-N` `px-N` `py-N` `pt-N` `pr-N` `pb-N` `pl-N` (no `ps-`/`pe-`). `m-N` and axes (no negative margin, no `ms-`/`me-`, `mx-auto` for horizontal centring, `mt-auto` to push a `flex-col` child to the bottom; no other `auto` margin). `gap-N` `gap-x-N` `gap-y-N`; `space-x-N` / `space-y-N` parse to the same gap as `gap-x-N` / `gap-y-N`; `-space-x-N` / `-space-y-N` (also `-space-x-[6px]`) overlap each child over the one before it in a flex or block, later on top (ignored in `wrap` / `grid`; no `-gap-*`). Arbitrary `p-[18px]`, `gap-[3.5]`; padding also takes `%` on `WDiv` and `WText` (`p-[3.55%]`, every side a share of the containing width, a `flex-1` item's own share; `WButton` and `WInput` ignore it), never margin or gap. Default unit: 4 px per step. `p-4` = 16 px. `p-px` and `w-px` are silent no-ops.
 
-**Sizing**: `w-N` `h-N` (theme scale). `w-1/2` `w-1/3` `w-2/3` `w-1/4` `w-3/4` `w-full` `w-screen`. `h-full` `h-screen`. `size-N` sets both width and height (`size-2`, `size-full`, `size-1/2`, `size-[20px]`); works on a childless `WDiv` (status dot). Arbitrary `w-[300px]` `h-[50%]` (`%` works on `w-`, `h-`, `size-`, and on `WDiv` / `WText` also `min-*` / `max-*`, e.g. `max-w-[75%]`, a share of the containing block; it builds a `LayoutBuilder`, and other widgets ignore it). `min-w-0` `min-w-full` `min-h-screen` (`min-w-full` is the viewport width and `min-h-full` the viewport height, not the parent's). `max-w-xs` through `max-w-7xl`, `max-w-prose`, `max-w-full`. No `w-auto` / `h-auto` (silently skipped).
+**Sizing**: `w-N` `h-N` (theme scale). `w-1/2` `w-1/3` `w-2/3` `w-1/4` `w-3/4` `w-full` `w-screen`. `h-full` `h-screen`. `size-N` sets both width and height (`size-2`, `size-full`, `size-1/2`, `size-[20px]`); works on a childless `WDiv` (status dot). Arbitrary `w-[300px]` `h-[50%]` (`%` works on `w-`, `h-`, `size-`, and on `WDiv` / `WText` also `min-*` / `max-*`, e.g. `max-w-[75%]`, a share of the containing block; it builds a `LayoutBuilder`; `WButton`, `WInput`, `WPopover` and `WImage` ignore it). `min-w-0` `min-w-full` `min-h-screen` (`min-w-full` is the viewport width and `min-h-full` the viewport height, not the parent's). `max-w-xs` through `max-w-7xl`, `max-w-prose`, `max-w-full`. No `w-auto` / `h-auto` (silently skipped).
 
 **Position**: `relative` `absolute`. `top-N` `right-N` `bottom-N` `left-N` `inset-N` `inset-x-N` `inset-y-N`, negative `-top-N` `-inset-N`, arbitrary `top-[24px]` and `left-[50%]` (`top`/`bottom` of the `relative` box's height, `left`/`right` of its width). In a `relative` box an `absolute` child is painted over the in-flow ones; mark an in-flow child `relative` to paint it in list order (copy over a scrim that still sizes the box), or order either kind with `z-*`. `fixed` / `sticky` are recognised by the parser but produce no visual effect.
 

@@ -109,6 +109,7 @@ class WFormInput extends FormField<String> {
     this.decimalSeparator,
     this.decimal = true,
     this.signed = true,
+    this.keyboardAppearance,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
     this.enableSuggestions = true,
@@ -157,6 +158,7 @@ class WFormInput extends FormField<String> {
              decimalSeparator: decimalSeparator,
              decimal: decimal,
              signed: signed,
+             keyboardAppearance: keyboardAppearance,
              textCapitalization: textCapitalization,
              autocorrect: autocorrect,
              enableSuggestions: enableSuggestions,
@@ -267,6 +269,9 @@ class WFormInput extends FormField<String> {
   /// Whether a `number` field takes a minus; forwarded to [WInput.signed].
   final bool signed;
 
+  /// The brightness of the keyboard; forwarded to [WInput.keyboardAppearance].
+  final Brightness? keyboardAppearance;
+
   /// Text capitalization behavior.
   final TextCapitalization textCapitalization;
 
@@ -355,6 +360,7 @@ class _WFormInputContent extends StatefulWidget {
     required this.decimalSeparator,
     required this.decimal,
     required this.signed,
+    required this.keyboardAppearance,
     required this.textCapitalization,
     required this.autocorrect,
     required this.enableSuggestions,
@@ -392,6 +398,7 @@ class _WFormInputContent extends StatefulWidget {
   final String? decimalSeparator;
   final bool decimal;
   final bool signed;
+  final Brightness? keyboardAppearance;
   final TextCapitalization textCapitalization;
   final bool autocorrect;
   final bool enableSuggestions;
@@ -506,6 +513,7 @@ class _WFormInputContentState extends State<_WFormInputContent> {
       decimalSeparator: widget.decimalSeparator,
       decimal: widget.decimal,
       signed: widget.signed,
+      keyboardAppearance: widget.keyboardAppearance,
       textCapitalization: widget.textCapitalization,
       autocorrect: widget.autocorrect,
       enableSuggestions: widget.enableSuggestions,

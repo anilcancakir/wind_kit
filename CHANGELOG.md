@@ -12,6 +12,10 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 - **`WInput` and `WFormInput` take `decimal` and `signed`, so an iPhone can open the decimal pad or the number pad.** `InputType.number` always asked for a signed decimal keyboard, and iOS opens its punctuation keyboard whenever a minus is allowed. Both default to `true`, which keeps that keyboard; `signed: false` gives the decimal pad, both `false` the number pad (no return key, so close it with `WKeyboardActions`), and the built-in filter follows them. `WDynamic` reads both as booleans. `w_input.dart`, `w_form_input.dart`, `w_dynamic_renderer.dart`, `doc/widgets/w-input.md`, `doc/widgets/w-form-input.md`, the `wind-ui` skill (#504)
 
+### Fixed
+
+- **`WInput` and `WFormInput` open a dark keyboard on an iPhone in the dark theme.** `EditableText` was built without `keyboardAppearance`, which defaults to light. It now follows the brightness Wind's theme is drawing, and the new `keyboardAppearance` parameter overrides it. The platform applies it when the keyboard opens, so a theme switch during focus keeps the focus and the text and shows on the next opening. `w_input.dart`, `w_form_input.dart`, `doc/widgets/w-input.md`, `doc/widgets/w-form-input.md`, the `wind-ui` skill (#505)
+
 ## [1.30.4] - 2026-12-31
 
 ### Fixed

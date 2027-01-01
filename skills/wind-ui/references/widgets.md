@@ -445,6 +445,7 @@ const WInput({
   TextInputType? keyboardType,       // replaces the keyboard `type` picks
   bool decimal = true,               // InputType.number only
   bool signed = true,                // InputType.number only
+  Brightness? keyboardAppearance,    // iOS; follows Wind's theme brightness when null
   TextInputAction? textInputAction,
   Iterable<String>? autofillHints = const <String>[],
   TextCapitalization textCapitalization = TextCapitalization.none,
@@ -462,7 +463,7 @@ const WInput({
 
 Assertions: pass `value` (controlled) or `controller` (external), never both, and a stated `decimalSeparator` is one character. With `type: InputType.number` and no `inputFormatters`, the default number filter also rejects a digit, `+` or `-` as the separator, and the build asserts. The content padding is 12 px horizontal and 8 px vertical unless the className sets `p-*`. `text-left` / `text-center` / `text-right` / `text-start` / `text-end` align the typed text and the placeholder; without one the field reads from its start edge.
 
-There is no `obscureText` or `maxLength`: `type: InputType.password` obscures, and a length limit is a `LengthLimitingTextInputFormatter` in `inputFormatters`. `type` picks the keyboard unless `keyboardType` states one, which changes the keyboard only, not the formatters.
+There is no `obscureText` or `maxLength`: `type: InputType.password` obscures, and a length limit is a `LengthLimitingTextInputFormatter` in `inputFormatters`. `type` picks the keyboard unless `keyboardType` states one, which changes the keyboard only, not the formatters. The iOS keyboard takes the brightness Wind's theme is drawing (`keyboardAppearance` overrides it), applied when the keyboard opens.
 
 Keyboard config from `type`:
 - `text` → `TextInputType.text`
@@ -742,6 +743,7 @@ WFormInput({                         // not const
   String? decimalSeparator,
   bool decimal = true,
   bool signed = true,
+  Brightness? keyboardAppearance,
   Widget? prefix,
   Widget? suffix,
 })

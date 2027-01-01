@@ -2321,6 +2321,70 @@ void main() {
       });
     });
 
+    group('Keyboard appearance', () {
+      Widget themed(Brightness brightness, Widget child) {
+        return MaterialApp(
+          home: WindTheme(
+            data: WindThemeData(brightness: brightness, syncWithSystem: false),
+            child: Scaffold(body: child),
+          ),
+        );
+      }
+
+      String sentAppearance(WidgetTester tester) =>
+          tester.testTextInput.setClientArgs!['keyboardAppearance'] as String;
+
+      for (final Brightness brightness in Brightness.values) {
+        testWidgets('follows the ${brightness.name} theme', (tester) async {
+          await tester.pumpWidget(themed(brightness, const WInput()));
+
+          await tester.showKeyboard(find.byType(EditableText));
+
+          expect(sentAppearance(tester), brightness.toString());
+        });
+      }
+
+      testWidgets('the parameter overrides the theme', (tester) async {
+        await tester.pumpWidget(
+          themed(
+            Brightness.dark,
+            const WInput(keyboardAppearance: Brightness.light),
+          ),
+        );
+
+        await tester.showKeyboard(find.byType(EditableText));
+
+        expect(sentAppearance(tester), Brightness.light.toString());
+      });
+
+      testWidgets('a theme switch keeps the focus and the text, and the next '
+          'opening has the new appearance', (tester) async {
+        final focusNode = FocusNode();
+        final controller = TextEditingController(text: 'typed');
+        addTearDown(focusNode.dispose);
+        addTearDown(controller.dispose);
+        final Widget input = WInput(
+          focusNode: focusNode,
+          controller: controller,
+        );
+
+        await tester.pumpWidget(themed(Brightness.light, input));
+        await tester.showKeyboard(find.byType(EditableText));
+
+        await tester.pumpWidget(themed(Brightness.dark, input));
+        await tester.pumpAndSettle();
+
+        expect(focusNode.hasFocus, isTrue);
+        expect(controller.text, 'typed');
+
+        focusNode.unfocus();
+        await tester.pump();
+        await tester.showKeyboard(find.byType(EditableText));
+
+        expect(sentAppearance(tester), Brightness.dark.toString());
+      });
+    });
+
     group('Number keyboard switches', () {
       Future<TextInputType> keyboardOf(
         WidgetTester tester,

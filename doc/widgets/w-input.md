@@ -61,6 +61,7 @@ const WInput({
   TextInputType? keyboardType,
   bool decimal = true,
   bool signed = true,
+  Brightness? keyboardAppearance,
   TextInputAction? textInputAction,
   Iterable<String>? autofillHints = const <String>[],
   ValueChanged<String>? onSubmitted,
@@ -100,6 +101,7 @@ const WInput({
 | `keyboardType` | `TextInputType?` | `null` | The keyboard to show in place of the one `type` picks, `decimal` and `signed` included. Formatters still follow `type`, `decimal`, `signed` and `inputFormatters`. |
 | `decimal` | `bool` | `true` | Whether a `number` field takes a decimal mark. `false` asks for a keyboard without it and the built-in filter refuses one. Ignored by other types. |
 | `signed` | `bool` | `true` | Whether a `number` field takes a minus. `false` refuses one, and is what reaches the number or decimal pad on iOS (see [Number Keyboards](#number-keyboards)). Ignored by other types. |
+| `keyboardAppearance` | `Brightness?` | `null` | The brightness of the iOS keyboard; by default the one Wind's theme is drawing. The platform applies it when the keyboard opens, so a theme change during focus keeps the focus and the text and shows on the next opening. |
 | `textInputAction` | `TextInputAction?` | `null` | Keyboard action (e.g., `.done`, `.next`). When `null`, resolves to `.done` on a single-line field and `.newline` on a multiline one. |
 | `autofillHints` | `Iterable<String>?` | `const []` | Hints for a password manager or the platform autofill service (e.g., `[AutofillHints.email]`). The empty default keeps platform autofill on with no hint; `null` opts the field out. Fields of one form go inside an `AutofillGroup`, which the host provides; `WInput` never creates one. |
 | `onSubmitted` | `ValueChanged<String>?` | `null` | Callback when action button is pressed |

@@ -177,6 +177,13 @@ class WInput extends StatefulWidget {
   /// [decimal] says, so pass `false` to reach the number or decimal pad.
   final bool signed;
 
+  /// The brightness of the keyboard, by default the one Wind's theme is drawing.
+  ///
+  /// Only iOS reads it. The platform applies it when the keyboard opens, so a
+  /// theme change while the field is focused keeps the focus and the text and
+  /// shows on the next opening.
+  final Brightness? keyboardAppearance;
+
   /// The action button on the keyboard (e.g., done, next, search, send).
   ///
   /// Defaults to `done` on a single-line field and `newline` on a multiline one.
@@ -320,6 +327,7 @@ class WInput extends StatefulWidget {
     this.keyboardType,
     this.decimal = true,
     this.signed = true,
+    this.keyboardAppearance,
     this.textInputAction,
     this.autofillHints = const <String>[],
     this.onSubmitted,
@@ -911,6 +919,8 @@ class _WInputState extends State<WInput>
       controller: _controller,
       focusNode: _focusNode,
       keyboardType: widget.keyboardType ?? keyboardType,
+      // `EditableText` defaults to light, whatever the theme draws.
+      keyboardAppearance: widget.keyboardAppearance ?? brightness,
       obscureText: obscureText,
       readOnly: widget.readOnly || !widget.enabled,
       autofocus: widget.autofocus,

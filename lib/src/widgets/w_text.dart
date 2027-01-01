@@ -600,8 +600,6 @@ class WText extends StatelessWidget {
     required WindLogger? logger,
     bool skipFlexWrap = false,
   }) {
-    Widget widgetToBuild = content;
-
     // Step A: Decoration (Background Color / Border)
     // Text can have a background color via `bg-` classes.
     // Decided from the text and the base style where a fixed width and a
@@ -616,66 +614,44 @@ class WText extends StatelessWidget {
     final bool holdsWidth =
         holdsFraction &&
         (style?.width != null || (facts?.hasFixedWidth ?? false));
-    final bool needsContainer =
-        holdsWidth ||
-        styles.decoration != null ||
-        styles.width != null ||
-        styles.height != null ||
-        styles.constraints != null;
-
-    if (needsContainer) {
-      // Combine constraints: the limits cut the size (`w-96 max-w-10`).
-      final BoxConstraints? constraints =
-          styles.width != null || styles.height != null
-          ? (styles.constraints ?? const BoxConstraints()).tighten(
-              width: styles.width,
-              height: styles.height,
-            )
-          : styles.constraints ?? (holdsWidth ? const BoxConstraints() : null);
-
-      logger?.wrapWith("Container", "decoration: ${styles.decoration}");
-      WindPerfCounters.recordWrapperEmission('Container');
-      widgetToBuild = Container(
-        decoration: styles.decoration,
-        constraints: constraints,
-        child: widgetToBuild,
-      );
-    }
-    widgetToBuild = wrapWithBackdropFilter(
+    // Step B + C: Padding and margin. A percentage padding or limit needs the
+    // containing block's size, so only a className naming one builds the
+    // spacing under a LayoutBuilder, outside the margin as in WDiv; a limit
+    // brings the box above with it.
+    final bool percentPadding = wNeedsPercentPadding(
+      context,
+      className: className,
       styles: styles,
-      child: widgetToBuild,
     );
-
-    // A fraction of the parent (`w-full`, `w-1/2`), inside the padding and the
-    // margin, which take their room from it. Without it a `w-full text-center`
-    // had only its own width to centre in (#446).
-    //
-    // Decided as above, so `md:w-full` keeps the box on both sides of the
-    // breakpoint: adding it there would remount a selectable text.
-    if (holdsFraction) {
-      final double? widthFactor = styles.widthFactor;
-      logger?.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
-      WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
-      widgetToBuild = WindFractionWidthBox(
-        widthFactor: widthFactor,
-        limits: styles.constraints ?? const BoxConstraints(),
-        child: widgetToBuild,
-      );
-    }
-
-    // Step B + C: Padding and margin. A percentage padding needs the
-    // containing block's width, so only a className naming one builds both
-    // under a LayoutBuilder, outside the margin as in WDiv.
-    final Widget box = widgetToBuild;
-    if (wNeedsPercentPadding(context, className: className, styles: styles)) {
-      widgetToBuild = wPercentPadding(
+    final bool percentLimits = wNeedsPercentLimits(
+      context,
+      className: className,
+      styles: styles,
+    );
+    Widget box(WindStyle at, WindLogger? boxLogger) => _wrapBox(
+      content,
+      at,
+      boxLogger,
+      holdsWidth: holdsWidth,
+      holdsFraction: holdsFraction,
+      holdLimits: percentLimits,
+    );
+    final Widget? outsideLayout = percentLimits ? null : box(styles, logger);
+    Widget widgetToBuild;
+    if (percentPadding || percentLimits) {
+      widgetToBuild = wPercentLayout(
         styles: styles,
         logger: logger,
         builder: (_, WindStyle resolved, WindLogger? layoutLogger) =>
-            _wrapSpacing(box, resolved, layoutLogger, holdPadding: true),
+            _wrapSpacing(
+              outsideLayout ?? box(resolved, layoutLogger),
+              resolved,
+              layoutLogger,
+              holdPadding: percentPadding,
+            ),
       );
     } else {
-      widgetToBuild = _wrapSpacing(box, styles, logger);
+      widgetToBuild = _wrapSpacing(outsideLayout!, styles, logger);
     }
 
     // Step D: Self placement (`self-*`, `justify-self-*`, `place-self-*`)
@@ -711,9 +687,73 @@ class WText extends StatelessWidget {
     return widgetToBuild;
   }
 
+  /// Wraps [content] in its decoration and size, then in a width fraction.
+  /// [holdLimits] keeps the constraint layers for a percentage limit that is
+  /// off (see [wPercentLayout]).
+  Widget _wrapBox(
+    Widget content,
+    WindStyle styles,
+    WindLogger? logger, {
+    required bool holdsWidth,
+    required bool holdsFraction,
+    required bool holdLimits,
+  }) {
+    Widget widgetToBuild = content;
+    final bool needsContainer =
+        holdsWidth ||
+        holdLimits ||
+        styles.decoration != null ||
+        styles.width != null ||
+        styles.height != null ||
+        styles.constraints != null;
+
+    if (needsContainer) {
+      // Combine constraints: the limits cut the size (`w-96 max-w-10`).
+      final BoxConstraints? constraints =
+          styles.width != null || styles.height != null
+          ? (styles.constraints ?? const BoxConstraints()).tighten(
+              width: styles.width,
+              height: styles.height,
+            )
+          : styles.constraints ??
+                (holdsWidth || holdLimits ? const BoxConstraints() : null);
+
+      logger?.wrapWith("Container", "decoration: ${styles.decoration}");
+      WindPerfCounters.recordWrapperEmission('Container');
+      widgetToBuild = Container(
+        decoration: styles.decoration,
+        constraints: constraints,
+        child: widgetToBuild,
+      );
+    }
+    widgetToBuild = wrapWithBackdropFilter(
+      styles: styles,
+      child: widgetToBuild,
+    );
+
+    // A fraction of the parent (`w-full`, `w-1/2`), inside the padding and the
+    // margin, which take their room from it. Without it a `w-full text-center`
+    // had only its own width to centre in (#446).
+    //
+    // Decided as above, so `md:w-full` keeps the box on both sides of the
+    // breakpoint: adding it there would remount a selectable text.
+    if (holdsFraction) {
+      final double? widthFactor = styles.widthFactor;
+      logger?.wrapWith("WindFractionWidthBox", "factor: $widthFactor");
+      WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');
+      widgetToBuild = WindFractionWidthBox(
+        widthFactor: widthFactor,
+        limits: styles.constraints ?? const BoxConstraints(),
+        child: widgetToBuild,
+      );
+    }
+
+    return widgetToBuild;
+  }
+
   /// Wraps [box] in the padding of [styles], then its margin. [holdPadding]
   /// emits a zero padding too, for a percentage that resolves to 0 at some
-  /// widths (see [wPercentPadding]).
+  /// widths (see [wPercentLayout]).
   Widget _wrapSpacing(
     Widget box,
     WindStyle styles,

@@ -789,11 +789,14 @@ class _WInputState extends State<WInput>
     // One lookup for the whole build: the aliases below, the brightness and
     // the remote navigation further down.
     final WindThemeData? windTheme = WindTheme.maybeDataOf(context);
-    // The field resolves no percentage padding, so one never takes a side
-    // from a pixel class or from the default.
+    // The field resolves no percentage padding or limit, so one never takes a
+    // side or a limit from a pixel class or from the default.
     final String? className = widget.className == null
         ? null
-        : wWithoutPercentPadding(context, widget.className!);
+        : wWithoutPercentLimits(
+            context,
+            wWithoutPercentPadding(context, widget.className!),
+          );
     final bool focusAware =
         className != null &&
         WindClassFacts.of(

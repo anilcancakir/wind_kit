@@ -118,7 +118,8 @@ class WindStateShape {
       constraints |=
           style.width != null ||
           style.height != null ||
-          style.constraints != null;
+          style.constraints != null ||
+          style.hasPercentLimit;
       final String finite = _finiteBounds(style);
       constraintsTween &= (bounds ?? finite) == finite;
       bounds ??= finite;

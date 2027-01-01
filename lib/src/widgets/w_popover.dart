@@ -12,6 +12,7 @@ import '../utils/wind_logger.dart';
 import '../utils/wind_overlay_space.dart';
 import '../utils/wind_perf_counters.dart';
 import 'w_div.dart';
+import 'wind_percent_padding.dart';
 
 /// **Popover Alignment Options**
 ///
@@ -816,7 +817,10 @@ class _WPopoverState extends State<WPopover> {
       double? fixedWidth = widget.width;
       double? classMaxWidth;
       if (widget.className != null) {
-        final styles = WindParser.parse(widget.className!, context);
+        final styles = WindParser.parse(
+          wWithoutPercentLimits(context, widget.className!),
+          context,
+        );
         fixedWidth ??= styles.width;
         final cmw = styles.constraints?.maxWidth;
         if (cmw != null && cmw.isFinite) classMaxWidth = cmw;
@@ -1078,10 +1082,11 @@ class _WPopoverState extends State<WPopover> {
         ? triggerBox.size.width
         : 200;
 
-    // Default className if none provided
-    final String effectiveClassName =
-        widget.className ??
-        '''
+    // Default className if none provided. The popover resolves no percentage
+    // limit, so one never takes a limit from a pixel class, on the panel too.
+    final String effectiveClassName = widget.className != null
+        ? wWithoutPercentLimits(context, widget.className!)
+        : '''
         bg-white dark:bg-gray-800
         border border-gray-200 dark:border-gray-700
         rounded-xl shadow-xl

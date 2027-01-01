@@ -498,7 +498,7 @@ WDiv(
 - Stacked, the two are laid out as in a `flex-col`: a list or a scroll view that needs a bound brings its own height (`h-40`).
 - It works right to left, with `flex-row-reverse`, in a scroll view and under `IntrinsicHeight`. Where the width is unbounded the two stay on one line.
 - Both children keep their `State` when the row changes between one line and two.
-- Both children are asked for their intrinsic widths, so neither can hold a `grid` or a percentage padding, which are built with a `LayoutBuilder`.
+- Both children are asked for their intrinsic widths, so neither can hold a `grid`, a percentage padding or a percentage `min-*` / `max-*`, which are built with a `LayoutBuilder`.
 - With any other number of children it says so in debug builds and lays out as a plain row. A `flex-col` ignores it.
 
 <a name="responsive-design"></a>

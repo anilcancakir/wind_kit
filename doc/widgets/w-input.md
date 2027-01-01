@@ -300,7 +300,7 @@ WInput(
 | Borders | `border`, `border-{n}`, `rounded-{size}`, `border-{color}` |
 | Effects | `shadow-{size}`, `ring-{n}`, `ring-offset-{n}`, `backdrop-blur-{size}`, `backdrop-saturate-{n}` |
 
-A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one.
+A percentage padding (`p-[5%]`) is ignored: the field keeps its other `p-*` classes, or the default padding without one. A percentage limit (`max-w-[50%]`) is ignored too; wrap the field in a `WDiv` for one.
 
 Without a `font-{family}` class the typed text and the placeholder draw in the family of the surrounding text (`DefaultTextStyle`), as a `WText` does. The surrounding size does not carry over: without a `text-{size}` class both draw at 14 px.
 

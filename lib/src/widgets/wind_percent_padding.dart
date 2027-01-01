@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../parser/parsers/padding_parser.dart';
+import '../parser/parsers/sizing_parser.dart';
 import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_style.dart';
@@ -36,18 +37,33 @@ bool wNeedsPercentPadding(
               .hasPercentPadding);
 }
 
-/// Hands [builder] the [styles] with the percentage padding resolved against
-/// the offered width, or the screen's when that is unbounded (a `Row` child,
-/// a horizontal scroll, an `absolute` child).
+/// [wNeedsPercentPadding] for a percentage `min-*` or `max-*`.
+bool wNeedsPercentLimits(
+  BuildContext context, {
+  required String? className,
+  required WindStyle styles,
+}) {
+  return styles.hasPercentLimit ||
+      (className != null &&
+          WindClassFacts.of(wExpandThemeAliases(context, className)!)
+              .hasPercentLimit);
+}
+
+/// Hands [builder] the [styles] with the percentages of the containing block
+/// resolved: the padding against the offered width, and the `min-*` and
+/// `max-*` limits against the offered width and height. An unbounded width (a
+/// `Row` child, a horizontal scroll, an `absolute` child) takes the screen's;
+/// an unbounded height leaves the height limits out.
 ///
 /// The resolved padding is `EdgeInsets.zero` at a zero width, and [builder]
 /// has to keep its `Padding` then: the width changes without a rebuild from
-/// above, so dropping the wrapper would remount the content.
+/// above, so dropping the wrapper would remount the content. Likewise for the
+/// box of a limit that is off.
 ///
 /// It runs at layout, after the trace was printed, and on every relayout, so
 /// the builder receives no logger, and only its first pass after this
 /// build counts toward the perf counters.
-Widget wPercentPadding({
+Widget wPercentLayout({
   required WindStyle styles,
   required WindLogger? logger,
   required Widget Function(
@@ -59,7 +75,9 @@ Widget wPercentPadding({
 }) {
   logger?.wrapWith(
     "LayoutBuilder",
-    "padding ${styles.padding} + ${styles.paddingFraction} of the width",
+    "percentages of the containing block: padding ${styles.paddingFraction}, "
+        "limits ${styles.minWidthFraction}/${styles.maxWidthFraction} x "
+        "${styles.minHeightFraction}/${styles.maxHeightFraction}",
   );
   WindPerfCounters.recordWrapperEmission('LayoutBuilder');
   bool counted = false;
@@ -77,7 +95,13 @@ Widget wPercentPadding({
           );
         }
 
-        return builder(context, styles.resolvePercentPadding(width), null);
+        WindStyle at = styles;
+        if (at.paddingFraction != null) at = at.resolvePercentPadding(width);
+        if (at.hasPercentLimit) {
+          at = at.resolvePercentLimits(width, constraints.maxHeight);
+        }
+
+        return builder(context, at, null);
       }
 
       if (counted) return WindPerfCounters.untracked(resolved);
@@ -95,5 +119,14 @@ String wWithoutPercentPadding(BuildContext context, String className) {
   // Not [WindClassFacts.hasPercentPadding], which leaves out `[0%]`.
   if (!WindClassFacts.of(expanded).mentionsPercent) return className;
   final String kept = PaddingParser.withoutPercentTokens(expanded);
+  return kept == expanded ? className : kept;
+}
+
+/// [wWithoutPercentPadding] for the percentage `min-*` and `max-*` classes: left
+/// in, they would win their limit and leave it unset.
+String wWithoutPercentLimits(BuildContext context, String className) {
+  final String expanded = wExpandThemeAliases(context, className)!;
+  if (!WindClassFacts.of(expanded).mentionsPercent) return className;
+  final String kept = SizingParser.withoutPercentLimitTokens(expanded);
   return kept == expanded ? className : kept;
 }

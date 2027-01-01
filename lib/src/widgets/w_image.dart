@@ -10,6 +10,7 @@ import '../utils/wind_perf_counters.dart';
 import 'wind_backdrop_filter.dart';
 import 'wind_fraction_width.dart';
 import 'wind_grayscale.dart';
+import 'wind_percent_padding.dart';
 
 /// Signature for building a custom error widget.
 typedef ImageErrorBuilder = Widget Function(
@@ -149,9 +150,14 @@ class WImage extends StatelessWidget {
   Widget build(BuildContext context) {
     WindPerfCounters.recordWidgetBuild('WImage');
 
-    // Parse styles from className
+    // Parse styles from className. The image resolves no percentage limit, so
+    // one never takes a limit from a pixel class.
     final ({WindStyle style, WindStateShape? shape}) parsed = className != null
-        ? WindParser.parseWithShape(className!, context, states: states)
+        ? WindParser.parseWithShape(
+            wWithoutPercentLimits(context, className!),
+            context,
+            states: states,
+          )
         : (style: const WindStyle(), shape: null);
     final WindStyle styles = parsed.style;
 

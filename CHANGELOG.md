@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.31.0] - 2027-01-02
+
 ### Added
 
 - **`min-w-[N%]`, `max-w-[N%]`, `min-h-[N%]` and `max-h-[N%]` work on `WDiv` and `WText`.** The class was dropped until now; it is a share of the containing block, as percentage padding is (`lib/src/parser/parsers/sizing_parser.dart`, `lib/src/widgets/wind_percent_padding.dart`). An element naming one is built under a `LayoutBuilder`, so a class that did nothing before can now throw under `IntrinsicHeight` or `IntrinsicWidth`. Under `duration-*` its limits switch at once, pixel ones included. `WButton`, `WInput`, `WPopover`, `WImage` and the `menuClassName` of `WSelect` ignore the class. (#499)

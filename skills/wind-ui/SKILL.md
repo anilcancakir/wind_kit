@@ -5,7 +5,7 @@ version: 2.67.0
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.30.x | Skill v2.67.0 (2027-01-02) -->
+<!-- wind_kit 1.31.x | Skill v2.67.0 (2027-01-02) -->
 
 # Wind UI
 

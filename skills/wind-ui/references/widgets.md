@@ -443,6 +443,8 @@ const WInput({
   TextEditingController? controller, // optional; widget creates internal one if null
   FocusNode? focusNode,              // optional; widget creates internal one if null
   TextInputType? keyboardType,       // replaces the keyboard `type` picks
+  bool decimal = true,               // InputType.number only
+  bool signed = true,                // InputType.number only
   TextInputAction? textInputAction,
   Iterable<String>? autofillHints = const <String>[],
   TextCapitalization textCapitalization = TextCapitalization.none,
@@ -458,7 +460,7 @@ const WInput({
 })
 ```
 
-Assertions: pass `value` (controlled) or `controller` (external), never both, and a stated `decimalSeparator` is one character. With `type: InputType.number` and no `inputFormatters`, the default signed-decimal filter also rejects a digit, `+` or `-` as the separator, and the build asserts. The content padding is 12 px horizontal and 8 px vertical unless the className sets `p-*`. `text-left` / `text-center` / `text-right` / `text-start` / `text-end` align the typed text and the placeholder; without one the field reads from its start edge.
+Assertions: pass `value` (controlled) or `controller` (external), never both, and a stated `decimalSeparator` is one character. With `type: InputType.number` and no `inputFormatters`, the default number filter also rejects a digit, `+` or `-` as the separator, and the build asserts. The content padding is 12 px horizontal and 8 px vertical unless the className sets `p-*`. `text-left` / `text-center` / `text-right` / `text-start` / `text-end` align the typed text and the placeholder; without one the field reads from its start edge.
 
 There is no `obscureText` or `maxLength`: `type: InputType.password` obscures, and a length limit is a `LengthLimitingTextInputFormatter` in `inputFormatters`. `type` picks the keyboard unless `keyboardType` states one, which changes the keyboard only, not the formatters.
 
@@ -466,7 +468,7 @@ Keyboard config from `type`:
 - `text` → `TextInputType.text`
 - `password` → `TextInputType.visiblePassword`, `obscureText: true`
 - `email` → `TextInputType.emailAddress`
-- `number` → `TextInputType.numberWithOptions(decimal: true, signed: true)`; `decimalSeparator` is the one decimal mark the text holds. When it is stated, `.` included, a `.` or `,` typed one at a time becomes it and a longer insert with the other mark is refused; with `null` the field holds a `.` and drops a typed `,`
+- `number` → `TextInputType.numberWithOptions(decimal: decimal, signed: signed)`, both `true` by default. iOS opens its punctuation keyboard whenever `signed` is `true`: `signed: false` gives the decimal pad and both `false` the number pad (`TextInputType.number`). The pads have no return key, so `onSubmitted` cannot fire from them: close them with `WKeyboardActions`. The filter follows both (`signed: false` refuses a minus, `decimal: false` a mark). `decimalSeparator` is the one decimal mark the text holds. When it is stated, `.` included, a `.` or `,` typed one at a time becomes it and a longer insert with the other mark is refused; with `null` the field holds a `.` and drops a typed `,`
 - `multiline` → `TextInputType.multiline`, allows newlines via Enter
 
 State injection: `focus` (auto when focused) + `disabled` (auto when `!enabled`) + custom states from `states`.
@@ -738,6 +740,8 @@ WFormInput({                         // not const
   int minLines = 1,
   List<TextInputFormatter>? inputFormatters,
   String? decimalSeparator,
+  bool decimal = true,
+  bool signed = true,
   Widget? prefix,
   Widget? suffix,
 })

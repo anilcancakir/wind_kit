@@ -386,6 +386,8 @@ class WDynamicRenderer {
       type: type,
       placeholder: placeholder,
       className: props['className'],
+      decimal: props['decimal'] != false,
+      signed: props['signed'] != false,
     );
   }
 

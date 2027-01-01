@@ -88,6 +88,8 @@ WFormInput({
   Set<String>? states,
   List<TextInputFormatter>? inputFormatters,
   String? decimalSeparator,
+  bool decimal = true,
+  bool signed = true,
   TextCapitalization textCapitalization = TextCapitalization.none,
   bool autocorrect = true,
   bool enableSuggestions = true,
@@ -123,6 +125,8 @@ WFormInput({
 | `validator` | `String? Function(String?)?` | `null` | Form validation logic returning error string or null. |
 | `type` | `InputType` | `InputType.text` | Determines keyboard layout and visual masking (e.g., `password`). |
 | `decimalSeparator` | `String?` | `null` | The one decimal mark a `number` field holds, forwarded to `WInput.decimalSeparator`. Stating it, `'.'` included, turns a typed `.` or `,` into this mark; a longer insert with the other mark is refused. With `null` the field holds a `.` and drops a typed `,`. |
+| `decimal` | `bool` | `true` | Whether a `number` field takes a decimal mark, forwarded to `WInput.decimal`. |
+| `signed` | `bool` | `true` | Whether a `number` field takes a minus, forwarded to `WInput.signed`. With both `false` iOS opens the number pad, which has no return key: close it with [WKeyboardActions](./w-keyboard-actions.md). See [number keyboards](./w-input.md#number-keyboards). |
 | `autofillHints` | `Iterable<String>?` | `const []` | Hints for a password manager or the platform autofill service (e.g., `[AutofillHints.password]`). The empty default keeps platform autofill on with no hint; `null` opts the field out. Fields of one form go inside an `AutofillGroup`, which the host provides. |
 | `prefix` | `Widget?` | `null` | Widget (like an Icon) displayed before the input text. |
 | `suffix` | `Widget?` | `null` | Widget (like a visibility toggle) displayed after the input text. |

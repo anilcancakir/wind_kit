@@ -785,6 +785,41 @@ void main() {
         expect(find.byType(WInput), findsOneWidget);
       });
 
+      testWidgets('WInput reads decimal and signed as booleans', (
+        tester,
+      ) async {
+        Future<TextInputType> keyboardOf(Map<String, dynamic> props) async {
+          await tester.pumpWidget(
+            wrapWithTheme(
+              WDynamic(
+                key: UniqueKey(),
+                json: {
+                  'type': 'WInput',
+                  'props': {'type': 'number', ...props},
+                },
+              ),
+            ),
+          );
+
+          return tester
+              .widget<EditableText>(find.byType(EditableText))
+              .keyboardType;
+        }
+
+        expect(
+          await keyboardOf({'decimal': false, 'signed': false}),
+          TextInputType.number,
+        );
+        expect(
+          await keyboardOf({'signed': false}),
+          const TextInputType.numberWithOptions(decimal: true),
+        );
+        expect(
+          await keyboardOf({'decimal': 'false', 'signed': null}),
+          const TextInputType.numberWithOptions(decimal: true, signed: true),
+        );
+      });
+
       testWidgets('dispatches WInput with each InputType variant', (
         tester,
       ) async {

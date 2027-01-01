@@ -2321,6 +2321,141 @@ void main() {
       });
     });
 
+    group('Number keyboard switches', () {
+      Future<TextInputType> keyboardOf(
+        WidgetTester tester,
+        WInput input,
+      ) async {
+        await tester.pumpWidget(wrapWithTheme(input));
+
+        return tester
+            .widget<EditableText>(find.byType(EditableText))
+            .keyboardType;
+      }
+
+      testWidgets('signed: false asks for the decimal pad', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(type: InputType.number, signed: false),
+          ),
+          const TextInputType.numberWithOptions(decimal: true),
+        );
+      });
+
+      testWidgets('decimal: false keeps the signed keyboard', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(type: InputType.number, decimal: false),
+          ),
+          const TextInputType.numberWithOptions(signed: true),
+        );
+      });
+
+      testWidgets('both off asks for the number pad', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(type: InputType.number, decimal: false, signed: false),
+          ),
+          TextInputType.number,
+        );
+      });
+
+      testWidgets('the other types ignore both', (tester) async {
+        for (final InputType type in InputType.values) {
+          if (type == InputType.number) continue;
+
+          final TextInputType expected = await keyboardOf(
+            tester,
+            WInput(type: type),
+          );
+
+          expect(
+            await keyboardOf(
+              tester,
+              WInput(type: type, decimal: false, signed: false),
+            ),
+            expected,
+            reason: '$type',
+          );
+        }
+      });
+
+      testWidgets('keyboardType wins over both', (tester) async {
+        expect(
+          await keyboardOf(
+            tester,
+            const WInput(
+              type: InputType.number,
+              keyboardType: TextInputType.phone,
+              decimal: false,
+              signed: false,
+            ),
+          ),
+          TextInputType.phone,
+        );
+      });
+
+      Future<String> typed(
+        WidgetTester tester,
+        String text, {
+        bool decimal = true,
+        bool signed = true,
+        String? decimalSeparator,
+        List<TextInputFormatter>? inputFormatters,
+      }) async {
+        final controller = TextEditingController(text: '7');
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          wrapWithTheme(
+            WInput(
+              key: UniqueKey(),
+              controller: controller,
+              type: InputType.number,
+              decimal: decimal,
+              signed: signed,
+              decimalSeparator: decimalSeparator,
+              inputFormatters: inputFormatters,
+            ),
+          ),
+        );
+
+        await tester.enterText(find.byType(EditableText), text);
+        await tester.pump();
+
+        return controller.text;
+      }
+
+      testWidgets('signed: false refuses a minus', (tester) async {
+        expect(await typed(tester, '-1', signed: false), '7');
+        expect(await typed(tester, '1.5', signed: false), '1.5');
+      });
+
+      testWidgets('decimal: false refuses a decimal mark', (tester) async {
+        expect(await typed(tester, '1.5', decimal: false), '7');
+        expect(
+          await typed(tester, '1,5', decimal: false, decimalSeparator: ','),
+          '7',
+        );
+        expect(await typed(tester, '-15', decimal: false), '-15');
+      });
+
+      testWidgets('own formatters replace the number filter', (tester) async {
+        expect(
+          await typed(
+            tester,
+            '-1.5',
+            decimal: false,
+            signed: false,
+            inputFormatters: <TextInputFormatter>[],
+          ),
+          '-1.5',
+        );
+      });
+    });
+
     group('Selection Toolbar', () {
       testWidgets('renders Material-free localized buttons on selection', (
         tester,

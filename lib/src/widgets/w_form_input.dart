@@ -107,6 +107,8 @@ class WFormInput extends FormField<String> {
     this.states,
     this.inputFormatters,
     this.decimalSeparator,
+    this.decimal = true,
+    this.signed = true,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
     this.enableSuggestions = true,
@@ -153,6 +155,8 @@ class WFormInput extends FormField<String> {
              states: states,
              inputFormatters: inputFormatters,
              decimalSeparator: decimalSeparator,
+             decimal: decimal,
+             signed: signed,
              textCapitalization: textCapitalization,
              autocorrect: autocorrect,
              enableSuggestions: enableSuggestions,
@@ -256,6 +260,13 @@ class WFormInput extends FormField<String> {
   /// the field holds a `.` and drops a typed `,`.
   final String? decimalSeparator;
 
+  /// Whether a `number` field takes a decimal mark; forwarded to
+  /// [WInput.decimal].
+  final bool decimal;
+
+  /// Whether a `number` field takes a minus; forwarded to [WInput.signed].
+  final bool signed;
+
   /// Text capitalization behavior.
   final TextCapitalization textCapitalization;
 
@@ -342,6 +353,8 @@ class _WFormInputContent extends StatefulWidget {
     this.states,
     this.inputFormatters,
     required this.decimalSeparator,
+    required this.decimal,
+    required this.signed,
     required this.textCapitalization,
     required this.autocorrect,
     required this.enableSuggestions,
@@ -377,6 +390,8 @@ class _WFormInputContent extends StatefulWidget {
   final Set<String>? states;
   final List<TextInputFormatter>? inputFormatters;
   final String? decimalSeparator;
+  final bool decimal;
+  final bool signed;
   final TextCapitalization textCapitalization;
   final bool autocorrect;
   final bool enableSuggestions;
@@ -489,6 +504,8 @@ class _WFormInputContentState extends State<_WFormInputContent> {
       states: effectiveStates,
       inputFormatters: widget.inputFormatters,
       decimalSeparator: widget.decimalSeparator,
+      decimal: widget.decimal,
+      signed: widget.signed,
       textCapitalization: widget.textCapitalization,
       autocorrect: widget.autocorrect,
       enableSuggestions: widget.enableSuggestions,

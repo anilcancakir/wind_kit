@@ -432,6 +432,25 @@ void main() {
         expect(controller.text, '0,5');
       });
 
+      testWidgets('number type forwards decimal and signed', (tester) async {
+        await tester.pumpWidget(
+          wrapWithTheme(
+            Form(
+              child: WFormInput(
+                type: InputType.number,
+                decimal: false,
+                signed: false,
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).keyboardType,
+          TextInputType.number,
+        );
+      });
+
       testWidgets('number type without a mark drops a typed comma', (
         tester,
       ) async {

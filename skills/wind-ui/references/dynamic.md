@@ -105,7 +105,7 @@ Props keys follow the Wind widget constructor parameters, with renderer-specific
 | `WImage` | `src`, `className` |
 | `WIcon` | `icon` (a built-in or `customIcons` name), `className` |
 | `WSvg` | `svgContent` (raw markup) or `asset` (asset path), `className`; a node with neither, or with `src`, renders the fallback image icon |
-| `WInput` | `id`, `value`, `type` (`text`, `email`, `password`, `number`, `multiline` or `textarea`; anything else is `text`), `placeholder`, `onChange` (action), `className` |
+| `WInput` | `id`, `value`, `type` (`text`, `email`, `password`, `number`, `multiline` or `textarea`; anything else is `text`), `placeholder`, `onChange` (action), `className`, `decimal` and `signed` (booleans, `true` unless `false`; read for `number` only) |
 | `WCheckbox` | `id`, `checked` (or `value`), `onChange` (action), `className` |
 | `WSelect` | `id`, `value`, `options`, `placeholder` (required: without it the node renders the error box), `onChange` (action), `className` |
 | `WDatePicker` | `id`, `value` (ISO string), `placeholder` (default `Select a date`), `onChange` (action), `className` |

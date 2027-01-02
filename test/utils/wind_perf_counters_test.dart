@@ -525,7 +525,7 @@ void main() {
       'h-1/2 max-h-20',
       'w-1/2 h-1/2 max-w-20',
     ]) {
-      testWidgets('"$className" emits the ConstrainedBox that clamps it', (
+      testWidgets('"$className" emits one box for the share and its limit', (
         tester,
       ) async {
         await measure(
@@ -538,9 +538,10 @@ void main() {
           ),
         );
 
-        // Two: the box's own `max-*` constraint, and the clamp around the
-        // FractionallySizedBox, which cannot carry a max itself.
-        expect(WindPerfCounters.wrapperEmissions['ConstrainedBox'], 2);
+        // The limit of a shared axis goes to the box that takes the share, so
+        // no `ConstrainedBox` is left around or inside it.
+        expect(WindPerfCounters.wrapperEmissions['WindFractionShareBox'], 1);
+        expect(WindPerfCounters.wrapperEmissions['ConstrainedBox'], isNull);
       });
     }
 

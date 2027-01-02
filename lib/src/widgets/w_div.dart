@@ -718,10 +718,13 @@ class WDiv extends StatelessWidget {
 
       // If flex display is specified, wrap single child in Row/Column for alignment
       if (styles.displayType == WindDisplayType.flex) {
-        if (_stacksWhenTight(styles)) wWarnTightRowChildren(className ?? '', 1);
-
         final direction = styles.flexDirection ?? Axis.horizontal;
         final isColumn = direction == Axis.vertical;
+
+        // A row lays its single child out as `children: [child]`, so a bare
+        // `w-full` fills it. A column keeps its own path: the `children:` one
+        // would stretch a child that sets no width.
+        if (!isColumn) return _buildFlexStructure(styles, logger, context);
 
         // Determine mainAxisSize based on sizing
         // Column with h-full or min-h-full needs .max for centering
@@ -732,55 +735,31 @@ class WDiv extends StatelessWidget {
         MainAxisSize effectiveMainAxisSize;
         if (styles.mainAxisSize != null) {
           effectiveMainAxisSize = styles.mainAxisSize!;
-        } else if (isColumn &&
-            (styles.heightFactor != null ||
-                styles.height != null ||
-                hasMinHeight)) {
+        } else if (styles.heightFactor != null ||
+            styles.height != null ||
+            hasMinHeight) {
           effectiveMainAxisSize = MainAxisSize.max;
         } else {
           effectiveMainAxisSize = MainAxisSize.min;
         }
 
-        logger?.setCoreWidget(
-          "${isColumn ? 'Column' : 'Row'}(child: single item)",
-        );
+        logger?.setCoreWidget("Column(child: single item)");
 
-        final bool singleIsMainAxisScrollable = _isMainAxisScrollable(
-          styles,
-          isColumn: isColumn,
+        return _flexOverflowScope(
+          context: context,
+          skipExpanded: _isMainAxisScrollable(styles, isColumn: true),
+          child: _column(
+            context: context,
+            ordered: [child!],
+            mainAxisAlignment:
+                styles.mainAxisAlignment ?? MainAxisAlignment.start,
+            crossAxisAlignment:
+                styles.crossAxisAlignment ?? CrossAxisAlignment.start,
+            mainAxisSize: effectiveMainAxisSize,
+            textBaseline: styles.textBaseline,
+            children: [child!],
+          ),
         );
-
-        if (isColumn) {
-          return _flexOverflowScope(
-            context: context,
-            skipExpanded: singleIsMainAxisScrollable,
-            child: _column(
-              context: context,
-              ordered: [child!],
-              mainAxisAlignment:
-                  styles.mainAxisAlignment ?? MainAxisAlignment.start,
-              crossAxisAlignment:
-                  styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-              mainAxisSize: effectiveMainAxisSize,
-              textBaseline: styles.textBaseline,
-              children: [child!],
-            ),
-          );
-        } else {
-          return _flexOverflowScope(
-            context: context,
-            skipExpanded: singleIsMainAxisScrollable,
-            child: Row(
-              mainAxisAlignment:
-                  styles.mainAxisAlignment ?? MainAxisAlignment.start,
-              crossAxisAlignment:
-                  styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-              mainAxisSize: effectiveMainAxisSize,
-              textBaseline: styles.textBaseline,
-              children: [child!],
-            ),
-          );
-        }
       }
 
       // Pass-through for non-flex single child
@@ -905,6 +884,7 @@ class WDiv extends StatelessWidget {
   ) {
     final direction = styles.flexDirection ?? Axis.horizontal;
     final isColumn = direction == Axis.vertical;
+    final List<Widget> flexChildren = children ?? [child!];
 
     // Check if overflow-hidden is set (requires children to shrink)
     final hasOverflowClip = styles.clipBehavior == Clip.hardEdge;
@@ -923,7 +903,7 @@ class WDiv extends StatelessWidget {
     // resolved order (children without `order-*` default to 0). `flex-*-reverse`
     // is applied via Row.textDirection / Column.verticalDirection below so the
     // main-axis semantics (justify-start etc.) mirror correctly, matching CSS.
-    final orderedChildren = _applyChildOrder(children!, context: context);
+    final orderedChildren = _applyChildOrder(flexChildren, context: context);
 
     // `gap-*` goes to the render layer through `Flex.spacing` wherever the two
     // forms lay out identically, and falls back to injected `SizedBox`
@@ -983,7 +963,9 @@ class WDiv extends StatelessWidget {
     }
 
     logger?.setCoreWidget(
-      "${isColumn ? 'Column' : 'Row'}(children: [${children!.length} items])",
+      children == null
+          ? "Row(child: single item)"
+          : "${isColumn ? 'Column' : 'Row'}(children: [${flexChildren.length} items])",
     );
 
     // Every wrapper below goes around a child that keeps its element, whatever
@@ -1404,7 +1386,7 @@ class WDiv extends StatelessWidget {
       final bool tight = stacksWhenTight && rowChildren.length == 2;
       if (stacksWhenTight && !tight) {
         // `children`, since the gap boxes are not the caller's.
-        wWarnTightRowChildren(className ?? '', children!.length);
+        wWarnTightRowChildren(className ?? '', children?.length ?? 1);
       }
 
       return _flexOverflowScope(

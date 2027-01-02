@@ -47,6 +47,7 @@ import 'wind_overlap_flex.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
+import 'wind_single_child_row.dart';
 import 'wind_tight_row.dart';
 
 /// A child of a flex before it is built: [slot] is what a flex of wrappers alone
@@ -1274,6 +1275,15 @@ class WDiv extends StatelessWidget {
         }
         if (fillsWidth && !_flexesItself(child, childClassName, context)) {
           hasFullWidthChild = true;
+          // A limit cuts the width of the single child, which a tight share
+          // would put back. The child fills the loose one up to it.
+          if (children == null &&
+              _factsOf(childClassName, context)!.mentionsLimit) {
+            return place(
+              Flexible,
+              () => Flexible(key: _wrapperKey(child), child: wrapped()),
+            );
+          }
           return place(
             // A button that names a flex class is told apart by the tight
             // `Flexible` it takes beside its own class.
@@ -1301,6 +1311,10 @@ class WDiv extends StatelessWidget {
             ? mayDistribute
             : holdsFlexible && !_cannotBeAsked(child, context);
         if (!needsFlexible && !holds) return asItIs();
+        // Alone, a child that may flex itself has no sibling to make room for.
+        if (children == null && !isInput && _cannotBeAsked(child, context)) {
+          return asItIs();
+        }
         // Don't wrap gaps, already-flex widgets, or basis-sized children
         // (WindFractionBasis/FractionallySizedBox/SizedBox carry an explicit
         // main size).
@@ -1382,6 +1396,13 @@ class WDiv extends StatelessWidget {
           styles.mainAxisAlignment ?? MainAxisAlignment.start;
       final CrossAxisAlignment rowCrossAlignment =
           styles.crossAxisAlignment ?? CrossAxisAlignment.start;
+      // Only a row that may hand its single child a share has to give it up
+      // where nothing bounds the width. The child keeps its State across the
+      // two rows, as it does across its wrappers.
+      final bool sharesAlone =
+          children == null &&
+          !isMainAxisScrollable &&
+          (hasFullWidthChild || hasOverflowClip || mayDistribute);
       final bool stacksWhenTight = _stacksWhenTight(styles);
       final bool tight = stacksWhenTight && rowChildren.length == 2;
       if (stacksWhenTight && !tight) {
@@ -1406,6 +1427,15 @@ class WDiv extends StatelessWidget {
                     : null,
                 stacksAtStart: styles.tightStack == WindTightStack.start,
                 children: rowChildren,
+              )
+            : sharesAlone
+            ? WindSingleChildRow(
+                mainAxisAlignment: rowAlignment,
+                crossAxisAlignment: rowCrossAlignment,
+                mainAxisSize: rowMainAxisSize,
+                textBaseline: styles.textBaseline,
+                textDirection: rowTextDirection,
+                child: rowChildren.single,
               )
             : overlap == null
             ? Row(

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_single_child_row.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 const Key _child = ValueKey('child');
@@ -68,18 +69,171 @@ void main() {
     );
   });
 
+  group('a limit on the single child', () {
+    testWidgets('cuts w-full and leaves the child centred', (tester) async {
+      await tester.pumpWidget(
+        _page(
+          const WDiv(
+            className: 'w-full flex justify-center',
+            child: WDiv(key: _child, className: 'w-full max-w-[300px] h-10'),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byKey(_child)),
+        const Rect.fromLTWH(250, 0, 300, 40),
+      );
+    });
+
+    testWidgets('cuts the w-full of a button too', (tester) async {
+      await tester.pumpWidget(
+        _page(
+          WDiv(
+            className: 'w-full flex justify-center',
+            child: WButton(
+              key: _child,
+              className: 'w-full max-w-[300px] h-10',
+              onTap: () {},
+              child: const Text('Save'),
+            ),
+          ),
+        ),
+      );
+
+      final Rect button = tester.getRect(find.byKey(_child));
+      expect((button.left, button.width), (250, 300));
+    });
+  });
+
+  group('where no parent bounds the width', () {
+    /// Lays [child] out in a row, which bounds the width of no child.
+    Future<void> pumpUnbounded(WidgetTester tester, Widget child) =>
+        tester.pumpWidget(
+          _page(Row(mainAxisSize: MainAxisSize.min, children: [child])),
+        );
+
+    for (final String justify in [
+      'justify-between',
+      'justify-around',
+      'justify-evenly',
+    ]) {
+      testWidgets('$justify keeps the width of the child', (tester) async {
+        await pumpUnbounded(
+          tester,
+          WDiv(
+            className: 'flex items-center $justify',
+            child: const WDiv(key: _child, className: 'w-20 h-10'),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byKey(_child)), const Size(80, 40));
+      });
+    }
+
+    testWidgets('a w-full image keeps its own width', (tester) async {
+      await pumpUnbounded(
+        tester,
+        WDiv(
+          className: 'flex',
+          child: WImage(
+            key: _child,
+            image: MemoryImage(_pixel),
+            className: 'w-full h-10',
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a w-full table with a minimum scrolls', (tester) async {
+      await tester.pumpWidget(
+        _page(
+          const UnconstrainedBox(
+            child: SizedBox(
+              width: 300,
+              child: WDiv(
+                className: 'overflow-x-auto',
+                child: WDiv(
+                  className: 'flex',
+                  child: WDiv(
+                    key: _child,
+                    className: 'w-full min-w-[600px] h-10',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(_child)).width, 600);
+    });
+
+    testWidgets('a dry layout gives the size of the real one', (tester) async {
+      await pumpUnbounded(
+        tester,
+        const WDiv(
+          className: 'flex justify-between',
+          child: WDiv(key: _child, className: 'w-20 h-10'),
+        ),
+      );
+      final RenderBox row = tester.renderObject(
+        find.byType(WindSingleChildRow),
+      );
+
+      expect(row.getDryLayout(const BoxConstraints()), const Size(80, 40));
+    });
+  });
+
+  testWidgets('a widget that returns Expanded is left alone', (tester) async {
+    await tester.pumpWidget(
+      _page(
+        WDiv(
+          className: 'w-full flex justify-between',
+          child: Builder(
+            builder: (_) =>
+                const Expanded(child: SizedBox(key: _child, height: 10)),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byKey(_child)).width, 800);
+  });
+
   testWidgets('w-full coming and going keeps the single child mounted', (
     tester,
   ) async {
-    Widget at(String className) =>
-        _page(_box(WDiv(key: _child, className: className)));
+    Widget at(String className) => _page(_box(WDiv(className: className)));
+    final Finder child = find.byType(WDiv).last;
 
     await tester.pumpWidget(at('h-10'));
-    final Element mounted = tester.element(find.byKey(_child));
+    final Element mounted = tester.element(child);
 
-    await tester.pumpWidget(at('h-10 w-full'));
+    for (final String className in ['h-10 w-full', 'h-10']) {
+      await tester.pumpWidget(at(className));
+      expect(tester.element(child), same(mounted));
+    }
+  });
 
-    expect(tester.element(find.byKey(_child)), same(mounted));
+  testWidgets('a clip or a justify coming and going keeps it mounted too', (
+    tester,
+  ) async {
+    Widget at(String className) =>
+        _page(WDiv(className: 'flex $className', child: const _Probe()));
+
+    await tester.pumpWidget(at('justify-start'));
+    final State<StatefulWidget> mounted = tester.state(find.byType(_Probe));
+
+    for (final String className in ['justify-between', 'justify-start']) {
+      await tester.pumpWidget(at(className));
+      expect(tester.state(find.byType(_Probe)), same(mounted));
+    }
   });
 
   testWidgets('a share on the single child comes and goes in place', (

@@ -8,6 +8,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.32.0] - 2027-01-02
+
 ### Changed
 
 - **The single `child:` of a `flex` row lays out as `children: [child]` does.** A bare `w-full` fills the row, where a `WImage` kept its natural width and a `WDiv` threw; a `max-w-*` beside it still cuts it, so `w-full max-w-[300px]` stays centred under `justify-center` (#509), and that row stays as wide as the child, where one with `children:` takes the whole width. The rest of the `children:` rules now apply to it too: `overflow-hidden` and `justify-between` let a long text wrap, `flex-row-reverse` starts at the other end, and a share class that comes or goes keeps the child mounted. Where no parent bounds the width of the row, its child keeps its own width as before. Of the widgets that are not Wind's, a `Text` shrinks there; a widget of your own or a `Container` does not, since it may come down to an `Expanded`. A `basis-*` on the single child takes effect too, where `basis-1/2` left it 0px wide. **When you upgrade:** a row with `justify-between`, `justify-around` or `justify-evenly` and one `child:` now takes the whole width, where it was as wide as the child; drop the class if you want that back. Where the row gives that child a share (`w-full`, `overflow-hidden`, a spreading `justify-*`) its widget is a subclass of `Row`, which `find.byType(Row)` in a test does not match. A `flex-col` keeps its own path for a single `child:`, since the `children:` one would stretch a child that sets no width (`lib/src/widgets/w_div.dart`, `lib/src/widgets/wind_single_child_row.dart`) (#512).

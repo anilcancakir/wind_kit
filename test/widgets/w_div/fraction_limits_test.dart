@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wind_kit/src/widgets/wind_fraction_width.dart';
+import 'package:wind_kit/src/widgets/wind_full_height.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 const Key _box = ValueKey('box');
@@ -158,7 +159,28 @@ void main() {
       );
 
       expect(tester.getSize(find.byKey(_box)).width, width, reason: limit);
+      final RenderBox box = tester.renderObject(
+        find.descendant(
+          of: find.byKey(_box),
+          matching: find.byType(WindFullHeightBox),
+        ),
+      );
+      expect(box.getMinIntrinsicWidth(200), width, reason: limit);
     }
+  });
+
+  testWidgets('a share box with no child has no baseline', (tester) async {
+    await tester.pumpWidget(
+      _page(_loose(const WDiv(className: 'w-1/2 max-w-[100px]'))),
+    );
+
+    final RenderBox box = tester.renderObject(
+      find.byType(WindFractionShareBox),
+    );
+    expect(
+      box.getDryBaseline(box.constraints, TextBaseline.alphabetic),
+      isNull,
+    );
   });
 
   testWidgets('a share that changes with the breakpoint lays out again', (

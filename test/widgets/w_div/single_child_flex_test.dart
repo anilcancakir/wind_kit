@@ -81,6 +81,34 @@ void main() {
 
     expect(tester.element(find.byKey(_child)), same(mounted));
   });
+
+  testWidgets('a share on the single child comes and goes in place', (
+    tester,
+  ) async {
+    Widget at(String share) =>
+        _page(_box(WDiv(className: share, child: const _Probe())));
+
+    await tester.pumpWidget(at('flex-1'));
+    final State<StatefulWidget> mounted = tester.state(find.byType(_Probe));
+
+    await tester.pumpWidget(at('flex-none'));
+    expect(tester.state(find.byType(_Probe)), same(mounted));
+
+    await tester.pumpWidget(at('flex-1'));
+    expect(tester.state(find.byType(_Probe)), same(mounted));
+  });
+}
+
+class _Probe extends StatefulWidget {
+  const _Probe();
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 20, height: 20);
 }
 
 final Uint8List _pixel = base64Decode(

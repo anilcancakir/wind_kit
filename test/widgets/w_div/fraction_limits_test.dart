@@ -136,6 +136,65 @@ void main() {
     });
   });
 
+  testWidgets('a width no parent bounds keeps the minimum beside h-full', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _page(_loose(Row(children: [_div('w-1/2 h-full min-w-[225px]')]))),
+    );
+
+    expect(tester.getSize(find.byKey(_box)).width, 225);
+  });
+
+  testWidgets('h-full asks for a width within the limits of its share', (
+    tester,
+  ) async {
+    for (final (String limit, double width) in const [
+      ('min-w-[225px]', 225),
+      ('max-w-[10px]', 10),
+    ]) {
+      await tester.pumpWidget(
+        _page(_loose(IntrinsicWidth(child: _div('w-1/2 h-full $limit')))),
+      );
+
+      expect(tester.getSize(find.byKey(_box)).width, width, reason: limit);
+    }
+  });
+
+  testWidgets('a share that changes with the breakpoint lays out again', (
+    tester,
+  ) async {
+    Widget at(double screenWidth) => _page(
+      _loose(_div('w-1/2 h-1/2 md:w-3/4 md:h-3/4 max-w-[200px] max-h-[200px]')),
+      screenWidth: screenWidth,
+    );
+
+    await tester.pumpWidget(at(500));
+    expect(tester.getSize(find.byKey(_content)), const Size(150, 100));
+
+    await tester.pumpWidget(at(900));
+    expect(tester.getSize(find.byKey(_content)), const Size(200, 150));
+  });
+
+  testWidgets('the share box reports the baseline of its child', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _page(
+        _loose(_div('w-1/2 max-w-[100px]', child: const WText('Baseline'))),
+      ),
+    );
+
+    final RenderBox box = tester.renderObject(
+      find.byType(WindFractionShareBox),
+    );
+    final RenderBox text = tester.renderObject(find.byType(RichText));
+    expect(
+      box.getDryBaseline(box.constraints, TextBaseline.alphabetic),
+      text.getDryBaseline(text.constraints, TextBaseline.alphabetic),
+    );
+  });
+
   testWidgets('the share box answers a dry layout as it lays out', (
     tester,
   ) async {

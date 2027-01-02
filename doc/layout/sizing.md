@@ -128,7 +128,7 @@ Constrain the size of elements using `min-w`, `max-w`, `min-h`, and `max-h` util
 
 A size and its limits resolve as in CSS, on `WDiv`, `WText`, `WButton` and `WInput`: the maximum cuts the size (`w-96 max-w-10` is 40px wide), and a minimum above the maximum wins (`min-w-96 max-w-10` is 384px wide).
 
-A fraction takes its share of the parent first and the limits cut that share: in a 300px parent `w-3/4 max-w-[150px]` is 150px and `w-1/2 min-w-[225px]` is 225px, on either axis. A minimum does not take an element past what its parent offers. Where the parent states the exact size, a fraction below the full one still takes its share and sits in the middle, while `w-full max-w-*` keeps the parent's width. With no width or height offered at all, `w-1/2 max-w-40` is half of the maximum.
+On a `WDiv`, a fraction takes its share of the parent first and the limits cut that share: in a 300px parent `w-3/4 max-w-[150px]` is 150px and `w-1/2 min-w-[225px]` is 225px, on either axis. A minimum does not take an element past what its parent offers. Where the parent states the exact size, a fraction below the full one still takes its share and sits in the middle, while `w-full max-w-*` keeps the parent's width. With no width or height offered at all, `w-1/2 max-w-40` is half of the maximum.
 
 ### Percentage Limits
 

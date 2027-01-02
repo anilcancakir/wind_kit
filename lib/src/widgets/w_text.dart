@@ -627,6 +627,7 @@ class WText extends StatelessWidget {
       context,
       className: className,
       styles: styles,
+      base: style,
     );
     Widget box(WindStyle at, WindLogger? boxLogger) => _wrapBox(
       content,

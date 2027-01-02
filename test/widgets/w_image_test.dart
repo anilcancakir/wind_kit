@@ -1582,5 +1582,45 @@ void main() {
 
       expect(tester.state(find.byType(Image)), same(before));
     });
+
+    for (final String className in const [
+      'md:w-full',
+      'md:h-1/2',
+      'w-32 md:w-full',
+      'w-full md:w-32',
+      'dark:w-1/2',
+      'h-10 dark:size-full',
+    ]) {
+      testWidgets('$className coming and going keeps the image mounted', (
+        tester,
+      ) async {
+        final _TestImage provider = _TestImage(cached: await _pixels(tester));
+        Widget image({required bool on}) => MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(size: Size(on ? 900 : 500, 600)),
+            child: WindTheme(
+              data: WindThemeData(
+                syncWithSystem: false,
+                brightness: on ? Brightness.dark : Brightness.light,
+              ),
+              child: Scaffold(
+                body: WImage(image: provider, className: className),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(image(on: false));
+        final State before = tester.state(find.byType(Image));
+
+        await tester.pumpWidget(image(on: true));
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byType(Image)), same(before));
+
+        await tester.pumpWidget(image(on: false));
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byType(Image)), same(before));
+      });
+    }
   });
 }

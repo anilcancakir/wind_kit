@@ -496,6 +496,61 @@ void main() {
       expect(_sizeOf(tester).width, 100);
     });
   });
+
+  group('a percentage limit from style:', () {
+    const WindStyle half = WindStyle(maxWidthFraction: .5);
+
+    testWidgets('a pixel class taking it over keeps the child mounted', (
+      tester,
+    ) async {
+      Widget at(Set<String> states) => _page(
+        _column(
+          WDiv(
+            key: _box,
+            style: half,
+            className: 'selected:max-w-[100px]',
+            states: states,
+            child: const _Probe(key: _content),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(at(const {}));
+      final State<StatefulWidget> mounted = tester.state(find.byKey(_content));
+      expect(_sizeOf(tester).width, 150);
+
+      await tester.pumpWidget(at(const {'selected'}));
+      expect(tester.state(find.byKey(_content)), same(mounted));
+      expect(_sizeOf(tester).width, 100);
+
+      await tester.pumpWidget(at(const {}));
+      expect(tester.state(find.byKey(_content)), same(mounted));
+    });
+
+    testWidgets('a pixel class taking it over keeps a WText mounted', (
+      tester,
+    ) async {
+      Widget at(Set<String> states) => _page(
+        _column(
+          WText(
+            _long,
+            key: _box,
+            style: half,
+            className: 'selected:max-w-[100px]',
+            states: states,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(at(const {}));
+      final Element mounted = tester.element(find.byType(RichText).last);
+
+      await tester.pumpWidget(at(const {'selected'}));
+
+      expect(tester.element(find.byType(RichText).last), same(mounted));
+      expect(_sizeOf(tester).width, 100);
+    });
+  });
 }
 
 Widget _blank(BuildContext context, Object error, StackTrace? stackTrace) =>

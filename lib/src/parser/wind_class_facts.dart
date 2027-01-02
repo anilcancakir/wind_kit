@@ -67,6 +67,10 @@ class WindClassFacts {
   /// `w-[50%]`) is present, under any prefix.
   bool get hasWidthFraction => _tokens.hasWidthFraction;
 
+  /// Whether a share of the parent on either axis (`w-full`, `h-1/2`,
+  /// `size-[50%]`) is present, under any prefix.
+  bool get hasFraction => _tokens.hasFraction;
+
   /// Whether a width that is no such share (`w-32`, `size-4`, `w-screen`) is
   /// present, under any prefix.
   bool get hasFixedWidth => _tokens.hasFixedWidth;
@@ -279,6 +283,7 @@ class _TokenFacts {
           token.startsWith('max-w-')) {
         setsCrossWidth = true;
       }
+      if (_sizeFraction.hasMatch(token)) hasFraction = true;
       if (_widthFraction.hasMatch(token)) {
         hasWidthFraction = true;
         if (!bare) {
@@ -340,6 +345,10 @@ class _TokenFacts {
     r'^(?:w|size)-(?:full|[0-9.]+/[0-9.]+|\[[0-9.]+%\])$',
   );
 
+  static final RegExp _sizeFraction = RegExp(
+    r'^(?:w|h|size)-(?:full|[0-9.]+/[0-9.]+|\[[0-9.]+%\])$',
+  );
+
   static const Map<String, TextAlign> _textAligns = {
     'text-left': TextAlign.left,
     'text-start': TextAlign.start,
@@ -365,6 +374,7 @@ class _TokenFacts {
   bool hasBareAbsolute = false;
   bool setsCrossWidth = false;
   bool hasWidthFraction = false;
+  bool hasFraction = false;
   bool hasFixedWidth = false;
   final List<Set<String>> stateWidthFractions = [];
   TextAlign? textAlign;

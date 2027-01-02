@@ -37,13 +37,17 @@ bool wNeedsPercentPadding(
               .hasPercentPadding);
 }
 
-/// [wNeedsPercentPadding] for a percentage `min-*` or `max-*`.
+/// [wNeedsPercentPadding] for a percentage `min-*` or `max-*`. [base] is the
+/// widget's `style:`, whose percentage a class can take over in one state and
+/// give back in the next.
 bool wNeedsPercentLimits(
   BuildContext context, {
   required String? className,
   required WindStyle styles,
+  required WindStyle? base,
 }) {
   return styles.hasPercentLimit ||
+      (base?.hasPercentLimit ?? false) ||
       (className != null &&
           WindClassFacts.of(wExpandThemeAliases(context, className)!)
               .hasPercentLimit);

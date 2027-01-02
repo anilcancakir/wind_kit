@@ -2933,6 +2933,7 @@ class WDiv extends StatelessWidget {
       context,
       className: className,
       styles: styles,
+      base: style,
     );
     if (percentPadding || percentLimits) {
       widgetToBuild = wPercentLayout(

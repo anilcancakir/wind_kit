@@ -251,4 +251,36 @@ void main() {
     expect(of('w-full h-full').readsScreenSize, isFalse);
     expect(of('md:absolute').isAbsolute, isTrue);
   });
+
+  test('a size share is a fraction under any prefix', () {
+    for (final String token in [
+      'w-full',
+      'w-1/2',
+      'w-[50%]',
+      'h-full',
+      'h-1/3',
+      'size-full',
+    ]) {
+      expect(of('p-4 $token').hasFraction, isTrue, reason: token);
+      for (final String prefix in ['md', 'dark', 'ios']) {
+        expect(of('$prefix:$token').hasFraction, isTrue, reason: prefix);
+      }
+    }
+    for (final String token in [
+      'w-32',
+      'h-screen',
+      'min-w-full',
+      'max-w-[50%]',
+      'basis-1/2',
+    ]) {
+      expect(of('md:$token').hasFraction, isFalse, reason: token);
+    }
+  });
+
+  test('a limit is mentioned under any prefix', () {
+    for (final String token in ['min-w-10', 'md:max-w-sm', 'dark:max-h-10']) {
+      expect(of(token).mentionsLimit, isTrue, reason: token);
+    }
+    expect(of('w-1/2 max-lines-2').mentionsLimit, isFalse);
+  });
 }

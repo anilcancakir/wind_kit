@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../parser/class_tokens.dart';
+import '../parser/wind_class_facts.dart';
 import '../parser/wind_parser.dart';
 import '../parser/wind_state_shape.dart';
 import '../parser/wind_style.dart';
@@ -215,8 +216,17 @@ class WImage extends StatelessWidget {
       );
     }
 
-    // Apply sizing (outermost wrapper to provide constraints)
-    if (styles.width != null || styles.height != null) {
+    // A share the className names under any prefix can come or go with a
+    // breakpoint, the brightness or the platform, so its wrappers are held.
+    final String? expanded = wExpandThemeAliases(context, className);
+    final bool namesFraction =
+        expanded != null && WindClassFacts.of(expanded).hasFraction;
+
+    // Apply sizing (outermost wrapper to provide constraints). Held beside a
+    // prefixed share too, which a fixed size gives way to or takes over from.
+    if (styles.width != null ||
+        styles.height != null ||
+        (namesFraction && expanded.contains(':'))) {
       WindPerfCounters.recordWrapperEmission('SizedBox');
       imageWidget = SizedBox(
         width: styles.width,
@@ -226,11 +236,12 @@ class WImage extends StatelessWidget {
     }
 
     // A fraction is resolved outside the fixed size, which holds the other
-    // axis. Held in every state when one of them names a fraction, or the
-    // toggle would mount the image again.
+    // axis. Held whenever the className or a state of it names a fraction, or
+    // the toggle would mount the image again.
     final bool takesFraction =
         styles.widthFactor != null ||
         styles.heightFactor != null ||
+        namesFraction ||
         (parsed.shape?.fraction ?? false);
     if (takesFraction) {
       WindPerfCounters.recordWrapperEmission('WindFractionWidthBox');

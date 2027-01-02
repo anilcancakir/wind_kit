@@ -8,6 +8,15 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- **The single `child:` of a `flex` row lays out as `children: [child]` does.** A bare `w-full` fills the row, where a `WImage` kept its natural width and a `WDiv` threw; a `max-w-*` beside it still cuts it, so `w-full max-w-[300px]` stays centred under `justify-center` (#509), and that row stays as wide as the child, where one with `children:` takes the whole width. The rest of the `children:` rules now apply to it too: `overflow-hidden` and `justify-between` let a long text wrap, `flex-row-reverse` starts at the other end, and a share class that comes or goes keeps the child mounted. Where no parent bounds the width of the row, its child keeps its own width as before. Of the widgets that are not Wind's, a `Text` shrinks there; a widget of your own or a `Container` does not, since it may come down to an `Expanded`. A `basis-*` on the single child takes effect too, where `basis-1/2` left it 0px wide. **When you upgrade:** a row with `justify-between`, `justify-around` or `justify-evenly` and one `child:` now takes the whole width, where it was as wide as the child; drop the class if you want that back. Where the row gives that child a share (`w-full`, `overflow-hidden`, a spreading `justify-*`) its widget is a subclass of `Row`, which `find.byType(Row)` in a test does not match. A `flex-col` keeps its own path for a single `child:`, since the `children:` one would stretch a child that sets no width (`lib/src/widgets/w_div.dart`, `lib/src/widgets/wind_single_child_row.dart`) (#512).
+
+### Fixed
+
+- **A fraction and a limit on one axis of a `WDiv` resolve as in CSS.** In a 300px parent `w-3/4 max-w-[150px]` was 112.5px and `w-1/2 min-w-[225px]` was 150px, since the maximum cut what the fraction was taken of and the minimum never reached it; they are 150px and 225px now, on the height too (#508). `WindFractionWidthBox` of `WText` and `WImage` was not reused: it cannot go under the size a tight parent states, which `w-1/2` on a `WDiv` does and keeps doing. Beside a limit the padding counts inside the share, also while a prefix keeps that limit off: `w-1/2 p-4 lg:max-w-[100px]` is 150px wide below `lg`, where it was 166px (`lib/src/widgets/w_div.dart`, `lib/src/widgets/wind_fraction_width.dart`, `lib/src/widgets/wind_full_height.dart`, `lib/src/parser/wind_state_shape.dart`, `lib/src/parser/wind_class_facts.dart`) (#512).
+- **A fractional size class behind a breakpoint, `dark:` or a platform prefix, and a percentage limit from `style:`, no longer mount the content again.** `WImage(className: 'md:w-full')` built its fraction box only from `md` up, and `WindStyle(maxWidthFraction: .5)` under `selected:max-w-[100px]` dropped its `LayoutBuilder` while selected; both wrappers now stay (#510). `WText` takes the second fix too (`lib/src/widgets/w_image.dart`, `lib/src/widgets/w_text.dart`, `lib/src/widgets/wind_percent_padding.dart`, `lib/src/parser/wind_class_facts.dart`) (#512).
+
 ## [1.31.0] - 2027-01-02
 
 ### Added

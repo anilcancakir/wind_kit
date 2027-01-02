@@ -38,6 +38,7 @@ import 'wind_animation_wrapper.dart';
 import 'wind_backdrop_filter.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_flex_child.dart';
+import 'wind_fraction_width.dart';
 import 'wind_full_height.dart';
 import 'wind_grayscale.dart';
 import 'wind_kept_children.dart';
@@ -46,6 +47,7 @@ import 'wind_overlap_flex.dart';
 import 'wind_paint_order.dart';
 import 'wind_percent_padding.dart';
 import 'wind_self_placement.dart';
+import 'wind_single_child_row.dart';
 import 'wind_tight_row.dart';
 
 /// A child of a flex before it is built: [slot] is what a flex of wrappers alone
@@ -717,10 +719,13 @@ class WDiv extends StatelessWidget {
 
       // If flex display is specified, wrap single child in Row/Column for alignment
       if (styles.displayType == WindDisplayType.flex) {
-        if (_stacksWhenTight(styles)) wWarnTightRowChildren(className ?? '', 1);
-
         final direction = styles.flexDirection ?? Axis.horizontal;
         final isColumn = direction == Axis.vertical;
+
+        // A row lays its single child out as `children: [child]`, so a bare
+        // `w-full` fills it. A column keeps its own path: the `children:` one
+        // would stretch a child that sets no width.
+        if (!isColumn) return _buildFlexStructure(styles, logger, context);
 
         // Determine mainAxisSize based on sizing
         // Column with h-full or min-h-full needs .max for centering
@@ -731,55 +736,31 @@ class WDiv extends StatelessWidget {
         MainAxisSize effectiveMainAxisSize;
         if (styles.mainAxisSize != null) {
           effectiveMainAxisSize = styles.mainAxisSize!;
-        } else if (isColumn &&
-            (styles.heightFactor != null ||
-                styles.height != null ||
-                hasMinHeight)) {
+        } else if (styles.heightFactor != null ||
+            styles.height != null ||
+            hasMinHeight) {
           effectiveMainAxisSize = MainAxisSize.max;
         } else {
           effectiveMainAxisSize = MainAxisSize.min;
         }
 
-        logger?.setCoreWidget(
-          "${isColumn ? 'Column' : 'Row'}(child: single item)",
-        );
+        logger?.setCoreWidget("Column(child: single item)");
 
-        final bool singleIsMainAxisScrollable = _isMainAxisScrollable(
-          styles,
-          isColumn: isColumn,
+        return _flexOverflowScope(
+          context: context,
+          skipExpanded: _isMainAxisScrollable(styles, isColumn: true),
+          child: _column(
+            context: context,
+            ordered: [child!],
+            mainAxisAlignment:
+                styles.mainAxisAlignment ?? MainAxisAlignment.start,
+            crossAxisAlignment:
+                styles.crossAxisAlignment ?? CrossAxisAlignment.start,
+            mainAxisSize: effectiveMainAxisSize,
+            textBaseline: styles.textBaseline,
+            children: [child!],
+          ),
         );
-
-        if (isColumn) {
-          return _flexOverflowScope(
-            context: context,
-            skipExpanded: singleIsMainAxisScrollable,
-            child: _column(
-              context: context,
-              ordered: [child!],
-              mainAxisAlignment:
-                  styles.mainAxisAlignment ?? MainAxisAlignment.start,
-              crossAxisAlignment:
-                  styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-              mainAxisSize: effectiveMainAxisSize,
-              textBaseline: styles.textBaseline,
-              children: [child!],
-            ),
-          );
-        } else {
-          return _flexOverflowScope(
-            context: context,
-            skipExpanded: singleIsMainAxisScrollable,
-            child: Row(
-              mainAxisAlignment:
-                  styles.mainAxisAlignment ?? MainAxisAlignment.start,
-              crossAxisAlignment:
-                  styles.crossAxisAlignment ?? CrossAxisAlignment.start,
-              mainAxisSize: effectiveMainAxisSize,
-              textBaseline: styles.textBaseline,
-              children: [child!],
-            ),
-          );
-        }
       }
 
       // Pass-through for non-flex single child
@@ -904,6 +885,7 @@ class WDiv extends StatelessWidget {
   ) {
     final direction = styles.flexDirection ?? Axis.horizontal;
     final isColumn = direction == Axis.vertical;
+    final List<Widget> flexChildren = children ?? [child!];
 
     // Check if overflow-hidden is set (requires children to shrink)
     final hasOverflowClip = styles.clipBehavior == Clip.hardEdge;
@@ -922,7 +904,7 @@ class WDiv extends StatelessWidget {
     // resolved order (children without `order-*` default to 0). `flex-*-reverse`
     // is applied via Row.textDirection / Column.verticalDirection below so the
     // main-axis semantics (justify-start etc.) mirror correctly, matching CSS.
-    final orderedChildren = _applyChildOrder(children!, context: context);
+    final orderedChildren = _applyChildOrder(flexChildren, context: context);
 
     // `gap-*` goes to the render layer through `Flex.spacing` wherever the two
     // forms lay out identically, and falls back to injected `SizedBox`
@@ -982,7 +964,9 @@ class WDiv extends StatelessWidget {
     }
 
     logger?.setCoreWidget(
-      "${isColumn ? 'Column' : 'Row'}(children: [${children!.length} items])",
+      children == null
+          ? "Row(child: single item)"
+          : "${isColumn ? 'Column' : 'Row'}(children: [${flexChildren.length} items])",
     );
 
     // Every wrapper below goes around a child that keeps its element, whatever
@@ -1233,6 +1217,7 @@ class WDiv extends StatelessWidget {
       // turn `w-full` into an infinite width and hit the same assertion.
       final bool canExpandFullWidth = !isMainAxisScrollable;
       bool hasFullWidthChild = false;
+      bool isLimitedAlone = false;
       _Placed rowChild(int index, Widget child) {
         final String? childClassName = _extractChildClassName(child);
         late final WindFlexStatus? status = wFlexStatus(context, child);
@@ -1291,6 +1276,18 @@ class WDiv extends StatelessWidget {
         }
         if (fillsWidth && !_flexesItself(child, childClassName, context)) {
           hasFullWidthChild = true;
+          // A limit cuts the width of the single child, which a tight share
+          // would put back. The child fills the loose one up to it.
+          if (children == null &&
+              (_factsOf(childClassName, context)!.mentionsLimit ||
+                  _styleLimits(_extractChildStyle(child)))) {
+            isLimitedAlone = true;
+
+            return place(
+              Flexible,
+              () => Flexible(key: _wrapperKey(child), child: wrapped()),
+            );
+          }
           return place(
             // A button that names a flex class is told apart by the tight
             // `Flexible` it takes beside its own class.
@@ -1318,6 +1315,14 @@ class WDiv extends StatelessWidget {
             ? mayDistribute
             : holdsFlexible && !_cannotBeAsked(child, context);
         if (!needsFlexible && !holds) return asItIs();
+        // Alone, a child that may flex itself has no sibling to make room for.
+        // A `Text` never does, and its one line would run out of the row.
+        if (children == null &&
+            !isInput &&
+            child is! Text &&
+            _cannotBeAsked(child, context)) {
+          return asItIs();
+        }
         // Don't wrap gaps, already-flex widgets, or basis-sized children
         // (WindFractionBasis/FractionallySizedBox/SizedBox carry an explicit
         // main size).
@@ -1381,9 +1386,10 @@ class WDiv extends StatelessWidget {
 
       // An Expanded child needs the Row to claim its bounded main extent;
       // default the row to MainAxisSize.max so the flex share is the available
-      // width (the caller can still force min via axis-min).
+      // width (the caller can still force min via axis-min). A limited single
+      // child leaves the row as wide as itself, for a parent to place.
       final MainAxisSize rowMainAxisSize =
-          (hasFullWidthChild && styles.mainAxisSize == null)
+          (hasFullWidthChild && !isLimitedAlone && styles.mainAxisSize == null)
           ? MainAxisSize.max
           : effectiveMainAxisSize;
 
@@ -1399,11 +1405,18 @@ class WDiv extends StatelessWidget {
           styles.mainAxisAlignment ?? MainAxisAlignment.start;
       final CrossAxisAlignment rowCrossAlignment =
           styles.crossAxisAlignment ?? CrossAxisAlignment.start;
+      // Only a row that may hand its single child a share has to give it up
+      // where nothing bounds the width. The child keeps its State across the
+      // two rows, as it does across its wrappers.
+      final bool sharesAlone =
+          children == null &&
+          !isMainAxisScrollable &&
+          (hasFullWidthChild || hasOverflowClip || mayDistribute);
       final bool stacksWhenTight = _stacksWhenTight(styles);
       final bool tight = stacksWhenTight && rowChildren.length == 2;
       if (stacksWhenTight && !tight) {
         // `children`, since the gap boxes are not the caller's.
-        wWarnTightRowChildren(className ?? '', children!.length);
+        wWarnTightRowChildren(className ?? '', children?.length ?? 1);
       }
 
       return _flexOverflowScope(
@@ -1423,6 +1436,15 @@ class WDiv extends StatelessWidget {
                     : null,
                 stacksAtStart: styles.tightStack == WindTightStack.start,
                 children: rowChildren,
+              )
+            : sharesAlone
+            ? WindSingleChildRow(
+                mainAxisAlignment: rowAlignment,
+                crossAxisAlignment: rowCrossAlignment,
+                mainAxisSize: rowMainAxisSize,
+                textBaseline: styles.textBaseline,
+                textDirection: rowTextDirection,
+                child: rowChildren.single,
               )
             : overlap == null
             ? Row(
@@ -2049,6 +2071,12 @@ class WDiv extends StatelessWidget {
           false,
     );
   }
+
+  /// Whether a `style` carries a limit, as `mentionsLimit` says of a className.
+  static bool _styleLimits(WindStyle? style) =>
+      style?.constraints != null ||
+      style?.minWidthFraction != null ||
+      style?.maxWidthFraction != null;
 
   /// Whether a `style` sets the width or the position that
   /// [_leavesTheWidthToItsParent] reads from a className.
@@ -2950,6 +2978,7 @@ class WDiv extends StatelessWidget {
       context,
       className: className,
       styles: styles,
+      base: style,
     );
     if (percentPadding || percentLimits) {
       widgetToBuild = wPercentLayout(
@@ -3058,9 +3087,38 @@ class WDiv extends StatelessWidget {
       limits.minHeight,
       limits.maxHeight,
     );
-    final BoxConstraints? constraints = width != null || height != null
+    BoxConstraints? constraints = width != null || height != null
         ? limits.tighten(width: width, height: height)
         : styles.constraints;
+
+    // A partial fraction and a limit resolve as in CSS, the share first, which
+    // only the box that takes the share can do: the limits of that axis go to
+    // it and to nothing inside. Decided by the text, so a prefixed limit that
+    // comes or goes keeps the tree.
+    final bool sharesWidth =
+        styles.widthFactor != null && styles.widthFactor != 1.0;
+    final bool sharesHeight =
+        styles.heightFactor != null && styles.heightFactor != 1.0;
+    final bool limitedShare =
+        (sharesWidth || sharesHeight) &&
+        (holdLimits ||
+            styles.constraints != null ||
+            (_factsOf(className, context)?.mentionsLimit ?? false));
+    if (limitedShare && constraints != null) {
+      if (sharesWidth) {
+        constraints = constraints.copyWith(
+          minWidth: 0,
+          maxWidth: double.infinity,
+        );
+      }
+      if (sharesHeight) {
+        constraints = constraints.copyWith(
+          minHeight: 0,
+          maxHeight: double.infinity,
+        );
+      }
+      if (constraints == const BoxConstraints()) constraints = null;
+    }
 
     // For overflow, we DON'T want to constrain children
     // Instead, we'll apply constraints to an outer SizedBox
@@ -3578,6 +3636,7 @@ class WDiv extends StatelessWidget {
     //   - w-full: SizedBox(width: infinity), no LayoutBuilder needed
     //   - w-full + max-w-*: ConstrainedBox + SizedBox, no LayoutBuilder needed
     //   - w-1/2, w-1/3 etc: FractionallySizedBox, no LayoutBuilder needed
+    //   - w-1/2 + min-* / max-*: WindFractionShareBox, a render object
     //   - h-full: WindFullHeightBox, a render object, on both axes
     // A state that fills (`w-full selected:w-32`) holds the `SizedBox` of
     // `w-full`, without a width, while no fraction is active, so the state
@@ -3590,11 +3649,13 @@ class WDiv extends StatelessWidget {
       // no Container took goes inside with it, as a Container would hold it.
       // A full or an absent fraction takes the same order, so a prefix that
       // changes the fraction does not remount the child.
+      // A share under a limit holds its padding inside too, as the box that
+      // the limit would give it does, whether or not the limit is on now.
+      if (padsOutside && (hasBackdrop || limitedShare)) {
+        widgetToBuild = withPadding(widgetToBuild);
+        padsOutside = false;
+      }
       if (hasBackdrop) {
-        if (padsOutside) {
-          widgetToBuild = withPadding(widgetToBuild);
-          padsOutside = false;
-        }
         widgetToBuild = withBackdrop(widgetToBuild);
         backdropApplied = true;
       }
@@ -3614,6 +3675,28 @@ class WDiv extends StatelessWidget {
       // child's className directly).
       final WindMinWidthScrollScope? scrollScope =
           WindMinWidthScrollScope.maybeOf(context);
+
+      // The box of a partial fraction, on one axis or both.
+      Widget share(String label, {double? widthFactor, double? heightFactor}) {
+        if (!limitedShare) {
+          logger?.wrapWith("FractionallySizedBox", label);
+          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
+          return FractionallySizedBox(
+            widthFactor: widthFactor,
+            heightFactor: heightFactor,
+            child: innerChild,
+          );
+        }
+
+        logger?.wrapWith("WindFractionShareBox", "$label, then its limits");
+        WindPerfCounters.recordWrapperEmission('WindFractionShareBox');
+        return WindFractionShareBox(
+          widthFactor: widthFactor,
+          heightFactor: heightFactor,
+          limits: styles.constraints ?? const BoxConstraints(),
+          child: innerChild,
+        );
+      }
 
       // Fast path: width-only sizing (no heightFactor), avoids LayoutBuilder
       // Covers: w-full, w-full max-w-*, w-1/2, w-1/3, etc.
@@ -3639,17 +3722,12 @@ class WDiv extends StatelessWidget {
             child: innerChild,
           );
         } else {
-          // w-1/2, w-1/3, etc: use FractionallySizedBox (render-layer, no LayoutBuilder)
-          logger?.wrapWith("FractionallySizedBox", "w-fraction");
-          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
-          widgetToBuild = FractionallySizedBox(
-            widthFactor: styles.widthFactor,
-            child: innerChild,
-          );
+          widgetToBuild = share("w-fraction", widthFactor: styles.widthFactor);
         }
 
-        // Apply max constraints via ConstrainedBox if present
-        if (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits) {
+        // The share box applies the maximum itself.
+        if (!sharesWidth &&
+            (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits)) {
           logger?.wrapWith("ConstrainedBox", "max constraints");
           WindPerfCounters.recordWrapperEmission('ConstrainedBox');
           widgetToBuild = ConstrainedBox(
@@ -3691,22 +3769,11 @@ class WDiv extends StatelessWidget {
             child: innerChild,
           );
         } else {
-          // h-1/2, h-1/3, etc: FractionallySizedBox (no LayoutBuilder)
-          logger?.wrapWith("FractionallySizedBox", "h-fraction");
-          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
-          widgetToBuild = FractionallySizedBox(
+          // h-1/2, h-1/3, etc: a share of the height (no LayoutBuilder)
+          widgetToBuild = share(
+            "h-fraction",
             heightFactor: styles.heightFactor,
-            child: innerChild,
           );
-          if (hasMaxHeightConstraint || holdLimits) {
-            WindPerfCounters.recordWrapperEmission('ConstrainedBox');
-            widgetToBuild = ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: styles.constraints?.maxHeight ?? double.infinity,
-              ),
-              child: widgetToBuild,
-            );
-          }
         }
       } else {
         // Both width and height factors (e.g., w-full h-full, w-1/2 h-1/2)
@@ -3724,6 +3791,7 @@ class WDiv extends StatelessWidget {
           widgetToBuild = WindFullHeightBox(
             fallbackHeight: fallbackHeight,
             widthFactor: styles.widthFactor,
+            minWidth: sharesWidth ? styles.constraints?.minWidth : null,
             maxWidth: hasMaxWidthConstraint
                 ? styles.constraints!.maxWidth
                 : null,
@@ -3753,28 +3821,12 @@ class WDiv extends StatelessWidget {
             );
           }
         } else {
-          // Both fractional, neither h-full: FractionallySizedBox handles it
-          logger?.wrapWith("FractionallySizedBox", "w+h fraction");
-          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
-          widgetToBuild = FractionallySizedBox(
+          // Both fractional, neither h-full
+          widgetToBuild = share(
+            "w+h fraction",
             widthFactor: styles.widthFactor,
             heightFactor: styles.heightFactor,
-            child: innerChild,
           );
-          if (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits) {
-            WindPerfCounters.recordWrapperEmission('ConstrainedBox');
-            widgetToBuild = ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: hasMaxWidthConstraint
-                    ? styles.constraints!.maxWidth
-                    : double.infinity,
-                maxHeight: hasMaxHeightConstraint
-                    ? styles.constraints!.maxHeight
-                    : double.infinity,
-              ),
-              child: widgetToBuild,
-            );
-          }
         }
       }
     }

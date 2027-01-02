@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -37,6 +38,10 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
   /// suite contradicts.
   final double? widthFactor;
 
+  /// `min-w-*` under a partial [widthFactor], which it raises, whether or not
+  /// the parent bounds the width; else null.
+  final double? minWidth;
+
   /// `max-w-*`, or null when the class is absent.
   final double? maxWidth;
 
@@ -56,6 +61,7 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
     super.key,
     required this.fallbackHeight,
     this.widthFactor,
+    this.minWidth,
     this.maxWidth,
     this.maxHeight,
     this.insideVerticalScroll = false,
@@ -66,6 +72,7 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderFullHeight(
     fallbackHeight,
     widthFactor,
+    minWidth,
     maxWidth,
     maxHeight,
     insideVerticalScroll,
@@ -79,6 +86,7 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
     (renderObject as _RenderFullHeight)
       ..fallbackHeight = fallbackHeight
       ..widthFactor = widthFactor
+      ..minWidth = minWidth
       ..maxWidth = maxWidth
       ..maxHeight = maxHeight
       ..insideVerticalScroll = insideVerticalScroll;
@@ -89,6 +97,7 @@ class _RenderFullHeight extends RenderProxyBox {
   _RenderFullHeight(
     this._fallbackHeight,
     this._widthFactor,
+    this._minWidth,
     this._maxWidth,
     this._maxHeight,
     this._insideVerticalScroll,
@@ -112,6 +121,13 @@ class _RenderFullHeight extends RenderProxyBox {
   set widthFactor(double? value) {
     if (value == _widthFactor) return;
     _widthFactor = value;
+    markNeedsLayout();
+  }
+
+  double? _minWidth;
+  set minWidth(double? value) {
+    if (value == _minWidth) return;
+    _minWidth = value;
     markNeedsLayout();
   }
 
@@ -172,9 +188,16 @@ class _RenderFullHeight extends RenderProxyBox {
     double maxWidth = constraints.maxWidth;
 
     if (_widthFactor != null && constraints.hasBoundedWidth) {
-      final double target = constraints.maxWidth * _widthFactor!;
+      // `min-*` raises the share as far as the parent allows.
+      final double target = math.max(
+        constraints.maxWidth * _widthFactor!,
+        math.min(_minWidth ?? 0, constraints.maxWidth),
+      );
       minWidth = target;
       maxWidth = target;
+    } else {
+      // No share to take, and the minimum still holds.
+      minWidth = math.max(minWidth, _minWidth ?? 0);
     }
 
     if (_maxWidth != null && maxWidth > _maxWidth!) {
@@ -249,7 +272,24 @@ class _RenderFullHeight extends RenderProxyBox {
     size = constraints.constrain(Size(target.size.width, height));
   }
 
-  // Intrinsics are deliberately left to `RenderProxyBox`, which forwards them
+  /// [width], the child's own, within the limits of a partial share, which the
+  /// child no longer carries.
+  double _withinShareLimits(double width) {
+    final double? factor = _widthFactor;
+    if (factor == null || factor == 1.0) return width;
+
+    return clampDouble(width, _minWidth ?? 0, _maxWidth ?? double.infinity);
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _withinShareLimits(super.computeMinIntrinsicWidth(height));
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _withinShareLimits(super.computeMaxIntrinsicWidth(height));
+
+  // The heights are deliberately left to `RenderProxyBox`, which forwards them
   // to the child.
   //
   // That is the honest answer for a box whose job is to take what it is given:

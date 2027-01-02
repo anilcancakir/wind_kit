@@ -72,7 +72,7 @@ void main() {
     'backdrop-blur-md': ['BackdropFilter'],
     'w-full': ['w-full (no LayoutBuilder)'],
     'w-1/2': ['w-fraction'],
-    'w-1/2 max-w-[100px]': ['max constraints'],
+    'w-1/2 max-w-[100px]': ['WindFractionShareBox', 'then its limits'],
     'h-full': ['WindFullHeightBox', 'h-full'],
     'h-1/2': ['h-fraction'],
     'w-full h-full': ['w+h-full'],

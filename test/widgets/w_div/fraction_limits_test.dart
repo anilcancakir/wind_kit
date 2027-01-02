@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/src/widgets/wind_fraction_width.dart';
 import 'package:wind_kit/wind_kit.dart';
 
 const Key _box = ValueKey('box');
@@ -133,6 +134,33 @@ void main() {
 
       expect(tester.getSize(find.byKey(_box)).width, 300);
     });
+  });
+
+  testWidgets('the share box answers a dry layout as it lays out', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _page(_loose(_div('w-1/2 h-1/2 max-w-[100px] min-h-[150px]'))),
+    );
+
+    final RenderBox box = tester.renderObject(
+      find.byType(WindFractionShareBox),
+    );
+    expect(box.getDryLayout(box.constraints), box.size);
+    expect(box.size, const Size(100, 150));
+    expect(
+      box.getDryLayout(const BoxConstraints(maxWidth: 120, maxHeight: 400)),
+      const Size(60, 200),
+    );
+    // Twice the 20px content on an axis, then the limits of that axis.
+    expect(box.getMinIntrinsicWidth(double.infinity), 40);
+    expect(box.getMaxIntrinsicWidth(double.infinity), 40);
+    expect(box.getMinIntrinsicHeight(double.infinity), 150);
+    expect(box.getMaxIntrinsicHeight(double.infinity), 150);
+    expect(
+      box.getDryBaseline(box.constraints, TextBaseline.alphabetic),
+      isNull,
+    );
   });
 
   testWidgets('w-full max-w-[150px] mx-auto is centred', (tester) async {

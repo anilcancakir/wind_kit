@@ -368,7 +368,7 @@ Control how individual children resize to fill available space.
 | `basis-1/2` / `basis-1/3` / `basis-1/4` / `basis-full` | Fractional flex-basis: initial main-axis size (width in a row, height in a column). Approximates CSS `flex-basis`; ignores grow/shrink interplay. |
 | `basis-[Npx]` | Fixed flex-basis: a fixed main-axis size in logical pixels (e.g., `basis-[120px]`). |
 
-> **`w-full` on a Row child is treated as `flex-1`.** A `flex flex-row` hands non-flex children an unbounded main-axis width, so a bare `w-full` child would otherwise assert `RenderBox was not laid out`. Wind now wraps such a child in `Expanded`, so `w-full` fills the row exactly like `flex-1`. Prefer `flex-1` for clarity; reach for `w-full` only when sharing a className across row and non-row contexts. A prefixed `md:w-full` is not auto-expanded (use `md:flex-1`).
+> **`w-full` on a Row child is treated as `flex-1`.** A `flex flex-row` hands non-flex children an unbounded main-axis width, so a bare `w-full` child would otherwise assert `RenderBox was not laid out`. Wind now wraps such a child in `Expanded`, so `w-full` fills the row exactly like `flex-1`, whether it is listed under `children:` or given as the single `child:`. Prefer `flex-1` for clarity; reach for `w-full` only when sharing a className across row and non-row contexts. A prefixed `md:w-full` is not auto-expanded (use `md:flex-1`).
 
 > A later fixed width wins over the fill: `w-full md:w-32` takes the free space on a phone and is 128px from `md`.
 
@@ -417,7 +417,7 @@ One `WDiv` can take a flex class and a state class (`flex-1 hover:bg-blue-50`): 
 
 The flex class itself cannot depend on the pointer or the keyboard there. `hover:flex-1`, `focus:flex-1` and `active:flex-1` are ignored on these widgets, because the share would come and go with the state. A breakpoint (`md:flex-1`), `disabled:` and the widget's own `states` (`selected:flex-1`) do apply.
 
-On a direct child of a `flex` `WDiv`, adding or removing the share keeps the content: a text field inside a `flex-1 md:flex-none` box keeps what was typed into it, and so does one beside it. A box under a native `Row` or `Column`, inside a widget of your app, as the single `child:` of a `flex`, or in a block `WDiv` wraps itself, so there its content is mounted again. So does a direct child with a `GlobalKey`, which keeps its own wrapper to take with it when it moves.
+On a direct child of a `flex` `WDiv`, adding or removing the share keeps the content: a text field inside a `flex-1 md:flex-none` box keeps what was typed into it, and so does one beside it. The single `child:` of a `flex` row counts as such a child. A box under a native `Row` or `Column`, inside a widget of your app, as the single `child:` of a `flex-col`, or in a block `WDiv` wraps itself, so there its content is mounted again. So does a direct child with a `GlobalKey`, which keeps its own wrapper to take with it when it moves.
 
 The display class itself is another matter: a box is a `Row` or a `Column` under `flex` and its child alone without it, so a pane that goes from `flex-1` to `hidden md:flex flex-1` mounts its content again. Name the same display on both sides, `flex-1` with `hidden md:block flex-1` or `flex flex-1` with `hidden md:flex flex-1`, and the content stays. `hidden` itself takes the content away below `md`.
 

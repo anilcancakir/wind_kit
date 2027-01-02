@@ -8,6 +8,15 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- **The single `child:` of a `flex` row lays out as `children: [child]` does.** A bare `w-full` fills the row, where a `WImage` kept its natural width and a `WDiv` threw on an unbounded width (#509). The rest of the `children:` rules now apply to it too: `justify-between` and its siblings take the whole width, `overflow-hidden` lets the child shrink, `flex-row-reverse` starts at the other end, and a share class that comes or goes keeps the child mounted. A `w-full` child of a box whose own width is unbounded now fails there, as the `children:` form does. A `flex-col` keeps its own path for a single `child:`, since the `children:` one would stretch a child that sets no width (`lib/src/widgets/w_div.dart`) (#512).
+
+### Fixed
+
+- **A fraction and a limit on one axis of a `WDiv` resolve as in CSS.** In a 300px parent `w-3/4 max-w-[150px]` was 112.5px and `w-1/2 min-w-[225px]` was 150px, since the maximum cut what the fraction was taken of and the minimum never reached it; they are 150px and 225px now, on the height too (#508). `WindFractionWidthBox` of `WText` and `WImage` was not reused: it cannot go under the size a tight parent states, which `w-1/2` on a `WDiv` does and keeps doing (`lib/src/widgets/w_div.dart`, `lib/src/widgets/wind_fraction_width.dart`, `lib/src/widgets/wind_full_height.dart`, `lib/src/parser/wind_state_shape.dart`, `lib/src/parser/wind_class_facts.dart`) (#512).
+- **A size class behind a breakpoint, `dark:` or a platform prefix, and a percentage limit from `style:`, no longer mount the content again.** `WImage(className: 'md:w-full')` built its fraction box only from `md` up, and `WindStyle(maxWidthFraction: .5)` under `selected:max-w-[100px]` dropped its `LayoutBuilder` while selected; both wrappers now stay (#510). `WText` takes the second fix too (`lib/src/widgets/w_image.dart`, `lib/src/widgets/w_text.dart`, `lib/src/widgets/wind_percent_padding.dart`, `lib/src/parser/wind_class_facts.dart`) (#512).
+
 ## [1.31.0] - 2027-01-02
 
 ### Added

@@ -101,6 +101,27 @@ void main() {
       );
     });
 
+    for (final (String kind, WindStyle style) in [
+      ('pixels', const WindStyle(constraints: BoxConstraints(maxWidth: 300))),
+      ('a share', const WindStyle(maxWidthFraction: 0.375)),
+    ]) {
+      testWidgets('cuts w-full from its style: in $kind', (tester) async {
+        await tester.pumpWidget(
+          _page(
+            WDiv(
+              className: 'w-full flex justify-center',
+              child: WDiv(key: _child, className: 'w-full h-10', style: style),
+            ),
+          ),
+        );
+
+        expect(
+          tester.getRect(find.byKey(_child)),
+          const Rect.fromLTWH(250, 0, 300, 40),
+        );
+      });
+    }
+
     testWidgets('cuts the w-full of a button too', (tester) async {
       await tester.pumpWidget(
         _page(

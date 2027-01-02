@@ -1279,7 +1279,8 @@ class WDiv extends StatelessWidget {
           // A limit cuts the width of the single child, which a tight share
           // would put back. The child fills the loose one up to it.
           if (children == null &&
-              _factsOf(childClassName, context)!.mentionsLimit) {
+              (_factsOf(childClassName, context)!.mentionsLimit ||
+                  _styleLimits(_extractChildStyle(child)))) {
             isLimitedAlone = true;
 
             return place(
@@ -2070,6 +2071,12 @@ class WDiv extends StatelessWidget {
           false,
     );
   }
+
+  /// Whether a `style` carries a limit, as `mentionsLimit` says of a className.
+  static bool _styleLimits(WindStyle? style) =>
+      style?.constraints != null ||
+      style?.minWidthFraction != null ||
+      style?.maxWidthFraction != null;
 
   /// Whether a `style` sets the width or the position that
   /// [_leavesTheWidthToItsParent] reads from a className.

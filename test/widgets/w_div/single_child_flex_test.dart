@@ -104,7 +104,47 @@ void main() {
       final Rect button = tester.getRect(find.byKey(_child));
       expect((button.left, button.width), (250, 300));
     });
+
+    testWidgets('leaves the row as wide as the child', (tester) async {
+      await tester.pumpWidget(
+        _page(
+          const WDiv(
+            className: 'flex flex-col items-center',
+            children: [
+              WDiv(
+                className: 'flex',
+                child: WDiv(
+                  key: _child,
+                  className: 'w-full max-w-[120px] h-10',
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byKey(_child)),
+        const Rect.fromLTWH(340, 0, 120, 40),
+      );
+    });
   });
+
+  for (final String className in ['overflow-hidden', 'justify-between']) {
+    testWidgets('$className lets a long Text wrap', (tester) async {
+      await tester.pumpWidget(
+        _page(
+          WDiv(
+            className: 'w-full flex $className',
+            child: Text('word ' * 30, key: _child),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byKey(_child)).width, lessThanOrEqualTo(800));
+    });
+  }
 
   group('where no parent bounds the width', () {
     /// Lays [child] out in a row, which bounds the width of no child.
@@ -186,6 +226,23 @@ void main() {
       );
 
       expect(row.getDryLayout(const BoxConstraints()), const Size(80, 40));
+    });
+
+    testWidgets('a dry baseline is that of the child', (tester) async {
+      await pumpUnbounded(
+        tester,
+        const WDiv(
+          className: 'flex justify-between',
+          child: Text('Save', key: _child),
+        ),
+      );
+      double? baselineOf(Finder finder) => tester
+          .renderObject<RenderBox>(finder)
+          .getDryBaseline(const BoxConstraints(), TextBaseline.alphabetic);
+
+      final double? row = baselineOf(find.byType(WindSingleChildRow));
+      expect(row, isNotNull);
+      expect(row, baselineOf(find.text('Save')));
     });
   });
 

@@ -1217,6 +1217,7 @@ class WDiv extends StatelessWidget {
       // turn `w-full` into an infinite width and hit the same assertion.
       final bool canExpandFullWidth = !isMainAxisScrollable;
       bool hasFullWidthChild = false;
+      bool isLimitedAlone = false;
       _Placed rowChild(int index, Widget child) {
         final String? childClassName = _extractChildClassName(child);
         late final WindFlexStatus? status = wFlexStatus(context, child);
@@ -1279,6 +1280,8 @@ class WDiv extends StatelessWidget {
           // would put back. The child fills the loose one up to it.
           if (children == null &&
               _factsOf(childClassName, context)!.mentionsLimit) {
+            isLimitedAlone = true;
+
             return place(
               Flexible,
               () => Flexible(key: _wrapperKey(child), child: wrapped()),
@@ -1312,7 +1315,11 @@ class WDiv extends StatelessWidget {
             : holdsFlexible && !_cannotBeAsked(child, context);
         if (!needsFlexible && !holds) return asItIs();
         // Alone, a child that may flex itself has no sibling to make room for.
-        if (children == null && !isInput && _cannotBeAsked(child, context)) {
+        // A `Text` never does, and its one line would run out of the row.
+        if (children == null &&
+            !isInput &&
+            child is! Text &&
+            _cannotBeAsked(child, context)) {
           return asItIs();
         }
         // Don't wrap gaps, already-flex widgets, or basis-sized children
@@ -1378,9 +1385,10 @@ class WDiv extends StatelessWidget {
 
       // An Expanded child needs the Row to claim its bounded main extent;
       // default the row to MainAxisSize.max so the flex share is the available
-      // width (the caller can still force min via axis-min).
+      // width (the caller can still force min via axis-min). A limited single
+      // child leaves the row as wide as itself, for a parent to place.
       final MainAxisSize rowMainAxisSize =
-          (hasFullWidthChild && styles.mainAxisSize == null)
+          (hasFullWidthChild && !isLimitedAlone && styles.mainAxisSize == null)
           ? MainAxisSize.max
           : effectiveMainAxisSize;
 

@@ -201,7 +201,17 @@ class WindStateShape {
   /// factor (`w-full`) then tightens its axis to an infinite size, which
   /// clamps both bounds to the maximum, so a size beside it stays.
   static String _finiteBounds(WindStyle style) {
-    final BoxConstraints bounds = (style.constraints ?? const BoxConstraints())
+    BoxConstraints limits = style.constraints ?? const BoxConstraints();
+    // A partial fraction takes its limits to the box around the share, which
+    // leaves this one without bounds on that axis.
+    if (style.widthFactor != null && style.widthFactor != 1.0) {
+      limits = limits.copyWith(minWidth: 0, maxWidth: double.infinity);
+    }
+    if (style.heightFactor != null && style.heightFactor != 1.0) {
+      limits = limits.copyWith(minHeight: 0, maxHeight: double.infinity);
+    }
+
+    final BoxConstraints bounds = limits
         .tighten(width: style.width, height: style.height)
         .tighten(
           width: style.widthFactor == 1.0 ? double.infinity : null,

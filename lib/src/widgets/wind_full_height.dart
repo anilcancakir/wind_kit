@@ -37,6 +37,9 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
   /// suite contradicts.
   final double? widthFactor;
 
+  /// `min-w-*` under a partial [widthFactor], which it raises; else null.
+  final double? minWidth;
+
   /// `max-w-*`, or null when the class is absent.
   final double? maxWidth;
 
@@ -56,6 +59,7 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
     super.key,
     required this.fallbackHeight,
     this.widthFactor,
+    this.minWidth,
     this.maxWidth,
     this.maxHeight,
     this.insideVerticalScroll = false,
@@ -66,6 +70,7 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderFullHeight(
     fallbackHeight,
     widthFactor,
+    minWidth,
     maxWidth,
     maxHeight,
     insideVerticalScroll,
@@ -79,6 +84,7 @@ class WindFullHeightBox extends SingleChildRenderObjectWidget {
     (renderObject as _RenderFullHeight)
       ..fallbackHeight = fallbackHeight
       ..widthFactor = widthFactor
+      ..minWidth = minWidth
       ..maxWidth = maxWidth
       ..maxHeight = maxHeight
       ..insideVerticalScroll = insideVerticalScroll;
@@ -89,6 +95,7 @@ class _RenderFullHeight extends RenderProxyBox {
   _RenderFullHeight(
     this._fallbackHeight,
     this._widthFactor,
+    this._minWidth,
     this._maxWidth,
     this._maxHeight,
     this._insideVerticalScroll,
@@ -112,6 +119,13 @@ class _RenderFullHeight extends RenderProxyBox {
   set widthFactor(double? value) {
     if (value == _widthFactor) return;
     _widthFactor = value;
+    markNeedsLayout();
+  }
+
+  double? _minWidth;
+  set minWidth(double? value) {
+    if (value == _minWidth) return;
+    _minWidth = value;
     markNeedsLayout();
   }
 
@@ -172,7 +186,11 @@ class _RenderFullHeight extends RenderProxyBox {
     double maxWidth = constraints.maxWidth;
 
     if (_widthFactor != null && constraints.hasBoundedWidth) {
-      final double target = constraints.maxWidth * _widthFactor!;
+      // `min-*` raises the share as far as the parent allows.
+      final double target = math.max(
+        constraints.maxWidth * _widthFactor!,
+        math.min(_minWidth ?? 0, constraints.maxWidth),
+      );
       minWidth = target;
       maxWidth = target;
     }

@@ -1,0 +1,192 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wind_kit/wind_kit.dart';
+
+const Key _box = ValueKey('box');
+const Key _content = ValueKey('content');
+
+/// [child] in the top left of a page on a screen [screenWidth] wide.
+Widget _page(Widget child, {double screenWidth = 800}) => MaterialApp(
+  home: MediaQuery(
+    data: MediaQueryData(size: Size(screenWidth, 600)),
+    child: WindTheme(
+      data: WindThemeData(syncWithSystem: false),
+      child: Scaffold(
+        body: Align(alignment: Alignment.topLeft, child: child),
+      ),
+    ),
+  ),
+);
+
+/// A 300 by 200 slot that leaves its child free to be any size up to its own.
+Widget _loose(Widget child) => SizedBox(
+  width: 300,
+  height: 200,
+  child: Align(alignment: Alignment.topLeft, child: child),
+);
+
+/// A 300 by 200 slot that states the exact size of its child.
+Widget _tight(Widget child) => SizedBox(width: 300, height: 200, child: child);
+
+Widget _div(String className, {Widget? child}) => WDiv(
+  key: _box,
+  className: className,
+  child: child ?? const SizedBox(key: _content, width: 20, height: 20),
+);
+
+/// A child whose [State] identity shows whether its subtree was remounted.
+class _Probe extends StatefulWidget {
+  const _Probe();
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 20, height: 20);
+}
+
+void main() {
+  setUp(WindParser.clearCache);
+
+  group('a fraction and a limit on the width', () {
+    const Map<String, double> widths = {
+      'w-3/4 max-w-[150px]': 150,
+      'w-1/2 min-w-[225px]': 225,
+      'w-3/4 max-w-[50%]': 150,
+      'w-1/4 min-w-[75%]': 225,
+      'w-1/2 max-w-[200px]': 150,
+      'w-1/2 min-w-[500px]': 300,
+      'w-1/2 h-full min-w-[225px]': 225,
+      'w-1/2 h-full max-w-[100px]': 100,
+      'w-1/2 h-1/2 max-w-[100px]': 100,
+      'w-1/2 max-w-[100px] overflow-hidden': 100,
+      'w-full max-w-[150px]': 150,
+    };
+
+    for (final MapEntry<String, double> entry in widths.entries) {
+      testWidgets('${entry.key} is ${entry.value} of 300', (tester) async {
+        await tester.pumpWidget(_page(_loose(_div(entry.key))));
+
+        expect(tester.getSize(find.byKey(_box)).width, entry.value);
+        expect(tester.getSize(find.byKey(_content)).width, entry.value);
+      });
+    }
+  });
+
+  group('a fraction and a limit on the height', () {
+    const Map<String, double> heights = {
+      'h-3/4 max-h-[75px]': 75,
+      'h-1/2 min-h-[150px]': 150,
+      'h-3/4 max-h-[50%]': 100,
+      'h-1/4 min-h-[75%]': 150,
+      'w-1/2 h-3/4 max-h-[75px]': 75,
+      'w-full h-1/2 min-h-[150px]': 150,
+    };
+
+    for (final MapEntry<String, double> entry in heights.entries) {
+      testWidgets('${entry.key} is ${entry.value} of 200', (tester) async {
+        await tester.pumpWidget(_page(_loose(_div(entry.key))));
+
+        expect(tester.getSize(find.byKey(_content)).height, entry.value);
+      });
+    }
+  });
+
+  group('a fraction under a parent that states the size', () {
+    testWidgets('w-1/2 takes its share and sits in the middle', (tester) async {
+      await tester.pumpWidget(
+        _page(
+          _tight(_div('w-1/2', child: const SizedBox.expand(key: _content))),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byKey(_content)),
+        const Rect.fromLTWH(75, 0, 150, 200),
+      );
+    });
+
+    testWidgets('w-1/2 max-w-[100px] is cut and sits in the middle', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _page(
+          _tight(
+            _div(
+              'w-1/2 max-w-[100px]',
+              child: const SizedBox.expand(key: _content),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byKey(_content)),
+        const Rect.fromLTWH(100, 0, 100, 200),
+      );
+    });
+
+    testWidgets('w-full max-w-[150px] keeps the parent width', (tester) async {
+      await tester.pumpWidget(_page(_tight(_div('w-full max-w-[150px]'))));
+
+      expect(tester.getSize(find.byKey(_box)).width, 300);
+    });
+  });
+
+  testWidgets('w-full max-w-[150px] mx-auto is centred', (tester) async {
+    await tester.pumpWidget(
+      _page(_tight(_div('w-full max-w-[150px] mx-auto'))),
+    );
+
+    final Rect content = tester.getRect(find.byKey(_content));
+    expect((content.left, content.width), (75, 150));
+  });
+
+  testWidgets('a share keeps the padding inside it under a limit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_page(_loose(_div('w-1/2 p-2 max-w-[100px]'))));
+
+    expect(tester.getSize(find.byKey(_box)).width, 100);
+    expect(tester.getSize(find.byKey(_content)).width, 84);
+  });
+
+  testWidgets('a width no parent bounds keeps its share of the maximum', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _page(Row(children: [_div('w-1/2 max-w-[150px]')])),
+    );
+
+    expect(tester.getSize(find.byKey(_box)).width, 75);
+  });
+
+  for (final String className in const [
+    'w-3/4 md:max-w-[150px]',
+    'w-3/4 p-2 md:max-w-[150px]',
+    'w-3/4 bg-red-500 md:max-w-[150px]',
+    'w-1/2 md:min-w-[225px]',
+    'h-3/4 md:max-h-[75px]',
+    'w-1/2 h-full md:min-w-[225px]',
+  ]) {
+    testWidgets('$className coming and going keeps the child mounted', (
+      tester,
+    ) async {
+      Widget at(double screenWidth) => _page(
+        _loose(_div(className, child: const _Probe())),
+        screenWidth: screenWidth,
+      );
+
+      await tester.pumpWidget(at(500));
+      final State<StatefulWidget> mounted = tester.state(find.byType(_Probe));
+
+      await tester.pumpWidget(at(900));
+      expect(tester.state(find.byType(_Probe)), same(mounted));
+
+      await tester.pumpWidget(at(500));
+      expect(tester.state(find.byType(_Probe)), same(mounted));
+    });
+  }
+}

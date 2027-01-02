@@ -38,6 +38,7 @@ import 'wind_animation_wrapper.dart';
 import 'wind_backdrop_filter.dart';
 import 'wind_equal_height_row.dart';
 import 'wind_flex_child.dart';
+import 'wind_fraction_width.dart';
 import 'wind_full_height.dart';
 import 'wind_grayscale.dart';
 import 'wind_kept_children.dart';
@@ -3058,9 +3059,38 @@ class WDiv extends StatelessWidget {
       limits.minHeight,
       limits.maxHeight,
     );
-    final BoxConstraints? constraints = width != null || height != null
+    BoxConstraints? constraints = width != null || height != null
         ? limits.tighten(width: width, height: height)
         : styles.constraints;
+
+    // A partial fraction and a limit resolve as in CSS, the share first, which
+    // only the box that takes the share can do: the limits of that axis go to
+    // it and to nothing inside. Decided by the text, so a prefixed limit that
+    // comes or goes keeps the tree.
+    final bool sharesWidth =
+        styles.widthFactor != null && styles.widthFactor != 1.0;
+    final bool sharesHeight =
+        styles.heightFactor != null && styles.heightFactor != 1.0;
+    final bool limitedShare =
+        (sharesWidth || sharesHeight) &&
+        (holdLimits ||
+            styles.constraints != null ||
+            (_factsOf(className, context)?.mentionsLimit ?? false));
+    if (limitedShare && constraints != null) {
+      if (sharesWidth) {
+        constraints = constraints.copyWith(
+          minWidth: 0,
+          maxWidth: double.infinity,
+        );
+      }
+      if (sharesHeight) {
+        constraints = constraints.copyWith(
+          minHeight: 0,
+          maxHeight: double.infinity,
+        );
+      }
+      if (constraints == const BoxConstraints()) constraints = null;
+    }
 
     // For overflow, we DON'T want to constrain children
     // Instead, we'll apply constraints to an outer SizedBox
@@ -3578,6 +3608,7 @@ class WDiv extends StatelessWidget {
     //   - w-full: SizedBox(width: infinity), no LayoutBuilder needed
     //   - w-full + max-w-*: ConstrainedBox + SizedBox, no LayoutBuilder needed
     //   - w-1/2, w-1/3 etc: FractionallySizedBox, no LayoutBuilder needed
+    //   - w-1/2 + min-* / max-*: WindFractionShareBox, a render object
     //   - h-full: WindFullHeightBox, a render object, on both axes
     // A state that fills (`w-full selected:w-32`) holds the `SizedBox` of
     // `w-full`, without a width, while no fraction is active, so the state
@@ -3590,11 +3621,13 @@ class WDiv extends StatelessWidget {
       // no Container took goes inside with it, as a Container would hold it.
       // A full or an absent fraction takes the same order, so a prefix that
       // changes the fraction does not remount the child.
+      // A share under a limit holds its padding inside too, as the box that
+      // the limit would give it does, whether or not the limit is on now.
+      if (padsOutside && (hasBackdrop || limitedShare)) {
+        widgetToBuild = withPadding(widgetToBuild);
+        padsOutside = false;
+      }
       if (hasBackdrop) {
-        if (padsOutside) {
-          widgetToBuild = withPadding(widgetToBuild);
-          padsOutside = false;
-        }
         widgetToBuild = withBackdrop(widgetToBuild);
         backdropApplied = true;
       }
@@ -3614,6 +3647,28 @@ class WDiv extends StatelessWidget {
       // child's className directly).
       final WindMinWidthScrollScope? scrollScope =
           WindMinWidthScrollScope.maybeOf(context);
+
+      // The box of a partial fraction, on one axis or both.
+      Widget share(String label, {double? widthFactor, double? heightFactor}) {
+        if (!limitedShare) {
+          logger?.wrapWith("FractionallySizedBox", label);
+          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
+          return FractionallySizedBox(
+            widthFactor: widthFactor,
+            heightFactor: heightFactor,
+            child: innerChild,
+          );
+        }
+
+        logger?.wrapWith("WindFractionShareBox", "$label, then its limits");
+        WindPerfCounters.recordWrapperEmission('WindFractionShareBox');
+        return WindFractionShareBox(
+          widthFactor: widthFactor,
+          heightFactor: heightFactor,
+          limits: styles.constraints ?? const BoxConstraints(),
+          child: innerChild,
+        );
+      }
 
       // Fast path: width-only sizing (no heightFactor), avoids LayoutBuilder
       // Covers: w-full, w-full max-w-*, w-1/2, w-1/3, etc.
@@ -3639,17 +3694,12 @@ class WDiv extends StatelessWidget {
             child: innerChild,
           );
         } else {
-          // w-1/2, w-1/3, etc: use FractionallySizedBox (render-layer, no LayoutBuilder)
-          logger?.wrapWith("FractionallySizedBox", "w-fraction");
-          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
-          widgetToBuild = FractionallySizedBox(
-            widthFactor: styles.widthFactor,
-            child: innerChild,
-          );
+          widgetToBuild = share("w-fraction", widthFactor: styles.widthFactor);
         }
 
-        // Apply max constraints via ConstrainedBox if present
-        if (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits) {
+        // The share box applies the maximum itself.
+        if (!sharesWidth &&
+            (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits)) {
           logger?.wrapWith("ConstrainedBox", "max constraints");
           WindPerfCounters.recordWrapperEmission('ConstrainedBox');
           widgetToBuild = ConstrainedBox(
@@ -3691,22 +3741,11 @@ class WDiv extends StatelessWidget {
             child: innerChild,
           );
         } else {
-          // h-1/2, h-1/3, etc: FractionallySizedBox (no LayoutBuilder)
-          logger?.wrapWith("FractionallySizedBox", "h-fraction");
-          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
-          widgetToBuild = FractionallySizedBox(
+          // h-1/2, h-1/3, etc: a share of the height (no LayoutBuilder)
+          widgetToBuild = share(
+            "h-fraction",
             heightFactor: styles.heightFactor,
-            child: innerChild,
           );
-          if (hasMaxHeightConstraint || holdLimits) {
-            WindPerfCounters.recordWrapperEmission('ConstrainedBox');
-            widgetToBuild = ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: styles.constraints?.maxHeight ?? double.infinity,
-              ),
-              child: widgetToBuild,
-            );
-          }
         }
       } else {
         // Both width and height factors (e.g., w-full h-full, w-1/2 h-1/2)
@@ -3724,6 +3763,7 @@ class WDiv extends StatelessWidget {
           widgetToBuild = WindFullHeightBox(
             fallbackHeight: fallbackHeight,
             widthFactor: styles.widthFactor,
+            minWidth: sharesWidth ? styles.constraints?.minWidth : null,
             maxWidth: hasMaxWidthConstraint
                 ? styles.constraints!.maxWidth
                 : null,
@@ -3753,28 +3793,12 @@ class WDiv extends StatelessWidget {
             );
           }
         } else {
-          // Both fractional, neither h-full: FractionallySizedBox handles it
-          logger?.wrapWith("FractionallySizedBox", "w+h fraction");
-          WindPerfCounters.recordWrapperEmission('FractionallySizedBox');
-          widgetToBuild = FractionallySizedBox(
+          // Both fractional, neither h-full
+          widgetToBuild = share(
+            "w+h fraction",
             widthFactor: styles.widthFactor,
             heightFactor: styles.heightFactor,
-            child: innerChild,
           );
-          if (hasMaxWidthConstraint || hasMaxHeightConstraint || holdLimits) {
-            WindPerfCounters.recordWrapperEmission('ConstrainedBox');
-            widgetToBuild = ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: hasMaxWidthConstraint
-                    ? styles.constraints!.maxWidth
-                    : double.infinity,
-                maxHeight: hasMaxHeightConstraint
-                    ? styles.constraints!.maxHeight
-                    : double.infinity,
-              ),
-              child: widgetToBuild,
-            );
-          }
         }
       }
     }

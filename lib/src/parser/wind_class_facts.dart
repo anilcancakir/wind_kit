@@ -170,6 +170,13 @@ class WindClassFacts {
     _className,
   );
 
+  /// Whether the text names a `min-*` or `max-*` size, under any prefix.
+  late final bool mentionsLimit =
+      _className.contains('min-w-') ||
+      _className.contains('max-w-') ||
+      _className.contains('min-h-') ||
+      _className.contains('max-h-');
+
   /// Whether a percentage offset is present, under any prefix.
   late final bool hasPercentInset = PositionParser.hasPercentToken(_className);
 

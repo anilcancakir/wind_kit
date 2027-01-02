@@ -56,6 +56,21 @@ void main() {
     });
   });
 
+  testWidgets('basis-1/2 on the single child is half of the row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _page(
+        const WDiv(
+          className: 'w-full flex',
+          child: WDiv(key: _child, className: 'basis-1/2 h-10'),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byKey(_child)), const Size(400, 40));
+  });
+
   testWidgets('a single child without w-full keeps its size and place', (
     tester,
   ) async {
